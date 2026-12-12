@@ -1,0 +1,21 @@
+{
+  "name": "fenghuo-zhulu",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "烽火逐鹿 —— 三国题材回合制策略游戏原型",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "sim": "tsx src/core/sim.ts",
+    "test:ui": "tsx tools/ui-smoke.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "jsdom": "^31.2.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}
