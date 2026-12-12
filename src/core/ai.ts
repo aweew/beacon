@@ -1,16 +1,26 @@
-import { City, FactionId, GameState } from './types';
+import { City, FactionId, GameState, StatKey } from './types';
 import {
+  actEquip,
   actConscript,
   actInternal,
   actMove,
   actRecruit,
   actSearch,
+  actSearchTreasure,
+  actSettle,
   captivesIn,
   cityGenerals,
   factionCities,
+  factionGenerals,
   freeGenerals,
   garrisonCap,
+  effStats,
+  equippedTreasure,
+  hiddenTreasuresIn,
+  popCap,
+  cityCommandCap,
 } from './engine';
+import { TREASURES } from './data';
 import { AttackForce, roughPower, tryAttack } from './battle';
 
 /**
@@ -24,7 +34,8 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
 
   for (const c of cities) {
     // --- 进攻判断 ---
-    if (c.garrison >= 2500 && s.rng.chance(aggr)) {
+    const myCap = cityCommandCap(s, c.id);
+    if (c.garrison >= 2500 && myCap > 0 && s.rng.chance(aggr)) {
       const targets = c.neighbors
         .map((id) => s.cities[id])
         .filter((t) => t.owner !== null && t.owner !== fid);
@@ -34,13 +45,16 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
       const myN = cities.length;
       for (const t of targets) {
         // 会攻评估：主城战力 + 至多两路援军（须与目标相邻，按六成折算）
+        // 援军同样受指挥上限制约：评估按实际可出之兵折算
+        const capOf = (id: string): number => cityCommandCap(s, id);
+        const troopsOf = (city: City): number => Math.min(city.garrison, capOf(city.id));
         const joins = t.neighbors
-          .filter((n) => n !== c.id && s.cities[n].owner === c.owner && s.cities[n].garrison >= 2500)
+          .filter((n) => n !== c.id && s.cities[n].owner === c.owner && s.cities[n].garrison >= 2500 && capOf(n) > 0)
           .map((n) => s.cities[n])
-          .sort((a, b) => roughPower(s, b) - roughPower(s, a))
+          .sort((a, b) => roughPower(s, b, troopsOf(b)) - roughPower(s, a, troopsOf(a)))
           .slice(0, 2);
-        const joinRough = joins.reduce((sum, j) => sum + roughPower(s, j) * 0.6, 0);
-        const myP = roughPower(s, c) + joinRough;
+        const joinRough = joins.reduce((sum, j) => sum + roughPower(s, j, troopsOf(j)) * 0.6, 0);
+        const myP = roughPower(s, c, Math.min(c.garrison, myCap)) + joinRough;
         // 阈值随总体势差调整：
         // - 对方只剩两城及以下：收尾，1.1 就动手
         // - 我方城池数占优：物质优势允许磨血（守军不会自行恢复，ratio>=1 的进攻每回重创守军）
@@ -58,10 +72,12 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
       }
       if (best) {
         const forces: AttackForce[] = [
-          { fromId: c.id, troops: Math.round(c.garrison * s.rng.range(0.7, 0.95)) },
+          { fromId: c.id, troops: Math.min(Math.round(c.garrison * s.rng.range(0.7, 0.95)), myCap) },
         ];
         for (const j of bestJoins) {
-          forces.push({ fromId: j.id, troops: Math.round(j.garrison * s.rng.range(0.55, 0.8)) });
+          const jCap = cityCommandCap(s, j.id);
+          if (jCap <= 0) continue;
+          forces.push({ fromId: j.id, troops: Math.min(Math.round(j.garrison * s.rng.range(0.55, 0.8)), jCap) });
         }
         const res = tryAttack(s, forces, best.id, s.rng.chance(0.35));
         if (res.ok) continue; // 此城本月已用去打仗
@@ -86,12 +102,23 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
     if (!safe || c.owner === null) continue;
     for (const n of c.neighbors) {
       const t = s.cities[n];
-      if (t.owner !== c.owner) continue;
+      if (t.owner !== c.owner || t.kind !== 'city') continue;
       const tGens = cityGenerals(s, t.id).filter((g) => g.faction === c.owner);
       if (t.garrison >= 2000 || tGens.length > 0) continue;
       const mover = gens.slice().sort((a, b) => b.pol - a.pol)[0];
       if (actMove(s, mover.id, t.id).ok) break;
     }
+  }
+
+  // --- 宝物佩挂：府库之物给最用得上的武将（主属性 >=60 才配） ---
+  for (const t of Object.values(s.treasures)) {
+    if (t.holder.type !== 'stash' || t.holder.factionId !== fid) continue;
+    const def = TREASURES[t.defId];
+    const prim = (Object.entries(def.effects).sort((a, b) => b[1] - a[1])[0][0]) as StatKey;
+    const cands = factionGenerals(s, fid).filter((g) => !g.captive && !equippedTreasure(s, g));
+    cands.sort((a, b) => effStats(s, b)[prim] - effStats(s, a)[prim]);
+    const best = cands[0];
+    if (best && effStats(s, best)[prim] >= 60) actEquip(s, best.id, t.defId);
   }
 }
 
@@ -108,11 +135,17 @@ function chooseAiAction(s: GameState, c: City): boolean {
   if (c.garrison < garrisonCap(c) * 0.6 && c.food > 400 && c.gold > 300) {
     return actConscript(s, c.id).ok;
   }
+  if (c.population < popCap(c) * 0.75 && c.food > 800) {
+    return actSettle(s, c.id).ok;
+  }
   if (c.commerce < 550 && c.commerce < 999) {
     return actInternal(s, c.id, 'commerce').ok;
   }
   if (c.defense < 180 && c.defense < 500) {
     return actInternal(s, c.id, 'defense').ok;
+  }
+  if (c.gold >= 150 && hiddenTreasuresIn(s, c.id).length && s.rng.chance(0.2)) {
+    return actSearchTreasure(s, c.id).ok;
   }
   if (freeGenerals(s).length && c.gold >= 100 && s.rng.chance(0.25)) {
     return actSearch(s, c.id).ok;

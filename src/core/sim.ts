@@ -27,8 +27,8 @@ for (let i = 0; i < N; i++) {
 
 const nameOf = (id: string) => {
   const names: Record<string, string> = {
-    cao: '曹操', yuan: '袁绍', dong: '董卓', liu: '刘备', sun: '孙坚',
-    liubiao: '刘表', liuzhang: '刘璋', zhanglu: '张鲁', kong: '孔融',
+    cao: '曹操', han: '汉室', huangjin: '黄巾', yuan: '袁绍', liu: '刘备',
+    sun: '孙坚', liuyan: '刘焉', zhanglu: '张鲁', kong: '孔融',
   };
   return names[id] ?? id;
 };
