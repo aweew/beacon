@@ -1,3 +1,4 @@
+import { resolveSiege } from './siege';
 import { City, FactionId, GameState, StatKey } from './types';
 import {
   actEquip,
@@ -5,6 +6,7 @@ import {
   actInternal,
   actMove,
   actRecruit,
+  actReserve,
   actSearch,
   actSearchTreasure,
   actSettle,
@@ -20,8 +22,8 @@ import {
   popCap,
   cityCommandCap,
 } from './engine';
-import { TREASURES } from './data';
-import { AttackForce, roughPower, tryAttack } from './battle';
+import { routeTerrain, TREASURES, tierOfCity } from './data';
+import { AttackForce, previewAttack, roughPower, tryAttack } from './battle';
 
 /**
  * 简单但不出蠢的 AI：
@@ -46,15 +48,14 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
       for (const t of targets) {
         // 会攻评估：主城战力 + 至多两路援军（须与目标相邻，按六成折算）
         // 援军同样受指挥上限制约：评估按实际可出之兵折算
+        // 战力评估计入来路地形与兵种构成：山道损骑、水路损陆师，AI 自会掂量
         const capOf = (id: string): number => cityCommandCap(s, id);
         const troopsOf = (city: City): number => Math.min(city.garrison, capOf(city.id));
         const joins = t.neighbors
           .filter((n) => n !== c.id && s.cities[n].owner === c.owner && s.cities[n].garrison >= 2500 && capOf(n) > 0)
           .map((n) => s.cities[n])
-          .sort((a, b) => roughPower(s, b, troopsOf(b)) - roughPower(s, a, troopsOf(a)))
+          .sort((a, b) => roughPower(s, b, troopsOf(b), routeTerrain(b, t)) - roughPower(s, a, troopsOf(a), routeTerrain(a, t)))
           .slice(0, 2);
-        const joinRough = joins.reduce((sum, j) => sum + roughPower(s, j, troopsOf(j)) * 0.6, 0);
-        const myP = roughPower(s, c, Math.min(c.garrison, myCap)) + joinRough;
         // 阈值随总体势差调整：
         // - 对方只剩两城及以下：收尾，1.1 就动手
         // - 我方城池数占优：物质优势允许磨血（守军不会自行恢复，ratio>=1 的进攻每回重创守军）
@@ -63,8 +64,11 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
         let threshold = 1.4;
         if (theirN <= 2) threshold = 1.1;
         else if (myN > theirN) threshold = Math.max(1.1, 1.4 - 0.06 * (myN - theirN));
-        const ratio = myP / Math.max(1, roughPower(s, t));
-        if (ratio > threshold && ratio > bestRatio) {
+        // 守城评估计入藏兵与城防等级加成：等级高的城更难啃，AI 须掂量
+        const ratio = previewAttack(s, [{ fromId: c.id, troops: Math.min(c.garrison, myCap) }, ...joins.map((j) => ({ fromId: j.id, troops: Math.round(troopsOf(j) * .6) }))], t).ratio;
+        const forecast = resolveSiege({ attackers: Math.min(c.garrison, myCap) + joins.reduce((sum, j) => sum + Math.round(troopsOf(j) * .6), 0),
+          defenders: t.garrison + t.reserve, ratio, defense: t.defense, attackerMorale: c.morale, defenderMorale: t.morale, plan: 'balanced' });
+        if (forecast.captured && ratio > threshold && ratio > bestRatio) {
           best = t;
           bestRatio = ratio;
           bestJoins = joins;
@@ -125,6 +129,7 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
 function chooseAiAction(s: GameState, c: City): boolean {
   const workers = cityGenerals(s, c.id).filter((g) => !g.acted && g.faction === c.owner);
   if (!workers.length) return false;
+  const tier = tierOfCity(c);
 
   if (c.food < c.garrison / 30 && c.agriculture < 850) {
     return actInternal(s, c.id, 'agriculture').ok;
@@ -135,13 +140,24 @@ function chooseAiAction(s: GameState, c: City): boolean {
   if (c.garrison < garrisonCap(c) * 0.6 && c.food > 400 && c.gold > 300) {
     return actConscript(s, c.id).ok;
   }
+  // 中城池以上团练藏兵：驻军渐满而钱粮有余时，练隐卒以备守城
+  if (
+    tier.reserveCap > 0 &&
+    c.reserve < tier.reserveCap * 0.7 &&
+    c.food > 500 &&
+    c.gold > 400 &&
+    c.population >= 30000 &&
+    s.rng.chance(0.5)
+  ) {
+    return actReserve(s, c.id).ok;
+  }
   if (c.population < popCap(c) * 0.75 && c.food > 800) {
     return actSettle(s, c.id).ok;
   }
   if (c.commerce < 550 && c.commerce < 999) {
     return actInternal(s, c.id, 'commerce').ok;
   }
-  if (c.defense < 180 && c.defense < 500) {
+  if (c.defense < 180 && c.defense < tier.defenseCap) {
     return actInternal(s, c.id, 'defense').ok;
   }
   if (c.gold >= 150 && hiddenTreasuresIn(s, c.id).length && s.rng.chance(0.2)) {

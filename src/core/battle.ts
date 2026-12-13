@@ -1,5 +1,11 @@
-import { City, FactionId, General, GameState } from './types';
-import { addMerit, deployCap, effStats, logLine, cityGenerals, sweepOrphanNodes } from './engine';
+import { BATTLE_PLANS, resolveSiege, type BattlePlan, type SiegeRound } from './siege';
+import { armyPower, armySkill, armySkillNotes, distributeLosses, evaluateClash, formationError, formationMembers, selectFormation, type ArmyContext, type Formation } from './skill-battle';
+import { skillValue } from './skills';
+import { City, FactionId, General, GameState, TerrainId, TroopMix } from './types';
+import { addGarrisonMix, addMerit, deployCap, effStats, logLine, cityGenerals, removeGarrisonMix, sweepOrphanNodes } from './engine';
+import { routeTerrain, tierOfCity } from './data';
+import { TERRAINS, TROOP_ORDER, apportionMix, combineMixes, mixTotal, recruitBias, terrainNotes } from './units';
+import { fmtNum } from './format';
 
 // ---------- 单挑 ----------
 
@@ -45,7 +51,7 @@ function computeDamage(
     return { dmg: 0, text: `${name}勒马横刀，守住架势。` };
   }
   let base = (selfWar / 11) * s.rng.range(0.85, 1.15) * (1 + (selfWar - oppWar) / 400);
-  if (self.skills.includes('wushuang')) base *= 1.25;
+  if (self.skills.includes('wushuang')) base *= 1.20;
   let verb = '奋力劈砍';
   if (move === 'heavy') {
     if (s.rng.chance(0.25)) {
@@ -54,7 +60,7 @@ function computeDamage(
     base *= 1.9;
     verb = '抡兵器全力重击';
   }
-  const critP = Math.min(0.25, Math.max(0, 0.05 + (selfWar - oppWar) * 0.002));
+  const critP = Math.min(skillValue(self, 'xiaoyong') ? .30 : .25, Math.max(0, .05 + (selfWar - oppWar) * .002 + skillValue(self, 'xiaoyong')));
   const crit = s.rng.chance(critP);
   if (crit) base *= 1.7;
   if (oppGuarding) base *= 0.35;
@@ -90,14 +96,14 @@ export function simulateDuel(s: GameState, a: General, b: General): DuelReport {
     // A 对 B
     const resA = computeDamage(s, a, warA, warB, b.name, mvA, bGuard, tauntB > 0);
     if (tauntB > 0) tauntB--;
-    hpB = Math.max(0, hpB - resA.dmg);
+    hpB = Math.max(0, hpB - Math.round(resA.dmg * (1 - skillValue(b, 'huwei'))));
     rounds.push({ text: resA.text, hpA, hpB });
     if (hpA <= 0 || hpB <= 0) break;
 
     // B 对 A
     const resB = computeDamage(s, b, warB, warA, a.name, mvB, aGuard, tauntA > 0);
     if (tauntA > 0) tauntA--;
-    hpA = Math.max(0, hpA - resB.dmg);
+    hpA = Math.max(0, hpA - Math.round(resB.dmg * (1 - skillValue(a, 'huwei'))));
     rounds.push({ text: resB.text, hpA, hpB });
   }
 
@@ -126,56 +132,33 @@ export function simulateDuel(s: GameState, a: General, b: General): DuelReport {
 
 // ---------- 战力计算 ----------
 
-function topLeaders(s: GameState, cityId: string, n: number): General[] {
-  return cityGenerals(s, cityId)
-    .slice()
-    .sort((x, y) => effStats(s, y).lead - effStats(s, x).lead)
-    .slice(0, n);
-}
+/** 与实际结算共用的确定性单路估值 */
+export const roughPower = (s: GameState, c: City, troops = c.garrison, terrain = c.terrain): number =>
+  armyPower(s, { city: c, troops, terrain, defending: false, siege: true, formation: selectFormation(s, c, troops, terrain) });
 
-export function roughPower(s: GameState, c: City, troops: number = c.garrison): number {
-  const gens = topLeaders(s, c.id, 3);
-  const lead = gens.length ? gens.reduce((t, g) => t + effStats(s, g).lead, 0) / gens.length : 40;
-  return troops * (lead / 100) * (1 + c.defense / 1000);
-}
+/** 守方估值包含兵种、城防与编组 */
+export const roughDefensePower = (s: GameState, c: City): number =>
+  armyPower(s, { city: c, troops: c.garrison, terrain: c.terrain, defending: true, siege: false, formation: selectFormation(s, c, c.garrison, c.terrain, true) });
 
-/** 一路出兵战力（含技能修正与攻城器械士气） */
-export function forcePower(s: GameState, from: City, troops: number): number {
-  const gens = topLeaders(s, from.id, 3);
-  const base = gens.length
-    ? gens.reduce((t, g) => {
-        const e = effStats(s, g);
-        return t + e.lead * 0.6 + e.war * 0.4;
-      }, 0) / gens.length
-    : 35;
-  let moraleF = 0.6 + from.morale / 250;
-  if (gens.some((g) => g.skills.includes('guli'))) moraleF *= 1.1;
-  let power = (base / 100) * troops * moraleF * s.rng.range(0.92, 1.08);
-  if (gens.some((g) => g.skills.includes('liannu'))) power *= 1.12;
-  if (gens.some((g) => g.skills.includes('huoji'))) {
-    const maxInt = gens.reduce((t, g) => Math.max(t, effStats(s, g).int), 0);
-    power *= maxInt >= 70 ? 1.18 : 0.95;
-  }
-  return power * 1.1; // 1.1 = 攻城器械士气
-}
+/** 兼容单路战力调用 */
+export const forcePower = (s: GameState, c: City, troops: number, terrain: TerrainId, siege = false): number =>
+  armyPower(s, { city: c, troops, terrain, defending: false, siege, formation: selectFormation(s, c, troops, terrain) }) * s.rng.range(.92, 1.08);
 
-/** 守方战力（含城防、伏兵；无主城守军是乌合之众） */
-export function defensePower(s: GameState, to: City, duelBonus: number): number {
-  const gens = topLeaders(s, to.id, 3);
-  const base = gens.length
-    ? gens.reduce((t, g) => {
-        const e = effStats(s, g);
-        return t + e.lead * 0.6 + e.war * 0.4;
-      }, 0) / gens.length
-    : 40;
-  let moraleF = 0.6 + to.morale / 250;
-  if (gens.some((g) => g.skills.includes('guli'))) moraleF *= 1.1;
-  let power = (base / 100) * to.garrison * moraleF * s.rng.range(0.92, 1.08);
-  if (gens.some((g) => g.skills.includes('fubing'))) power *= 1.15;
-  power *= 1 + to.defense / 1000;
-  if (to.kind === 'pass') power *= 1.55; // 关隘扼险：守者得地利
-  if (to.owner === null) power *= 0.55;
-  return power * duelBonus;
+/** 兼容守城战力调用 */
+export const defensePower = (s: GameState, c: City, duelBonus: number): number => roughDefensePower(s, c) * duelBonus * s.rng.range(.92, 1.08);
+
+/** 会攻估值不读取随机源，与战斗共用谋略对抗 */
+export const previewAttack = (s: GameState, forces: AttackForce[], to: City) => {
+  const armies = forces.map((f): ArmyContext => ({ city: s.cities[f.fromId], troops: f.troops, terrain: routeTerrain(s.cities[f.fromId], to), defending: false, siege: to.kind === 'city', formation: f.formation ?? selectFormation(s, s.cities[f.fromId], f.troops, routeTerrain(s.cities[f.fromId], to)) }));
+  const defender: ArmyContext = { city: to, troops: to.garrison, terrain: to.terrain, defending: true, siege: false, formation: selectFormation(s, to, to.garrison, to.terrain, true) };
+  return { ...evaluateClash(s, armies, defender), armies, defender };
+};
+
+/** 守方损失分配：驻军按构成比例先承伤，藏兵补足其外（克城时藏兵闻风而散，另行处置） */
+export function applyDefenderLosses(to: City, dLoss: number): void {
+  const fromGarrison = Math.min(to.garrison, dLoss);
+  removeGarrisonMix(to, fromGarrison);
+  to.reserve = Math.max(0, to.reserve - (dLoss - fromGarrison));
 }
 
 /** 武将佩宝被缴入某势力府库（被俘/归降时） */
@@ -200,11 +183,16 @@ function loseTreasuresOnField(s: GameState, g: General, cityId: string): void {
 
 /** 一路出兵：某城出若干兵 */
 export interface AttackForce {
+  formation?: Formation;
   fromId: string;
   troops: number;
 }
 
 export interface BattleReport {
+  rounds: SiegeRound[];
+  plan: BattlePlan;
+  initialDefense: number;
+  initialDefenders: number;
   forces: AttackForce[];
   fromId: string; // 主城（出兵最多者），掠资与武将随行以此为准
   toId: string;
@@ -240,7 +228,8 @@ function clamp(v: number, a: number, b: number): number {
  * 一次完整进攻（可多路会攻）：可选单挑 → 战力结算 → 伤亡/占城/俘虏处置。
  * 直接修改 GameState，并写入日志；返回战报供 UI 演出。
  */
-export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, wantDuel: boolean): AttackResult {
+export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, wantDuel: boolean, plan: BattlePlan = 'balanced'): AttackResult {
+  if (!Object.hasOwn(BATTLE_PLANS, plan)) return { ok: false, msg: '作战方略不存在' };
   const to = s.cities[toId];
   if (!to) return { ok: false, msg: '城池不存在' };
   if (forcesIn.length === 0) return { ok: false, msg: '未出兵' };
@@ -249,10 +238,11 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   for (const f of forcesIn) {
     const from = s.cities[f.fromId];
     if (!from) return { ok: false, msg: '城池不存在' };
+    if (from.owner !== s.cities[forcesIn[0].fromId]?.owner) return { ok: false, msg: '会攻必须来自同一势力' };
     if (from.owner === null) return { ok: false, msg: '无主之城不能出兵' };
     if (!from.neighbors.includes(toId)) return { ok: false, msg: `${from.name}与目标不相邻` };
     if (to.owner === from.owner) return { ok: false, msg: '不能攻打自己人' };
-    if (!Number.isFinite(f.troops) || f.troops <= 0 || f.troops > from.garrison) {
+    if (!Number.isFinite(f.troops) || Math.round(f.troops) <= 0 || f.troops > from.garrison) {
       return { ok: false, msg: '兵力不合法' };
     }
     // 城池出兵不得超过驻地诸将指挥上限之和；副城关隘港口无将，按定额出兵
@@ -262,13 +252,16 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
         ok: false,
         msg:
           from.kind === 'city'
-            ? `${from.name}诸将指挥上限共 ${cap}，不可率兵 ${Math.round(f.troops)}`
-            : `${from.name}乃${from.kind === 'fort' ? '副城' : from.kind === 'pass' ? '关隘' : '港口'}，出兵额 ${cap}，不可率兵 ${Math.round(f.troops)}`,
+            ? `${from.name}诸将指挥上限共 ${fmtTroops(cap)}，不可率兵 ${fmtTroops(f.troops)}`
+            : `${from.name}乃${from.kind === 'fort' ? '副城' : from.kind === 'pass' ? '关隘' : '港口'}，出兵额 ${fmtTroops(cap)}，不可率兵 ${fmtTroops(f.troops)}`,
       };
     }
     if (seen.has(f.fromId)) return { ok: false, msg: '同城重复出兵' };
     seen.add(f.fromId);
-    forces.push({ fromId: f.fromId, troops: Math.round(f.troops) });
+    const formation = f.formation ?? selectFormation(s, from, f.troops, routeTerrain(from, to));
+    const error = formationError(s, from, formation);
+    if (error) return { ok: false, msg: error };
+    forces.push({ fromId: f.fromId, troops: Math.round(f.troops), formation });
   }
 
   const main = forces.slice().sort((a, b) => b.troops - a.troops)[0];
@@ -281,12 +274,16 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   let atkBonus = 1;
   let defBonus = 1;
 
+  const defenseFormation = selectFormation(s, to, to.garrison, to.terrain, true);
+  const defeated = new Set<string>();
+  const defendingGenerals = cityGenerals(s, toId).filter((g) => g.faction === defender);
+
   // 1) 单挑：联军中武力最高者出阵挑战
   if (wantDuel && defender !== null) {
     const aGens = forces
-      .flatMap((f) => cityGenerals(s, f.fromId))
+      .flatMap((f) => formationMembers(s, { leader: f.formation?.leader, deputy: f.formation?.deputy }))
       .sort((x, y) => effStats(s, y).war - effStats(s, x).war);
-    const bGens = cityGenerals(s, toId).sort((x, y) => effStats(s, y).war - effStats(s, x).war);
+    const bGens = formationMembers(s, { leader: defenseFormation.leader, deputy: defenseFormation.deputy }).sort((x, y) => effStats(s, y).war - effStats(s, x).war);
     const a = aGens[0];
     const b = bGens[0];
     if (a && b) {
@@ -297,6 +294,7 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
         logLine(s, 'duel', `[单挑] ${a.name} vs ${b.name} —— ${duel.outcomeText}`);
         if (duel.winner !== 'draw') {
           const loser = duel.winner === 'A' ? b : a;
+          defeated.add(loser.id);
           addMerit(s, duel.winner === 'A' ? a : b, 2); // 阵前夺旗，功勋+2
           if (loser.dead) loseTreasuresOnField(s, loser, toId); // 阵亡者佩宝遗失城下，日后仍可搜得
           if (attacker === s.playerFaction) {
@@ -305,11 +303,11 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
             if (duel.winner === 'A' && loser.dead) s.stats.duelKills += 1;
           }
           if (duel.winner === 'A') {
-            atkBonus = 1.12;
+            atkBonus = 1.12 + skillValue(a, 'fenwei');
             from.morale = Math.min(100, from.morale + 6);
             to.morale = Math.max(5, to.morale - 10);
           } else {
-            defBonus = 1.12;
+            defBonus = 1.12 + skillValue(b, 'fenwei');
             to.morale = Math.min(100, to.morale + 6);
             from.morale = Math.max(5, from.morale - 10);
           }
@@ -321,41 +319,79 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   }
 
   // 2) 战力对比：各路出兵战力之和 vs 城防
-  let atkP = 0;
-  let anyWater = false;
-  for (const f of forces) {
-    const byWater = s.cities[f.fromId].water.includes(toId);
-    if (byWater) anyWater = true;
-    atkP += forcePower(s, s.cities[f.fromId], f.troops) * (byWater ? 0.88 : 1); // 登陆之苦
+  //    各路按来路地形折算（水程为水路，陆路查道路配表）；攻城时弓兵另得压制加成
+  const remaining = (formation: Formation): Formation => Object.fromEntries(Object.entries(formation).filter(([, id]) => !defeated.has(id)));
+  const armies: ArmyContext[] = forces.map((f) => ({ city: s.cities[f.fromId], troops: f.troops, terrain: routeTerrain(s.cities[f.fromId], to), defending: false, siege: to.kind === 'city', formation: remaining(f.formation!) }));
+  const defenderArmy: ArmyContext = { city: to, troops: to.garrison, terrain: to.terrain, defending: true, siege: false, formation: remaining(defenseFormation) };
+  const clash = evaluateClash(s, armies, defenderArmy, () => s.rng.next(), atkBonus, defBonus);
+  const ratio = clash.ratio;
+  lines.push(...clash.lines);
+  for (const army of [...armies, defenderArmy]) {
+    lines.push(`${army.city.name}编组：${formationMembers(s, army.formation).map((g) => g.name).join('、') || '无将'}；特技：${armySkillNotes(s, army).join('；') || '无战斗特技'}`);
   }
-  atkP *= atkBonus;
-  const defP = defensePower(s, to, defBonus);
-  const ratio = atkP / Math.max(1, defP);
+  for (const f of forces) for (const g of formationMembers(s, f.formation!)) g.acted = true;
+  const routeTerrains = armies.map((a) => a.terrain);
+  const joinedWeights = combineMixes(armies.map((a) => apportionMix(a.troops, a.city.mix)));
 
-  let aLoss: number;
-  let dLoss: number;
-  let captured = false;
-  if (ratio >= 1) {
-    aLoss = Math.round(totalTroops * clamp(0.1 + 0.45 / ratio, 0.08, 0.55));
-    dLoss = Math.round(to.garrison * Math.min(0.97, 0.4 + 0.35 * ratio));
-    captured = dLoss >= to.garrison * 0.8 || ratio >= 1.3;
-  } else {
-    aLoss = Math.round(totalTroops * Math.min(0.75, 0.3 + 0.35 * ratio));
-    dLoss = Math.round(to.garrison * (0.05 + 0.1 * ratio));
-  }
+  const defTotal = to.garrison + to.reserve; // 守军总数：驻军 + 藏兵
+  const initialDefense = to.defense;
+  const initialDefenders = defTotal;
+  const siege = resolveSiege({ attackers: totalTroops, defenders: defTotal, ratio, defense: to.defense,
+    attackerMorale: Math.round(armies.reduce((sum, army) => sum + army.city.morale * army.troops, 0) / totalTroops),
+    defenderMorale: to.morale, plan });
+  let aLoss = siege.attackerLoss;
+  let dLoss = siege.defenderLoss;
+  const captured = siege.captured;
+  to.defense = siege.wall;
+  const losses = distributeLosses(aLoss, forces.map((f) => f.troops)).map((loss, i) => Math.round(loss * (1 - Math.min(.2, clash.attackerReduction[i] + (!captured ? armySkill(s, armies[i].formation, 'duanhou') : 0)))));
+  aLoss = losses.reduce((sum, loss) => sum + loss, 0);
+  dLoss = Math.round(dLoss * (1 - Math.min(.2, clash.defenderReduction)));
+  // 将技能减伤按回合基础伤亡分配，演出累计人数必须等于实际写回
+  const roundALoss = distributeLosses(aLoss, siege.rounds.map((r) => r.attackerLoss));
+  const roundDLoss = distributeLosses(dLoss, siege.rounds.map((r) => r.defenderLoss));
+  let remainingAttackers = totalTroops;
+  let remainingDefenders = defTotal;
+  siege.rounds.forEach((round, i) => {
+    round.attackerLoss = roundALoss[i];
+    round.defenderLoss = roundDLoss[i];
+    remainingAttackers -= round.attackerLoss;
+    remainingDefenders -= round.defenderLoss;
+    round.attackers = remainingAttackers;
+    round.defenders = remainingDefenders;
+    lines.push(`第${round.round}轮 · ${round.phase}：攻方伤亡${round.attackerLoss}，守方伤亡${round.defenderLoss}，城防余${round.wall}。`);
+  });
+  if (captured && defTotal > dLoss) lines.push(`守军 ${fmtTroops(defTotal - dLoss)} 人溃散（不计入伤亡）。`);
   battleStats.attempts++;
   battleStats.ratios.push(ratio);
   battleStats.log.push({ t: s.turnCount, attacker, to: toId, ratio, captured });
 
-  // 3) 结算
-  for (const f of forces) s.cities[f.fromId].garrison -= f.troops;
-  to.garrison = Math.max(0, to.garrison - dLoss);
+  // 3) 结算：出兵按构成抽减并记录构成（克城/退兵以此继承）
+  const removedComps = forces.map((f) => removeGarrisonMix(s.cities[f.fromId], f.troops));
+  const joined = combineMixes(removedComps); // 联军构成
+  applyDefenderLosses(to, dLoss);
   // 战争伤亡折损人口：守城方损失更重，攻方主城承担己方伤亡
   if (to.kind === 'city') to.population = Math.max(5000, to.population - Math.round(dLoss * 0.35));
   if (from.kind === 'city') from.population = Math.max(5000, from.population - Math.round(aLoss * 0.3));
   const defName = defender ? s.factions[defender].name : '守军';
   const fromNames = forces.map((f) => s.cities[f.fromId].name).join('、');
-  if (anyWater) lines.push('舟师自水路压境，登陆仰攻，战力小减。');
+  // 地形战况：来路地形对联军构成的影响 + 守地地形对守军的影响
+  const seenTerrain = new Set<TerrainId>();
+  for (const terrain of routeTerrains) {
+    if (seenTerrain.has(terrain)) continue;
+    seenTerrain.add(terrain);
+    const notes = terrainNotes(joinedWeights, terrain);
+    lines.push(
+      notes.length
+        ? `是役路出${TERRAINS[terrain].name}：${notes.join('、')}。`
+        : `是役路出${TERRAINS[terrain].name}，诸军行军无阻。`,
+    );
+  }
+  const defNotes = terrainNotes(to.mix, to.terrain, 2);
+  lines.push(
+    defNotes.length
+      ? `${to.name}凭${TERRAINS[to.terrain].name}为守：${defNotes.join('、')}。`
+      : `${to.name}守军凭${TERRAINS[to.terrain].name}城据守。`,
+  );
   lines.push(`${s.factions[attacker].name} ${fromNames}联军共 ${fmtTroops(totalTroops)} 攻${to.name}，苦战一场。`);
   lines.push(`攻方伤亡 ${fmtTroops(aLoss)}，守方（${defName}）伤亡 ${fmtTroops(dLoss)}。`);
 
@@ -371,11 +407,22 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
     // 占城
     to.owner = attacker;
     to.morale = 50;
-    to.garrison = Math.max(0, totalTroops - aLoss);
+    // 克城驻军即联军残兵，构成随联军（构成之和非空方可按比例分摊）
+    const survivors = Math.max(0, totalTroops - aLoss);
+    to.garrison = survivors;
+    to.mix =
+      mixTotal(joined) > 0
+        ? apportionMix(survivors, joined)
+        : apportionMix(survivors, recruitBias(to));
+    // 藏兵无主依附，城破则闻风而散
+    if (to.reserve > 0) {
+      lines.push(`${to.name} 城中藏兵 ${fmtTroops(to.reserve)} 人闻风而散。`);
+      to.reserve = 0;
+    }
     // 主城武将入城镇守（否则占领军是无将乌合，转瞬得而复失）：仅城池受此礼
     if (to.kind === 'city') {
       // 主城 >=3 将抽 2，恰 2 将抽 1，仅 1 将不动（本城仍需镇守）
-      const srcGens = cityGenerals(s, main.fromId).sort((x, y) => effStats(s, y).lead - effStats(s, x).lead);
+      const srcGens = cityGenerals(s, main.fromId).filter((g) => g.faction === attacker).sort((x, y) => Number(!formationMembers(s, main.formation!).includes(x)) - Number(!formationMembers(s, main.formation!).includes(y)) || effStats(s, y).lead - effStats(s, x).lead);
       const moveCount = srcGens.length >= 3 ? 2 : srcGens.length === 2 ? 1 : 0;
       for (const m of srcGens.slice(0, moveCount)) m.cityId = toId;
     }
@@ -397,7 +444,7 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
         from.food += lootFood;
       }
       // 守将处置：逃散或成为俘虏
-      for (const g of cityGenerals(s, toId)) {
+      for (const g of defendingGenerals.filter((g) => !g.dead)) {
         if (s.rng.chance(0.6)) {
           const mates = g.faction
             ? to.neighbors.map((n) => s.cities[n]).filter((n) => n.owner === g.faction && n.kind === 'city')
@@ -414,7 +461,7 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
         }
       }
       if (to.kind === 'city') {
-        lines.push(`${to.name} 已陷落！入城清点：得钱 ${lootGold}、粮 ${lootFood}。`);
+        lines.push(`${to.name} 已陷落！入城清点：得钱 ${fmtTroops(lootGold)}、粮 ${fmtTroops(lootFood)}。`);
       } else {
         lines.push(`${to.name}（${KIND[to.kind] ?? to.kind}）已易主！`);
       }
@@ -432,12 +479,8 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
       }
     }
     // 败退残军按各城出兵比例退回
-    const survivors = Math.max(0, totalTroops - aLoss);
-    let returned = 0;
     forces.forEach((f, i) => {
-      const share = i === forces.length - 1 ? survivors - returned : Math.round(survivors * (f.troops / totalTroops));
-      s.cities[f.fromId].garrison += Math.max(0, share);
-      returned += Math.max(0, share);
+      addGarrisonMix(s.cities[f.fromId], f.troops - losses[i], removedComps[i]);
     });
     to.morale = Math.max(5, to.morale - 6);
     lines.push(`攻城未下，残军退回${fromNames}。`);
@@ -447,12 +490,9 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
 
   return {
     ok: true,
-    report: { forces, fromId: main.fromId, toId, attacker, defender, troops: totalTroops, duel, attackerLoss: aLoss, defenderLoss: dLoss, captured, lines },
+    report: { rounds: siege.rounds, plan, initialDefense, initialDefenders, forces, fromId: main.fromId, toId, attacker, defender, troops: totalTroops, duel, attackerLoss: aLoss, defenderLoss: dLoss, captured, lines },
   };
 }
 
-export function fmtTroops(n: number): string {
-  if (n >= 10000) return `${(n / 10000).toFixed(1)}万`;
-  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-  return `${n}`;
-}
+/** 兵力/钱粮展示完整数字，统一千分位分隔（实现见 core/format） */
+export const fmtTroops = fmtNum;
