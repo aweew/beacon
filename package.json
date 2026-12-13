@@ -10,6 +10,9 @@
     "preview": "vite preview",
     "sim": "tsx src/core/sim.ts",
     "test:ui": "tsx tools/ui-smoke.ts",
+    "test:skills": "node --import tsx tools/skills-check.ts",
+    "test:tactical": "tsx tools/tactical-check.ts",
+    "test:tactical-ui": "tsx tools/tactical-ui-check.ts",
     "test:rules": "tsx tools/rules-check.ts",
     "test:portrait": "tsx tools/portrait-check.ts"
   },
