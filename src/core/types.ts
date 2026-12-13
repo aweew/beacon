@@ -1,5 +1,14 @@
 export type FactionId = string;
 
+/** 兵种 id：步/骑/弓/水（配表见 core/units.ts TROOP_TYPES） */
+export type TroopTypeId = 'inf' | 'cav' | 'arc' | 'nav';
+
+/** 地形 id：平原/草地/山地/森林/丘陵/江河/水路（配表见 core/units.ts TERRAINS） */
+export type TerrainId = 'plain' | 'grass' | 'mountain' | 'forest' | 'hill' | 'river' | 'sea';
+
+/** 兵种构成：各兵种人数。不变量：四项之和恒等于驻军数（增减员须经 engine 的构成守恒助手） */
+export type TroopMix = Record<TroopTypeId, number>;
+
 export interface Faction {
   id: FactionId;
   name: string;
@@ -8,6 +17,9 @@ export interface Faction {
 }
 
 export interface SkillDef {
+  category: string;
+  seat: import('./skills').SkillSeat;
+  value: number;
   id: string;
   name: string;
   desc: string;
@@ -45,11 +57,13 @@ export interface TreasureState {
 export interface General {
   id: string;
   name: string;
+  debutYear: number; // 游戏登场年份，未到年份不可登用
   lead: number; // 统率
   war: number; // 武力
   int: number; // 智力
   pol: number; // 政治
   charm: number; // 魅力：访贤/劝降/征兵与忠诚增长
+  female?: boolean; // 女将：头像用女式造型（发髻步摇、无胡须），见 ui/portrait.ts
   skills: string[];
   faction: FactionId | null; // null = 在野
   cityId: string | null;
@@ -72,14 +86,32 @@ export interface RankDef {
   merit: number; // 晋升到此职所需功勋（白身为 0）
 }
 
+/** 城池等级 id（阶梯见 data.ts CITY_TIERS）：小→中→大→特大 */
+export type CityTierId = 'small' | 'medium' | 'large' | 'mega';
+
+/** 城池等级配表：决定征兵/藏兵上限、城防修筑上限、攻城器械与城防加成 */
+export interface CityTierDef {
+  id: CityTierId;
+  name: string; // 小城池 / 中城池 / 大城池 / 特大城池
+  garrisonBase: number; // 驻军上限基数（另加城防×10，并受人口制约）
+  reserveCap: number; // 藏兵上限（0 = 此级不可团练藏兵）
+  defenseCap: number; // 城防修筑上限
+  recruitBase: number; // 每次募兵的基础数额
+  siegeName: string; // 攻城器械名（空串 = 无器械）
+  siegeBonus: number; // 自本城出兵的攻城战力加成
+  wallBonus: number; // 守城方城防战力加成
+  desc: string; // 特征一句（UI 用）
+}
+
 export interface City {
   id: string;
   name: string;
   x: number;
   y: number;
   kind: NodeKind;
-  size: number; // 城池 1-5；副城/关隘/港口固定 1，仅影响字形
+  size: number; // 城池规模 1-5，定城池等级（小/中/大/特大）；副城/关隘/港口固定 1
   owner: FactionId | null; // null = 无主
+  terrain: TerrainId; // 选址地形：守城以此地形计兵种系数，江河之城可练水兵
   neighbors: string[];
   water: string[]; // 水路与之相通的据点（港口之间）
   commerce: number;
@@ -88,6 +120,8 @@ export interface City {
   gold: number;
   food: number;
   garrison: number;
+  mix: TroopMix; // 驻军兵种构成（步/骑/弓/水），与 garrison 守恒
+  reserve: number; // 藏兵：超编隐卒，守城时自动上阵（仅城池，上限依城池等级）
   morale: number;
   population: number; // 人口（口）：征兵之源，安民可聚
   // --- 副城 ---

@@ -1,5 +1,6 @@
 import { GameState } from './types';
 import { logLine } from './engine';
+import { fmtNum } from './format';
 
 /** 主公威望称号阶梯：威望累计解锁，晋封时各城得恩赏钱 */
 export const PRESTIGE_TITLES: { at: number; name: string }[] = [
@@ -38,7 +39,7 @@ export function addPrestige(s: GameState, n: number): { upTo: string | null; rew
     if (c.owner === s.playerFaction && c.kind === 'city') c.gold += rewardGold;
   }
   const upTo = PRESTIGE_TITLES[afterIdx].name;
-  logLine(s, 'event', `主公威望${afterIdx - beforeIdx > 1 ? '连' : ''}晋 ${upTo}，普天同庆，诸城得钱 ${rewardGold}。`);
+  logLine(s, 'event', `主公威望${afterIdx - beforeIdx > 1 ? '连' : ''}晋 ${upTo}，普天同庆，诸城得钱 ${fmtNum(rewardGold)}。`);
   return { upTo, rewardGold };
 }
 
@@ -60,6 +61,18 @@ const goldTotal = (s: GameState): number =>
   Object.values(s.cities).reduce((t, c) => (c.owner === s.playerFaction ? t + c.gold : t), 0);
 
 export const AWARDS: AwardDef[] = [
+  {
+    id: 'strong_fields', name: '屯田积粟', icon: '粟', rewardPrestige: 35,
+    desc: '将任一己方城池农业提升至500',
+    check: (s) => Object.values(s.cities).some((c) => c.kind === 'city' && c.owner === s.playerFaction && c.agriculture >= 500),
+    progress: (s) => ({ cur: Math.min(500, Math.max(0, ...Object.values(s.cities).filter((c) => c.kind === 'city' && c.owner === s.playerFaction).map((c) => c.agriculture))), max: 500 }),
+  },
+  {
+    id: 'strong_walls', name: '固若金汤', icon: '垣', rewardPrestige: 35,
+    desc: '将任一己方城池城防提升至200',
+    check: (s) => Object.values(s.cities).some((c) => c.kind === 'city' && c.owner === s.playerFaction && c.defense >= 200),
+    progress: (s) => ({ cur: Math.min(200, Math.max(0, ...Object.values(s.cities).filter((c) => c.kind === 'city' && c.owner === s.playerFaction).map((c) => c.defense))), max: 200 }),
+  },
   {
     id: 'first_battle', name: '初阵', icon: '戰', rewardPrestige: 20,
     desc: '首次出城作战',

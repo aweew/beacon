@@ -1,5 +1,7 @@
-import { City, FactionId, General, GameState, LogKind, StatKey, TreasureDef, TreasureState } from './types';
-import { createGame, initialRankFor, nextRankOf, RANKS, TREASURES } from './data';
+import { skillValue, SKILLS } from './skills';
+import { City, FactionId, General, GameState, LogKind, StatKey, TreasureDef, TreasureState, TroopMix, TroopTypeId } from './types';
+import { createGame, initialRankFor, nextRankOf, RANKS, tierOfCity, TREASURES } from './data';
+import { TROOP_ORDER, TROOP_TYPES, apportionMix, canTrainNaval, emptyMix, mixTotal, recruitBias } from './units';
 import { runAiTurn } from './ai';
 
 export function createNewGame(seed?: number): GameState {
@@ -24,7 +26,7 @@ export function captivesIn(s: GameState, cityId: string): General[] {
 }
 
 export function freeGenerals(s: GameState): General[] {
-  return Object.values(s.generals).filter((g) => !g.dead && g.faction === null);
+  return Object.values(s.generals).filter((g) => !g.dead && !g.captive && g.debutYear <= s.year && g.faction === null);
 }
 
 export function factionCities(s: GameState, fid: FactionId): City[] {
@@ -41,11 +43,16 @@ export function factionGenerals(s: GameState, fid: FactionId): General[] {
 }
 
 export function garrisonCap(c: City): number {
-  // 城池驻军上限受城防与人口（丁口）制约；副城关隘港口另有定额
+  // 城池驻军上限依城池等级基数，另受城防与人口（丁口）制约；副城关隘港口另有定额
   if (c.kind === 'fort') return 4000;
   if (c.kind === 'pass') return 7000;
   if (c.kind === 'port') return 3000;
-  return Math.min(3000 + c.size * 3000 + c.defense * 10, Math.max(4000, Math.round(c.population * 0.6)));
+  return Math.min(tierOfCity(c).garrisonBase + c.defense * 10, Math.max(4000, Math.round(c.population * 0.6)));
+}
+
+/** 藏兵上限：依城池等级（小城池不可藏兵） */
+export function reserveCapOf(c: City): number {
+  return tierOfCity(c).reserveCap;
 }
 
 /** 副城关隘港口无将，出兵按定额（城池则依诸将指挥上限） */
@@ -67,6 +74,54 @@ export function sweepOrphanNodes(s: GameState): void {
   for (const c of Object.values(s.cities)) {
     if (c.kind !== 'city' && c.owner && !alive.has(c.owner)) c.owner = null;
   }
+}
+
+// ---------- 兵种构成守恒：兵员增减一律经此，恒有 sum(mix) = garrison ----------
+
+/** 增兵入驻军：按权重入役；缺省随当前构成比例，构成为空则随征募偏向 */
+export function addGarrisonMix(c: City, n: number, weights?: TroopMix | null): void {
+  if (n <= 0) return;
+  const w = weights && mixTotal(weights) > 0 ? weights : mixTotal(c.mix) > 0 ? c.mix : recruitBias(c);
+  const added = apportionMix(n, w);
+  for (const t of TROOP_ORDER) c.mix[t] += added[t];
+  c.garrison += n;
+}
+
+/** 抽减驻军：按当前构成比例折减，返回被抽减的构成（出征构成继承以此为准） */
+export function removeGarrisonMix(c: City, n: number): TroopMix {
+  const removed = emptyMix();
+  const take = Math.max(0, Math.min(n, c.garrison));
+  if (take <= 0) return removed;
+  const total = mixTotal(c.mix);
+  if (total <= 0) {
+    c.garrison -= take; // 极端兜底：构成缺失只减数额
+    return removed;
+  }
+  const parts = apportionMix(take, c.mix);
+  for (const t of TROOP_ORDER) {
+    const v = Math.min(parts[t], c.mix[t]);
+    removed[t] = v;
+    c.mix[t] -= v;
+  }
+  c.garrison -= take;
+  return removed;
+}
+
+/** 改练：自其余兵种按比例抽出至多 amount 人转为目标兵种，返回实转人数 */
+export function retrainGarrison(c: City, target: TroopTypeId, amount: number): number {
+  const others = TROOP_ORDER.filter((t) => t !== target);
+  const weight = emptyMix();
+  let otherTotal = 0;
+  for (const t of others) {
+    weight[t] = c.mix[t];
+    otherTotal += c.mix[t];
+  }
+  const move = Math.max(0, Math.min(amount, otherTotal));
+  if (move <= 0) return 0;
+  const parts = apportionMix(move, weight);
+  for (const t of others) c.mix[t] -= parts[t];
+  c.mix[target] += move;
+  return move;
 }
 
 /** 武将指挥上限：由官职决定（白身无兵权） */
@@ -179,10 +234,31 @@ export function actUnequip(s: GameState, generalId: string): ActionResult {
 
 // ---------- 内政与人才 ----------
 
-function pickWorker(s: GameState, cityId: string, pref: 'pol' | 'int'): General | null {
+/** 按实际行动的预期增量选人，计入技能、魅力和上限 */
+const actionScore = (s: GameState, g: General, action: string, pref: 'pol' | 'int'): number => {
+  const c = s.cities[g.cityId!]; const e = effStats(s, g);
+  switch (action) {
+    case 'commerce': return Math.min(999 - c.commerce, (e.pol / 8 + 6.5 + c.size * 2) * (1 + skillValue(g, 'tongshang')));
+    case 'agriculture': return Math.min(999 - c.agriculture, (e.pol / 8 + 6.5 + c.size * 2) * (1 + skillValue(g, 'kenzhi')));
+    case 'defense': return Math.min(tierOfCity(c).defenseCap - c.defense, (e.pol / 16 + 4) * (1 + skillValue(g, 'zhulei')));
+    case 'settle': return Math.min(popCap(c) - c.population, (2400 + e.pol * 25) * (1 + skillValue(g, 'fumin')));
+    case 'conscript': return Math.min(garrisonCap(c) - c.garrison, c.population * .06, (tierOfCity(c).recruitBase + e.pol * 4 + g.charm * 3) * (1 + skillValue(g, 'muyong')));
+    case 'train': return skillValue(g, 'zhengxun') || .4;
+    case 'treasure': return Math.min(.9, .25 + e.int / 250 + skillValue(g, 'chabao'));
+    case 'search': return Math.min(.95, .2 + e.int / 250 + g.charm / 500 + skillValue(g, 'jianxian')) + skillValue(g, 'nashi') / 1000;
+    case 'recruit': return (8 + e.pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian')) + skillValue(g, 'nashi') / 10;
+    default: return e[pref];
+  }
+};
+
+/** 文案注明本次执行的本命特技 */
+const actionSkillNote = (g: General, id: string): string => skillValue(g, id) ? `（${SKILLS[id].name}生效）` : '';
+
+/** 选出本城尚未行动、且该项最擅长的守将 */
+export function pickActor(s: GameState, cityId: string, pref: 'pol' | 'int', action = ''): General | null {
   const gens = cityGenerals(s, cityId).filter((g) => !g.acted && g.faction === s.cities[cityId].owner);
   if (!gens.length) return null;
-  gens.sort((a, b) => effStats(s, b)[pref] - effStats(s, a)[pref]);
+  gens.sort((a, b) => actionScore(s, b, action, pref) - actionScore(s, a, action, pref) || a.id.localeCompare(b.id));
   return gens[0];
 }
 
@@ -192,34 +268,35 @@ export function actInternal(s: GameState, cityId: string, kind: InternalKind, ge
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可经营');
   if (c.kind !== 'city') return fail('副城关隘港口非经营之地，唯城池可也');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'pol');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', kind);
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
 
   if (kind === 'commerce') {
     if (c.commerce >= 999) return fail('商业已至极限');
-    const gain = Math.round(effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2);
+    const gain = Math.min(999 - c[kind], Math.round((effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2) * (1 + skillValue(g, 'tongshang'))));
     c.commerce = Math.min(999, c.commerce + gain);
     g.acted = true;
-    const msg = `${g.name} 于${c.name}劝课商贾，商业 +${gain}`;
+    const msg = `${g.name} 于${c.name}劝课商贾，商业 +${gain}${actionSkillNote(g, 'tongshang')}`;
     logLine(s, 'internal', msg);
     return { ok: true, msg };
   }
   if (kind === 'agriculture') {
     if (c.agriculture >= 999) return fail('农业已至极限');
-    const gain = Math.round(effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2);
+    const gain = Math.min(999 - c[kind], Math.round((effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2) * (1 + skillValue(g, 'kenzhi'))));
     c.agriculture = Math.min(999, c.agriculture + gain);
     g.acted = true;
-    const msg = `${g.name} 于${c.name}垦田积粟，农业 +${gain}`;
+    const msg = `${g.name} 于${c.name}垦田积粟，农业 +${gain}${actionSkillNote(g, 'kenzhi')}`;
     logLine(s, 'internal', msg);
     return { ok: true, msg };
   }
-  if (c.defense >= 500) return fail('城防已至极限');
-  const gain = Math.round(effStats(s, g).pol / 16 + s.rng.range(2, 6));
-  c.defense = Math.min(500, c.defense + gain);
+  const defCap = tierOfCity(c).defenseCap;
+  if (c.defense >= defCap) return fail(`此乃${tierOfCity(c).name}，城防已至极限（${defCap}）`);
+  const gain = Math.min(defCap - c.defense, Math.round((effStats(s, g).pol / 16 + s.rng.range(2, 6)) * (1 + skillValue(g, 'zhulei'))));
+  c.defense = Math.min(defCap, c.defense + gain);
   g.acted = true;
-  const msg = `${g.name} 于${c.name}修缮城防，城防 +${gain}`;
+  const msg = `${g.name} 于${c.name}修缮城防，城防 +${gain}${actionSkillNote(g, 'zhulei')}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
@@ -229,7 +306,7 @@ export function actSettle(s: GameState, cityId: string, generalId?: string): Act
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可经营');
   if (c.kind !== 'city') return fail('副城关隘港口非经营之地，唯城池可也');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'pol');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'settle');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
@@ -239,11 +316,11 @@ export function actSettle(s: GameState, cityId: string, generalId?: string): Act
   c.food -= 200;
   const gain = Math.min(
     popCap(c) - c.population,
-    Math.round(2000 + effStats(s, g).pol * 25 + s.rng.range(0, 800)),
+    Math.round((2000 + effStats(s, g).pol * 25 + s.rng.range(0, 800)) * (1 + skillValue(g, 'fumin'))),
   );
   c.population += gain;
   g.acted = true;
-  const msg = `${g.name} 于${c.name}抚流民、宽赋役，人口 +${gain}`;
+  const msg = `${g.name} 于${c.name}抚流民、宽赋役，人口 +${gain}${actionSkillNote(g, 'fumin')}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
@@ -252,7 +329,7 @@ export function actConscript(s: GameState, cityId: string, generalId?: string): 
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可征兵');
   if (c.kind !== 'city') return fail('副城关隘港口无可征之丁');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'pol');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'conscript');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
@@ -262,13 +339,66 @@ export function actConscript(s: GameState, cityId: string, generalId?: string): 
 
   c.food -= 150;
   c.gold -= 200;
-  // 政治课民、魅力募兵：民心所向，应征者众
-  let gain = 400 + c.size * 250 + effStats(s, g).pol * 4 + g.charm * 3;
+  // 政治课民、魅力募兵：民心所向，应征者众；基础数额依城池等级
+  let gain = Math.round((tierOfCity(c).recruitBase + effStats(s, g).pol * 4 + g.charm * 3) * (1 + skillValue(g, 'muyong')));
   gain = Math.min(gain, Math.round(c.population * 0.06), garrisonCap(c) - c.garrison);
   c.population -= gain; // 士兵离开民籍
-  c.garrison += gain;
+  addGarrisonMix(c, gain, recruitBias(c)); // 新兵依本城征募偏向入役（terrain/kind 定兵种）
   g.acted = true;
-  const msg = `${g.name} 于${c.name}募兵 ${gain} 人（费粮150、钱200）`;
+  // 募兵数为精确值，日志保留原数（规则测试按精确数字校验）
+  const msg = `${g.name} 于${c.name}募兵 ${gain} 人（费粮150、钱200）${actionSkillNote(g, 'muyong')}`;
+  logLine(s, 'internal', msg);
+  return { ok: true, msg };
+}
+
+/** 团练藏兵：中城池以上方可——练超编隐卒藏于乡里，守城时自动上阵（上限依城池等级） */
+export function actReserve(s: GameState, cityId: string, generalId?: string): ActionResult {
+  const c = s.cities[cityId];
+  if (!c || c.owner === null) return fail('此城不可团练');
+  if (c.kind !== 'city') return fail('副城关隘港口无可练之勇');
+  const tier = tierOfCity(c);
+  if (tier.reserveCap <= 0) return fail(`${tier.name}规模不足，不可藏兵（中城池以上乃可团练）`);
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol');
+  if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
+  if (g.faction !== c.owner) return fail('武将非本城守军');
+  if (g.acted) return fail(`${g.name} 当月已行动`);
+  if (c.food < 150 || c.gold < 150) return fail('钱粮不足（需粮150、钱150）');
+  if (c.population < 30000) return fail('户口空虚，无可练之丁');
+  if (c.reserve >= tier.reserveCap) return fail(`藏兵已足（上限 ${tier.reserveCap}），无可再练`);
+
+  c.food -= 150;
+  c.gold -= 150;
+  // 勇丁逸于户籍、藏于乡里：基础数额随城池等级而增
+  let gain = 300 + Math.round(tier.recruitBase * 0.6) + effStats(s, g).pol * 3 + g.charm * 2;
+  gain = Math.min(gain, tier.reserveCap - c.reserve, Math.round(c.population * 0.05));
+  c.population -= gain;
+  c.reserve += gain;
+  g.acted = true;
+  const msg = `${g.name} 于${c.name}团练藏兵 ${gain} 人（费粮150、钱150，藏 ${c.reserve}/${tier.reserveCap}）`;
+  logLine(s, 'internal', msg);
+  return { ok: true, msg };
+}
+
+/** 训兵：耗钱粮将驻军改练为目标兵种（至多四成），水兵唯江河之城可练 */
+export function actTrain(s: GameState, cityId: string, troop: TroopTypeId, generalId?: string): ActionResult {
+  const c = s.cities[cityId];
+  if (!TROOP_TYPES[troop]) return fail('未知兵种');
+  if (!c || c.owner === null) return fail('此城不可训兵');
+  if (c.kind !== 'city') return fail('副城关隘港口非训兵之地，唯城池可也');
+  if (troop === 'nav' && !canTrainNaval(c)) return fail('此城非江河之滨，不可练水兵');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'train');
+  if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
+  if (g.faction !== c.owner) return fail('武将非本城守军');
+  if (g.acted) return fail(`${g.name} 当月已行动`);
+  if (c.gold < 100 || c.food < 100) return fail('钱粮不足（需钱100、粮100）');
+  if (c.garrison < 1000) return fail('驻军太少，无可改练');
+  const amount = Math.floor((c.garrison * (skillValue(g, 'zhengxun') || .4)) / 100) * 100;
+  const moved = retrainGarrison(c, troop, amount);
+  if (moved <= 0) return fail('驻军皆为此兵种，无可改练');
+  c.gold -= 100;
+  c.food -= 100;
+  g.acted = true;
+  const msg = `${g.name} 于${c.name}将 ${moved} 人改练为${TROOP_TYPES[troop].name}（费钱100、粮100）${actionSkillNote(g, 'zhengxun')}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
@@ -284,7 +414,7 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
   if (c.kind !== 'city') return fail('副城关隘港口无可掘之藏');
   const hidden = hiddenTreasuresIn(s, cityId);
   if (!hidden.length) return fail('本城不见宝物气，无须劳神');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'int');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'int', 'treasure');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
@@ -292,7 +422,7 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
 
   c.gold -= 150;
   g.acted = true;
-  const p = 0.25 + effStats(s, g).int / 250;
+  const p = Math.min(.9, .25 + effStats(s, g).int / 250 + skillValue(g, 'chabao'));
   if (s.rng.chance(p)) {
     const hit = s.rng.pick(hidden);
     hit.holder = { type: 'stash', factionId: c.owner as FactionId };
@@ -316,7 +446,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   if (c.kind !== 'city') return fail('副城关隘港口无可访之贤');
   const pool = freeGenerals(s);
   if (!pool.length) return fail('附近已无可寻的贤才');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'int');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'int', 'search');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
@@ -325,12 +455,12 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   c.gold -= 100;
   g.acted = true;
   // 智力识才、魅力招贤：二者皆助访贤
-  const p = 0.2 + effStats(s, g).int / 250 + g.charm / 500;
+  const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian'));
   if (s.rng.chance(p)) {
     const found = s.rng.pick(pool);
     found.faction = c.owner as FactionId;
     found.cityId = cityId;
-    found.loyalty = 75;
+    found.loyalty = Math.min(100, 75 + skillValue(g, 'nashi'));
     found.acted = true;
     found.rank = initialRankFor(found.lead); // 登用即授官
     addMerit(s, g, 1);
@@ -350,7 +480,7 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
   if (c.kind !== 'city') return fail('副城关隘港口无可劝之俘');
   const caps = captivesIn(s, cityId);
   if (!caps.length) return fail('城中无俘虏');
-  const g = generalId ? s.generals[generalId] : pickWorker(s, cityId, 'pol');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'recruit');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
@@ -358,11 +488,11 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
   const cap = caps.sort((a, b) => a.loyalty - b.loyalty)[0];
   g.acted = true;
   // 政治晓以利害、魅力动以恩义
-  cap.loyalty -= Math.round(8 + effStats(s, g).pol / 8 + g.charm / 10);
+  cap.loyalty = Math.max(0, cap.loyalty - Math.round((8 + effStats(s, g).pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian'))));
   if (s.rng.chance((100 - cap.loyalty) / 130)) {
     cap.captive = false;
     cap.faction = c.owner as FactionId;
-    cap.loyalty = 70;
+    cap.loyalty = Math.min(100, 70 + skillValue(g, 'nashi'));
     addMerit(s, g, 1);
     if (c.owner === s.playerFaction) s.stats.surrenders += 1;
     // 归降者身上宝物缴入府库
@@ -409,12 +539,15 @@ export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {
     runAiTurn(s, fid);
   }
   monthlyResolution(s);
+  const previousYear = s.year;
   s.month += 1;
   if (s.month > 12) {
     s.month = 1;
     s.year += 1;
     logLine(s, 'event', `${s.year}年正月。烽火未息，逐鹿方长。`);
   }
+  const arrivals = Object.values(s.generals).filter((g) => !g.dead && g.debutYear > previousYear && g.debutYear <= s.year);
+  if (arrivals.length) logLine(s, 'event', `贤才出世：${arrivals.map((g) => g.name).join('、')}，现可访贤登用。`);
   s.turnCount += 1;
   checkVictory(s);
 }
@@ -431,7 +564,7 @@ function monthlyResolution(s: GameState): void {
     const gens = cityGenerals(s, c.id);
     // 无将驻守的城池：军心瓦解，守军自溃
     if (!gens.length) {
-      c.garrison = Math.round(c.garrison * 0.95);
+      removeGarrisonMix(c, Math.round(c.garrison * 0.05));
       c.morale = Math.max(5, c.morale - 5);
       if (c.owner === s.playerFaction) {
         logLine(s, 'event', `${c.name} 无将镇守，军心涣散，守军自溃`);
@@ -456,13 +589,13 @@ function monthlyResolution(s: GameState): void {
       }
     }
     const gain = Math.round(c.agriculture / 8);
-    const upkeep = Math.round(c.garrison / 150);
+    const upkeep = Math.round((c.garrison + c.reserve) / 150 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'jieliang')) ? .9 : 1)); // 藏兵亦食粮
     c.food += gain - upkeep;
     if (c.food < 0) {
       c.food = 0;
       c.morale = Math.max(5, c.morale - 8);
       const desert = Math.round(c.garrison * 0.06);
-      c.garrison -= desert;
+      removeGarrisonMix(c, desert);
       if (c.owner === s.playerFaction && desert > 0) {
         logLine(s, 'event', `${c.name} 粮尽，军心浮动，逃散 ${desert} 人`);
       }
@@ -526,7 +659,7 @@ function monthlyResolution(s: GameState): void {
         } else {
           // 魅力高的武将深得民心，忠诚增长更快；是月欠俸则无增长
           if (!unpaidCities.has(c.id)) {
-            g.loyalty = Math.min(100, g.loyalty + 1 + (g.charm >= 85 ? 1 : 0));
+            g.loyalty = Math.min(100, g.loyalty + 1 + (g.charm >= 85 ? 1 : 0) + (cityGenerals(s, c.id).some((ally) => ally.faction === c.owner && ally.debutYear <= s.year && skillValue(ally, 'fuzhong')) ? 1 : 0));
           }
         }
         // 功勋迁转：积功至此职之阈值即自动进位

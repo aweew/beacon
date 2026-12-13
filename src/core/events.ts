@@ -1,6 +1,6 @@
 import { GameState } from './types';
 import { TREASURES } from './data';
-import { logLine } from './engine';
+import { addGarrisonMix, logLine, removeGarrisonMix } from './engine';
 import { addPrestige } from './awards';
 
 /** 事件抉择：label 按钮文案；apply 结算并返回一句结果文案 */
@@ -68,7 +68,7 @@ export const EVENTS: EventDef[] = [
         desc: '各城驻军 -200，得所掠钱 +250，士气涨',
         apply: (s) => {
           each(s, (c) => {
-            c.garrison = Math.max(0, c.garrison - 200);
+            removeGarrisonMix(c, 200);
             c.gold += 250;
             c.morale = Math.min(100, c.morale + 3);
           });
@@ -191,7 +191,7 @@ export const EVENTS: EventDef[] = [
         desc: '各城驻军 +300',
         apply: (s) => {
           each(s, (c) => {
-            c.garrison += 300;
+            addGarrisonMix(c, 300, { inf: 0, cav: 300, arc: 0, nav: 0 }); // 良马入军，皆编为骑
           });
           return '良马入军，鼓行而前，兵威益壮。';
         },
