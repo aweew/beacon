@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { loadGame } from '../src/core/tactical/state';
+import { hexKey, reachable, armyAt } from '../src/core/tactical/grid';
+const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true, url: 'http://localhost/' });
+const globals = globalThis as Record<string, unknown>;
+for (const name of ['window', 'document', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'HTMLInputElement']) globals[name] = (dom.window as unknown as Record<string, unknown>)[name];
+const { TacticalController } = await import('../src/ui/tactical/game');
+const app = dom.window.document.getElementById('app')!;
+const controller = new TacticalController(app);
+const click = (selector: string): void => {
+  const el = app.querySelector(selector); assert.ok(el, `missing ${selector}`);
+  el.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+};
+assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
+assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+click('[data-ui="deploy"]');
+const form = app.querySelector<HTMLFormElement>('form')!;
+(form.elements.namedItem('troops') as HTMLInputElement).value = '1000';
+(form.elements.namedItem('food') as HTMLInputElement).value = '60';
+form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+let saved = loadGame(dom.window.localStorage)!;
+assert.ok(saved); let army = Object.values(saved.armies)[0]; assert.ok(army);
+assert.ok(app.querySelector('[data-action="move"]'));
+assert.ok(app.querySelector(`[data-army="${army.id}"] .portrait-svg`), '出城后地图显示主将肖像');
+assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '0.24');
+click('[data-ui="deselect"]');
+assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .portrait-svg`), '取消选择后武将仍在地图');
+click(`[data-select-army="${army.id}"]`);
+
+const destination = [...reachable(saved, army)].find(([key, reach]) => reach.path.length && !armyAt(saved, saved.tiles[key]))!;
+assert.ok(destination);
+click(`[data-hex="${destination[0]}"]`);
+assert.ok(app.textContent?.includes('军令预览'));
+const old = loadGame(dom.window.localStorage)!;
+assert.equal(hexKey(old.armies[army.id]), hexKey(army));
+click('[data-ui="confirm"]');
+saved = loadGame(dom.window.localStorage)!;
+assert.equal(hexKey(saved.armies[army.id]), destination[0]);
+assert.equal(saved.armies[army.id].ap, true);
+assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .portrait-svg`), '肖像随部队移动');
+click('[data-action="wait"]'); click('[data-ui="confirm"]');
+assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
+click('[data-ui="save"]'); click('[data-slot="1"]');
+assert.ok(loadGame(dom.window.localStorage, '1'));
+controller.destroy();
+const restored = new TacticalController(app);
+assert.ok(app.textContent?.includes('我军部队'));
+assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
+// 不同屏幕比例下，天下视野必须包含整张地图
+const svg = app.querySelector<SVGSVGElement>('.tac-map')!;
+for (const [width, height] of [[1156, 740], [390, 400], [592, 280]]) {
+  svg.getBoundingClientRect = () => ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) });
+  click('[data-ui="overview"]');
+  const [x, y, w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+  assert.ok(x <= -32 && y <= -32, '天下视野包含西北边界');
+  assert.ok(x + w >= (saved.width - .5) * Math.sqrt(3) * 32 + 32, '天下视野包含东界');
+  assert.ok(y + h >= (saved.height - 1) * 48 + 32, '天下视野包含南界');
+}
+restored.destroy(); dom.window.close();
+console.log('tactical UI passed: deploy → preview → move → wait → manual save → reload');

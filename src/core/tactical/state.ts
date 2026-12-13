@@ -1,0 +1,58 @@
+import { Rng } from '../rng';
+import { FACILITIES, WEAPONS, type TacticalState } from './types';
+import { hexKey } from './grid';
+
+const SAVE_KEY = 'fhzl_tactical_v1';
+/** 序列化当前随机位置，不能仅保存初始种子 */
+export const serialize = (s: TacticalState): string => JSON.stringify({ ...s, game: { ...s.game, rng: s.game.rng.snapshot() } });
+/** 校验存档的结构与核心守恒条件，损坏档不会进入规则核心 */
+export const deserialize = (raw: string): TacticalState => {
+  if (raw.length > 12_000_000) throw new Error('存档过大');
+  const s = JSON.parse(raw) as TacticalState;
+  if (!s || s.version !== 1 || !s.game || !s.tiles || !s.cityHex || !s.armies || !s.facilities || !s.fires || !Array.isArray(s.messages) || !Array.isArray(s.aiArmyIds)) throw new Error('存档版本或结构无效');
+  const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
+  if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 200) || !integer(s.height, 200) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
+  if (!s.game.cities || !s.game.generals || !s.game.factions || !s.game.factions[s.game.playerFaction] || !s.game.treasures || !s.game.stats || !Array.isArray(s.game.log) || !integer(s.game.year) || !integer(s.game.month, 12) || s.game.month < 1) throw new Error('剧本状态无效');
+  for (const [id, g] of Object.entries(s.game.generals)) {
+    if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
+  }
+  if (s.messages.some(m => typeof m !== 'string') || s.aiArmyIds.some(id => typeof id !== 'string')) throw new Error('军情或AI队列无效');
+  for (const [key, t] of Object.entries(s.tiles)) {
+    if (!Number.isInteger(t.q) || !Number.isInteger(t.r) || hexKey(t) !== key || !['plain', 'forest', 'hill', 'mountain', 'water'].includes(t.ground)) throw new Error('地图地格无效');
+    if (t.cityId && !s.game.cities[t.cityId]) throw new Error('地图城市引用无效');
+  }
+  for (const [id, c] of Object.entries(s.game.cities)) {
+    if (!s.cityHex[id] || s.tiles[hexKey(s.cityHex[id])]?.cityId !== id || c.id !== id || !c.mix || !['inf', 'cav', 'arc', 'nav'].every(t => integer(c.mix[t as keyof typeof c.mix])) || Object.values(c.mix).reduce((a, b) => a + b, 0) !== c.garrison || !integer(c.garrison) || !integer(c.reserve) || !integer(c.food) || !integer(c.gold) || !integer(c.defense) || c.owner !== null && !s.game.factions[c.owner]) throw new Error('城池兵源或资源无效');
+  }
+  const positions = new Set<string>(), officers = new Set<string>();
+  for (const [id, a] of Object.entries(s.armies)) {
+    if (a.id !== id || !Object.hasOwn(WEAPONS, a.weapon) || !s.game.factions[a.faction] || !s.game.cities[a.home] || !Array.isArray(a.officers) || a.officers.length < 1 || a.officers.length > 3 || !s.tiles[hexKey(a)] || s.tiles[hexKey(a)].cityId || positions.has(hexKey(a))) throw new Error('部队位置或配置无效');
+    positions.add(hexKey(a));
+    if (a.burned && (!Array.isArray(a.burned) || a.burned.some(k => typeof k !== 'string')) || a.rallied !== undefined && !integer(a.rallied)) throw new Error('部队持续状态无效');
+    if (!integer(a.troops, 8000) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
+    for (const gid of a.officers) {
+      const g = s.game.generals[gid];
+      if (!g || g.dead || g.captive || g.cityId !== null || g.faction !== a.faction || officers.has(gid)) throw new Error('随军武将重复或位置无效');
+      officers.add(gid);
+    }
+  }
+  for (const [id, f] of Object.entries(s.facilities)) {
+    if (f.id !== id || !Object.hasOwn(FACILITIES, f.kind) || !s.game.factions[f.faction] || !s.tiles[hexKey(f)] || !integer(f.hp, FACILITIES[f.kind].hp) || !integer(f.progress, FACILITIES[f.kind].steps) || !integer(f.food)) throw new Error('设施无效');
+  }
+  for (const [key, f] of Object.entries(s.fires)) if (hexKey(f) !== key || !s.tiles[key] || !integer(f.expires)) throw new Error('火势无效');
+  s.game.rng = Rng.restore(s.game.rng as unknown as number);
+  return s;
+};
+/** 克隆命令事务，校验失败时原局面保持不变 */
+export const cloneState = (s: TacticalState): TacticalState => {
+  const next = JSON.parse(serialize(s)) as TacticalState;
+  next.game.rng = Rng.restore(next.game.rng as unknown as number);
+  return next;
+};
+/** 保存失败由界面明确提示，可手动导出 */
+export const saveGame = (s: TacticalState, storage: Storage, slot = 'auto'): void => storage.setItem(`${SAVE_KEY}_${slot}`, serialize(s));
+/** 读档失败向调用方报告，不覆盖原始档案 */
+export const loadGame = (storage: Storage, slot = 'auto'): TacticalState | null => {
+  const raw = storage.getItem(`${SAVE_KEY}_${slot}`);
+  return raw ? deserialize(raw) : null;
+};
