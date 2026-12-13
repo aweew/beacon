@@ -8,6 +8,8 @@ import { General } from '../core/types';
  * 组合空间足够大，避免"千人一面"；
  * 名将会再叠加史载/演义特征表（SIGNATURES）——关羽面如重枣、美髯丹凤眼，
  * 张飞豹头环眼、虬髯怒眉，诸葛亮羽扇，夏侯惇眼罩等，一眼可辨。
+ * 女将（female 标记）另走女式造型：长发垂肩、高髻步摇/双鬟垂带/女盔红缨，
+ * 眉目口取秀气诸式，点花钿、缀金珰，一律无胡须。
  */
 
 const INK = '#2b2418';
@@ -23,6 +25,10 @@ const BANDS = ['#8a3324', '#3d3a33', '#44584a', '#6b4a2a'] as const;
 const HELMS = ['#33302a', '#4e483a', '#5a4632'] as const;
 /** 盔缨色：朱缨、青缨、无缨 */
 const PLUMES = [SEAL_RED, '#3f5d4b', null] as const;
+/** 女式发色：乌纱带墨 */
+const HAIR = '#2f2a20';
+/** 步摇/发带色：朱砂、泥金、玉色、黛紫 */
+const ORNAMENTS = [SEAL_RED, GOLD, '#4f7a62', '#6b4a7a'] as const;
 
 /**
  * 名将外貌特征（键与 data.ts 武将表 id 一致）。
@@ -411,12 +417,79 @@ function headgearSvg(arch: Arch, h: number, sig: Signature = {}): string {
   return topknotSvg();
 }
 
+/** 女将长发：后发衬于袍后、两缕垂肩（画在袍服之前，自肩侧露出） */
+function femaleHairBackSvg(): string {
+  return `
+    <path d="M37 46 Q32 72 39 99 L49 96 Q43 71 46 49 Z" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M83 46 Q88 72 81 99 L71 96 Q77 71 74 49 Z" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M36 52 Q34 22 60 19 Q86 22 84 52 Q84 68 77 76 L43 76 Q36 68 36 52 Z" fill="${HAIR}" stroke="${INK}" stroke-width="1.6"/>`;
+}
+
+/** 女式发盖：覆头顶、发际过额（各髻式共用底发） */
+function femaleHairCapSvg(): string {
+  return `<path d="M42 42 Q40 24 60 21 Q80 24 78 42 Q60 33 42 42 Z" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>`;
+}
+
+/** 女将首服三式：武字原型——女盔红缨 / 束发金冠 / 抹额高髻；文职原型——高髻步摇 / 双鬟垂带 / 低髻垂绢 */
+function femaleHeadgearSvg(arch: Arch, h: number): string {
+  const orn = ORNAMENTS[(h >>> 27) % ORNAMENTS.length];
+  const cap = femaleHairCapSvg();
+  const martial = arch === 'champion' || arch === 'warrior';
+  // 武字原型另取哈希位：避免女将们首服扎堆同一式
+  const variant = (h >>> (martial ? 23 : 19)) % 3;
+  if (martial) {
+    if (variant === 0) return helmetSvg(HELMS[(h >>> 21) % HELMS.length], SEAL_RED, false);
+    if (variant === 1) {
+      // 束发金冠，冠侧红缨
+      return `${cap}
+        <ellipse cx="60" cy="16" rx="6.5" ry="5.5" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+        <rect x="49" y="24.5" width="22" height="6" rx="3" fill="${GOLD}" stroke="${INK}" stroke-width="1.4"/>
+        <path d="M71 27 q9 -3 13 -11" fill="none" stroke="${SEAL_RED}" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M69 30.5 q7 -1 10 -6" fill="none" stroke="#c2543a" stroke-width="1.8" stroke-linecap="round"/>`;
+    }
+    // 抹额高髻：布带横抹额头，髻高于顶
+    const band = BANDS[(h >>> 25) % BANDS.length];
+    return `${cap}
+      <ellipse cx="60" cy="16.5" rx="7.5" ry="6.5" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M42.5 38 Q60 30.5 77.5 38 L77.5 43.5 Q60 36.5 42.5 43.5 Z" fill="${band}" stroke="${INK}" stroke-width="1.4"/>`;
+  }
+  if (variant === 0) {
+    // 高髻横簪，步摇垂于簪头之侧
+    return `${cap}
+      <ellipse cx="60" cy="16" rx="8.5" ry="7" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M48.5 15 L73 11.5" stroke="${GOLD}" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M73 12.5 q3.5 7 -0.5 12.5" fill="none" stroke="${orn}" stroke-width="1.2"/>
+      <circle cx="72.3" cy="26" r="1.8" fill="${orn}" stroke="${INK}" stroke-width="0.7"/>`;
+  }
+  if (variant === 1) {
+    // 双鬟垂带：两侧环髻，鬓带飘垂
+    return `${cap}
+      <ellipse cx="45.5" cy="21" rx="7" ry="6" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+      <ellipse cx="74.5" cy="21" rx="7" ry="6" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+      <path d="M45.5 27 q-4 8 -1 15 M45.5 27 q3 7 1.5 13" fill="none" stroke="${orn}" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M74.5 27 q4 8 1 15 M74.5 27 q-3 7 -1.5 13" fill="none" stroke="${orn}" stroke-width="1.8" stroke-linecap="round"/>`;
+  }
+  // 低髻垂绢：帛带自鬓侧垂落
+  return `${cap}
+    <ellipse cx="60" cy="19" rx="7.5" ry="6" fill="${HAIR}" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M44.5 30 q-6.5 13 -3.5 27" fill="none" stroke="${orn}" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M75.5 30 q6.5 13 3.5 27" fill="none" stroke="${orn}" stroke-width="2.2" stroke-linecap="round"/>`;
+}
+
+/** 金珰：女将耳珰，缀于耳垂之下 */
+function earringSvg(earOff: number): string {
+  return `
+    <circle cx="${60 - earOff}" cy="63.6" r="1.5" fill="${GOLD}" stroke="${INK}" stroke-width="0.6"/>
+    <circle cx="${60 + earOff}" cy="63.6" r="1.5" fill="${GOLD}" stroke="${INK}" stroke-width="0.6"/>`;
+}
+
 /** 生成武将 SVG 肖像（viewBox 120×120，外部以 CSS 控制尺寸） */
 export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
   const h = hash(`${g.id}:${g.name}`);
   const sig = SIGNATURES[g.id] ?? {};
   const arch = archOf(g);
   const mood = opts.mood ?? 'normal';
+  const female = g.female === true;
   const skin = sig.skin ?? SKINS[(h >>> 6) % SKINS.length];
   const robe = opts.color ?? '#77705e';
   const trim = arch === 'champion' ? GOLD : '#d8cba6';
@@ -424,27 +497,39 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     sig.beardColor ??
     // 灰须只给文吏/儒将（年事或清癯），少年武将不得皓首
     ((arch === 'strategist' || arch === 'civil') && (h & 4) !== 0 ? BEARD_GRAY : BEARD_DARK);
-  const fierce = g.war >= 85;
-  const calm = arch === 'civil' || arch === 'strategist';
+  const fierce = !female && g.war >= 85;
+  const calm = female ? true : arch === 'civil' || arch === 'strategist';
 
   // 脸/鼻/眉/目/口：史载特征优先，否则哈希取式
   const faceIdx = sig.face === 'wide' ? 4 : (h >>> 1) % FACES.length;
   const face = sig.fat
     ? `<ellipse cx="60" cy="56" rx="22.5" ry="21.5" fill="${skin}" stroke="${INK}" stroke-width="1.8"/>`
     : FACES[faceIdx].svg(skin);
-  const nose = noseSvg((h >>> 4) % 4, skin);
+  // 女将不取蒜头鼻，只配秀气三式
+  const nose = female ? noseSvg([0, 2, 3][(h >>> 4) % 3], skin) : noseSvg((h >>> 4) % 4, skin);
   const browStyle =
-    sig.brows ?? (fierce ? ['fierce', 'sword', 'thick'][(h >>> 10) % 3] : calm ? ['calm', 'thin'][(h >>> 10) % 2] : ['calm', 'sword', 'thick', 'thin'][(h >>> 10) % 4]);
+    sig.brows ??
+    (female
+      ? ['soft', 'thin', 'calm'][(h >>> 10) % 3]
+      : fierce
+        ? ['fierce', 'sword', 'thick'][(h >>> 10) % 3]
+        : calm
+          ? ['calm', 'thin'][(h >>> 10) % 2]
+          : ['calm', 'sword', 'thick', 'thin'][(h >>> 10) % 4]);
   const brow = browSvg(browStyle);
   const eyeStyle =
     sig.eyes ??
-    (fierce
-      ? ['fierce', 'wide', 'sharp'][(h >>> 8) % 3]
-      : calm
-        ? ['calm', 'droopy'][(h >>> 8) % 2]
-        : ['calm', 'droopy', 'wide', 'round'][(h >>> 8) % 4]);
+    (female
+      ? ['calm', 'round', 'phoenix', 'droopy'][(h >>> 8) % 4]
+      : fierce
+        ? ['fierce', 'wide', 'sharp'][(h >>> 8) % 3]
+        : calm
+          ? ['calm', 'droopy'][(h >>> 8) % 2]
+          : ['calm', 'droopy', 'wide', 'round'][(h >>> 8) % 4]);
   const eye = eyeSvg(eyeStyle);
-  const mouth = mouthSvg(fierce ? 'fierce' : calm ? 'calm' : ['flat', 'pursed', 'thin'][(h >>> 12) % 3]);
+  const mouth = female
+    ? mouthSvg(['calm', 'thin', 'pursed'][(h >>> 12) % 3])
+    : mouthSvg(fierce ? 'fierce' : calm ? 'calm' : ['flat', 'pursed', 'thin'][(h >>> 12) % 3]);
 
   // 袍服与护肩
   const pauldrons =
@@ -453,7 +538,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
          <path d="M100 101 Q90 92 79 96 L82 105 Q91 101 97 106 Z" fill="${GOLD}" stroke="${INK}" stroke-width="1.5"/>`
       : '';
 
-  const scar = fierce && (h % 7) === 0
+  const scar = !female && fierce && (h % 7) === 0
     ? `<path d="M70 46 L74 58" stroke="${SEAL_RED}" stroke-width="1.6" opacity="0.75" stroke-linecap="round"/>`
     : '';
 
@@ -485,6 +570,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${opts.color ? `<rect width="120" height="120" rx="10" fill="${opts.color}" opacity="0.13"/>` : ''}
     <path d="M10 22 q8 -10 18 -4 q-8 -1 -11 5 q-4 6 2 9" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.08"/>
     <path d="M110 98 q-8 10 -18 4 q8 1 11 -5 q4 -6 -2 -9" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.08"/>
+    ${female ? femaleHairBackSvg() : ''}
     <path d="${neckPath}" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
     <path d="${robePath}" fill="${robe}" stroke="${INK}" stroke-width="2"/>
     <path d="${robePath}" fill="${INK}" opacity="0.16"/>
@@ -495,7 +581,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${face}
     <ellipse cx="${60 - earOff}" cy="57" rx="${earRx}" ry="${earRy}" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
     <ellipse cx="${60 + earOff}" cy="57" rx="${earRx}" ry="${earRy}" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
-    ${beardSvg(sig.beard ?? beardKindOf(g, arch, h), beardColor)}
+    ${female ? earringSvg(earOff) : beardSvg(sig.beard ?? beardKindOf(g, arch, h), beardColor)}
     ${brow}
     ${eye}
     ${
@@ -507,8 +593,9 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${nose}
     ${mouth}
     ${scar}
+    ${female && arch !== 'champion' && arch !== 'warrior' ? `<circle cx="60" cy="42" r="1.3" fill="${SEAL_RED}" opacity="0.85"/>` : ''}
     ${sig.pheasant ? pheasantPlumesSvg() : ''}
-    ${headgearSvg(arch, h, sig)}
+    ${female ? femaleHeadgearSvg(arch, h) : headgearSvg(arch, h, sig)}
     ${sig.fan ? fanSvg() : ''}
     ${mood === 'captive' ? '<rect width="120" height="120" rx="10" fill="#3a3a3a" opacity="0.22"/>' : ''}
     ${moodMark}

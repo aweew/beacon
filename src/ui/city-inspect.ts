@@ -1,0 +1,208 @@
+import { City, GameState, General } from '../core/types';
+import {
+  captivesIn,
+  cityGenerals,
+  citySalary,
+  equippedTreasure,
+  effStats,
+  garrisonCap,
+  popCap,
+} from '../core/engine';
+import { fmtTroops } from '../core/battle';
+import { RANKS, SKILLS, tierOfCity } from '../core/data';
+import { TERRAINS, TROOP_ORDER, TROOP_TYPES, canTrainNaval, recruitBias } from '../core/units';
+import { avatarHTML } from './portrait';
+import { fmtPop, nodeLabel } from './labels';
+
+export type CommandMode = 'normal' | 'attack' | 'move';
+
+function bar(label: string, value: number, max: number, warn = false): string {
+  const pct = Math.max(0, Math.min(100, Math.round((value / Math.max(1, max)) * 100)));
+  return `<div class="ibar ${warn ? 'warn' : ''}"><span>${label}</span><i><b style="width:${pct}%"></b></i><em>${fmtTroops(value)}</em></div>`;
+}
+
+/** 驻军构成与选址地形：兵种 chips + 地形说明 + 征募偏向 */
+function mixSection(c: City): string {
+  const chips = TROOP_ORDER.map((t) => {
+    const n = c.mix[t];
+    return `<span class="mix-chip mix-${t}${n <= 0 ? ' zero' : ''}" title="${TROOP_TYPES[t].desc}">${TROOP_TYPES[t].name} ${fmtTroops(n)}</span>`;
+  }).join('');
+  const bias = recruitBias(c);
+  const biasNames = TROOP_ORDER.filter((t) => bias[t] >= 20)
+    .sort((a, b) => bias[b] - bias[a])
+    .map((t) => TROOP_TYPES[t].name);
+  const naval = canTrainNaval(c) ? '江河之滨，可练水兵。' : '';
+  return `<div class="section-title">驻军构成 · ${TERRAINS[c.terrain].name}</div>
+    <div class="mix-row">${chips}</div>
+    <div class="mix-hint" title="${TERRAINS[c.terrain].desc}">${TERRAINS[c.terrain].desc}${biasNames.length ? ` 本邑之军以${biasNames.join('、')}为多。` : ''}${naval}</div>`;
+}
+
+function genRowHtml(
+  s: GameState,
+  g: General,
+  isMine: boolean,
+  mode: CommandMode,
+): string {
+  const e = effStats(s, g);
+  const bonus = (base: number, v: number): string =>
+    v > base ? `${v}<em class="bonus">+${v - base}</em>` : `${v}`;
+  const skills = g.skills
+    .map((id) => SKILLS[id])
+    .filter(Boolean)
+    .map((sk) => `<i class="skill" title="${sk.desc}">${sk.name}</i>`)
+    .join(' ');
+  const tr = equippedTreasure(s, g);
+  const trTag = tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : '';
+  const moveBtn =
+    isMine && !g.acted && mode === 'normal'
+      ? `<button class="mini" data-movegen="${g.id}">调任</button>`
+      : '';
+  const fac = g.faction ? s.factions[g.faction] : null;
+  const rankTag = g.faction
+    ? `<i class="rank-tag" title="官职决定指挥上限与月俸">${RANKS[g.rank]?.name ?? ''}</i>`
+    : '';
+  return `<div class="gen ${g.acted ? 'acted' : ''}" data-gid="${g.id}">
+      ${avatarHTML(g, fac ? fac.color : null, 36, 'gen-av')}
+      <span class="gen-name">${g.name}</span>
+      ${rankTag}
+      <span class="gen-stats">统${bonus(g.lead, e.lead)} 武${bonus(g.war, e.war)} 智${bonus(g.int, e.int)} 政${bonus(g.pol, e.pol)}</span>
+      ${skills}${trTag}
+      <span class="loyalty">忠${g.loyalty}${g.acted ? ' · 已行动' : ''}</span>
+      ${moveBtn}
+    </div>`;
+}
+
+/** 舆图上的选中城简卡 */
+export function renderCityBrief(
+  el: HTMLElement,
+  s: GameState,
+  cityId: string | null,
+  onOpenDetail: () => void,
+): void {
+  if (!cityId || !s.cities[cityId]) {
+    el.hidden = true;
+    el.innerHTML = '';
+    return;
+  }
+  const c = s.cities[cityId];
+  const owner = c.owner ? s.factions[c.owner] : null;
+  const gens = cityGenerals(s, cityId).slice(0, 3);
+  const cap = garrisonCap(c);
+  const pct = Math.min(100, Math.round((c.garrison / Math.max(1, cap)) * 100));
+  const faces = gens
+    .map((g) => avatarHTML(g, owner?.color ?? null, 28, 'brief-av'))
+    .join('');
+
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="brief-head">
+      <span class="brief-dot" style="background:${owner?.color ?? '#888'}"></span>
+      <b>${c.name}</b>
+      <i title="${c.kind === 'city' ? tierOfCity(c).desc : ''}">${nodeLabel(c)}</i>
+      <button type="button" class="brief-more" id="brief-more" title="打开详情">详情</button>
+    </div>
+    <div class="brief-bar" title="驻军 ${fmtTroops(c.garrison)} / ${fmtTroops(cap)}${c.reserve > 0 ? `｜藏兵 ${fmtTroops(c.reserve)}` : ''}"><span style="width:${pct}%"></span></div>
+    <div class="brief-meta">${TERRAINS[c.terrain].name} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense} · 士气 ${c.morale}</div>
+    <div class="brief-gens">${faces || '<span class="brief-empty">无将镇守</span>'}</div>
+  `;
+  el.querySelector('#brief-more')!.addEventListener('click', onOpenDetail);
+}
+
+/** 侧栏城池查阅（无行动按钮） */
+export function renderCityDetail(
+  body: HTMLElement,
+  s: GameState,
+  cityId: string | null,
+  mode: CommandMode,
+  onOpenGen: (gid: string) => void,
+  onStartMove: (gid: string) => void,
+): void {
+  if (!cityId || !s.cities[cityId]) {
+    body.innerHTML = '<div class="placeholder">点选舆图上的城池查阅详情。</div>';
+    return;
+  }
+  const c = s.cities[cityId];
+  const owner = c.owner ? s.factions[c.owner] : null;
+  const isMine = c.owner === s.playerFaction;
+  const gens = cityGenerals(s, cityId);
+  const caps = captivesIn(s, cityId);
+  const cap = garrisonCap(c);
+  const pc = popCap(c);
+  const tier = tierOfCity(c);
+
+  let html = `
+    <div class="city-head">
+      <h2>${c.name}</h2>
+      <span class="kind-tag k-${c.kind}" title="${c.kind === 'city' ? tier.desc : ''}">${nodeLabel(c)}</span>
+      <span class="owner" style="color:${owner ? owner.color : 'var(--ink-3)'}">${owner ? owner.name : '无主之地'}</span>
+    </div>
+  `;
+
+  if (c.kind === 'city') {
+    html += `
+      <div class="inspect-bars">
+        ${bar('商业', c.commerce, 999)}
+        ${bar('农业', c.agriculture, 999)}
+        ${bar('城防', c.defense, tier.defenseCap)}
+        ${bar('士气', c.morale, 100, c.morale < 40)}
+        ${bar('人口', c.population, pc, c.population < 30000)}
+        ${bar('驻军', c.garrison, cap, c.garrison < 1000)}
+        ${tier.reserveCap > 0 ? bar('藏兵', c.reserve, tier.reserveCap) : ''}
+      </div>
+      <div class="inspect-res">
+        <span>粮 ${fmtTroops(c.food)}</span>
+        <span>钱 ${fmtTroops(c.gold)}</span>
+        ${owner ? `<span class="${citySalary(s, cityId) > c.gold ? 'warn-v' : ''}">月俸 ${fmtTroops(citySalary(s, cityId))}</span>` : ''}
+        <span title="${tier.desc}">器械 ${tier.siegeName || '无'}${tier.siegeBonus > 1 ? `（攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%）` : ''}</span>
+        <span>邻 ${c.neighbors.map((n) => s.cities[n].name).join('、')}</span>
+      </div>
+    `;
+  } else {
+    const rows: string[] = [
+      bar('城防', c.defense, 500),
+      bar('士气', c.morale, 100, c.morale < 40),
+      bar('驻军', c.garrison, cap, c.garrison < 1000),
+    ];
+    html += `<div class="inspect-bars">${rows.join('')}</div><div class="inspect-res">`;
+    if (c.kind === 'fort') {
+      html += `<span>主城 ${s.cities[c.mainId ?? '']?.name ?? '?'}</span>`;
+      html += `<span>月输 粮 ${fmtTroops(c.yieldFood ?? 0)}、钱 ${fmtTroops(c.yieldGold ?? 0)}</span>`;
+    }
+    if (c.kind === 'pass') {
+      html += `<span>扼路 ${c.neighbors.map((n) => s.cities[n].name).join('、')}</span>`;
+    }
+    if (c.kind === 'port') {
+      html += `<span>靠附 ${s.cities[c.linkId ?? '']?.name ?? '?'}</span>`;
+      html += `<span>贸易 钱 ${fmtTroops(c.trade ?? 0)} / 月</span>`;
+      html += `<span>水程 ${c.water.map((n) => s.cities[n].name).join('、') || '无'}</span>`;
+    }
+    html += '</div>';
+  }
+
+  if (gens.length) {
+    html += `<div class="section-title">守将（${gens.length}）</div>`;
+    for (const g of gens) html += genRowHtml(s, g, isMine, mode);
+  } else if (c.kind === 'city') {
+    html += `<div class="note">无将镇守</div>`;
+  }
+
+  if (caps.length) {
+    html += `<div class="section-title">俘虏（${caps.length}）</div>`;
+    for (const g of caps) {
+      html += `<div class="gen" data-gid="${g.id}">${avatarHTML(g, null, 30)}<span class="gen-name">${g.name}</span><span class="gen-stats">统${g.lead} 武${g.war} 智${g.int} 政${g.pol}</span><span class="captive-tag">被俘 · 忠${Math.max(0, g.loyalty)}</span></div>`;
+    }
+  }
+
+  html += mixSection(c);
+
+  body.innerHTML = html;
+  body.querySelectorAll<HTMLButtonElement>('button[data-movegen]').forEach((b) => {
+    b.addEventListener('click', () => onStartMove(b.dataset.movegen!));
+  });
+  body.querySelectorAll<HTMLElement>('.gen[data-gid]').forEach((row) => {
+    row.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      onOpenGen(row.dataset.gid!);
+    });
+  });
+}
