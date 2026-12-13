@@ -1,17 +1,27 @@
 /**
- * 规则校验（无头）：官职/指挥/俸禄/功勋迁转/魅力效果。
+ * 规则校验（无头）：官职/指挥/俸禄/功勋迁转/魅力效果/兵种地形。
  * 运行：npx tsx tools/rules-check.ts
  */
 import {
   actConscript,
+  actTrain,
+  addGarrisonMix,
   cityCommandCap,
   cityGenerals,
   citySalary,
   createNewGame,
   endTurn,
+  freeGenerals,
+  removeGarrisonMix,
+  actSearch,
+  actReserve,
+  garrisonCap,
 } from '../src/core/engine';
-import { RANKS, initialRankFor } from '../src/core/data';
-import { tryAttack } from '../src/core/battle';
+import { CITY_TIERS, RANKS, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
+import { TERRAIN_MATRIX, TROOP_ORDER, TROOP_TYPES, apportionMix, effectiveTroops, emptyMix, mixTotal, recruitBias, terrainFactor } from '../src/core/units';
+import { TroopMix } from '../src/core/types';
+import { generalPower, rosterStatOf, sortRoster, RosterSortKey } from '../src/core/roster';
+import { applyDefenderLosses, defensePower, roughPower, tryAttack } from '../src/core/battle';
 
 let failed = 0;
 const assert = (cond: boolean, msg: string): void => {
@@ -28,7 +38,7 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(42);
   assert(s.generals.caocao.rank === 'qianjiang', '曹操（统96）初授偏将军');
   assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统86）初授校尉');
-  assert(s.generals.xunyu.rank === 'duwei', '荀彧（统62）初授都尉');
+  assert(s.generals.xunyu.rank === 'common', '荀彧尚未登场，保持白身');
   assert(s.generals.zhugeliang.rank === 'common', '在野诸葛亮为白身');
   assert(initialRankFor(90) === 'qianjiang' && initialRankFor(80) === 'xiaowei' && initialRankFor(50) === 'duwei', '授官阈值：88/78 分界');
   assert(RANKS.common.cap === 0 && RANKS.common.salary === 0, '白身无兵权、无俸禄');
@@ -40,7 +50,7 @@ const assert = (cond: boolean, msg: string): void => {
   const gens = cityGenerals(s, 'chenliu').filter((g) => g.faction === 'cao');
   const expect = gens.reduce((t, g) => t + RANKS[g.rank].cap, 0);
   assert(cityCommandCap(s, 'chenliu') === expect, '陈留指挥上限 = 守将上限之和');
-  assert(cityCommandCap(s, 'chenliu') === 32000, '陈留开局上限 32000（偏将军+双校尉+都尉）');
+  assert(cityCommandCap(s, 'chenliu') === 27000, '陈留开局上限 27000（偏将军+双校尉）');
   // 无将之城不能出兵
   for (const g of gens) g.cityId = 'xuchang';
   assert(cityCommandCap(s, 'chenliu') === 0, '无将之城指挥上限为 0');
@@ -55,8 +65,100 @@ const assert = (cond: boolean, msg: string): void => {
   assert(!bad.ok && (bad.msg ?? '').includes('指挥上限'), '越界出兵被拒并提示指挥上限');
   const good = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'xiaopei', false);
   assert(good.ok && good.report?.captured === true, '上限内出兵可克城');
-  const merit = ['caocao', 'xiahuiyuan', 'caohong', 'xunyu'].reduce((t, id) => t + s.generals[id].merit, 0);
-  assert(merit === 20, '克城之功：参战四将各 +5 功勋');
+  const merit = ['caocao', 'xiahuiyuan', 'caohong'].reduce((t, id) => t + s.generals[id].merit, 0);
+  assert(merit === 15, '克城之功：参战三将各 +5 功勋');
+}
+
+// ---------- 城池等级：分级 / 征兵藏兵上限 / 器械 / 城防加成 ----------
+{
+  const s = createNewGame(42);
+  const tierOf = (id: string) => tierOfCity(s.cities[id]);
+  assert(tierOf('luoyang').id === 'mega' && tierOf('changan').id === 'mega', '洛阳长安为特大城池');
+  assert(
+    ['xuchang', 'zhuo', 'xiangyang', 'chengdu'].every((id) => tierOf(id).id === 'large'),
+    '许昌邺襄阳成都为大城池',
+  );
+  assert(tierOf('chenliu').id === 'medium' && tierOf('jianye').id === 'medium', '陈留建业为中城池');
+  assert(tierOf('nanpi').id === 'small' && tierOf('beihai').id === 'small' && tierOf('wu').id === 'small', '南皮北海吴为小城池');
+  assert(tierOf('guandu').id === 'small' && tierOf('hangu').id === 'small' && tierOf('jingkou').id === 'small', '副城关隘港口按小城池待之');
+
+  // 驻军上限基数、城防修筑上限、器械与城防加成皆随等级而增
+  assert(
+    CITY_TIERS.mega.garrisonBase > CITY_TIERS.large.garrisonBase &&
+      CITY_TIERS.large.garrisonBase > CITY_TIERS.medium.garrisonBase &&
+      CITY_TIERS.medium.garrisonBase > CITY_TIERS.small.garrisonBase,
+    '驻军上限基数随城池等级递增',
+  );
+  assert(garrisonCap(s.cities.chenliu) === 12200 && garrisonCap(s.cities.nanpi) === 6900, '驻军上限 = 等级基数 + 城防×10（陈留12200、南皮6900）');
+  assert(
+    CITY_TIERS.mega.defenseCap > CITY_TIERS.large.defenseCap &&
+      CITY_TIERS.large.defenseCap > CITY_TIERS.medium.defenseCap &&
+      CITY_TIERS.medium.defenseCap > CITY_TIERS.small.defenseCap,
+    '城防修筑上限随城池等级递增',
+  );
+  assert(CITY_TIERS.small.siegeName === '' && CITY_TIERS.small.siegeBonus === 1, '小城池无攻城器械');
+  assert(
+    CITY_TIERS.mega.siegeBonus > CITY_TIERS.large.siegeBonus &&
+      CITY_TIERS.large.siegeBonus > CITY_TIERS.medium.siegeBonus,
+    '攻城器械战力随城池等级递增',
+  );
+  assert(
+    CITY_TIERS.mega.wallBonus > CITY_TIERS.large.wallBonus &&
+      CITY_TIERS.large.wallBonus > CITY_TIERS.medium.wallBonus &&
+      CITY_TIERS.medium.wallBonus > CITY_TIERS.small.wallBonus,
+    '城防加成随城池等级递增（等级越高越难破）',
+  );
+}
+
+// ---------- 藏兵：小城池不可练，中城池可练且受上限约束 ----------
+{
+  const s = createNewGame(42);
+  s.cities.beihai.owner = 'cao';
+  s.generals.caocao.cityId = 'beihai';
+  s.cities.beihai.gold = 1000;
+  s.cities.beihai.food = 1000;
+  const rSmall = actReserve(s, 'beihai', 'caocao');
+  assert(!rSmall.ok && rSmall.msg.includes('不可藏兵'), '小城池不可团练藏兵');
+  assert(s.cities.beihai.gold === 1000 && s.cities.beihai.food === 1000, '团练被拒不扣钱粮');
+
+  s.generals.caocao.cityId = 'chenliu';
+  s.cities.chenliu.gold = 1000;
+  s.cities.chenliu.food = 1000;
+  const rMed = actReserve(s, 'chenliu', 'caocao');
+  assert(rMed.ok && s.cities.chenliu.reserve > 0, '中城池可团练藏兵');
+  assert(s.cities.chenliu.gold === 850 && s.cities.chenliu.food === 850, '团练费粮150、钱150');
+  s.cities.chenliu.reserve = CITY_TIERS.medium.reserveCap;
+  s.generals.caocao.acted = false;
+  const rFull = actReserve(s, 'chenliu', 'caocao');
+  assert(!rFull.ok && rFull.msg.includes('藏兵已足'), '藏兵达到等级上限即无可再练');
+}
+
+// ---------- 藏兵守城：上阵战力与损失分配 ----------
+{
+  // 同种子同驻军：多 5000 藏兵 ≈ 多五成守城战力（随机噪声相同）
+  const s2 = createNewGame(9);
+  const s3 = createNewGame(9);
+  s2.cities.xuchang.garrison = 10000;
+  s3.cities.xuchang.garrison = 10000;
+  s3.cities.xuchang.reserve = 5000;
+  const p2 = defensePower(s2, s2.cities.xuchang, 1);
+  const p3 = defensePower(s3, s3.cities.xuchang, 1);
+  assert(p3 > p2 * 1.4, '藏兵自动上阵守城（5000 藏兵 ≈ 战力 +50%）');
+
+  // 守方损失：驻军先承伤，藏兵承其外
+  const s4 = createNewGame(9);
+  const c4 = s4.cities.xuchang;
+  c4.garrison = 6000;
+  c4.reserve = 3000;
+  applyDefenderLosses(c4, 8000);
+  assert(c4.garrison === 0 && c4.reserve === 1000, '守方损失：驻军先承伤，藏兵承其外');
+
+  // 克城则藏兵闻风而散
+  const s5 = createNewGame(42);
+  s5.cities.chenliu.garrison = 50000;
+  s5.cities.xiaopei.reserve = 1000;
+  const atk = tryAttack(s5, [{ fromId: 'chenliu', troops: cityCommandCap(s5, 'chenliu') }], 'xiaopei', false);
+  assert(atk.ok && atk.report?.captured === true && s5.cities.xiaopei.reserve === 0, '克城时藏兵闻风而散');
 }
 
 // ---------- 俸禄：足食则扣、欠俸伤忠诚且当月无增长 ----------
@@ -64,7 +166,7 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(7);
   const c = s.cities.chenliu;
   const salary = citySalary(s, 'chenliu');
-  assert(salary === 12, '陈留月俸 12 钱（偏5+校3+校3+都1）');
+  assert(salary === 11, '陈留月俸 11 钱（偏5+校3+校3）');
   c.gold = 1000;
   const polSum = cityGenerals(s, 'chenliu').reduce((t, g) => t + g.pol, 0);
   const income = Math.round(c.commerce / 20 + polSum / 40);
@@ -88,9 +190,18 @@ const assert = (cond: boolean, msg: string): void => {
 // ---------- 功勋迁转：逐月进位，直至大将军 ----------
 {
   const s = createNewGame(7);
-  s.generals.xunyu.merit = 100;
+  s.generals.caohong.rank = 'duwei';
+  s.generals.caohong.merit = 100;
+  // 此用例只验证升迁，隔离 AI 战争造成的俘虏/阵亡和官职变化：
+  // 诸城归我方但留宛、襄阳与黄巾，避免触发一统判定使后续回合空转
+  for (const city of Object.values(s.cities)) {
+    if (city.owner !== s.playerFaction) { city.garrison = 0; city.mix = emptyMix(); }
+  }
+  s.cities.wancheng.owner = 'huangjin';
+  s.cities.xiangyang.owner = 'huangjin';
+  s.cities.chenliu.garrison = 40000; // 重兵镇陈留，纵有战事亦不会攻夺
   for (let i = 0; i < 4; i++) endTurn(s);
-  assert(s.generals.xunyu.rank === 'grand', '功勋足额：四个月连迁至大将军');
+  assert(s.generals.caohong.rank === 'grand', '功勋足额：四个月连迁至大将军');
   assert(s.log.some((l) => l.text.includes('积功迁')), '迁转写入军情');
 }
 
@@ -115,6 +226,274 @@ const assert = (cond: boolean, msg: string): void => {
   g2.loyalty = 50;
   endTurn(s2);
   assert(s2.generals.caohong.loyalty === 52, '魅力 ≥85：每月忠诚 +2');
+}
+
+// ---------- 武将录：综合战力与排行 ----------
+{
+  const s = createNewGame(42);
+  const alive = Object.values(s.generals).filter((g) => !g.dead);
+  const by = (key: RosterSortKey, dir: 'asc' | 'desc') => sortRoster(s, alive, key, dir);
+
+  // 综合战力 = 五维加权（统×1.2 武×1.2 智×1.0 政×0.9 魅×0.7），与配表公式一致
+  const lvbu = s.generals.lvbu;
+  assert(
+    generalPower(s, lvbu) === Math.round(lvbu.lead * 1.2 + lvbu.war * 1.2 + lvbu.int * 1.0 + lvbu.pol * 0.9 + lvbu.charm * 0.7),
+    '综合战力 = 五维加权求和',
+  );
+  // 宝物计入综合战力：佩赤兔（武+7 统+4）后提升约 13
+  const p0 = generalPower(s, lvbu);
+  s.treasures.redhare.holder = { type: 'held', generalId: 'lvbu' };
+  const p1 = generalPower(s, lvbu);
+  assert(p1 - p0 >= 13 && p1 - p0 <= 14, '佩宝计入综合战力（赤兔 → +13）');
+  assert(rosterStatOf(s, lvbu, 'lead') === lvbu.lead + 4, '维度值含宝物加成（统率）');
+  assert(rosterStatOf(s, lvbu, 'charm') === lvbu.charm, '魅力取基础值（宝物不加魅力）');
+  s.treasures.redhare.holder = { type: 'hidden', cityId: 'changan' };
+
+  // 排行：默认综合战力降序，前三为曹营/周瑜/关羽一线强员（差距悬殊，不受浮动影响）
+  const top3 = by('power', 'desc').slice(0, 3).map((g) => g.id);
+  assert(top3[0] === 'caocao', '综合战力榜首为曹操');
+  assert(top3.includes('zhouyu') && top3.includes('guanyu'), '综合战力前三含周瑜、关羽');
+  // 武力排行：吕布武力 100 独占榜首；升序之末为吕布，最低值随扩展名录计算；
+  // 同武力（张角/邓茂皆 34）先比综合战力，张角居前
+  assert(by('war', 'desc')[0].id === 'lvbu', '武力降序榜首为吕布');
+  const warAsc = by('war', 'asc');
+  assert(warAsc[warAsc.length - 1].id === 'lvbu', '武力升序之末为吕布');
+  assert(warAsc[0].war === Math.min(...alive.map((g) => g.war)), '武力升序之首为武力最低者');
+  assert(
+    warAsc.findIndex((g) => g.id === 'zhangjiao') < warAsc.findIndex((g) => g.id === 'dengmao'),
+    '武力同分先比综合战力（张角先于邓茂）',
+  );
+  // 排序不改动入参
+  const snapshot = alive.map((g) => g.id).join(',');
+  by('power', 'desc');
+  assert(alive.map((g) => g.id).join(',') === snapshot, '排序返回新数组，不改入参');
+}
+
+// 内政功业：阈值、归属、重复领取与晋封赏钱
+{
+  const { AWARDS, newAwards, addPrestige } = await import('../src/core/awards');
+  const s = createNewGame();
+  const fields = AWARDS.find((a) => a.id === 'strong_fields')!;
+  const walls = AWARDS.find((a) => a.id === 'strong_walls')!;
+  s.cities.xuchang.agriculture = 499;
+  assert(!fields.check(s), '屯田功业未达阈值不触发');
+  s.cities.xuchang.agriculture = 500;
+  assert(fields.check(s), '农业500达成屯田功业');
+  s.cities.xuchang.defense = 200;
+  assert(walls.check(s), '城防200达成筑城功业');
+  assert(!newAwards(s, new Set(['strong_fields', 'strong_walls'])).some((a) => a.id.startsWith('strong_')), '已领取内政功业不会重复奖励');
+  s.cities.xuchang.owner = 'han';
+  assert(!fields.check(s) && !walls.check(s), '敌城发展不计入玩家功业');
+  s.prestige = 100;
+  const before = s.cities.chenliu.gold;
+  const up = addPrestige(s, 35);
+  assert(up.upTo === '州牧' && s.cities.chenliu.gold === before + 350, '功业威望跨阶晋封并发放城池赏钱');
+}
+
+// 地理坐标与航路方向回归
+{
+  const { MAP_WIDTH, MAP_HEIGHT } = await import('../src/core/geography');
+  const { waterRoutePoints } = await import('../src/ui/map');
+  const s = createNewGame();
+  const { jingkou, jianye, wu, zhifu } = s.cities;
+  assert(jingkou.x > jianye.x && jingkou.y < jianye.y && jingkou.x < wu.x && jingkou.y < wu.y, '京口在建业东北、吴西北');
+  assert(Object.values(s.cities).every((c) => c.x >= 0 && c.x <= MAP_WIDTH && c.y >= 0 && c.y <= MAP_HEIGHT), '全部据点落在扩大后的画布内');
+  const outward = waterRoutePoints(jingkou, zhifu);
+  const homeward = waterRoutePoints(zhifu, jingkou).reverse();
+  assert(outward.length > 10 && outward.every((p, i) => p.x === homeward[i].x && p.y === homeward[i].y), '水程出海绕岸，往返共用同一路径');
+  assert(outward[0] === jingkou && outward[outward.length - 1] === zhifu, '水程精确衔接两端港口');
+}
+
+// 分年登场：未登场者不参与开局驻守、访贤；跨年一次开放
+{
+  const s = createNewGame(123);
+  const all = Object.values(s.generals);
+  assert(all.length >= 250, '扩展名录覆盖至少250名人物');
+  assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
+  assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
+  assert(all.filter((g) => g.debutYear > s.year).every((g) => g.faction === null && g.cityId === null && g.rank === 'common'), '未登场武将没有驻地、势力与官职');
+  assert(!freeGenerals(s).some((g) => ['zhugeliang', 'jiangwei', 'sunce'].includes(g.id)), '开局不能招募后期武将');
+  s.year = 206;
+  s.month = 12;
+  s.generals.zhugeliang.dead = false;
+  endTurn(s);
+  assert(s.year === 207 && s.month === 1 && freeGenerals(s).some((g) => g.id === 'zhugeliang'), '跨入207年开放诸葛亮');
+  assert(s.log.some((l) => l.text.includes('贤才出世') && l.text.includes('诸葛亮')), '跨年登场写入军情日志');
+  const arrivals = s.log.filter((l) => l.text.includes('贤才出世')).length;
+  endTurn(s);
+  assert(s.log.filter((l) => l.text.includes('贤才出世')).length === arrivals, '同年不重复播报登场');
+  const t = createNewGame(123);
+  for (const g of Object.values(t.generals)) {
+    if (g.faction === null && g.debutYear <= t.year) g.dead = true;
+  }
+  const gold = t.cities.xuchang.gold;
+  assert(!actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold, '只剩未登场人才时访贤不扣钱');
+  t.year = 228;
+  assert(freeGenerals(t).some((g) => g.id === 'jiangwei'), '姜维在228年进入人才池');
+  assert(!freeGenerals(t).some((g) => g.id === 'lukang'), '未来人才仍不进入人才池');
+}
+
+// ---------- 兵种与地形：系数矩阵要义 ----------
+{
+  assert(TERRAIN_MATRIX.cav.grass > TERRAIN_MATRIX.cav.plain && TERRAIN_MATRIX.cav.grass >= 1.2, '草地大利骑兵（+25%）');
+  assert(TERRAIN_MATRIX.cav.mountain <= 0.65 && TERRAIN_MATRIX.cav.forest <= 0.65, '山地森林大损骑兵');
+  assert(
+    TERRAIN_MATRIX.nav.sea >= 1.25 && TERRAIN_MATRIX.nav.sea === Math.max(...TROOP_ORDER.map((t) => TERRAIN_MATRIX[t].sea)),
+    '水路独占其利：水兵水路系数最高',
+  );
+  assert(TERRAIN_MATRIX.nav.plain <= 0.55 && TERRAIN_MATRIX.nav.mountain <= 0.4, '水兵登陆几乎无力');
+  assert(TERRAIN_MATRIX.arc.hill > 1 && TERRAIN_MATRIX.arc.forest < 1, '弓兵丘陵得势、森林受阻');
+  assert(TERRAIN_MATRIX.inf.mountain > 1 && TERRAIN_MATRIX.inf.plain === 1, '步兵山地小利、诸地形持平');
+  for (const t of TROOP_ORDER) {
+    for (const terrain of Object.keys(TERRAIN_MATRIX[t]) as (keyof typeof TERRAIN_MATRIX.inf)[]) {
+      const v = TERRAIN_MATRIX[t][terrain];
+      assert(v > 0 && v <= 1.5, `系数皆正且有界：${TROOP_TYPES[t].name}×${terrain}=${v}`);
+    }
+  }
+}
+
+// ---------- 初始构成：守恒与地域特征 ----------
+{
+  const s = createNewGame(42);
+  assert(
+    Object.values(s.cities).every((c) => mixTotal(c.mix) === c.garrison),
+    '初始构成守恒：构成之和 = 驻军',
+  );
+  const jk = s.cities.jingkou;
+  assert(jk.mix.nav / jk.garrison >= 0.5, '港口舟师居半');
+  const ad = s.cities.anding;
+  assert(ad.mix.cav === Math.max(...TROOP_ORDER.map((t) => ad.mix[t])) && ad.mix.cav / ad.garrison >= 0.35, '草地安定骑兵最多');
+  assert(s.cities.xiangyang.mix.nav > 0 && s.cities.chenliu.mix.nav === 0, '江陵之城有水兵、内陆陈留无水兵');
+  assert(s.cities.hangu.mix.inf > s.cities.hangu.mix.cav, '关隘以步弓为本');
+  // 征募偏向配表自洽：权重和为 100 的整数比
+  for (const c of Object.values(s.cities)) {
+    const bias = recruitBias(c);
+    assert(mixTotal(bias) === 100, `征募偏向权重和为100：${c.id}`);
+  }
+}
+
+// ---------- 道路地形配表 ----------
+{
+  const s = createNewGame(42);
+  assert(routeTerrain(s.cities.zhifu, s.cities.jingkou) === 'sea', '港口之间海程为水路');
+  assert(routeTerrain(s.cities.zhuo, s.cities.jingxing) === 'mountain', '邺至井陉为太行山道');
+  assert(routeTerrain(s.cities.chenliu, s.cities.xuchang) === 'plain', '中原官道为平原');
+  assert(routeTerrain(s.cities.jianye, s.cities.jingkou) === 'river', '建业至京口为江河');
+  assert(routeTerrain(s.cities.jianye, s.cities.jingkou) === routeTerrain(s.cities.jingkou, s.cities.jianye), '路线地形双向一致');
+}
+
+// ---------- 构成运算：有效兵力与最大余数法 ----------
+{
+  const mix: TroopMix = { inf: 500, cav: 300, arc: 200, nav: 0 };
+  const expect = (500 * 1.0 + 300 * 1.1 + 200 * 1.0) / 1000;
+  assert(Math.abs(terrainFactor(mix, 'plain') - expect) < 1e-9, '平均系数 = 构成加权');
+  assert(effectiveTroops(mix, 1000, 'grass') > effectiveTroops(mix, 1000, 'mountain'), '同一军在草地强于山地');
+  assert(effectiveTroops(emptyMix(), 1000, 'mountain') === 1000, '空构成按常规兵力计');
+  assert(effectiveTroops(mix, 1000, 'plain', true) > effectiveTroops(mix, 1000, 'plain'), '攻城弓兵压制提升有效兵力');
+  const parts = apportionMix(1000, { inf: 1, cav: 1, arc: 1, nav: 1 });
+  assert(mixTotal(parts) === 1000 && TROOP_ORDER.every((t) => Number.isInteger(parts[t])), '最大余数法：整数且守恒');
+  assert(mixTotal(apportionMix(7, { inf: 45, cav: 25, arc: 30, nav: 0 })) === 7, '任意总数分摊守恒');
+}
+
+// ---------- 兵员增减守恒：募兵入役 / 抽减返还构成 / 良马入骑 ----------
+{
+  const s = createNewGame(42);
+  const c = s.cities.xuchang;
+  const g0 = c.garrison;
+  addGarrisonMix(c, 1234);
+  assert(c.garrison === g0 + 1234 && mixTotal(c.mix) === c.garrison, '增兵随构成守恒');
+  const removed = removeGarrisonMix(c, 999);
+  assert(mixTotal(removed) === 999 && mixTotal(c.mix) === c.garrison, '抽减守恒且返还构成');
+  const c2 = s.cities.luoyang;
+  const cavBefore = c2.mix.cav;
+  addGarrisonMix(c2, 300, { inf: 0, cav: 300, arc: 0, nav: 0 }); // 良马来献事件
+  assert(c2.mix.cav === cavBefore + 300 && mixTotal(c2.mix) === c2.garrison, '良马入军皆编为骑且守恒');
+  removeGarrisonMix(c2, c2.garrison + 500);
+  assert(c2.garrison === 0 && mixTotal(c2.mix) === 0, '抽减超过驻军则尽撤且守恒');
+}
+
+// ---------- 训兵：江河练水、内陆禁水、钱粮与守恒 ----------
+{
+  const s = createNewGame(42);
+  const c = s.cities.chenliu;
+  c.gold = 1000;
+  c.food = 1000;
+  const noNaval = actTrain(s, 'chenliu', 'nav');
+  assert(!noNaval.ok && noNaval.msg.includes('水兵'), '内陆之城不可练水兵');
+  assert(c.gold === 1000 && c.food === 1000, '训兵被拒不扣钱粮');
+  const infBefore = c.mix.inf;
+  const rCav = actTrain(s, 'chenliu', 'cav', 'caocao');
+  assert(rCav.ok && c.mix.cav > 0 && c.mix.inf < infBefore, '训兵可改练兵种（他兵种转出）');
+  assert(c.gold === 900 && c.food === 900, '训兵费钱100、粮100');
+  assert(mixTotal(c.mix) === c.garrison, '训兵后构成守恒');
+  const jy = s.cities.jianye;
+  const navBefore = jy.mix.nav;
+  const rNaval = actTrain(s, 'jianye', 'nav');
+  assert(rNaval.ok && jy.mix.nav > navBefore, '江河之城建业可练水兵');
+  s.cities.nanpi.owner = 'cao';
+  const noGen = actTrain(s, 'nanpi', 'inf');
+  assert(!noGen.ok && noGen.msg.includes('无可用武将'), '无将之城训兵被拒');
+}
+
+// ---------- 募兵入役依征募偏向 ----------
+{
+  const s = createNewGame(42);
+  const c = s.cities.xiangyang;
+  c.gold = 1000;
+  c.food = 1000;
+  const navBefore = c.mix.nav;
+  const r = actConscript(s, 'xiangyang');
+  assert(r.ok && c.mix.nav > navBefore, '江河之城募兵入役有水兵');
+  assert(mixTotal(c.mix) === c.garrison, '募兵后构成守恒');
+}
+
+// ---------- 水路战力：舟师得利、登陆无力、骑兵利草地拙山地 ----------
+{
+  const s = createNewGame(9);
+  const port = s.cities.jingkou;
+  port.mix = { inf: 2500, cav: 0, arc: 2500, nav: 0 };
+  const landPower = roughPower(s, port, 5000, 'sea');
+  port.mix = { inf: 0, cav: 0, arc: 0, nav: 5000 };
+  const seaPower = roughPower(s, port, 5000, 'sea');
+  assert(seaPower > landPower * 2, '同为五千，舟师之军水路战力远过步弓之军');
+  const ashore = roughPower(s, port, 5000, 'plain');
+  assert(ashore < seaPower * 0.5, '舟师登陆几乎无力');
+  const s2 = createNewGame(9);
+  s2.cities.zhuo.mix = { inf: 0, cav: 10000, arc: 0, nav: 0 };
+  const zhuo = s2.cities.zhuo;
+  assert(
+    roughPower(s2, zhuo, 10000, 'grass') > roughPower(s2, zhuo, 10000, 'mountain') * 1.8,
+    '纯骑之军草地战力近山地两倍',
+  );
+}
+
+// ---------- 会攻结算：构成继承、战报地形、守恒 ----------
+{
+  const s = createNewGame(42);
+  s.cities.chenliu.garrison = 50000;
+  s.cities.chenliu.mix = { inf: 25000, cav: 15000, arc: 10000, nav: 0 };
+  const cap = cityCommandCap(s, 'chenliu');
+  const atk = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'xiaopei', false);
+  assert(atk.ok && atk.report?.captured === true, '上限内出兵可克城（构成地形版）');
+  assert(s.cities.chenliu.garrison === 50000 - cap && mixTotal(s.cities.chenliu.mix) === s.cities.chenliu.garrison, '出兵按比例抽减且守恒');
+  const xiaopei = s.cities.xiaopei;
+  assert(mixTotal(xiaopei.mix) === xiaopei.garrison && xiaopei.garrison > 0, '克城后驻军构成守恒');
+  assert(xiaopei.mix.inf / xiaopei.garrison > 0.4, '克城驻军构成随联军（步居其半）');
+  assert(atk.report?.lines.some((l) => l.includes('平原')), '战报载明来路地形战况');
+  assert(atk.report?.lines.some((l) => l.includes('为守')), '战报载明守地地形');
+}
+
+// ---------- 模拟回归：AI 对打全程构成守恒 ----------
+{
+  const s = createNewGame(777);
+  let ok = true;
+  for (let i = 0; i < 24 && !s.winner; i++) {
+    endTurn(s, { controlAllFactions: true });
+    for (const c of Object.values(s.cities)) {
+      if (mixTotal(c.mix) !== c.garrison) ok = false;
+    }
+  }
+  assert(ok, 'AI 对打 24 回合全程构成守恒');
 }
 
 console.log(failed === 0 ? '\n规则校验全部通过 ✔' : `\n有 ${failed} 项失败 ✘`);
