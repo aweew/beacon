@@ -1,19 +1,33 @@
+import { GREAT_WALL, COAST, YANGTZE, YELLOW_RIVER, HAN, WEI, HUAI, MAP_WIDTH, MAP_HEIGHT, projectGeo, smoothPath, type GeoPoint } from '../core/geography';
 import { City, GameState } from '../core/types';
 import { garrisonCap } from '../core/engine';
+import { routeTerrain } from '../core/data';
+import { TERRAINS } from '../core/units';
+import { fmtNum } from '../core/format';
 import { reducedMotion } from './fx';
+import { cityBounds, landRoutePoints, pointAlongRoute, roadPath, selectionLinkPoints } from './map-routes';
+import { layoutMapCities } from './map-layout';
+
+const renderedCities = new WeakMap<SVGSVGElement, City[]>();
+
+/** 获取当前城池显示位置，供定位与城头反馈共用 */
+export const displayedCity = (svg: SVGSVGElement, city: City): City =>
+  renderedCities.get(svg)?.find(node => node.id === city.id) ?? city;
 
 export interface MapViewOptions {
   selectedId: string | null;
+  showAllRoutes?: boolean;
   targetIds: Set<string>; // 进攻模式下可点击的目标（敌/无主邻城）
   sourceIds: Set<string>; // 进攻模式下可会攻的友军城
   moveTargets: Set<string>; // 调任模式下可迁往的友军城
+  workingId?: string | null; // 正在行事的城
 }
 
 const NS = 'http://www.w3.org/2000/svg';
 
-/** 画幅：与 data.ts 城池坐标同一坐标系（96–126°E / 26–41°N 简易投影） */
-const W = 1440;
-const H = 880;
+/** 地形装饰采用半尺寸局部坐标，整体放大至统一地图画布 */
+const W = MAP_WIDTH / 2;
+const H = MAP_HEIGHT / 2;
 
 function el(tag: string, attrs: Record<string, string | number>, cls?: string): SVGElement {
   const e = document.createElementNS(NS, tag);
@@ -54,78 +68,43 @@ function crenetop(x0: number, top: number, width: number, tooth: number, gap: nu
 // 舆图地形
 // ---------------------------------------------------------------------------
 
-/** 海岸线：渤海湾—山东半岛—东南海岸（含长江口、杭州湾两处口岸） */
-const COAST_D = [
-  'M 1055 0',
-  'C 1090 55, 1105 110, 1092 160',
-  'C 1085 185, 1100 196, 1140 190',
-  'C 1240 181, 1330 185, 1392 218',
-  'C 1425 238, 1420 268, 1380 282',
-  'C 1320 300, 1268 322, 1240 360',
-  'C 1215 400, 1218 440, 1224 478',
-  'C 1228 500, 1220 512, 1196 516',
-  'C 1176 520, 1176 536, 1198 548',
-  'C 1224 560, 1236 585, 1230 615',
-  'C 1224 640, 1200 650, 1176 646',
-  'C 1156 643, 1152 660, 1170 678',
-  'C 1196 705, 1204 745, 1188 786',
-  'C 1172 828, 1150 858, 1136 880',
-].join(' ');
+/** 旧山水装饰以二倍画布铺开，地理水系与城池共享经纬投影 */
+const terrainPath = (points: GeoPoint[]): string => smoothPath(points.map((p) => {
+  const xy = projectGeo(p);
+  return { x: xy.x / 2, y: xy.y / 2 };
+}));
+const COAST_D = terrainPath(COAST);
+// 只呈现与三国主要战场相连的河段，上游地理数据保留供后续剧本使用
+const YELLOW_RIVER_D = terrainPath(YELLOW_RIVER.filter(([lon, lat]) => (lon >= 110 && lat <= 35.6) || lon >= 114.6));
+const YANGTZE_D = terrainPath(YANGTZE.filter(([lon]) => lon >= 106.5));
+const HAN_RIVER_D = terrainPath(HAN);
+const WEI_RIVER_D = terrainPath(WEI);
 
-/** 河水（黄河）：上游→几字弯→南下→东流，北入渤海 */
-const YELLOW_RIVER_D = [
-  'M -20 368',
-  'C 110 340, 235 330, 355 306',
-  'C 438 290, 466 224, 488 154',
-  'C 504 98, 540 58, 610 44',
-  'C 660 34, 700 46, 704 94',
-  'C 710 164, 698 250, 688 316',
-  'C 700 340, 730 350, 768 346',
-  'C 836 340, 884 342, 936 332',
-  'C 1000 320, 1042 280, 1082 236',
-  'C 1110 204, 1130 168, 1162 132',
-].join(' ');
-
-/** 江水（长江）：上游西来，南过长沙之北，东入海于建业东南 */
-const YANGTZE_D = [
-  'M -20 812',
-  'C 90 792, 190 772, 300 758',
-  'C 380 748, 450 736, 520 722',
-  'C 600 706, 662 688, 730 670',
-  'C 802 651, 862 642, 930 622',
-  'C 986 606, 1022 592, 1066 578',
-  'C 1112 563, 1162 552, 1218 542',
-].join(' ');
-
-/** 汉水：源于汉中以西，东南经襄阳，汇于江水 */
-const HAN_RIVER_D = [
-  'M 398 476',
-  'C 455 492, 502 504, 548 518',
-  'C 616 538, 668 562, 716 584',
-  'C 762 605, 812 624, 868 640',
-].join(' ');
-
-/** 渭水：横贯八百里秦川，于东注河水 */
-const WEI_RIVER_D = [
-  'M 372 398',
-  'C 460 386, 545 376, 616 368',
-  'C 650 364, 674 354, 694 334',
-].join(' ');
-
-/** 水程曲线控制点：港口间海路绕半岛、沿海岸而行 */
-const WATER_CTRL: Record<string, [number, number]> = {
-  'jingkou~zhifu': [1480, 320],
-  'jingkou~yuhang': [1260, 640],
+/** 港口水程：出长江口，绕山东半岛；余杭线经杭州湾接内河 */
+export const waterRoutePoints = (a: City, b: City): { x: number; y: number }[] => {
+  const key = [a.id, b.id].sort().join('~');
+  const lowerYangtze: GeoPoint[] = [[119.45,32.27],[120,32.05],[120.55,31.95],[121.1,31.8],[121.85,31.45]];
+  const routes: Record<string, GeoPoint[]> = {
+    'jingkou~zhifu': [...lowerYangtze, [122.2,32.1],[121.6,33.3],[121.1,34.4],[121.1,35.5],[122.7,36.25],[123,37.2],[122.4,37.85],[121.4,37.8]],
+    'jingkou~yuhang': [...lowerYangtze,[122.05,30.8],[121.5,30.5],[120.7,30.3],[120.25,30.3]],
+  };
+  const coords = routes[key];
+  if (!coords) return [a, b];
+  const middle = coords.map(projectGeo);
+  if (a.id !== 'jingkou') middle.reverse();
+  return [a, ...middle, b];
 };
 
-function waterCurve(a: City, b: City): string {
-  const key = [a.id, b.id].sort().join('~');
-  const [cx, cy] = WATER_CTRL[key] ?? [(a.x + b.x) / 2, (a.y + b.y) / 2];
-  return `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`;
-}
+/** 航线绘制与水上行军复用 */
+const waterCurve = (a: City, b: City): string => smoothPath(waterRoutePoints(a, b));
 
 /** 绢底：纸色、颗粒噪点、陈渍、四角沉暗 */
-function renderTerrain(svg: SVGSVGElement): void {
+function renderTerrain(svg: SVGElement, cities: City[]): void {
+  // 装饰使用半尺寸坐标，碰撞检测统一换算到地图坐标
+  const decorationClear = (x: number, y: number, rx: number, ry: number): boolean => cities.every(c => {
+    const b = cityBounds(c, 16);
+    return x + rx < b.left || x - rx > b.right || y + ry < b.top || y - ry > b.bottom;
+  });
   const defs = el('defs', {});
   const grain = el('filter', { id: 'grain', x: '0', y: '0', width: '100%', height: '100%' });
   grain.appendChild(el('feTurbulence', { type: 'fractalNoise', baseFrequency: '0.9', numOctaves: '2', seed: '11', result: 'n' }));
@@ -141,14 +120,14 @@ function renderTerrain(svg: SVGSVGElement): void {
   soft.appendChild(el('feGaussianBlur', { stdDeviation: '16' }));
   const vig = el('radialGradient', { id: 'vig', cx: '50%', cy: '46%', r: '75%' });
   vig.appendChild(el('stop', { offset: '55%', 'stop-color': '#4a3a1e', 'stop-opacity': '0' }));
-  vig.appendChild(el('stop', { offset: '100%', 'stop-color': '#4a3a1e', 'stop-opacity': '0.2' }));
+  vig.appendChild(el('stop', { offset: '100%', 'stop-color': '#4a3a1e', 'stop-opacity': '0.06' }));
   defs.appendChild(grain);
   defs.appendChild(soft);
   defs.appendChild(vig);
   svg.appendChild(defs);
 
   // 纸面铺出 viewBox 之外，letterbox 留白也是绢底
-  svg.appendChild(el('rect', { x: -900, y: -500, width: W + 1800, height: H + 1000, fill: '#e6dbba', filter: 'url(#grain)' }));
+  svg.appendChild(el('rect', { x: -900, y: -500, width: W + 1800, height: H + 1000, fill: '#f3f4e5', filter: 'url(#grain)' }));
 
   const deco = el('g', { 'pointer-events': 'none' });
 
@@ -167,37 +146,16 @@ function renderTerrain(svg: SVGSVGElement): void {
   stain(640, 96, 130, 36, 0.06);
 
   // ---- 海：淡青平铺 + 近岸浅水 + 墨线海岸 ----
-  const seaPath = `${COAST_D} L ${W} ${H} L ${W} 0 Z`;
+  const seaPath = `${COAST_D} L ${W + 200} ${H + 200} L ${W + 200} 0 Z`;
   deco.appendChild(el('path', { d: seaPath }, 'sea-fill'));
   deco.appendChild(el('path', { d: COAST_D }, 'sea-shoal'));
   deco.appendChild(el('path', { d: COAST_D }, 'coast'));
 
-  // 海中波纹
-  const ripple = (x: number, y: number, s: number): void => {
-    const g = el('g', { transform: `translate(${x},${y}) scale(${s})`, opacity: '0.4' });
-    g.appendChild(el('path', { d: 'M -15 0 Q -7.5 -5 0 0 Q 7.5 5 15 0' }, 'wave'));
-    g.appendChild(el('path', { d: 'M -9 7.5 Q -2.5 3 4 7.5' }, 'wave'));
-    deco.appendChild(g);
-  };
-  ripple(1160, 62, 1);
-  ripple(1392, 158, 0.85);
-  ripple(1298, 336, 1.05);
-  ripple(1352, 462, 0.9);
-  ripple(1302, 622, 1);
-  ripple(1244, 762, 0.85);
-  ripple(1268, 838, 0.95);
-
-  // 海中洲屿
-  const island = (x: number, y: number, rx: number, ry: number, rot: number): void => {
-    deco.appendChild(el('ellipse', { cx: x, cy: y, rx, ry, transform: `rotate(${rot} ${x} ${y})` }, 'island'));
-  };
-  island(1332, 374, 10, 4.4, -14);
-  island(1254, 708, 6.5, 3, 8);
-
-  // 海名
-  deco.appendChild(txt(1148, 104, 'sea-label', '勃海'));
-  deco.appendChild(txt(1352, 436, 'sea-label', '黄海'));
-  deco.appendChild(txt(1300, 712, 'sea-label', '东海'));
+  // 海域文字随统一投影移动，避免扩图后落入内陆
+  for (const [p, name] of [ [[119.6,38.7], '勃海'], [[123.5,34.5], '黄海'], [[123.5,28], '东海'] ] as [GeoPoint, string][]) {
+    const xy = projectGeo(p);
+    deco.appendChild(txt(xy.x / 2, xy.y / 2, 'sea-label', name));
+  }
 
   // ---- 河：淡水痕铺底 + 浓线勾脊 ----
   const river = (d: string): void => {
@@ -208,77 +166,66 @@ function renderTerrain(svg: SVGSVGElement): void {
   river(YANGTZE_D);
   river(HAN_RIVER_D);
   river(WEI_RIVER_D);
-  deco.appendChild(txt(596, 26, 'river-label', '河水'));
-  deco.appendChild(txt(492, 762, 'river-label', '江水'));
-  deco.appendChild(txt(676, 592, 'river-label minor', '汉水'));
-  deco.appendChild(txt(468, 366, 'river-label minor', '渭水'));
+  river(terrainPath(HUAI));
+  // 水系题字沿实际投影落点，不复用旧画幅装饰坐标
+  const geoLabel = (p: GeoPoint, cls: string, name: string): void => {
+    const xy = projectGeo(p);
+    deco.appendChild(txt(xy.x / 2, xy.y / 2, cls, name));
+  };
+  geoLabel([114.8,35.9], 'river-label', '黄河');
+  geoLabel([115.9,29.4], 'river-label', '长江');
+  geoLabel([111.4,31.5], 'river-label minor', '汉水');
+  geoLabel([107.8,34.7], 'river-label minor', '渭水');
+  geoLabel([117.8,33.3], 'river-label minor', '淮水');
+
+  // 分段墙线与烽燧仅为地理背景，不参与道路和攻防判定
+  for (const section of GREAT_WALL) {
+    const d = terrainPath(section);
+    deco.appendChild(el('path', { d }, 'great-wall-base'));
+    deco.appendChild(el('path', { d, transform: 'translate(0,-2.5)' }, 'great-wall-parapet'));
+    deco.appendChild(el('path', { d, transform: 'translate(0,-4)' }, 'great-wall-battlement'));
+    section.forEach((p, i) => {
+      if (i % 2 !== 0) return;
+      const xy = projectGeo(p);
+      const tower = el('g', { transform: `translate(${xy.x / 2},${xy.y / 2})` }, 'wall-beacon');
+      tower.appendChild(el('path', { d: 'M -5 3 L -4 -6 L -4 -9 L -2 -9 L -2 -7 L 0 -7 L 0 -9 L 2 -9 L 2 -7 L 4 -7 L 4 -9 L 6 -9 L 6 -6 L 7 3 Z' }));
+      tower.appendChild(el('path', { d: 'M 7 3 L 10 0 L 9 -8 L 6 -9 M -4 -5 L 6 -5 M 0 2 L 0 -2 L 2 -2 L 2 2', fill: 'none' }, 'beacon-detail'));
+      deco.appendChild(tower);
+    });
+  }
+
 
   // ---- 山：淡赭铺底、墨线勾峰、一侧着暗、峰内斧劈皴 ----
   const ridge = (x: number, y: number, s: number, o: number): void => {
+    if (!decorationClear(x * 2, y * 2 - 16 * s, 82 * s, 40 * s)) return;
     const g = el('g', { transform: `translate(${x},${y}) scale(${s})`, opacity: String(o) }, 'mountain');
     g.appendChild(el('path', { d: 'M -30 0.5 Q 0 3.5 37 0.5' }, 'ground'));
-    // 主峰居后，前后相叠
-    g.appendChild(el('path', { d: 'M -9 0 L 5 -27 L 19 0 Z' }, 'peak'));
-    g.appendChild(el('path', { d: 'M 5 -27 L 19 0 L 8 0 Z' }, 'shade'));
-    g.appendChild(el('path', { d: 'M -26 0 L -13 -19 L 0 0 Z' }, 'peak'));
-    g.appendChild(el('path', { d: 'M -13 -19 L 0 0 L -5.5 0 Z' }, 'shade'));
-    g.appendChild(el('path', { d: 'M 9 0 L 21 -15 L 33 0 Z' }, 'peak'));
-    g.appendChild(el('path', { d: 'M 21 -15 L 33 0 L 24 0 Z' }, 'shade'));
-    g.appendChild(el('path', { d: 'M -1 -8 q 2.5 4 0.8 8' }, 'cun'));
-    g.appendChild(el('path', { d: 'M 17 -10 q 2.5 4 0.8 9' }, 'cun'));
+    g.appendChild(el('path', { d: 'M -37 1 Q -29 -3 -22 -11 Q -18 -16 -12 -12 Q -6 -10 1 -22 Q 5 -27 10 -20 Q 15 -12 19 -13 Q 25 -16 30 -7 Q 34 -1 40 2 Q 3 8 -37 1 Z' }, 'peak'));
+    g.appendChild(el('path', { d: 'M 2 -21 Q 1 -10 11 -4 Q 18 0 30 2 Q 9 5 -1 1 Q 5 -8 2 -21' }, 'shade'));
+    g.appendChild(el('path', { d: 'M -21 -10 Q -16 -7 -15 -2 M 10 -17 Q 11 -9 18 -5 M 24 -10 Q 26 -5 31 -2' }, 'cun'));
     deco.appendChild(g);
   };
-  // 祁连（河西走廊之南，淡墨远山）
-  ridge(168, 168, 0.72, 0.5);
-  ridge(238, 142, 0.72, 0.5);
-  ridge(308, 122, 0.72, 0.5);
-  // 陇山散峰
-  ridge(96, 268, 0.55, 0.45);
-  ridge(142, 306, 0.5, 0.4);
-  // 阴山（河曲之北，淡墨）
-  ridge(360, 84, 0.55, 0.4);
-  ridge(424, 68, 0.5, 0.4);
-  // 西极余岭（陇右之西，若有若无）
-  ridge(56, 572, 0.5, 0.4);
-  ridge(84, 632, 0.45, 0.4);
-  // 秦岭（长安、洛阳之南，华夏南北之分）
-  ridge(498, 440, 1, 0.9);
-  ridge(562, 430, 1.05, 0.9);
-  ridge(628, 438, 0.95, 0.9);
-  ridge(694, 428, 1, 0.9);
-  ridge(758, 436, 0.9, 0.9);
-  ridge(822, 426, 0.85, 0.9);
-  // 巴山（汉中之南）
-  ridge(428, 578, 0.85, 0.8);
-  ridge(488, 564, 0.8, 0.8);
-  ridge(548, 574, 0.9, 0.8);
-  ridge(606, 562, 0.75, 0.8);
-  // 太行（冀州西缘，南北列峰）
-  ridge(802, 112, 0.7, 0.85);
-  ridge(796, 172, 0.75, 0.85);
-  ridge(790, 232, 0.7, 0.85);
-  ridge(786, 292, 0.65, 0.85);
-  // 横断（益州之西，极淡）
-  ridge(118, 642, 0.65, 0.55);
-  ridge(140, 702, 0.6, 0.5);
-  ridge(112, 762, 0.6, 0.5);
-  ridge(148, 822, 0.55, 0.45);
-  // 南岭（长沙之南，若有若无）
-  ridge(420, 848, 0.55, 0.4);
-  ridge(500, 840, 0.55, 0.4);
-  ridge(580, 848, 0.55, 0.4);
-  ridge(660, 840, 0.55, 0.4);
-  ridge(740, 848, 0.55, 0.4);
-  // 巫山（江陵以西，三峡叠嶂）
-  ridge(620, 700, 0.8, 0.7);
-  ridge(664, 686, 0.75, 0.65);
-  ridge(580, 712, 0.7, 0.6);
-  // 陇山余脉（安定之西）
-  ridge(392, 300, 0.55, 0.45);
-  ridge(352, 340, 0.5, 0.4);
+  // 山脉沿秦岭、太行与巴山方向布置，避开河道与城市
+  const mountainChains: GeoPoint[][] = [
+    [[96,38.6],[97.5,38.2],[99,37.8],[100.5,37.4],[102,37]],
+    [[108,42],[109.5,42.1],[111,42]],
+    [[118,41.5],[119,41.7],[120,42]],
+    [[97,31],[98,30.2],[99,29.4],[100,28.8]],
+    [[106.1,33.8],[107,33.8],[108,33.7],[109,33.7],[110,33.8]],
+    [[106.5,32.2],[107.3,32.1],[108.2,32]],
+    [[113.5,35.8],[113.5,36.5],[113.6,37.2],[113.7,38]],
+    [[109.5,31.3],[110.2,31.3]],
+    [[102,29.8],[102.1,30.5],[102.2,31.2]],
+    [[110,25.8],[111,25.5],[112,25.4],[113,25.5]],
+  ];
+  for (const chain of mountainChains) for (const p of chain) {
+    const xy = projectGeo(p);
+    ridge(xy.x / 2, xy.y / 2, .85, .46);
+  }
 
   // ---- 林：墨点树 ----
   const tree = (x: number, y: number, s: number): void => {
+    if (!decorationClear(x * 2, y * 2 - 16 * s, 18 * s, 18 * s)) return;
     const g = el('g', { transform: `translate(${x},${y}) scale(${s})` });
     g.appendChild(el('path', { d: 'M 0 0 L 0 -8' }, 'tree-trunk'));
     g.appendChild(el('circle', { cx: 0, cy: -12, r: 4.6 }, 'tree-canopy'));
@@ -325,34 +272,23 @@ function renderTerrain(svg: SVGSVGElement): void {
   const region = (x: number, y: number, name: string): void => {
     deco.appendChild(txt(x, y, 'region-name', name));
   };
-  region(952, 84, '冀州');
-  region(1166, 372, '青州');
-  region(218, 248, '凉州');
-  region(468, 306, '雍州');
-  region(790, 540, '豫州');
-  region(198, 668, '益州');
-  region(592, 782, '荆州');
-  region(1046, 646, '扬州');
-  region(724, 60, '并州');
-  region(1064, 96, '幽州');
+  const regions: [GeoPoint, string][] = [
+    [[97.4,39.1],'河西'],[[99,34.5],'西羌'],[[108.5,40.4],'河套'],
+    [[121,42],'辽西'],[[101.5,26],'南中'],[[112,23.8],'岭南'],[[116.8,26.3],'闽越'],
+    [[113.9,22.6],'交州'],
+    [[115,37.4],'冀州'],[[119,36.9],'青州'],[[104.8,37.1],'凉州'],
+    [[107.2,35.6],'雍州'],[[114.3,33.5],'豫州'],[[103.8,31.5],'益州'],
+    [[111,29],'荆州'],[[118,29.8],'扬州'],[[111.8,38.6],'并州'],[[116.2,39.2],'幽州'],
+  ];
+  for (const [p, name] of regions) {
+    const xy = projectGeo(p);
+    region(xy.x / 2, xy.y / 2, name);
+  }
 
-  // ---- 舆图题签（左上竖榜） ----
-  const cart = el('g', { transform: 'translate(34,30)' });
-  cart.appendChild(el('rect', { x: 0, y: 0, width: 88, height: 264, rx: 3 }, 'cart-box'));
-  cart.appendChild(el('rect', { x: 5, y: 5, width: 78, height: 254, rx: 2 }, 'cart-inner'));
-  const chars = ['天', '下', '舆', '图'];
-  chars.forEach((ch, i) => cart.appendChild(txt(44, 64 + i * 54, 'cart-char', ch)));
-  cart.appendChild(el('rect', { x: 31, y: 231, width: 26, height: 26, rx: 2 }, 'cart-seal'));
-  cart.appendChild(el('rect', { x: 34.5, y: 234.5, width: 19, height: 19, rx: 1 }, 'cart-seal-inner'));
-  cart.appendChild(txt(44, 249, 'cart-seal-char', '珍'));
-  deco.appendChild(cart);
-
-  // ---- 画幅边框（双出界线） ----
-  deco.appendChild(el('rect', { x: 14, y: 14, width: W - 28, height: H - 28 }, 'frame-outer'));
-  deco.appendChild(el('rect', { x: 21, y: 21, width: W - 42, height: H - 42 }, 'frame-inner'));
+  // 不绘制矩形地理边界；纸面延伸至视口外，陆地不以直线封口
 
   // ---- 角印（海上收传印） ----
-  const seal = el('g', { transform: 'translate(1332,802) rotate(-3)' }, 'seal');
+  const seal = el('g', { transform: `translate(${W - 90},${H - 90}) rotate(-3)` }, 'seal');
   seal.appendChild(el('rect', { x: -27, y: -27, width: 54, height: 54, rx: 4 }, 'seal-box'));
   seal.appendChild(el('rect', { x: -21, y: -21, width: 42, height: 42, rx: 2 }, 'seal-inner'));
   seal.appendChild(txt(0, -4, 'seal-char', '烽火'));
@@ -361,19 +297,85 @@ function renderTerrain(svg: SVGSVGElement): void {
 
   svg.appendChild(deco);
 
-  // 四角沉暗（压在城市之下，保持城郭鲜明）
-  svg.appendChild(el('rect', { x: 0, y: 0, width: W, height: H, fill: 'url(#vig)', 'pointer-events': 'none' }));
+  // 纸面保持连续，不再用矩形暗角遮罩制造地理切边
 }
 
 // ---------------------------------------------------------------------------
 // 城池
 // ---------------------------------------------------------------------------
 
-/** 城池字形：夯土城壁 + 垛口 + 门洞飞檐 + 谯楼 + 军旗 + 名牌，随规模变化 */
+/** 将地名刻在城墙或码头正面，匾额与建筑共用轮廓
+ * @param y 匾额顶部（建筑局部坐标）
+ * @param fontSize 刻字字号
+ */
+const wallInscription = (g: SVGGElement, name: string, y: number, fontSize = 13): void => {
+  const width = name.length * fontSize + 8;
+  g.appendChild(el('rect', { x: -width / 2, y, width, height: fontSize + 4 }, 'wall-plaque'));
+  const label = txt(0, y + fontSize + 0.5, 'city-name wall-name', name);
+  label.setAttribute('style', `font-size:${fontSize}px`);
+  g.appendChild(label);
+};
+
+/** 城池等级外观参数：小/中/大/特大逐级递进（面宽墙高、垛口、砖痕、谯楼、角台、壁柱） */
+interface CityLook {
+  hw: number; // 城壁半宽
+  wallH: number; // 墙高
+  tooth: number; // 垛口齿宽
+  gap: number; // 垛口间隙
+  merlonH: number; // 垛口齿高
+  bricks: number[]; // 砖痕在墙面的比例位置
+  cornerTower: boolean; // 角台（大城起建）
+  cornerW: number;
+  cornerRise: number; // 角台高出墙头
+  buttresses: number[]; // 壁柱横坐标
+  tower: 0 | 1 | 2; // 谯楼：0 无（墙头短旗），1 单层，2 重檐
+  gateW: number;
+  gateH: number;
+  plaqueSize: number; // 题额字号
+  flagH: number; // 旗杆高出屋脊/墙头
+}
+
+const cityLookOf = (size: number): CityLook => {
+  if (size >= 5) {
+    // 特大：面宽墙高冠绝，重檐谯楼、四壁柱、高三道砖痕
+    return {
+      hw: 31.5, wallH: 37, tooth: 4.8, gap: 3.6, merlonH: 5.8,
+      bricks: [0.34, 0.62, 0.86], cornerTower: true, cornerW: 9, cornerRise: 8,
+      buttresses: [-22.7, -9.5, 9.5, 22.7], tower: 2,
+      gateW: 7, gateH: 10.6, plaqueSize: 13, flagH: 13,
+    };
+  }
+  if (size === 4) {
+    // 大：角台初建、双壁柱、谯楼更高
+    return {
+      hw: 28, wallH: 34, tooth: 4.4, gap: 3.4, merlonH: 5.4,
+      bricks: [0.38, 0.7], cornerTower: true, cornerW: 8, cornerRise: 6.5,
+      buttresses: [-15.4, 15.4], tower: 1,
+      gateW: 6.4, gateH: 10, plaqueSize: 12.5, flagH: 17,
+    };
+  }
+  if (size === 3) {
+    // 中：规制齐整的单层谯楼
+    return {
+      hw: 24.5, wallH: 31, tooth: 4.2, gap: 3.2, merlonH: 5,
+      bricks: [0.38, 0.7], cornerTower: false, cornerW: 0, cornerRise: 0,
+      buttresses: [], tower: 1,
+      gateW: 5.8, gateH: 9.4, plaqueSize: 12, flagH: 17,
+    };
+  }
+  // 小：斗之城邑，墙低无楼，墙头只竖短旗
+  return {
+    hw: 17 + size * 2, wallH: 28, tooth: 3.8, gap: 2.8, merlonH: 4.6,
+    bricks: [0.55], cornerTower: false, cornerW: 0, cornerRise: 0,
+    buttresses: [], tower: 0,
+    gateW: 4 + size * 0.6, gateH: 7.6 + size * 0.6, plaqueSize: 11, flagH: 12,
+  };
+};
+
+/** 城池字形：夯土城壁、门上题额、谯楼与军旗，四等城池外观逐级变化 */
 function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
-  const s = c.size;
-  const hw = 14 + s * 4.4;
-  const wallH = 11 + s * 2.4;
+  const look = cityLookOf(c.size);
+  const { hw, wallH } = look;
   const top = -wallH;
 
   g.appendChild(el('circle', { cx: 0, cy: -(wallH * 0.5) - 6, r: hw + 16 }, 'city-ring'));
@@ -386,63 +388,80 @@ function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
 
   // 主墙（下宽上窄的夯土收分）与垛口
   stone('path', { d: `M ${-(hw + 3)} 0 L ${-hw} ${top} L ${hw} ${top} L ${hw + 3} 0 Z` });
-  stone('path', { d: crenetop(-hw, top, hw * 2, 4.4, 3.4, 5.4) });
+  stone('path', { d: crenetop(-hw, top, hw * 2, look.tooth, look.gap, look.merlonH) });
 
-  // 砖痕两道（随收分内收）
-  for (const f of [0.38, 0.7]) {
+  // 砖痕（随收分内收）：小城一道，中、大城两道，特大城三道
+  for (const f of look.bricks) {
     const y = top + wallH * f;
     const half = hw + 3 * (1 - f) - 0.6;
     g.appendChild(el('line', { x1: -half, y1: y, x2: half, y2: y }, 'brick'));
   }
 
-  // 规模大的城加角台
-  if (s >= 4) {
-    for (const tx of [-hw + 0.5, hw - 8.5]) {
-      stone('rect', { x: tx, y: top - 6.5, width: 8, height: wallH + 7 });
-      stone('path', { d: crenetop(tx, top - 6.5, 8, 2, 1.2, 2.6) });
+  // 壁柱（至房）：大城两道，特大城四道
+  for (const bx of look.buttresses) {
+    stone('rect', { x: bx - 1.3, y: top + 1.5, width: 2.6, height: wallH - 1.5 });
+  }
+
+  // 角台：大城起建，特角台略宽略高
+  if (look.cornerTower) {
+    const cw = look.cornerW;
+    for (const tx of [-hw + 0.5, hw - 0.5 - cw]) {
+      stone('rect', { x: tx, y: top - look.cornerRise, width: cw, height: wallH + look.cornerRise + 0.5 });
+      stone('path', { d: crenetop(tx, top - look.cornerRise, cw, 2, 1.2, 2.6) });
     }
   }
 
-  // 门洞与飞檐
-  const gw = 5 + s * 0.6;
-  const gh = 8.5 + s * 0.75;
+  // 门洞
+  const gw = look.gateW;
+  const gh = look.gateH;
   g.appendChild(
     el('path', { d: `M ${-gw} 0 L ${-gw} ${-(gh - gw)} A ${gw} ${gw} 0 0 1 ${gw} ${-(gh - gw)} L ${gw} 0 Z` }, 'city-gate'),
   );
-  g.appendChild(
-    el(
-      'path',
-      { d: `M ${-(gw + 4.5)} ${-(gh + 1)} Q 0 ${-(gh + 7.5)} ${gw + 4.5} ${-(gh + 1)} Q 0 ${-(gh + 3.4)} ${-(gw + 4.5)} ${-(gh + 1)} Z` },
-      'roof',
-    ),
-  );
 
-  // 谯楼
-  const towerTop = top - 10.5;
-  stone('rect', { x: -6.5, y: towerTop, width: 13, height: 9 });
-  g.appendChild(
-    el('path', { d: `M -11 ${towerTop} Q -5.4 ${towerTop - 3} -2.8 ${towerTop - 8} L 2.8 ${towerTop - 8} Q 5.4 ${towerTop - 3} 11 ${towerTop} Z` }, 'roof'),
-  );
-  g.appendChild(el('circle', { cx: 0, cy: towerTop - 9.2, r: 1.1 }, 'roof'));
-  let flagBase = towerTop - 8;
-  if (s >= 5) {
-    // 重楼
-    stone('rect', { x: -4.6, y: towerTop - 13.5, width: 9.2, height: 5.2 });
-    g.appendChild(
-      el('path', { d: `M -8.2 ${towerTop - 13.5} Q -4.2 ${towerTop - 15.6} -2.4 ${towerTop - 19.2} L 2.4 ${towerTop - 19.2} Q 4.2 ${towerTop - 15.6} 8.2 ${towerTop - 13.5} Z` }, 'roof'),
-    );
-    flagBase = towerTop - 19.2;
-  }
-
-  // 军旗（无主不竖旗）
-  if (color) {
-    g.appendChild(el('line', { x1: 0, y1: flagBase, x2: 0, y2: flagBase - 17 }, 'flag-pole'));
-    g.appendChild(el('circle', { cx: 0, cy: flagBase - 17.8, r: 1.2 }, 'flag-pole'));
+  // 飞檐（半展 S、基线 y、举高 R 的庑殿顶）
+  const roof = (span: number, y: number, rise: number): SVGElement =>
     g.appendChild(
       el(
         'path',
         {
-          d: `M 1.3 ${flagBase - 17} C 7.5 ${flagBase - 16.2}, 13 ${flagBase - 14.2}, 17.5 ${flagBase - 12.2} C 13 ${flagBase - 10.2}, 7.5 ${flagBase - 8.4}, 1.3 ${flagBase - 7.6} Z`,
+          d: `M ${-span} ${y} Q ${-span * 0.49} ${y - rise * 0.375} ${-span * 0.255} ${y - rise} L ${span * 0.255} ${y - rise} Q ${span * 0.49} ${y - rise * 0.375} ${span} ${y} Z`,
+        },
+        'roof',
+      ),
+    );
+
+  // 谯楼：小城无楼，中城小城楼，大城谯楼，特大重檐；旗杆立于正脊（无楼时墙头）
+  let ridge = top;
+  if (look.tower === 1) {
+    const mid = c.size === 3;
+    const bodyW = mid ? 11 : 13;
+    const bodyH = mid ? 7.5 : 9;
+    const span = mid ? 9 : 11;
+    const rise = mid ? 6.5 : 8;
+    const towerTop = top - (mid ? 9 : 10.5);
+    stone('rect', { x: -bodyW / 2, y: towerTop, width: bodyW, height: bodyH });
+    roof(span, towerTop, rise);
+    g.appendChild(el('circle', { cx: 0, cy: towerTop - rise - 1.2, r: 1.1 }, 'roof'));
+    ridge = towerTop - rise;
+  } else if (look.tower === 2) {
+    const t1 = top - 10.5;
+    stone('rect', { x: -8, y: t1, width: 16, height: 8 });
+    roof(13, t1, 6.5);
+    stone('rect', { x: -5, y: t1 - 12, width: 10, height: 6.5 });
+    roof(9.5, t1 - 12, 6.5);
+    g.appendChild(el('circle', { cx: 0, cy: t1 - 19.7, r: 1.1 }, 'roof'));
+    ridge = t1 - 18.5;
+  }
+  // 军旗（无主不竖旗）
+  if (color) {
+    const poleTop = ridge - look.flagH;
+    g.appendChild(el('line', { x1: 0, y1: ridge, x2: 0, y2: poleTop }, 'flag-pole'));
+    g.appendChild(el('circle', { cx: 0, cy: poleTop - 0.8, r: 1.2 }, 'flag-pole'));
+    g.appendChild(
+      el(
+        'path',
+        {
+          d: `M 1.3 ${poleTop} C 7.5 ${poleTop + 0.8}, 13 ${poleTop + 2.8}, 17.5 ${poleTop + 4.8} C 13 ${poleTop + 6.8}, 7.5 ${poleTop + 8.6}, 1.3 ${poleTop + 9.4} Z`,
           fill: color,
         },
         'flag',
@@ -460,18 +479,14 @@ function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
   );
   g.appendChild(el('rect', { x: -(hw + 3), y: 6.5, width: barW, height: 5.2, rx: 1.2 }, 'gar-frame'));
 
-  // 城名名牌（有主者以势力色勾边）
-  const pw = c.name.length * 17.5 + 13;
-  g.appendChild(
-    el('rect', { x: -pw / 2, y: 17, width: pw, height: 23, rx: 3.5, stroke: color ?? '#8a7a5c' }, 'name-plate'),
-  );
-  g.appendChild(txt(0, 33.8, 'city-name', c.name));
+  // 题额嵌于城门上方的墙身，门洞保留在下方
+  wallInscription(g, c.name, -(gh + 3 + look.plaqueSize + 4), look.plaqueSize);
 }
 
 /** 副城字形：低垣寨墙 + 鹿角枪排 + 望楼小旗，规模小于城池 */
 function fortGlyph(g: SVGGElement, c: City, color: string | null): void {
-  const hw = 15;
-  const wallH = 9;
+  const hw = 18;
+  const wallH = 23;
   const top = -wallH;
   g.appendChild(el('circle', { cx: 0, cy: -8, r: hw + 13 }, 'city-ring'));
   g.appendChild(el('ellipse', { cx: 0, cy: 4, rx: hw + 8, ry: 3.6 }, 'city-shadow'));
@@ -505,9 +520,7 @@ function fortGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(el('rect', { x: -(hw + 2), y: 5.5, width: barW, height: 4.4, rx: 1.1 }, 'gar-bg'));
   g.appendChild(el('rect', { x: -(hw + 2), y: 5.5, width: Math.round(barW * ratio), height: 4.4, rx: 1.1, fill: color ?? '#8a7a5c' }, 'gar-fill'));
   g.appendChild(el('rect', { x: -(hw + 2), y: 5.5, width: barW, height: 4.4, rx: 1.1 }, 'gar-frame'));
-  const pw = c.name.length * 13.5 + 11;
-  g.appendChild(el('rect', { x: -pw / 2, y: 14, width: pw, height: 19, rx: 3, stroke: color ?? '#8a7a5c' }, 'name-plate small'));
-  g.appendChild(txt(0, 28.2, 'city-name small', c.name));
+  wallInscription(g, c.name, -22, 11);
 }
 
 /** 关隘字形：双峰夹道、一门扼险，门上小旗 */
@@ -523,8 +536,8 @@ function passGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(el('path', { d: 'M 7 1 L 19 -27 L 32 1 Z' }, 'pass-peak'));
   g.appendChild(el('path', { d: 'M 19 -27 L 32 1 L 25.5 1 Z' }, 'pass-shade'));
   // 连接两峰的隘墙与垛口
-  stone('rect', { x: -13, y: -8, width: 26, height: 8 });
-  stone('path', { d: crenetop(-13, -8, 26, 3, 2.4, 3.4) });
+  stone('rect', { x: -22, y: -24, width: 44, height: 24 });
+  stone('path', { d: crenetop(-22, -24, 44, 3, 2.4, 3.4) });
   // 隘门
   g.appendChild(
     el('path', { d: 'M -4 0 L -4 -4.6 A 4 4 0 0 1 4 -4.6 L 4 0 Z' }, 'city-gate'),
@@ -545,9 +558,7 @@ function passGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(el('rect', { x: -barW / 2, y: 5.5, width: barW, height: 4.4, rx: 1.1 }, 'gar-bg'));
   g.appendChild(el('rect', { x: -barW / 2, y: 5.5, width: Math.round(barW * ratio), height: 4.4, rx: 1.1, fill: color ?? '#8a7a5c' }, 'gar-fill'));
   g.appendChild(el('rect', { x: -barW / 2, y: 5.5, width: barW, height: 4.4, rx: 1.1 }, 'gar-frame'));
-  const pw = c.name.length * 13.5 + 11;
-  g.appendChild(el('rect', { x: -pw / 2, y: 14, width: pw, height: 19, rx: 3, stroke: color ?? '#8a7a5c' }, 'name-plate small'));
-  g.appendChild(txt(0, 28.2, 'city-name small', c.name));
+  wallInscription(g, c.name, -22, 11);
 }
 
 /** 港口字形：栈桥泊船、桅帆波纹、门上小旗 */
@@ -584,10 +595,36 @@ function portGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(el('rect', { x: -barW / 2, y: 15, width: barW, height: 4.4, rx: 1.1 }, 'gar-bg'));
   g.appendChild(el('rect', { x: -barW / 2, y: 15, width: Math.round(barW * ratio), height: 4.4, rx: 1.1, fill: color ?? '#8a7a5c' }, 'gar-fill'));
   g.appendChild(el('rect', { x: -barW / 2, y: 15, width: barW, height: 4.4, rx: 1.1 }, 'gar-frame'));
-  const pw = c.name.length * 13.5 + 11;
-  g.appendChild(el('rect', { x: -pw / 2, y: 22, width: pw, height: 19, rx: 3, stroke: color ?? '#8a7a5c' }, 'name-plate small'));
-  g.appendChild(txt(0, 36.2, 'city-name small', c.name));
+  wallInscription(g, c.name, -3, 11);
 }
+
+interface SelectionRouteGraphic {
+  d: string;
+  isWater: boolean;
+  pose: { x: number; y: number; angle: number } | null;
+  label?: string; // 路线地形签（山地/江河/水路……）
+}
+
+/** 选中城到每一座邻城的示意路线，端点贴城标，箭镞指向邻城 */
+const selectionRouteGraphics = (s: GameState, selectedId: string | null, cities: City[]): SelectionRouteGraphic[] => {
+  const selected = selectedId ? s.cities[selectedId] : undefined;
+  if (!selected) return [];
+  const routes: SelectionRouteGraphic[] = [];
+  for (const id of selected.neighbors) {
+    const other = s.cities[id];
+    if (!other) continue;
+    const isWater = selected.water.includes(id);
+    const points = isWater ? waterRoutePoints(selected, other) : selectionLinkPoints(selected, other, cities);
+    if (points.length < 2) continue;
+    routes.push({
+      d: isWater ? smoothPath(points) : roadPath(points),
+      isWater,
+      pose: pointAlongRoute(isWater ? points : points.slice(1, -1), 0.62),
+      label: TERRAINS[routeTerrain(selected, other)].name,
+    });
+  }
+  return routes;
+};
 
 export function renderMap(
   svg: SVGSVGElement,
@@ -597,9 +634,19 @@ export function renderMap(
   onCityHover?: (id: string | null, e: PointerEvent | null) => void,
 ): void {
   svg.innerHTML = '';
-  renderTerrain(svg);
+  const terrain = el('g', { transform: 'scale(2)' });
+  const cities = layoutMapCities(Object.values(s.cities));
+  s = { ...s, cities: Object.fromEntries(cities.map(c => [c.id, c])) };
+  renderedCities.set(svg, cities);
+  renderTerrain(terrain, cities);
+  svg.appendChild(terrain);
 
-  // 陆路（去重，水程另绘）：浅底官道 + 墨点中线
+  // 仅突出所选据点的真实邻接路线，保留淡底路网供全局判断
+  const routeClass = (a: string, b: string): string =>
+    a === opts.selectedId || b === opts.selectedId ? ' route-active'
+      : opts.showAllRoutes ? ` route-visible${opts.selectedId ? ' route-context' : ''}` : ' route-muted';
+
+  // 每条路的实色纸底覆盖前一条路，在交叉处留出断口，避免误读为路口
   const drawn = new Set<string>();
   for (const c of Object.values(s.cities)) {
     for (const n of c.neighbors) {
@@ -608,8 +655,9 @@ export function renderMap(
       if (drawn.has(key)) continue;
       drawn.add(key);
       const o = s.cities[n];
-      svg.appendChild(el('line', { x1: c.x, y1: c.y, x2: o.x, y2: o.y }, 'road-casing'));
-      svg.appendChild(el('line', { x1: c.x, y1: c.y, x2: o.x, y2: o.y }, 'road'));
+      const d = roadPath(landRoutePoints(c, o, cities));
+      svg.appendChild(el('path', { d }, 'road-casing' + routeClass(c.id, n)));
+      svg.appendChild(el('path', { d }, 'road' + routeClass(c.id, n)));
     }
   }
 
@@ -621,10 +669,12 @@ export function renderMap(
       if (drawnW.has(key)) continue;
       drawnW.add(key);
       const d = waterCurve(c, s.cities[n]);
-      svg.appendChild(el('path', { d }, 'water-route-wide'));
-      svg.appendChild(el('path', { d }, 'water-route'));
+      svg.appendChild(el('path', { d }, 'water-route-wide' + routeClass(c.id, n)));
+      svg.appendChild(el('path', { d }, 'water-route' + routeClass(c.id, n)));
     }
   }
+
+  const selectionRoutes = selectionRouteGraphics(s, opts.selectedId, cities);
 
   // 进攻模式：自出兵城指向目标的钳形箭头（流动虚线 + 箭镞）
   if (opts.targetIds.size > 0 && opts.sourceIds.size > 0) {
@@ -632,24 +682,49 @@ export function renderMap(
     for (const sId of opts.sourceIds) {
       const a = s.cities[sId];
       for (const tId of opts.targetIds) {
+        if (!a.neighbors.includes(tId)) continue;
         const b = s.cities[tId];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len = Math.hypot(dx, dy) || 1;
-        const ux = dx / len;
-        const uy = dy / len;
-        const x1 = a.x + ux * 34;
-        const y1 = a.y + uy * 34;
-        const x2 = b.x - ux * 42;
-        const y2 = b.y - uy * 42;
-        arrows.appendChild(el('line', { x1, y1, x2, y2 }, 'attack-line'));
-        const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+        const isWater = a.water.includes(b.id);
+        const route = isWater ? waterRoutePoints(a, b) : landRoutePoints(a, b, cities);
+        if (route.length < 2) continue;
+        arrows.appendChild(el('path', { d: isWater ? waterCurve(a, b) : roadPath(route) }, 'attack-line'));
+        // 箭镞停在城外，避免道路接至城门后被城身遮住
+        const end = pointAlongRoute(isWater ? route : route.slice(1, -1), 0.9);
+        if (!end) continue;
         const head = el('path', { d: 'M 0 0 L -9 -4.5 L -9 4.5 Z' }, 'attack-head');
-        head.setAttribute('transform', `translate(${x2},${y2}) rotate(${ang})`);
+        head.setAttribute('transform', `translate(${end.x},${end.y}) rotate(${end.angle})`);
         arrows.appendChild(head);
       }
     }
     svg.appendChild(arrows);
+  }
+
+  if (selectionRoutes.length) {
+    const links = el('g', { 'pointer-events': 'none' }, 'route-links');
+    for (const route of selectionRoutes) {
+      const routeGroup = el('g', {}, route.isWater ? 'route-selection is-water' : 'route-selection');
+      links.appendChild(routeGroup);
+      routeGroup.appendChild(el('path', { d: route.d }, 'route-link-casing'));
+      routeGroup.appendChild(el('path', { d: route.d }, 'route-link'));
+      if (!route.pose) continue;
+      const head = el('path', { d: 'M 0 0 L -11 -4.2 L -11 4.2 Z' }, 'route-link-head');
+      head.setAttribute('transform', `translate(${route.pose.x},${route.pose.y}) rotate(${route.pose.angle})`);
+      routeGroup.appendChild(head);
+      if (route.label) {
+        const label = el(
+          'text',
+          {
+            x: route.pose.x + Math.sin(route.pose.angle * Math.PI / 180) * 16,
+            y: route.pose.y - Math.cos(route.pose.angle * Math.PI / 180) * 16,
+            'text-anchor': 'middle', 'dominant-baseline': 'central',
+          },
+          'route-terrain-label',
+        ) as unknown as SVGTextElement;
+        label.textContent = route.label;
+        routeGroup.appendChild(label);
+      }
+    }
+    svg.appendChild(links);
   }
 
   // 城池
@@ -658,7 +733,8 @@ export function renderMap(
     if (opts.selectedId === c.id) cls.push('selected');
     if (opts.targetIds.has(c.id)) cls.push('target');
     if (opts.sourceIds.has(c.id) || opts.moveTargets.has(c.id)) cls.push('source');
-    const g = el('g', { transform: `translate(${c.x},${c.y})`, 'data-cid': c.id }, cls.join(' ')) as unknown as SVGGElement;
+    if (opts.workingId === c.id) cls.push('working');
+    const g = el('g', { transform: `translate(${c.x},${c.y})`, 'data-cid': c.id, tabindex: 0, role: 'button', 'aria-label': `${c.name}，${c.owner ? s.factions[c.owner].name : '无主'}，驻军${c.garrison}`, 'aria-pressed': String(opts.selectedId === c.id) }, cls.join(' ')) as unknown as SVGGElement;
     const body = el('g', {}, 'city-body') as unknown as SVGGElement;
 
     const color = c.owner ? s.factions[c.owner].color : null;
@@ -668,11 +744,20 @@ export function renderMap(
     else portGlyph(body, c, color);
 
     g.addEventListener('click', () => onCityClick(c.id));
+    g.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onCityClick(c.id);
+      }
+    });
     if (onCityHover) {
       g.addEventListener('pointerenter', (e) => onCityHover(c.id, e as PointerEvent));
       g.addEventListener('pointerleave', () => onCityHover(null, null));
     }
     g.appendChild(body);
+    if (c.kind === 'city') {
+      g.appendChild(txt(0, 25, 'map-troops', `${c.owner ? s.factions[c.owner].name.replace('军', '') : '无主'} · ${fmtNum(c.garrison)}`));
+    }
     svg.appendChild(g);
   }
 }
@@ -683,8 +768,8 @@ export function renderMap(
  */
 export function animateMarch(
   svg: SVGSVGElement,
-  froms: { x: number; y: number }[],
-  to: { x: number; y: number },
+  froms: City[],
+  to: City,
   color: string,
   ms = 950,
 ): Promise<void> {
@@ -693,9 +778,12 @@ export function animateMarch(
       resolve();
       return;
     }
+    const displayed = renderedCities.get(svg);
+    froms = froms.map(c => displayed?.find(node => node.id === c.id) ?? c);
+    to = displayed?.find(node => node.id === to.id) ?? to;
     const g = el('g', { 'pointer-events': 'none' }, 'march-fx');
     froms.forEach((f, i) => {
-      const d = `M ${f.x} ${f.y} L ${to.x} ${to.y}`;
+      const d = f.water.includes(to.id) ? waterCurve(f, to) : roadPath(landRoutePoints(f, to, renderedCities.get(svg) ?? [...froms, to]));
       g.appendChild(el('path', { d, stroke: color }, 'march-track'));
       for (let k = 0; k < 3; k++) {
         const dot = el('circle', { r: 4 }, 'march-dot');
