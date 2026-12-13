@@ -6,6 +6,19 @@ export class Rng {
     this.s = (seed >>> 0) || 0x9e3779b9;
   }
 
+  /** 存档保存随机流当前位置，预览不得调用 next */
+  snapshot(): number {
+    return this.s;
+  }
+
+  /** 恢复随机流，允许合法的零状态 */
+  static restore(state: number): Rng {
+    if (!Number.isInteger(state) || state < 0 || state > 0xffffffff) throw new Error('随机状态无效');
+    const rng = new Rng(1);
+    rng.s = state;
+    return rng;
+  }
+
   next(): number {
     this.s = (this.s + 0x6d2b79f5) >>> 0;
     let t = this.s;
