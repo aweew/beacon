@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { createNewGame, actInternal, actTrain, actConscript, actSettle, endTurn, actSearch, actRecruit, actSearchTreasure } from '../src/core/engine';
+import { SKILLS } from '../src/core/skills';
+import { armyPower, armySkill, chooseTactic, distributeLosses, evaluateClash, formationError, selectFormation, type ArmyContext } from '../src/core/skill-battle';
+import { previewAttack, tryAttack } from '../src/core/battle';
+import { mixTotal } from '../src/core/units';
+
+const s = createNewGame(801);
+assert.equal(Object.keys(SKILLS).length, 36);
+for (const g of Object.values(s.generals)) {
+  assert.ok(g.skills.length >= 1 && g.skills.length <= 2, g.name);
+  for (const id of g.skills) assert.ok(SKILLS[id], id);
+}
+for (const id of Object.keys(SKILLS)) assert.ok(Object.values(s.generals).some((g) => g.skills.includes(id)), id);
+const c = s.cities.chenliu; const d = s.cities.xiaopei;
+const g = s.generals.caocao; const mage = s.generals.jiaxu; const enemy = s.generals.liubei;
+for (const officer of Object.values(s.generals)) officer.cityId = null;
+Object.assign(g, { cityId: c.id, faction: c.owner, skills: [], acted: false });
+Object.assign(mage, { cityId: c.id, faction: c.owner, skills: ['huoji'], int: 90, acted: false });
+Object.assign(enemy, { cityId: d.id, faction: d.owner, skills: [], int: 70 });
+c.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; c.garrison = 10000; c.morale = 60;
+d.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; d.garrison = 10000; d.reserve = 0;
+const a: ArmyContext = { city: c, troops: 5000, terrain: 'plain', siege: true, defending: false, formation: { leader: g.id, strategist: mage.id } };
+const b: ArmyContext = { city: d, troops: 10000, terrain: 'plain', siege: false, defending: true, formation: { leader: enemy.id } };
+const basic = armyPower(s, a);
+g.skills = ['buzhen']; assert.ok(Math.abs(armyPower(s, a) / basic - 1.12) < 1e-10);
+g.skills = ['tieqi']; assert.equal(armyPower(s, a), basic);
+c.mix = { inf: 0, cav: 10000, arc: 0, nav: 0 }; assert.ok(Math.abs(armyPower(s, a) / armyPower(s, a, false) - 1.2) < 1e-10);
+a.terrain = 'mountain'; assert.equal(armyPower(s, a), armyPower(s, a, false));
+c.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; g.skills = ['buzhen', 'shanxing']; assert.ok(Math.abs(armyPower(s, a) / armyPower(s, a, false) - 1.25) < 1e-10);
+assert.equal(armySkill(s, { leader: mage.id }, 'huoji'), 0);
+a.terrain = 'forest';
+let tactic = chooseTactic(s, a, b, 10000)!; assert.equal(tactic.gain, .16); assert.equal(tactic.chance, .75);
+b.formation = { leader: enemy.id, strategist: enemy.id }; enemy.skills = ['liaodi', 'huobei'];
+tactic = chooseTactic(s, a, b, 10000)!; assert.ok(Math.abs(tactic.chance - .6) < 1e-10); assert.equal(tactic.gain, .08);
+mage.skills = ['lijian']; enemy.skills = ['zhenxin']; assert.equal(chooseTactic(s, a, b, 10000)!.morale, 5);
+mage.skills = ['qimou']; mage.int = 60; assert.equal(chooseTactic(s, a, b, 10000), null);
+mage.skills = ['shenshi']; assert.equal(chooseTactic(s, a, b, 10000)!.reduction, .1); assert.equal(chooseTactic(s, a, b, 4000), null);
+assert.ok(formationError(s, c, { leader: g.id, deputy: g.id }));
+g.acted = true; assert.ok(formationError(s, c, { leader: g.id })); assert.equal(formationError(s, c, { leader: g.id }, true), null); g.acted = false;
+for (let count = 0; count <= 17; count++) assert.equal(distributeLosses(count, [3, 7, 7]).reduce((x, y) => x + y, 0), count);
+assert.deepEqual(distributeLosses(2, [1, 1, 1]), [1, 1, 0]);
+const savedRng = s.rng.next.bind(s.rng);
+s.rng.next = () => { throw new Error('预览不应消耗随机数'); };
+previewAttack(s, [{ fromId: c.id, troops: 5000 }], d);
+s.rng.next = savedRng;
+assert.equal(tryAttack(s, [{ fromId: c.id, troops: .1 }], d.id, false).ok, false);
+assert.equal(tryAttack(s, [{ fromId: c.id, troops: 1000 }, { fromId: d.id, troops: 1000 }], d.id, false).ok, false);
+
+// 执行类技能、上限与人口守恒
+const setup = () => {
+  const state = createNewGame(42); const city = state.cities.chenliu; const actor = state.generals.caocao;
+  Object.assign(actor, { cityId: city.id, faction: city.owner, acted: false, skills: [] });
+  city.gold = 100000; city.food = 100000;
+  return { state, city, actor };
+};
+for (const [action, skill] of [['commerce', 'tongshang'], ['agriculture', 'kenzhi'], ['defense', 'zhulei']] as const) {
+  const x = setup(); const y = setup(); y.actor.skills = [skill];
+  const start = x.city[action];
+  assert.ok(actInternal(x.state, x.city.id, action, x.actor.id).ok);
+  assert.ok(actInternal(y.state, y.city.id, action, y.actor.id).ok);
+  assert.ok(y.city[action] - start > x.city[action] - start);
+}
+{
+  const x = setup(); x.actor.skills = ['tongshang']; x.city.commerce = 998;
+  const result = actInternal(x.state, x.city.id, 'commerce', x.actor.id); assert.equal(x.city.commerce, 999); assert.ok(result.msg.includes('+1'));
+}
+{
+  const x = setup(); x.actor.skills = ['muyong']; x.city.population = 200000; x.city.garrison = 1000; x.city.mix = { inf: 1000, cav: 0, arc: 0, nav: 0 };
+  const pop = x.city.population; assert.ok(actConscript(x.state, x.city.id, x.actor.id).ok); assert.equal(pop - x.city.population, x.city.garrison - 1000); assert.equal(mixTotal(x.city.mix), x.city.garrison);
+}
+{
+  const x = setup(); x.actor.skills = ['zhengxun']; x.city.garrison = 10000; x.city.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 };
+  assert.ok(actTrain(x.state, x.city.id, 'arc', x.actor.id).ok); assert.equal(x.city.mix.arc, 5000); assert.equal(mixTotal(x.city.mix), 10000);
+}
+{
+  const x = setup(); const y = setup(); y.actor.skills = ['fumin'];
+  actSettle(x.state, x.city.id, x.actor.id); actSettle(y.state, y.city.id, y.actor.id); assert.ok(y.city.population > x.city.population);
+}
+for (const skill of ['jianxian', 'chabao']) {
+  const x = setup(); x.actor.skills = [skill, 'nashi'];
+  let probability = 0; x.state.rng.chance = (p) => { probability = p; return true; };
+  if (skill === 'jianxian') { assert.ok(actSearch(x.state, x.city.id, x.actor.id).ok); assert.ok(probability <= .95); assert.ok(Object.values(x.state.generals).some((g) => g.cityId === x.city.id && g.loyalty === 85)); }
+  else { Object.values(x.state.treasures)[0].holder = { type: 'hidden', cityId: x.city.id }; assert.ok(actSearchTreasure(x.state, x.city.id, x.actor.id).found); assert.ok(probability <= .9); }
+}
+{
+  const x = setup(); x.actor.skills = ['shanbian', 'nashi']; const captive = x.state.generals.jiaxu;
+  Object.assign(captive, { captive: true, cityId: x.city.id, loyalty: 10 }); x.state.rng.chance = () => true;
+  assert.ok(actRecruit(x.state, x.city.id, x.actor.id).ok); assert.equal(captive.loyalty, 80);
+}
+// 月结技能同名不叠加，正常发俸时才增长忠诚
+{
+  const base = setup(); const boosted = setup();
+  for (const x of [base, boosted]) {
+    for (const general of Object.values(x.state.generals)) if (general.cityId === x.city.id) general.skills = [];
+    x.actor.loyalty = 60;
+  }
+  boosted.actor.skills = ['jieliang', 'fuzhong'];
+  // 其余势力没有行动人员，避免AI行动影响待测城市
+  for (const x of [base, boosted]) for (const general of Object.values(x.state.generals)) if (general.faction !== x.state.playerFaction) general.acted = true;
+  endTurn(base.state); endTurn(boosted.state);
+  assert.ok(boosted.city.food > base.city.food);
+  assert.equal(boosted.actor.loyalty, base.actor.loyalty + 1);
+}
+// 固定阵容千次计算验证上下界与可复现性
+mage.skills = ['huoji']; mage.int = 99; g.skills = ['buzhen', 'guli']; enemy.skills = []; b.formation = { leader: enemy.id }; a.terrain = 'forest';
+for (let i = 0; i < 1000; i++) {
+  const result = evaluateClash(s, [a], b, () => s.rng.next());
+  assert.ok(Number.isFinite(result.ratio) && result.ratio >= 0);
+  assert.ok(result.ratio <= armyPower(s, a, false) * 1.35 * 1.08 / Math.max(1, armyPower(s, b, false) * .8 * .92) + 1e-9);
+}
+for (let i = 0; i < 3; i++) {
+  const x = createNewGame(50 + i); const y = createNewGame(50 + i);
+  for (let turn = 0; turn < 24; turn++) {
+    endTurn(x, { controlAllFactions: true }); endTurn(y, { controlAllFactions: true });
+    for (const city of Object.values(x.cities)) assert.equal(mixTotal(city.mix), city.garrison);
+  }
+  assert.deepEqual(x.cities, y.cities);
+}
+console.log('技能校验通过：36项定义、274人配置、席位/地形/计策反制、经营、上限、分兵守恒、1000次交锋及3组24回合同种子回归');
