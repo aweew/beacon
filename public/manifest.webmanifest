@@ -1,0 +1,11 @@
+{
+  "name": "烽火逐鹿",
+  "short_name": "烽火逐鹿",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#eeeade",
+  "theme_color": "#eeeade"
+}
