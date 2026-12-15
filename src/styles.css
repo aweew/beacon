@@ -2438,6 +2438,7 @@ details.intel-entry { display: block; }
 .top-menu .title { font-size: 14px; padding: 8px 10px 12px; color: var(--ink-3); letter-spacing: 2px; }
 .top-menu button { width: 100%; justify-content: flex-start; padding: 10px; border: none; border-radius: 6px; background: transparent; font-size: 13px; }
 .top-menu button:hover { background: var(--paper-2); }
+.fullscreen-status { margin:4px 0; padding:8px; font-size:12px; line-height:1.5; }
 @media (max-width: 900px) {
   .topbar { gap: 12px; padding: 8px 12px; }
   .topinfo { gap: 16px; }
