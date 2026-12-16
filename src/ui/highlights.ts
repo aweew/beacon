@@ -3,6 +3,7 @@ import { SKILLS, TREASURES } from '../core/data';
 import { portraitSVG } from './portrait';
 import { escapeHtml } from './labels';
 import { sfx } from './audio';
+import { cityScene } from './art/atlas';
 
 export type Highlight = { kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
 
@@ -16,7 +17,7 @@ export const captureHighlights = (s: GameState) => ({
 /** 夺城展示真实驻军和当前版图，不额外发放奖励 */
 export const cityHighlight = (s: GameState, id: string): Highlight => ({
   kind: 'city', title: '旌旗所至 · 再下一城', name: s.cities[id].name,
-  detail: '城头易帜，山河入我版图。', art: '<div class="hl-banner" aria-hidden="true">破<span>城</span></div>',
+  detail: '城头易帜，山河入我版图。', art: cityScene(s.cities[id], s.factions[s.playerFaction].color, 'art-victory'),
   stats: [`麾下据点 ${Object.values(s.cities).filter(c => c.owner === s.playerFaction).length}`, `城中驻军 ${s.cities[id].garrison}`],
 });
 

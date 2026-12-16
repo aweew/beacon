@@ -1,4 +1,6 @@
 import { General } from '../core/types';
+import { portraitAsset } from './art/manifest';
+import { escapeHtml } from './labels';
 
 /**
  * 武将头像：程序化生成的水墨风 SVG 肖像。
@@ -95,6 +97,11 @@ const SIGNATURES: Record<string, Signature> = {
   zhangliao: { beard: 'long' },
   // 周瑜：雄姿英发的少年都督，无须、玉色巾帻
   zhouyu: { beard: 'none', silk: '#dfe3da' },
+  // 回退肖像的造型分化，避免散列组合撞脸；以下为美术设计，并非史实外貌判断
+  caoshuang: { face: 'wide', beard: 'mustache', brows: 'soft' },
+  wangji: { eyes: 'sharp', beard: 'three', silk: '#879b87' },
+  jianggan: { headgear: 'wrap', beard: 'goatee', brows: 'soft' },
+  zhangyan: { headgear: 'wrap', beard: 'sideburns', eyes: 'round' },
 };
 
 export type PortraitMood = 'normal' | 'captive' | 'free';
@@ -485,6 +492,7 @@ function earringSvg(earOff: number): string {
 
 /** 生成武将 SVG 肖像（viewBox 120×120，外部以 CSS 控制尺寸） */
 export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
+  const art = portraitAsset(g.id);
   const h = hash(`${g.id}:${g.name}`);
   const sig = SIGNATURES[g.id] ?? {};
   const arch = archOf(g);
@@ -565,7 +573,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
            <text x="100" y="109.5" text-anchor="middle" font-size="15" fill="#e9e2c8">隐</text>`
         : '';
 
-  return `<svg class="portrait-svg" viewBox="0 0 120 120" role="img" aria-label="${g.name}像" xmlns="http://www.w3.org/2000/svg">
+  return `<svg class="portrait-svg" viewBox="0 0 120 120" role="img" aria-label="${escapeHtml(g.name)}像" xmlns="http://www.w3.org/2000/svg">
     <rect width="120" height="120" rx="10" fill="#e7dcbd"/>
     ${opts.color ? `<rect width="120" height="120" rx="10" fill="${opts.color}" opacity="0.13"/>` : ''}
     <path d="M10 22 q8 -10 18 -4 q-8 -1 -11 5 q-4 6 2 9" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.08"/>
@@ -597,6 +605,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${sig.pheasant ? pheasantPlumesSvg() : ''}
     ${female ? femaleHeadgearSvg(arch, h) : headgearSvg(arch, h, sig)}
     ${sig.fan ? fanSvg() : ''}
+    ${art ? `<image data-portrait-art="${escapeHtml(g.id)}" href="${escapeHtml(art.src)}" x="0" y="0" width="120" height="120" preserveAspectRatio="xMidYMid slice"/>` : ''}
     ${mood === 'captive' ? '<rect width="120" height="120" rx="10" fill="#3a3a3a" opacity="0.22"/>' : ''}
     ${moodMark}
     <rect x="3.5" y="3.5" width="113" height="113" rx="8" fill="none" stroke="${INK}" stroke-width="1.6" opacity="0.4"/>

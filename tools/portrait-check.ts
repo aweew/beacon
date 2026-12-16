@@ -6,19 +6,28 @@
  */
 import { createGame } from '../src/core/data';
 import { portraitSVG } from '../src/ui/portrait';
+import { portraitAsset } from '../src/ui/art/manifest';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve } from 'node:path';
 
 const state = createGame();
 const bySvg = new Map<string, string[]>();
 for (const g of Object.values(state.generals)) {
-  const svg = portraitSVG(g, { color: null, mood: 'normal' });
-  const list = bySvg.get(svg) ?? [];
+  // 姓名和无障碍元数据不能充当造型差异
+  const svg = portraitSVG(g, { color: null, mood: 'normal' }).replace(/ aria-label="[^"]*"/g, '').replace(/ data-portrait-art="[^"]*"/g, '');
+  const asset = portraitAsset(g.id);
+  // 原画覆盖回退后，只按实际图片内容查重；不同文件名不算不同肖像
+  if (asset && !asset.src.startsWith('/art/portraits/')) throw new Error(`原画必须位于 public/art/portraits：${g.name}`);
+  const visual = asset ? createHash('sha256').update(readFileSync(resolve('public', asset.src.slice(1)))).digest('hex') : svg;
+  const list = bySvg.get(visual) ?? [];
   list.push(g.name);
-  bySvg.set(svg, list);
+  bySvg.set(visual, list);
 }
 
 const dups = [...bySvg.values()].filter((v) => v.length > 1);
 if (dups.length === 0) {
-  console.log(`ok  - ${bySvg.size} 名武将肖像互不相同`);
+  console.log(`ok  - ${bySvg.size} 名武将去除元数据后图形互不相同（辨识度仍需目检）`);
 } else {
   for (const d of dups) console.error('FAIL: 肖像完全相同 ->', d.join('、'));
   process.exit(1);

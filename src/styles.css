@@ -49,7 +49,8 @@
   --wood-grain: none;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* 触屏点按不闪浏览器默认的半透明高亮方块 */
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 html, body { height: 100%; }
 
@@ -272,7 +273,7 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
 .city:hover .city-body { transform: scale(1.07); }
 .city .stone { stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; transition: fill 0.35s; }
 .city:hover .stone { stroke-width: 2.2; }
-.city:hover .city-name { fill: var(--seal); }
+.city:hover .city-name { fill: var(--gold-dim); }
 .city-shadow { fill: var(--ink); opacity: 0.14; }
 .city-gate { fill: var(--ink); opacity: 0.85; }
 .roof { fill: var(--ink); }
@@ -294,13 +295,9 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
 }
 
 .city-ring { fill: none; stroke: transparent; stroke-width: 2.4; }
-.city.selected .city-ring { stroke: var(--seal); animation: selpulse 1.8s ease-in-out infinite; }
+.city.selected .city-ring { stroke: rgba(190, 73, 52, 0.45); stroke-width: 1.6; }
 .city.working .flag { animation-duration: 0.7s; }
-.city.selected .city-name { fill: var(--seal); font-weight: bold; }
-@keyframes selpulse {
-  0%, 100% { stroke-opacity: 1; stroke-width: 2.4; }
-  50% { stroke-opacity: 0.45; stroke-width: 3.4; }
-}
+.city.selected .city-name { fill: var(--gold-dim); }
 .city.target .city-ring { stroke: var(--seal-2); stroke-dasharray: 7 5; animation: ringpulse 1.2s infinite; }
 .city.source .city-ring { stroke: var(--green); stroke-dasharray: 5 4; }
 @keyframes ringpulse {
@@ -2196,8 +2193,8 @@ button { border-radius: 2px; box-shadow: none; min-height: 36px; letter-spacing:
   stroke-width: 3px;
   stroke-linejoin: round;
 }
-.city.selected .city-ring { animation: none; stroke-width: 3; stroke: var(--seal); }
-.city:focus-visible .city-ring { stroke: var(--seal); stroke-width: 3; }
+.city.selected .city-ring { animation: none; stroke-width: 1.6; stroke: rgba(190, 73, 52, 0.45); }
+.city:focus-visible .city-ring { stroke: rgba(190, 73, 52, 0.6); stroke-width: 1.8; }
 .flag { animation: flagWave 2.4s ease-in-out infinite; transform-origin: bottom center; }
 @keyframes flagWave {
   0%, 100% { transform: rotate(-2deg); }
@@ -2260,8 +2257,8 @@ button { border-radius: 2px; box-shadow: none; min-height: 36px; letter-spacing:
 /* 城门题额与墙身一体，详细兵力按需展开，给相邻据点留出空隙 */
 .wall-plaque { fill: #e9ddbf; stroke: #75664e; stroke-width: .7; }
 .city .wall-name { fill: #362e23; stroke: none; font-weight: 600; letter-spacing: 0; }
-.city.selected .wall-plaque, .city:hover .wall-plaque { fill: #f2e6cb; stroke: var(--seal); }
-.city.selected .wall-name, .city:hover .wall-name { fill: var(--seal); }
+.city.selected .wall-plaque, .city:hover .wall-plaque { fill: #f2e6cb; stroke: rgba(190, 73, 52, 0.4); }
+.city.selected .wall-name, .city:hover .wall-name { fill: var(--gold-dim); }
 .map-troops { opacity: 0; pointer-events: none; }
 .city.selected .map-troops, .city:hover .map-troops, .city:focus-visible .map-troops { opacity: 1; }
 .city:hover .city-body { transform: none; }
