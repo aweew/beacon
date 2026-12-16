@@ -54,11 +54,11 @@ function computeDamage(
   if (self.skills.includes('wushuang')) base *= 1.20;
   let verb = '奋力劈砍';
   if (move === 'heavy') {
-    if (s.rng.chance(0.25)) {
+    if (s.rng.chance(skillValue(self, 'menglie') ? .08 : .25)) {
       return { dmg: 0, text: `${name}蓄力重击，却扑了个空！` };
     }
-    base *= 1.9;
-    verb = '抡兵器全力重击';
+    base *= 1.9 * (1 + skillValue(self, 'menglie'));
+    verb = `抡兵器${skillValue(self, 'menglie') ? '猛烈' : '全力'}重击`;
   }
   const critP = Math.min(skillValue(self, 'xiaoyong') ? .30 : .25, Math.max(0, .05 + (selfWar - oppWar) * .002 + skillValue(self, 'xiaoyong')));
   const crit = s.rng.chance(critP);
@@ -345,7 +345,7 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   to.defense = siege.wall;
   const losses = distributeLosses(aLoss, forces.map((f) => f.troops)).map((loss, i) => Math.round(loss * (1 - Math.min(.2, clash.attackerReduction[i] + (!captured ? armySkill(s, armies[i].formation, 'duanhou') : 0)))));
   aLoss = losses.reduce((sum, loss) => sum + loss, 0);
-  dLoss = Math.round(dLoss * (1 - Math.min(.2, clash.defenderReduction)));
+  dLoss = Math.round(dLoss * (1 - Math.min(.2, clash.defenderReduction + armySkill(s, defenderArmy.formation, 'jianbi'))));
   // 将技能减伤按回合基础伤亡分配，演出累计人数必须等于实际写回
   const roundALoss = distributeLosses(aLoss, siege.rounds.map((r) => r.attackerLoss));
   const roundDLoss = distributeLosses(dLoss, siege.rounds.map((r) => r.defenderLoss));

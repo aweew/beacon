@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { createNewGame, actInternal, actTrain, actConscript, actSettle, endTurn, actSearch, actRecruit, actSearchTreasure } from '../src/core/engine';
+import { createNewGame, actInternal, actTrain, actConscript, actSettle, endTurn, actSearch, actRecruit, actSearchTreasure, commandCapOf } from '../src/core/engine';
 import { SKILLS } from '../src/core/skills';
 import { armyPower, armySkill, chooseTactic, distributeLosses, evaluateClash, formationError, selectFormation, type ArmyContext } from '../src/core/skill-battle';
 import { previewAttack, tryAttack } from '../src/core/battle';
 import { mixTotal } from '../src/core/units';
 
 const s = createNewGame(801);
-assert.equal(Object.keys(SKILLS).length, 36);
+assert.equal(Object.keys(SKILLS).length, 48);
 for (const g of Object.values(s.generals)) {
   assert.ok(g.skills.length >= 1 && g.skills.length <= 2, g.name);
   for (const id of g.skills) assert.ok(SKILLS[id], id);
@@ -116,5 +116,94 @@ for (let i = 0; i < 3; i++) {
     for (const city of Object.values(x.cities)) assert.equal(mixTotal(city.mix), city.garrison);
   }
   assert.deepEqual(x.cities, y.cities);
+}
+// v2 新增：移动/地形/谋略/指挥/内政与后勤
+const lab = () => {
+  const state = createNewGame(902);
+  const city = state.cities.chenliu; const target = state.cities.xiaopei;
+  const leader = state.generals.caocao; const advisor = state.generals.xunyu; const defender = state.generals.liubei;
+  for (const g of Object.values(state.generals)) g.cityId = null;
+  Object.assign(leader, { cityId: city.id, faction: city.owner, skills: [], acted: false });
+  Object.assign(advisor, { cityId: city.id, faction: city.owner, skills: [], acted: false, int: 90 });
+  Object.assign(defender, { cityId: target.id, faction: target.owner, skills: [], int: 70 });
+  city.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; city.garrison = 10000; city.morale = 60;
+  target.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; target.garrison = 10000; target.reserve = 0;
+  const a: ArmyContext = { city, troops: 5000, terrain: 'plain', siege: true, defending: false, formation: { leader: leader.id, strategist: advisor.id } };
+  const b: ArmyContext = { city: target, troops: 10000, terrain: 'plain', siege: false, defending: true, formation: { leader: defender.id } };
+  return { state, city, leader, advisor, a, b };
+};
+{
+  const x = lab(); const base = armyPower(x.state, x.a);
+  x.leader.skills = ['jixing']; assert.ok(armyPower(x.state, x.a) > base);
+  x.a.terrain = 'mountain'; assert.equal(armyPower(x.state, x.a), armyPower(x.state, x.a, false));
+}
+{
+  const x = lab(); x.a.terrain = 'forest'; const base = armyPower(x.state, x.a);
+  x.leader.skills = ['congzhan']; assert.ok(armyPower(x.state, x.a) > base);
+}
+{
+  const x = lab(); x.advisor.skills = ['huoji'];
+  const base = chooseTactic(x.state, x.a, x.b, 10000)!;
+  x.advisor.skills = ['huoji', 'shenji']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000)!.chance > base.chance);
+  x.advisor.skills = ['huoji', 'liaoyuan']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000)!.gain > base.gain);
+}
+{
+  const x = lab(); assert.ok(commandCapOf({ ...x.leader, skills: ['jiezhi'] }) > commandCapOf({ ...x.leader, skills: [] }));
+}
+{
+  const x = setup(); const y = setup();
+  for (const z of [x, y]) { z.city.garrison = 10000; z.city.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; }
+  x.actor.skills = []; y.actor.skills = ['xunliang'];
+  assert.ok(actTrain(x.state, x.city.id, 'arc', x.actor.id).ok);
+  assert.ok(actTrain(y.state, y.city.id, 'arc', y.actor.id).ok);
+  assert.ok(y.city.mix.arc > x.city.mix.arc); assert.equal(mixTotal(y.city.mix), 10000);
+}
+{
+  const chanceOf = (skills: string[]): number => {
+    const x = setup(); x.actor.skills = skills;
+    Object.assign(x.state.generals.jiaxu, { captive: true, cityId: x.city.id, loyalty: 20 });
+    let p = 0; x.state.rng.chance = (v) => { p = v; return true; };
+    actRecruit(x.state, x.city.id, x.actor.id);
+    return p;
+  };
+  assert.ok(chanceOf(['youlian']) > chanceOf([]));
+}
+{
+  const searchOf = (skills: string[]): { chance: number; loyalty: number } => {
+    const x = setup(); x.actor.skills = skills;
+    for (const g of Object.values(x.state.generals)) g.cityId = null;
+    Object.assign(x.actor, { cityId: x.city.id, faction: x.city.owner, acted: false });
+    let chance = 0; x.state.rng.chance = (v) => { chance = v; return true; };
+    actSearch(x.state, x.city.id, x.actor.id);
+    const found = Object.values(x.state.generals).find((g) => g.id !== x.actor.id && g.cityId === x.city.id && g.faction === x.city.owner)!;
+    return { chance, loyalty: found.loyalty };
+  };
+  const plain = searchOf([]); const honored = searchOf(['qingyu']);
+  assert.ok(honored.chance > plain.chance && honored.loyalty > plain.loyalty);
+}
+{
+  const monthlyFood = (skill: string[]): number => {
+    const x = setup(); x.city.food = 10000; x.city.agriculture = 500;
+    for (const g of Object.values(x.state.generals)) {
+      if (g.cityId === x.city.id) g.skills = g.id === x.actor.id ? skill : [];
+      if (g.faction !== x.state.playerFaction) g.acted = true;
+    }
+    endTurn(x.state);
+    return x.city.food;
+  };
+  assert.ok(monthlyFood(['tuntian']) > monthlyFood([]));
+}
+{
+  const starvedGarrison = (skill: string[]): number => {
+    const x = setup(); x.city.food = -10000; x.city.agriculture = 0; x.city.garrison = 20000;
+    x.city.mix = { inf: 20000, cav: 0, arc: 0, nav: 0 };
+    for (const g of Object.values(x.state.generals)) {
+      if (g.cityId === x.city.id) g.skills = g.id === x.actor.id ? skill : [];
+      if (g.faction !== x.state.playerFaction) g.acted = true;
+    }
+    endTurn(x.state);
+    return x.city.garrison;
+  };
+  assert.ok(starvedGarrison(['jizhen']) > starvedGarrison([]));
 }
 console.log(`技能校验通过：${Object.keys(SKILLS).length}项定义、${Object.keys(s.generals).length}人配置、席位/地形/计策反制、经营、上限、分兵守恒、1000次交锋及3组24回合同种子回归`);

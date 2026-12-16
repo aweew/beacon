@@ -314,11 +314,11 @@ click(app.querySelector('[data-intel="treasures"]'));
 assert(app.querySelector('.intel-content')!.textContent!.includes('传国玉玺'), '宝物图鉴包含未出土宝物');
 click(app.querySelector('[data-intel="skills"]'));
 assert(app.querySelector('.intel-content')!.textContent!.includes('无双'), '技能图鉴显示技能说明');
-assert(app.querySelectorAll('#skill-list .intel-entry').length === 36, '技能图鉴列出36项特技');
+assert(app.querySelectorAll('#skill-list .intel-entry').length === 48, '技能图鉴列出48项特技');
 const categorySelect = app.querySelector<HTMLSelectElement>('#skill-category')!;
 categorySelect.value = '谋略反制';
 categorySelect.dispatchEvent(new w.Event('change', { bubbles: true }));
-assert(app.querySelectorAll('#skill-list .intel-entry').length === 8, '技能分类筛选出8项谋略');
+assert(app.querySelectorAll('#skill-list .intel-entry').length === 10, '技能分类筛选出10项谋略');
 
 click(app.querySelector('[data-intel="army"]'));
 assert(app.querySelector('.army-table') !== null && app.querySelector('details.intel-entry') !== null, '军团汇总包含势力与驻将');

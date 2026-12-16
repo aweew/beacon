@@ -1,4 +1,5 @@
 import { effStats } from '../engine';
+import { SKILLS } from '../skills';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
 import { hasTech } from './tech';
@@ -7,6 +8,8 @@ import { hasTech } from './tech';
 export const armyName = (s: TacticalState, a: Army): string => `${s.game.generals[a.officers[0]]?.name ?? '守军'}队`;
 /** 按席位判断特技，不复用旧战力乘数 */
 export const hasSkill = (s: TacticalState, a: Army, id: string, seat: 'war' | 'advisor' | 'all' = 'war'): boolean => (seat === 'advisor' ? a.officers.slice(2, 3) : seat === 'all' ? a.officers : a.officers.slice(0, 2)).some(g => s.game.generals[g]?.skills.includes(id));
+/** 出征前只有军官名单、尚无 Army 时的席位无关判断 */
+export const hasOfficerSkill = (s: TacticalState, officers: string[], id: string): boolean => officers.some(g => s.game.generals[g]?.skills.includes(id));
 /** 有效统武，军师不拖低战将属性 */
 export const combatStats = (s: TacticalState, a: Army) => {
   const members = a.officers.map(id => s.game.generals[id]);
@@ -34,11 +37,15 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): numb
   if (distance(a, b) > 1 && s.tiles[hexKey(b)]?.ground === 'forest') scale *= .8;
   if (distance(a, b) > 1 && s.tiles[hexKey(a)]?.ground === 'hill') scale *= 1.1;
   if (distance(a, b) === 1 && isFlanked(s, a, b)) scale *= 1.15;
+  if (tactic && hasSkill(s, a, 'menglie')) scale *= 1 + SKILLS.menglie.value;
+  if (hasSkill(s, b, 'jianbi')) scale *= 1 - SKILLS.jianbi.value;
   let bonus = 0;
   if (['spear', 'halberd'].includes(a.weapon) && hasSkill(s, a, 'buzhen')) bonus += .1;
   if (a.weapon === 'horse' && s.tiles[hexKey(a)]?.ground === 'plain' && hasSkill(s, a, 'tieqi')) bonus += .15;
   if (a.weapon === 'bow' && hasSkill(s, a, 'liannu')) bonus += .12;
   if (a.weapon === 'ship' && hasSkill(s, a, 'zhouzhan')) bonus += .1;
+  const ground = s.tiles[hexKey(a)]?.ground;
+  if (ground && ['forest', 'hill'].includes(ground) && hasSkill(s, a, 'congzhan')) bonus += SKILLS.congzhan.value;
   if (a.weapon === 'bow' && hasTech(s, a.faction, 'qiangnu')) scale *= 1.1;
   if (hasTech(s, b.faction, 'jinglian')) scale *= .92;
   const attack = WEAPONS[a.weapon].attack * (.6 + atk.lead / 200 + atk.war / 500);
@@ -52,10 +59,10 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
   const tile = s.tiles[hexKey(h)];
   return tile && !tile.cityId && !armyAt(s, h) && facilityAt(s, h)?.kind !== 'barrier' && Number.isFinite(terrainCost(tile, b)) ? h : null;
 };
-/** 计略概率，预览不读取随机流 */
-export const strategyChance = (s: TacticalState, a: Army, b: Army): number => Math.max(.05, Math.min(.8, Math.max(.2, .55 + (combatStats(s, a).int - combatStats(s, b).int) * .01) - (hasSkill(s, b, 'liaodi', 'advisor') ? .15 : 0) + (hasTech(s, a.faction, 'bingfa') ? .1 : 0)));
-/** 每旬移动力：斥候 +1，封顶 6 */
-export const armyMp = (s: TacticalState, faction: string, weapon: Weapon): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0));
+/** 计略概率，预览不读取随机流；神机提高施计方成功率 */
+export const strategyChance = (s: TacticalState, a: Army, b: Army): number => Math.max(.05, Math.min(.8, Math.max(.2, .55 + (combatStats(s, a).int - combatStats(s, b).int) * .01) - (hasSkill(s, b, 'liaodi', 'advisor') ? .15 : 0) + (hasTech(s, a.faction, 'bingfa') ? .1 : 0) + (hasSkill(s, a, 'shenji', 'advisor') ? SKILLS.shenji.value : 0)));
+/** 每旬移动力：斥候与疾行各 +1，封顶 6 */
+export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0));
 /** 攻击预览描述使用实际规则与伤害上下限 */
 export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false): string => {
   if (!canAttack(s, a, at, tactic)) return '目标不在合法射程内，或射线被山地遮挡';

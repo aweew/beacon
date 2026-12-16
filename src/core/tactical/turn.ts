@@ -111,7 +111,7 @@ const finishTurn = (s: TacticalState): void => {
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
     a.disrupted = Math.max(0, a.disrupted - 1); a.immunity = Math.max(0, a.immunity - 1);
-    const mp = armyMp(s, a.faction, a.weapon);
+    const mp = armyMp(s, a.faction, a.weapon, a.officers);
     a.mp = a.disrupted > 0 ? Math.floor(mp / 2) : mp;
   }
   s.realm.ap = apMax(s);

@@ -4,7 +4,7 @@ import { applyCommand } from '../src/core/tactical/commands';
 import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
 import { deserialize, serialize } from '../src/core/tactical/state';
 import { armyAt, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable } from '../src/core/tactical/grid';
-import { attackPreview, canAttack, damage } from '../src/core/tactical/combat';
+import { armyMp, attackPreview, canAttack, damage, strategyChance } from '../src/core/tactical/combat';
 import { factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
 
@@ -215,5 +215,42 @@ check('任免军师：所任覆盖自动推举，免职还归自动，他势力�
   assert.equal(d.ok, true, d.message);
   assert.equal(d.state.game.factions.cao.advisorId, undefined);
   assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'caocao');
+});
+check('新增特技进入六角规则：疾行、丛战、猛烈、坚壁、神机与燎原', () => {
+  const speed = arena(), sa = Object.values(speed.armies)[0];
+  const baseMp = armyMp(speed, sa.faction, sa.weapon, sa.officers);
+  speed.game.generals[sa.officers[0]].skills.push('jixing');
+  assert.equal(armyMp(speed, sa.faction, sa.weapon, sa.officers), baseMp + 1);
+
+  const woods = arena(), wa = Object.values(woods.armies)[0], wb = woods.armies.enemy;
+  woods.tiles[hexKey(wa)].ground = 'forest';
+  const woodDamage = damage(woods, wa, wb, false);
+  woods.game.generals[wa.officers[0]].skills.push('congzhan');
+  assert.ok(damage(woods, wa, wb, false) > woodDamage);
+
+  const fury = arena(), fa = Object.values(fury.armies)[0], fb = fury.armies.enemy;
+  const tacticDamage = damage(fury, fa, fb, true);
+  fury.game.generals[fa.officers[0]].skills.push('menglie');
+  assert.ok(damage(fury, fa, fb, true) > tacticDamage);
+
+  const wall = arena(), wallArmy = Object.values(wall.armies)[0], wallEnemy = wall.armies.enemy;
+  const plainDamage = damage(wall, wallArmy, wallEnemy, false);
+  wall.game.generals[wallEnemy.officers[0]].skills.push('jianbi');
+  assert.ok(damage(wall, wallArmy, wallEnemy, false) < plainDamage);
+
+  const fireSetup = (skills: string[]) => {
+    const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
+    const extras = Object.values(s.game.generals).filter(g => g.faction === a.faction && !a.officers.includes(g.id)).slice(0, 2);
+    a.officers.push(extras[0].id, extras[1].id);
+    extras[1].skills = ['huoji', ...skills];
+    const chance = strategyChance(s, a, b);
+    const at = neighbors(a).find(h => s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId && !armyAt(s, h))!;
+    const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'fire', at });
+    assert.equal(r.ok, true, r.message);
+    return { chance, expires: Object.values(r.state.fires)[0].expires };
+  };
+  const normal = fireSetup([]); const inspired = fireSetup(['shenji', 'liaoyuan']);
+  assert.ok(inspired.chance > normal.chance);
+  assert.equal(inspired.expires, normal.expires + 1);
 });
 console.log(`\n${checks} tactical checks passed`);

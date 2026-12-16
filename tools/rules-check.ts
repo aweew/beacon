@@ -21,6 +21,7 @@ import {
   advisorFavor,
   advisorProvision,
   factionAdvisor,
+  commandCapOf,
 } from '../src/core/engine';
 import { CITY_TIERS, RANKS, createGame, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
 import { TERRAIN_MATRIX, TROOP_ORDER, TROOP_TYPES, apportionMix, effectiveTroops, emptyMix, mixTotal, recruitBias, terrainFactor } from '../src/core/units';
@@ -53,9 +54,9 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   const gens = cityGenerals(s, 'chenliu').filter((g) => g.faction === 'cao');
-  const expect = gens.reduce((t, g) => t + RANKS[g.rank].cap, 0);
-  assert(cityCommandCap(s, 'chenliu') === expect, '陈留指挥上限 = 守将上限之和');
-  assert(cityCommandCap(s, 'chenliu') === 27000, '陈留开局上限 27000（偏将军+双校尉）');
+  const expect = gens.reduce((t, g) => t + commandCapOf(g), 0);
+  assert(cityCommandCap(s, 'chenliu') === expect, '陈留指挥上限 = 守将上限之和（含节制）');
+  assert(cityCommandCap(s, 'chenliu') === 28649, '陈留开局上限 28649（偏将军节制 +15% + 双校尉）');
   // 无将之城不能出兵
   for (const g of gens) g.cityId = 'xuchang';
   assert(cityCommandCap(s, 'chenliu') === 0, '无将之城指挥上限为 0');

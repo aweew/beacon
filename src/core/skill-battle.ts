@@ -44,6 +44,7 @@ const troopBonus = (s: GameState, c: ArmyContext, type: TroopTypeId): number => 
   if (type === 'cav' && ['plain', 'grass'].includes(t)) bonus += has('tieqi');
   if (type === 'nav' && ['river', 'sea'].includes(t)) bonus += has('zhouzhan');
   if (type === 'inf' && ['mountain', 'hill'].includes(t)) bonus += has('shanxing');
+  if (['forest', 'hill'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('congzhan');
   if (c.defending && ['mountain', 'forest'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('fubing');
   return Math.min(.25, bonus);
 };
@@ -62,6 +63,7 @@ export const armyPower = (s: GameState, c: ArmyContext, skills = true, moraleLos
     power *= tierOfCity(c.city).wallBonus * (c.city.kind === 'pass' ? 1.55 : 1) * (c.city.owner === null ? .55 : 1);
   } else {
     if (c.siege) power *= tierOfCity(c.city).siegeBonus;
+    if (skills && ['plain', 'grass'].includes(c.terrain)) power *= 1 + armySkill(s, c.formation, 'jixing');
     if (skills && ['river', 'sea'].includes(c.terrain) && mix.nav >= c.troops * .5) power *= 1 + armySkill(s, c.formation, 'shuixi');
   }
   return power;
@@ -75,7 +77,7 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
   const general = c.formation.strategist ? s.generals[c.formation.strategist] : undefined;
   if (!general || general.dead || c.troops + (c.defending ? c.city.reserve : 0) <= 0) return null;
   const delta = effStats(s, general).int - defenseInt(s, enemy.formation);
-  const chance = clampSkill(clampSkill(.55 + delta * .01, .2, .8) - armySkill(s, enemy.formation, 'liaodi'), .05, .8);
+  const chance = clampSkill(clampSkill(.55 + delta * .01 + armySkill(s, c.formation, 'shenji'), .2, .8) - armySkill(s, enemy.formation, 'liaodi'), .05, .8);
   const choices: Tactic[] = [];
   for (const id of general.skills) {
     if (selectedId && id !== selectedId) continue;
@@ -85,7 +87,7 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
     else if (id === 'lijian') morale = 10 * (1 - armySkill(s, enemy.formation, 'zhenxin'));
     else if (id === 'shenshi' && c.troops + (c.defending ? c.city.reserve : 0) < enemyTroops) reduction = .1;
     else continue;
-    if (gain) gain = Math.min(.2, gain + support);
+    if (gain) gain = Math.min(.2, gain + support + (id === 'huoji' ? armySkill(s, c.formation, 'liaoyuan') : 0));
     if (id === 'huoji') gain *= 1 - armySkill(s, enemy.formation, 'huobei');
     choices.push({ id, chance, gain, morale, reduction, actor: general.name });
   }
@@ -184,9 +186,12 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     if (!reason && id === 'fubing' && (!c.defending || !['forest', 'mountain'].includes(c.terrain))) reason = '需森林/山地防守';
     if (!reason && id === 'pozhen' && (c.defending || mix.inf < c.troops * .5)) reason = '需进攻且步兵至少五成';
     if (!reason && id === 'shuixi' && (c.defending || mix.nav < c.troops * .5 || !['river', 'sea'].includes(c.terrain))) reason = '需江河/水路进攻且水兵至少五成';
-    if (!reason && ['gushou', 'xiangyong'].includes(id) && !c.defending) reason = '仅防守';
+    if (!reason && id === 'jixing' && (c.defending || !['plain', 'grass'].includes(c.terrain))) reason = '仅平原/草地进攻（六角战为移动力）';
+    if (!reason && id === 'congzhan' && (!['forest', 'hill'].includes(c.terrain) || !(mix.inf || mix.arc))) reason = '需森林/丘陵及步、弓兵';
+    if (!reason && ['gushou', 'xiangyong', 'jianbi'].includes(id) && !c.defending) reason = '仅防守';
     if (!reason && id === 'xiangyong' && !c.city.reserve) reason = '无藏兵';
-    const conditional = ['wushuang', 'xiaoyong', 'huwei', 'fenwei', 'duanhou', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
+    if (!reason && id === 'liaoyuan' && !g.skills.includes('huoji')) reason = '需与火计同席';
+    const conditional = ['wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
     return `${g.name}·${skill.name}：${reason ? `未生效（${reason}）` : conditional ? '条件触发' : '已生效'}`;
   }));
 };

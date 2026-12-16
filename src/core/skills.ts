@@ -45,6 +45,18 @@ export const SKILLS: Record<string, SkillDef> = Object.fromEntries([
   define('shanbian', '善辩', 5, 'action', .20, '劝降削减俘虏忠诚的数值 +20%'),
   define('chabao', '察宝', 5, 'action', .15, '寻宝成功率 +15个百分点，最高90%'),
   define('nashi', '纳士', 5, 'action', 10, '本人访贤或劝降成功，新归附武将初始忠诚 +10，最高100'),
+  define('jixing', '疾行', 0, 'any', .05, '六角战移动力 +1；城市战平原/草地进攻本路战力 +5%'),
+  define('congzhan', '丛战', 0, 'warrior', .12, '森林/丘陵步、弓有效兵力 +12%；六角战该地形攻击伤害 +12%'),
+  define('jiezhi', '节制', 1, 'warrior', .15, '本人指挥上限 +15%，城市出兵与六角出征皆适用'),
+  define('menglie', '猛烈', 1, 'warrior', .10, '单挑重击不易落空且伤害 +10%；六角战法伤害 +10%'),
+  define('shenji', '神机', 2, 'strategist', .10, '主动计策成功率 +10个百分点，仍受80%上限'),
+  define('liaoyuan', '燎原', 2, 'strategist', .05, '与火计同席时火计增益最多 +5个百分点（总增益不超过20%）；六角火焰延至三旬且灼伤加重'),
+  define('jianbi', '坚壁', 3, 'warrior', .10, '防守时本方兵损 -10%；六角防守受伤 -10%'),
+  define('tuntian', '屯田', 4, 'city', .20, '驻城月结粮产 +20%'),
+  define('xunliang', '训良', 4, 'action', .10, '执行训兵时转换比例额外 +10%，连同整训最多60%'),
+  define('jizhen', '赈济', 4, 'city', .50, '驻城时粮尽逃兵 -50%'),
+  define('youlian', '游说', 5, 'action', .10, '执行劝降时成功判定 +10个百分点，最高90%'),
+  define('qingyu', '清誉', 5, 'action', .05, '访贤成功率 +5个百分点，归附者忠诚 +5'),
 ].map((skill) => [skill.id, skill]));
 
 /** 读取本人技能数值，不持有时返回零 */

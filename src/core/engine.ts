@@ -159,9 +159,10 @@ export function retrainGarrison(c: City, target: TroopTypeId, amount: number): n
   return move;
 }
 
-/** 武将指挥上限：由官职决定（白身无兵权） */
+/** 武将指挥上限：由官职决定（白身无兵权）；节制可扩编一成半 */
 export function commandCapOf(g: General): number {
-  return RANKS[g.rank]?.cap ?? 0;
+  const cap = RANKS[g.rank]?.cap ?? 0;
+  return Math.floor(cap * (1 + skillValue(g, 'jiezhi')));
 }
 
 /** 一城可出战兵力上限 = 城中守将指挥上限之和（无将则不能出兵） */
@@ -280,8 +281,8 @@ const actionScore = (s: GameState, g: General, action: string, pref: 'pol' | 'in
     case 'conscript': return Math.min(garrisonCap(c) - c.garrison, c.population * .06, (tierOfCity(c).recruitBase + e.pol * 4 + g.charm * 3) * (1 + skillValue(g, 'muyong')));
     case 'train': return skillValue(g, 'zhengxun') || .4;
     case 'treasure': return Math.min(.9, .25 + e.int / 250 + skillValue(g, 'chabao'));
-    case 'search': return Math.min(.95, .2 + e.int / 250 + g.charm / 500 + skillValue(g, 'jianxian')) + skillValue(g, 'nashi') / 1000;
-    case 'recruit': return (8 + e.pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian')) + skillValue(g, 'nashi') / 10;
+    case 'search': return Math.min(.95, .2 + e.int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + skillValue(g, 'qingyu')) + skillValue(g, 'nashi') / 1000;
+    case 'recruit': return (8 + e.pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian')) + skillValue(g, 'nashi') / 10 + skillValue(g, 'youlian') * 10;
     default: return e[pref];
   }
 };
@@ -414,7 +415,7 @@ export function actReserve(s: GameState, cityId: string, generalId?: string): Ac
   return { ok: true, msg };
 }
 
-/** 训兵：耗钱粮将驻军改练为目标兵种（至多四成），水兵唯江河之城可练 */
+/** 训兵：耗钱粮将驻军改练为目标兵种（整训/训良可提至六成），水兵唯江河之城可练 */
 export function actTrain(s: GameState, cityId: string, troop: TroopTypeId, generalId?: string): ActionResult {
   const c = s.cities[cityId];
   if (!TROOP_TYPES[troop]) return fail('未知兵种');
@@ -427,13 +428,14 @@ export function actTrain(s: GameState, cityId: string, troop: TroopTypeId, gener
   if (g.acted) return fail(`${g.name} 当月已行动`);
   if (c.gold < 100 || c.food < 100) return fail('钱粮不足（需钱100、粮100）');
   if (c.garrison < 1000) return fail('驻军太少，无可改练');
-  const amount = Math.floor((c.garrison * (skillValue(g, 'zhengxun') || .4)) / 100) * 100;
+  const ratio = Math.min(.6, (skillValue(g, 'zhengxun') || .4) + skillValue(g, 'xunliang'));
+  const amount = Math.floor((c.garrison * ratio) / 100) * 100;
   const moved = retrainGarrison(c, troop, amount);
   if (moved <= 0) return fail('驻军皆为此兵种，无可改练');
   c.gold -= 100;
   c.food -= 100;
   g.acted = true;
-  const msg = `${g.name} 于${c.name}将 ${moved} 人改练为${TROOP_TYPES[troop].name}（费钱100、粮100）${actionSkillNote(g, 'zhengxun')}`;
+  const msg = `${g.name} 于${c.name}将 ${moved} 人改练为${TROOP_TYPES[troop].name}（费钱100、粮100）${actionSkillNote(g, 'zhengxun')}${actionSkillNote(g, 'xunliang')}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
@@ -492,17 +494,17 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   g.acted = true;
   // 智力识才、魅力招贤：二者皆助访贤
   // 军师建议（参考三国志11）：荐才准确，访贤成功率受军师智力加成
-  const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + advisorFavor(s, c.owner as FactionId));
+  const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + skillValue(g, 'qingyu') + advisorFavor(s, c.owner as FactionId));
   if (s.rng.chance(p)) {
     const found = s.rng.pick(pool);
     found.faction = c.owner as FactionId;
     found.cityId = cityId;
-    found.loyalty = Math.min(100, 75 + skillValue(g, 'nashi'));
+    found.loyalty = Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100));
     found.acted = true;
     found.rank = initialRankFor(found.lead); // 登用即授官
     addMerit(s, g, 1);
     if (c.owner === s.playerFaction) s.stats.recruits += 1;
-    const msg = `${g.name} 访贤得 ${found.name}，授 ${RANKS[found.rank].name}！（统${found.lead} 武${found.war} 智${found.int} 政${found.pol} 魅${found.charm}）`;
+    const msg = `${g.name} 访贤得 ${found.name}，授 ${RANKS[found.rank].name}！（统${found.lead} 武${found.war} 智${found.int} 政${found.pol} 魅${found.charm}）${actionSkillNote(g, 'qingyu')}`;
     logLine(s, 'event', msg);
     return { ok: true, msg };
   }
@@ -526,7 +528,7 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
   g.acted = true;
   // 政治晓以利害、魅力动以恩义
   cap.loyalty = Math.max(0, cap.loyalty - Math.round((8 + effStats(s, g).pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian'))));
-  if (s.rng.chance((100 - cap.loyalty) / 130)) {
+  if (s.rng.chance(Math.min(.9, (100 - cap.loyalty) / 130 + skillValue(g, 'youlian')))) {
     cap.captive = false;
     cap.faction = c.owner as FactionId;
     cap.loyalty = Math.min(100, 70 + skillValue(g, 'nashi'));
@@ -538,7 +540,7 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
         t.holder = { type: 'stash', factionId: c.owner as FactionId };
       }
     }
-    const msg = `${g.name} 晓以大义，俘虏 ${cap.name} 归降！`;
+    const msg = `${g.name} 晓以大义，俘虏 ${cap.name} 归降！${actionSkillNote(g, 'youlian')}`;
     logLine(s, 'event', msg);
     return { ok: true, msg };
   }
@@ -655,13 +657,13 @@ function monthlyResolution(s: GameState): void {
         }
       }
     }
-    const gain = Math.round(c.agriculture / 8);
+    const gain = Math.round(c.agriculture / 8 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'tuntian')) ? 1.2 : 1));
     const upkeep = Math.round((c.garrison + c.reserve) / 150 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'jieliang')) ? .9 : 1)); // 藏兵亦食粮
     c.food += gain - upkeep;
     if (c.food < 0) {
       c.food = 0;
       c.morale = Math.max(5, c.morale - 8);
-      const desert = Math.round(c.garrison * 0.06);
+      const desert = Math.round(c.garrison * 0.06 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'jizhen')) ? .5 : 1));
       removeGarrisonMix(c, desert);
       if (c.owner === s.playerFaction && desert > 0) {
         logLine(s, 'event', `${c.name} 粮尽，军心浮动，逃散 ${desert} 人`);

@@ -39,6 +39,7 @@ import {
   freeGenerals,
   hiddenTreasuresIn,
   pickActor,
+  commandCapOf,
 } from '../core/engine';
 import { TERRAIN_MATRIX, TERRAINS, TROOP_ORDER, TROOP_TYPES, canTrainNaval, terrainNotes } from '../core/units';
 import { AttackForce, BattleReport, DuelReport, DuelRound, fmtTroops, previewAttack, roughPower, tryAttack } from '../core/battle';
@@ -790,7 +791,7 @@ export class GameController {
         <div class="gm-body">
           <div class="stats gm-info">
             ${infoRow('官职', g.faction ? rankDef.name : '白身（未仕）')}
-            ${infoRow('指挥', inService ? `上限 ${fmtTroops(rankDef.cap)}` : '—')}
+            ${infoRow('指挥', inService ? `上限 ${fmtTroops(commandCapOf(g))}` : '—')}
             ${infoRow('俸禄', inService ? `${rankDef.salary} 钱/月` : '—')}
             ${infoRow('功勋', `${g.merit}`)}
             ${infoRow('登场', `${g.debutYear}年`)}

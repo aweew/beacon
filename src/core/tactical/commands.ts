@@ -2,6 +2,7 @@ import { actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRec
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, hasSkill, hurt, record, resolveAttack, strategyChance } from './combat';
 import { cloneState } from './state';
+import { SKILLS } from '../skills';
 import { deployOfficers, deployTiles } from './world';
 import { TECHS, buildCost, researchError, weaponCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type TacticalState } from './types';
@@ -123,7 +124,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
     c.mix[w.source] -= command.troops; c.garrison -= command.troops;
     c.food -= command.food; c.gold -= weaponCost(next, actor, w.cost);
     const id = `army-${next.nextId++}`;
-    const a: Army = { id, faction: actor, home: c.id, officers: [...command.officers], weapon: command.weapon, troops: command.troops, q: command.at.q, r: command.at.r, mp: armyMp(next, actor, command.weapon), ap: true, counter: true, morale: c.morale, energy: 100, food: command.food, hungry: 0, disrupted: 0, immunity: 0, routed: 0 };
+    const a: Army = { id, faction: actor, home: c.id, officers: [...command.officers], weapon: command.weapon, troops: command.troops, q: command.at.q, r: command.at.r, mp: armyMp(next, actor, command.weapon, command.officers), ap: true, counter: true, morale: c.morale, energy: 100, food: command.food, hungry: 0, disrupted: 0, immunity: 0, routed: 0 };
     next.armies[id] = a;
     for (const gid of a.officers) { next.game.generals[gid].cityId = null; next.game.generals[gid].acted = true; }
     record(next, `${armyName(next, a)}自${c.name}出征，${w.name} ${a.troops} 人，携粮 ${a.food}`);
@@ -183,11 +184,12 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
         a.energy -= 20;
         const target = armyAt(next, at);
         const success = !target || next.game.rng.chance(strategyChance(next, a, target));
+        const wildfire = hasSkill(next, a, 'liaoyuan', 'advisor');
         if (success) {
-          next.fires[hexKey(at)] = { ...at, expires: next.turn + 2 };
-          if (target) hurt(next, target, Math.ceil(target.troops * .03 * (hasSkill(next, target, 'huobei', 'advisor') ? .5 : 1)), actor);
+          next.fires[hexKey(at)] = { ...at, expires: next.turn + (wildfire ? 3 : 2) };
+          if (target) hurt(next, target, Math.ceil(target.troops * (wildfire ? SKILLS.liaoyuan.value : .03) * (hasSkill(next, target, 'huobei', 'advisor') ? .5 : 1)), actor);
         }
-        record(next, `${armyName(next, a)}火计${success ? '成功，地格燃烧两旬' : '被识破'}`);
+        record(next, `${armyName(next, a)}火计${success ? `成功，地格燃烧${wildfire ? '三' : '两'}旬` : '被识破'}`);
       } else if (command.action === 'discord') {
         a.energy -= 20;
         const target = armyAt(next, at)!;
