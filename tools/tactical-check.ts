@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { CITY_MIN_SEP, createTacticalGame, deployTiles } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
+import { commandError } from '../src/core/tactical/commands';
+import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView, strategyTargets } from '../src/core/tactical/hints';
 import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
 import { deserialize, serialize } from '../src/core/tactical/state';
 import { armyAt, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable } from '../src/core/tactical/grid';
@@ -32,6 +34,62 @@ const arena = (): TacticalState => {
   s.armies[b.id] = b;
   return s;
 };
+check('交互提示与规则一致：移动、攻击、入驻、待确认、更多', () => {
+  const s = arena();
+  const a = Object.values(s.armies)[0];
+  // 绿格：走得到停得下，文案写明格数、耗力与剩余
+  const far = [...reachable(s, a)].find(([, r]) => r.path.length === 2)!;
+  const hint = moveHint(s, a, s.tiles[far[0]]);
+  assert.ok(hint.ok, hint.text);
+  assert.ok(hint.text.includes('耗') && hint.text.includes('移动力') && hint.text.includes('还剩'));
+  // 移动力不够：说明差多少，而不是生成一条会失败的军令
+  a.mp = 1;
+  const cost4 = [...reachable(s, a, 4)].find(([k, r]) => r.path.length && r.cost === 4 && !armyAt(s, s.tiles[k]))!;
+  const poor = moveHint(s, a, s.tiles[cost4[0]]);
+  assert.ok(!poor.ok && poor.text.includes('移动力') && poor.text.includes('还剩 1'), poor.text);
+  // 敌军格：点它是攻击目标，不是移动目标
+  const occ = moveHint(s, a, s.tiles[hexKey({ q: 4, r: 4 })]);
+  assert.ok(!occ.ok && occ.text.includes('敌军'));
+  // 走不到的远敌：亮出走近格；弩兵贴身射不了
+  const s3 = arena();
+  const a3 = Object.values(s3.armies)[0];
+  const b3 = s3.armies.enemy; b3.q = 8; b3.r = 4;
+  assert.ok(attackHint(s3, a3, { q: 8, r: 4 }).includes('亮格'));
+  const appr = approachHexes(s3, a3, { q: 8, r: 4 });
+  assert.ok(appr.length > 0 && appr.every(h => distance(h, b3) === 1));
+  // 弩兵贴身保留弱近战（规则不变）：红圈与预览沿用 canAttack，伤亡照实写明
+  const s4 = arena();
+  const a4 = Object.values(s4.armies)[0]; a4.weapon = 'bow';
+  assert.ok(canAttack(s4, a4, { q: 4, r: 4 }, false), '弩兵贴身仍可弱近战');
+  const bowHint = pendingView(s4, { type: 'army', armyId: a4.id, action: 'attack', at: { q: 4, r: 4 } });
+  assert.ok(bowHint.notes.join().includes('伤亡') && bowHint.tactic === null, '贴身弱近战预览伤亡且战法不可用');
+  // 入驻提示：出兵点相邻己城，要么可入驻要么说明原因；隔格时指引先走到城边
+  const s7 = deploy(copy());
+  const a7 = Object.values(s7.armies)[0];
+  const near = enterHint(s7, a7, s7.cityHex.xuchang);
+  assert.ok(near.ok || near.text.includes('上限') || near.text.includes('守军'), near.text);
+  const other = Object.values(s7.game.cities).find(c => c.id !== 'xuchang' && distance(a7, s7.cityHex[c.id]) >= 2)!;
+  const farStep = enterHint(s7, a7, s7.cityHex[other.id]);
+  assert.ok(!farStep.ok && farStep.text.includes('还差'), farStep.text);
+  // 待确认视图：移动、普攻、待命共用同一句文案与确认键
+  const s5 = arena();
+  const a5 = Object.values(s5.armies)[0];
+  const dest = [...reachable(s5, a5)].find(([k, r]) => r.path.length && !armyAt(s5, s5.tiles[k]))!;
+  const mv = pendingView(s5, { type: 'army', armyId: a5.id, action: 'move', at: s5.tiles[dest[0]] });
+  assert.ok(mv.title.includes('走到这里') && mv.confirmLabel === '出发', mv.title);
+  const atk = pendingView(s5, { type: 'army', armyId: a5.id, action: 'attack', at: { q: 4, r: 4 } });
+  assert.ok(atk.title.includes('普攻') && atk.notes.join().includes('伤亡') && atk.confirmLabel === '出兵', atk.title);
+  const wait = pendingView(s5, { type: 'army', armyId: a5.id, action: 'wait' });
+  assert.ok(wait.title.includes('待命') && wait.title.includes('气力') && wait.confirmLabel === '待命', wait.title);
+  // 「更多」与 strategyTargets 逐格以 commandError 为准：无军师席时计略给出原因
+  const s6 = arena();
+  const a6 = Object.values(s6.armies)[0];
+  assert.ok(moreBlock(s6, a6, 'fire')?.includes('军师'));
+  for (const k of strategyTargets(s6, a6, { action: 'build' })) {
+    assert.equal(commandError(s6, { type: 'army', armyId: a6.id, action: 'build', at: s6.tiles[k], facility: 'barrier' }), null);
+  }
+});
+
 check('世界城市无重叠、所有道路落点有效', () => {
   assert.equal(base.width, 224); assert.equal(base.height, 168);
   assert.equal(Object.keys(base.tiles).length, 224 * 168);

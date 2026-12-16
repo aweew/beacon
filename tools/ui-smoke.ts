@@ -123,7 +123,11 @@ assert(app.querySelector('.topbar #btn-endturn') === null, '结束回合已离�
 assert(app.querySelector('#btn-endturn')!.closest('#command-deck') !== null, '结束回合位于军令台右下角');
 assert(app.querySelector('#btn-endturn')!.classList.contains('endturn'), '结束回合为圆形图标按钮');
 assert(app.querySelectorAll('.command-tabs [data-cat]').length === 6, '军令分为城市/搜索/军事/人事/君主/功能六类');
-assert(app.querySelector('.command-tabs [data-cat="city"]').classList.contains('active'), '默认停留城市类');
+assert(app.querySelector('.command-tabs [data-cat].active') === null, '六类页签默认无一展开');
+assert(
+  [...app.querySelectorAll<HTMLElement>('.command-group')].every((g) => g.hidden),
+  '默认不展开城市/搜索等任何军令分组',
+);
 assert(
   app.querySelectorAll('.cmd-card').length === app.querySelectorAll('[data-command]').length,
   '军令卡片统一为同一卡片样式',

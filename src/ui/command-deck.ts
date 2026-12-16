@@ -42,7 +42,7 @@ export interface CommandDeckCtx {
   mode: CommandMode;
   winner: boolean;
   progress: CommandProgress | null;
-  cat: DeckCat;
+  cat: DeckCat | null;
   muted: boolean;
   onCommand: (act: string) => void;
   onCat: (cat: DeckCat) => void;

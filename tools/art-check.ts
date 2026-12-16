@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { createTacticalGame } from '../src/core/tactical/world';
+import { hexPixel, neighbors, hexKey } from '../src/core/tactical/grid';
+import { artDefinitions, cityScene } from '../src/ui/art/atlas';
+import { mountArtFallback } from '../src/ui/art/manifest';
+import { shorelineArt } from '../src/ui/art/terrain';
+import { renderTacticalMap, type MapSelection } from '../src/ui/tactical/map';
+import type { TacticalState, Tile } from '../src/core/tactical/types';
+
+const state = createTacticalGame();
+const before = JSON.stringify(state);
+const p = hexPixel(state.cityHex.xuchang);
+const selection: MapSelection = { army: null, city: 'xuchang', pending: null, approach: null, more: null, threat: false };
+const viewport = { x: p.x - 350, y: p.y - 225, w: 700, h: 450 };
+const html = renderTacticalMap(state, selection, viewport);
+assert.equal(renderTacticalMap(state, selection, viewport), html, '同一状态的地形变体稳定');
+assert.equal(JSON.stringify(state), before, '美术渲染不得改变随机数、兵力、位置或其他状态');
+
+const dom = new JSDOM(`<main><svg>${html}</svg>${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-inspect')}${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-victory')}</main>`);
+const document = dom.window.document;
+const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+assert.equal(new Set(ids).size, ids.length, '地图、详情与演出 SVG 资源 ID 不能冲突');
+for (const use of document.querySelectorAll('use')) {
+  const id = use.getAttribute('href')?.slice(1);
+  assert.ok(id && document.getElementById(id), `缺少被引用的资源 ${id}`);
+}
+assert.ok(document.querySelector('symbol#art-unit-supply'));
+assert.ok(document.querySelector('symbol#art-city-capital'));
+assert.ok(!/<image\b/.test(artDefinitions()), '矢量母版不依赖未登记的外部图片');
+assert.equal(document.querySelector('.art-scenery')?.getAttribute('pointer-events'), 'none', '高出格子的地物不能拦截点击');
+assert.equal(document.querySelector('.tac-entity')?.getAttribute('pointer-events'), 'none', '城池外观不能抢占邻格点击');
+for (const hex of document.querySelectorAll('.tac-hex')) {
+  assert.ok(hex.querySelector('.tac-ground'), '真实地格命中区必须保留');
+  assert.equal(hex.getAttribute('role'), 'button');
+}
+
+// 六个方向分别建立一条水陆边界，确认只在真实相邻边画岸，不跨水域添桥
+const water: Tile = { q: 0, r: 0, ground: 'water' };
+for (const [i, next] of neighbors(water).entries()) {
+  const tiles: TacticalState['tiles'] = { '0,0': water };
+  for (const h of neighbors(water)) tiles[hexKey(h)] = { ...h, ground: 'water' };
+  tiles[hexKey(next)].ground = 'plain';
+  const shoreline = shorelineArt({ ...state, tiles }, water);
+  const parsed = new JSDOM(`<svg>${shoreline}</svg>`).window.document;
+  const d = parsed.querySelector('path')!.getAttribute('d')!;
+  const numbers = d.match(/-?\d+(?:\.\d+)?/g)!.map(Number);
+  assert.equal(numbers.length, 4, `方向 ${i} 只画一个邻接边`);
+  const midpoint = { x: (numbers[0] + numbers[2]) / 2, y: (numbers[1] + numbers[3]) / 2 };
+  const target = hexPixel(next);
+  assert.ok(Math.abs(midpoint.x - target.x / 2) < .02 && Math.abs(midpoint.y - target.y / 2) < .02, `方向 ${i} 的河岸与真实六角边重合`);
+}
+const allWater = Object.fromEntries([water, ...neighbors(water).map(h => ({ ...h, ground: 'water' as const }))].map(t => [hexKey(t), t]));
+assert.equal(shorelineArt({ ...state, tiles: allWater }, water), '', '连续水域内部不得画河岸');
+
+// 动态插入后的图片错误也应被捕获，回退图与状态印记不能被一同删掉
+(globalThis as Record<string, unknown>).Element = dom.window.Element;
+const root = document.querySelector('main')!;
+mountArtFallback(root);
+root.insertAdjacentHTML('beforeend', '<svg id="fallback-check"><g class="fallback-face"></g><image data-portrait-art="test" href="/missing.webp"/><text>囚</text></svg>');
+root.querySelector('#fallback-check image')!.dispatchEvent(new dom.window.Event('error'));
+assert.equal(root.querySelector('#fallback-check image'), null);
+assert.ok(root.querySelector('#fallback-check .fallback-face'));
+assert.equal(root.querySelector('#fallback-check text')?.textContent, '囚');
+console.log('art-check: 资源引用、SVG ID、稳定只读渲染、格子命中、六向河岸与原画失败回退通过');

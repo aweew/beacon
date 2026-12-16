@@ -1,0 +1,246 @@
+import { garrisonCap } from '../engine';
+import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
+import { armyName, attackPreview, canAttack, hasSkill, strategyChance } from './combat';
+import { commandError } from './commands';
+import { buildCost } from './tech';
+import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
+
+/** 交互提示与预览文案的唯一出处：地图浮层、目标旁确认卡与底栏共用同一函数生成，
+ *  避免地图写一套、底栏写另一套。规则判定仍以 commands.ts / combat.ts 为准。 */
+
+/** 非法点击的说明：不调用预览、不留待确认军令，只解释为什么不行并给出下一步 */
+export interface Hint { ok: boolean; text: string; note?: string }
+
+const STRATEGY_COST: Partial<Record<ArmyAction, number>> = { fire: 20, discord: 20, disrupt: 25, rally: 20, extinguish: 0 };
+export const STRATEGY_NAMES: Partial<Record<ArmyAction, string>> = { fire: '火计', discord: '离间', disrupt: '扰乱', rally: '鼓舞', extinguish: '灭火', build: '修筑', transfer: '交粮', tactic: '战法' };
+
+/** 移动预览/拒绝原因。绿格即 ok:true，text 与浮层、底栏同一句 */
+export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
+  const key = hexKey(h);
+  const tile = s.tiles[key];
+  const occupant = armyAt(s, h);
+  if (occupant && occupant.id !== a.id) return { ok: false, text: occupant.faction === a.faction ? '这一格有部队，不能停，可以从旁边绕' : '这一格有敌军，点它能攻击或靠近它' };
+  if (tile?.cityId) return { ok: false, text: '城池不能直接走进去，要相邻时点城入驻或占领' };
+  const reach = reachable(s, a);
+  const entry = reach.get(key);
+  if (entry && entry.path.length && !occupant) {
+    const cost = entry.cost;
+    const notes: string[] = [];
+    if (inEnemyZone(s, a, h)) notes.push('进入敌控制区后会停住');
+    if (entry.path.some(p => s.fires[hexKey(p)])) notes.push('途中经过火格，会受到火焰伤害');
+    return { ok: true, text: `走到这里 · ${entry.path.length} 格 · 耗 ${cost} 移动力 · 还剩 ${Math.max(0, a.mp - cost)}`, note: notes.join('；') || undefined };
+  }
+  if (!tile) return { ok: false, text: '那里没有立足之地' };
+  const cost = terrainProbe(tile, a);
+  if (cost === 'water') return { ok: false, text: '这是水域，陆军过不去，得找桥或港口' };
+  if (cost === 'mountain') return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}爬不上去` };
+  if (facilityAt(s, h)?.kind === 'barrier') return { ok: false, text: '有障碍挡路，绕开走' };
+  // 超出本旬移动力：用更大的预算探一次真实距离，告诉玩家差多少
+  const probe = reachable(s, a, a.mp + 14).get(key);
+  if (probe && probe.path.length) return { ok: false, text: `这里要 ${probe.cost} 点移动力，这队还剩 ${a.mp}` };
+  return { ok: false, text: '道路被阻挡，这队走不到这里' };
+};
+
+/**  terrainCost 的定性探测：区分水域与山地，供拒绝文案引用 */
+const terrainProbe = (tile: { ground: string; road?: boolean; bridge?: boolean }, a: Army): 'ok' | 'water' | 'mountain' => {
+  if (a.weapon === 'ship') return tile.ground === 'water' ? 'ok' : 'water';
+  if (tile.ground === 'water' && !tile.bridge) return 'water';
+  if (tile.ground === 'mountain' && !tile.road && !tile.bridge && ['ram', 'catapult', 'supply'].includes(a.weapon)) return 'mountain';
+  return 'ok';
+};
+
+/** 入驻/占领预览与拒绝原因；金圈即 ok:true */
+export const enterHint = (s: TacticalState, a: Army, h: Hex): Hint => {
+  const cityId = s.tiles[hexKey(h)]?.cityId;
+  const c = cityId ? s.game.cities[cityId] : undefined;
+  if (!c) return { ok: false, text: '这里没有城' };
+  const d = distance(a, h);
+  if (d > 1) return { ok: false, text: `还差 ${d - 1} 格才能到城边，先走到城边的绿格` };
+  if (a.weapon === 'ship' && (c.kind !== 'port' || c.owner !== a.faction)) return { ok: false, text: '舟师只能进入友方港口' };
+  if (c.owner !== a.faction) {
+    if (a.morale <= 0) return { ok: false, text: '部队已溃退，占不了城，先撤进城或待命鼓舞' };
+    if (c.defense > 0) return { ok: false, text: `城防还有 ${c.defense}，先攻破城墙` };
+    if (c.garrison + c.reserve > 0) return { ok: false, text: `城中还有守军 ${c.garrison + c.reserve}，先击溃守军` };
+    return { ok: true, text: `占领${c.name}`, note: '城防已破、守军已清空，部队进城驻防' };
+  }
+  const cap = garrisonCap(c);
+  if (c.garrison + a.troops > cap) return { ok: false, text: `入驻将超过驻军上限 ${cap.toLocaleString()}` };
+  return { ok: true, text: `入驻${c.name}`, note: `驻军 ${c.garrison.toLocaleString()} + 本队 ${a.troops.toLocaleString()} / 上限 ${cap.toLocaleString()}` };
+};
+
+/** 从哪些格子可以打到这个敌军：先走到亮格，再打他。射程环内、走得到、停得下且射线通 */
+export const approachHexes = (s: TacticalState, a: Army, enemy: Hex): Hex[] => {
+  const def = WEAPONS[a.weapon];
+  if (!def.attack || a.morale <= 0 || !a.ap) return [];
+  const reach = reachable(s, a);
+  const out: Hex[] = [];
+  for (let dq = -def.max; dq <= def.max; dq++) {
+    for (let dr = Math.max(-def.max, -dq - def.max); dr <= Math.min(def.max, -dq + def.max); dr++) {
+      const d = Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
+      if (d < def.min || d > def.max) continue;
+      const h = { q: enemy.q + dq, r: enemy.r + dr };
+      const key = hexKey(h);
+      if (key === hexKey(a) || !s.tiles[key] || armyAt(s, h)) continue;
+      const entry = reach.get(key);
+      if (!entry || !entry.path.length) continue;
+      if (!canAttack(s, { ...a, q: h.q, r: h.r }, enemy, false)) continue;
+      out.push(h);
+    }
+  }
+  return out.sort((x, y) => (reach.get(hexKey(x))!.cost - reach.get(hexKey(y))!.cost) || hexKey(x).localeCompare(hexKey(y)));
+};
+
+/** 点当前打不到的敌军的解释；approachHexes 非空时附「先走到亮格」 */
+export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
+  const b = armyAt(s, enemy);
+  if (!b) return '那里没有敌军';
+  if (a.morale <= 0) return '部队已溃退，只能走、进城或待命';
+  const def = WEAPONS[a.weapon];
+  if (!def.attack) return '辎重队不能攻击';
+  const d = distance(a, enemy);
+  const approach = approachHexes(s, a, enemy);
+  const suffix = approach.length ? '先走到亮格，再打他。' : '这队走不到他身边。';
+  if (a.weapon === 'bow' && d === 1) return `弩兵要隔开才能射，邻格不能射。${approach.length ? '先走到亮格，再射他。' : '这队也走不到射位。'}`;
+  if (d >= def.min && d <= def.max && !lineOfSight(s, a, enemy)) return `中间被山地挡住，射不过去。${suffix}`;
+  if (d > def.max) return `${def.name}射程 ${def.min}–${def.max} 格，现在隔 ${d} 格。${suffix}`;
+  if (d < def.min) return `${def.name}要隔开才能打，现在太近。${suffix}`;
+  return `现在打不到他。${suffix}`;
+};
+
+/** 「更多」里一项计略/工事为何不可用；null 即当前可用 */
+export const moreBlock = (s: TacticalState, a: Army, action: ArmyAction): string | null => {
+  if (a.morale <= 0) return '部队已溃退，只能移动、入驻或待命';
+  const cost = STRATEGY_COST[action];
+  if (cost !== undefined) {
+    if (!a.officers[2]) return '这队没有军师';
+    if (action === 'fire' && !hasSkill(s, a, 'huoji', 'advisor')) return '军师没有火计';
+    if (action === 'discord' && !hasSkill(s, a, 'lijian', 'advisor')) return '军师没有离间';
+    if (action === 'disrupt' && !hasSkill(s, a, 'qimou', 'advisor')) return '军师没有奇谋';
+    if (a.disrupted > 0) return '受扰乱，计略暂时禁用';
+    if (a.morale < 20) return `士气 ${a.morale} 不足 20，先待命或鼓舞`;
+    if (cost > 0 && a.energy < cost) return `${STRATEGY_NAMES[action]}要 ${cost} 气力，现在 ${a.energy}。待命可以回复`;
+  }
+  if (action === 'build' && a.weapon === 'ship') return '舟师不能修筑';
+  if (action === 'transfer' && !a.food) return '本队没有携带粮草';
+  return null;
+};
+
+/** 战法按钮为何不出现（气力/士气/扰乱/兵种）；null 即可放 */
+export const tacticBlock = (s: TacticalState, a: Army): string | null => {
+  if (a.weapon === 'supply') return '辎重没有战法';
+  if (a.disrupted > 0) return `受扰乱，${WEAPONS[a.weapon].tactic}暂时禁用`;
+  if (a.energy < 20) return `${WEAPONS[a.weapon].tactic}需要 20 气力，现在 ${a.energy}。待命可以回复`;
+  if (a.morale < 20) return `${WEAPONS[a.weapon].tactic}需要 20 士气，现在 ${a.morale}`;
+  return null;
+};
+
+/** 待命整队收益：军营相邻 +5 气力，鼓励特技 +5 士气（与 commands.ts 结算一致） */
+export const waitGain = (s: TacticalState, a: Army): { energy: number; morale: number; camp: boolean } => {
+  const camp = Object.values(s.facilities).some(f => f.faction === a.faction && f.kind === 'camp' && f.progress === 2 && distance(a, f) <= 2);
+  return { energy: 12 + (camp ? 5 : 0), morale: hasSkill(s, a, 'guli', 'all') ? 5 : 0, camp };
+};
+
+/** 「更多」选中一项后地图上只高亮这条命令的合法格；逐格以 commandError 为准 */
+export const strategyTargets = (s: TacticalState, a: Army, more: { action: ArmyAction; facility?: FacilityKind }): Set<string> => {
+  const out = new Set<string>();
+  if (!a.ap || moreBlock(s, a, more.action)) return out;
+  const near: Hex[] = more.action === 'extinguish' || more.action === 'build' || more.action === 'transfer'
+    ? neighbors(a)
+    : neighbors(a).flatMap(h => [h, ...neighbors(h)]);
+  for (const h of near) {
+    if (!s.tiles[hexKey(h)]) continue;
+    const error = commandError(s, { type: 'army', armyId: a.id, action: more.action, at: h, facility: more.facility ?? 'barrier' });
+    if (!error) out.add(hexKey(h));
+  }
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// 待确认军令的统一视图：确认卡与底栏用同一份 title/notes/按钮
+// ---------------------------------------------------------------------------
+
+export interface PendingTacticButton { label: string; disabled: boolean }
+export interface PendingView { title: string; notes: string[]; confirmLabel: string; tactic: PendingTacticButton | null; error: string | null }
+
+/** 把一条待确认军令翻成玩家语言；error 非空时确认键禁用（战局已变化等） */
+export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
+  const empty: PendingView = { title: '确认执行此军令', notes: [], confirmLabel: '确认', tactic: null, error: null };
+  if (cmd.type !== 'army') return { ...empty, error: commandError(s, cmd) };
+  const a = s.armies[cmd.armyId];
+  const error = commandError(s, cmd);
+  if (!a) return { ...empty, error: error ?? '部队已不在' };
+  const at = cmd.at;
+  const tacticOf = (): PendingTacticButton | null => {
+    if (cmd.action !== 'attack' && cmd.action !== 'tactic') return null;
+    const block = tacticBlock(s, a);
+    const name = WEAPONS[a.weapon].tactic;
+    if (cmd.action === 'tactic') return { label: '改为普攻', disabled: false };
+    if (block || !canAttack(s, a, at!, true)) return null;
+    return { label: `改为${name} · 20 气力`, disabled: false };
+  };
+  if (error) return { title: error, notes: [], confirmLabel: '确认', tactic: null, error };
+  const notes: string[] = [];
+  const tacticNote = (cmd.action === 'attack') ? tacticBlock(s, a) : null;
+  if (cmd.action === 'attack' && tacticNote) notes.push(tacticNote);
+  if (!at) {
+    if (cmd.action === 'wait') {
+      const gain = waitGain(s, a);
+      return { title: `待命整队 · 气力 +${gain.energy}`, notes: ['本旬结束，不能再走', gain.camp ? '相邻军营，气力多回 5' : '', gain.morale ? '鼓励特技，士气 +5' : ''].filter(Boolean), confirmLabel: '待命', tactic: null, error: null };
+    }
+    return { ...empty, error: '这条军令没有目标' };
+  }
+  switch (cmd.action) {
+    case 'move': {
+      const hint = moveHint(s, a, at);
+      return { title: hint.text, notes: [hint.note ?? ''].filter(Boolean), confirmLabel: '出发', tactic: null, error: null };
+    }
+    case 'attack':
+    case 'tactic': {
+      const b = armyAt(s, at);
+      const title = cmd.action === 'tactic' && b ? `${WEAPONS[a.weapon].tactic} · ${armyName(s, b)}` : `普攻 ${b ? armyName(s, b) : '目标'}`;
+      notes.unshift(attackPreview(s, a, at, cmd.action === 'tactic'));
+      return { title, notes, confirmLabel: '出兵', tactic: tacticOf(), error: null };
+    }
+    case 'enter': {
+      const hint = enterHint(s, a, at);
+      return { title: hint.text, notes: [hint.note ?? ''].filter(Boolean), confirmLabel: hint.text.startsWith('占领') ? '占领' : '进城', tactic: null, error: null };
+    }
+    case 'fire': {
+      const b = armyAt(s, at);
+      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧两旬` : '点燃此处，火焰燃烧两旬');
+      return { title: `火计 · ${b ? armyName(s, b) : '点燃地格'}`, notes, confirmLabel: '纵火', tactic: null, error: null };
+    }
+    case 'discord': {
+      const b = armyAt(s, at)!;
+      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 20 气力与本旬行动`);
+      return { title: `离间 ${armyName(s, b)}`, notes, confirmLabel: '离间', tactic: null, error: null };
+    }
+    case 'disrupt': {
+      const b = armyAt(s, at)!;
+      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 25 气力 · 敌军下次行动移动减半、禁用战法`);
+      return { title: `扰乱 ${armyName(s, b)}`, notes, confirmLabel: '扰乱', tactic: null, error: null };
+    }
+    case 'rally': {
+      const b = armyAt(s, at)!;
+      notes.push(`士气 ${b.morale} → ${Math.min(100, b.morale + 10)} · 溃退可复原 · 耗 20 气力`);
+      return { title: `鼓舞 ${armyName(s, b)}`, notes, confirmLabel: '鼓舞', tactic: null, error: null };
+    }
+    case 'extinguish':
+      return { title: '扑灭火焰', notes: ['消耗本旬行动'], confirmLabel: '灭火', tactic: null, error: null };
+    case 'build': {
+      const kind = cmd.facility ?? 'barrier';
+      const def = FACILITIES[kind];
+      const f = facilityAt(s, at);
+      notes.push(`费金 ${buildCost(s, a.faction, def.cost / def.steps).toLocaleString()} · 进度 ${f ? f.progress : 0}/${def.steps} · 消耗本旬行动`);
+      return { title: `修筑${def.name} ${Math.min(def.steps, (f?.progress ?? 0) + 1)}/${def.steps}`, notes, confirmLabel: '修筑', tactic: null, error: null };
+    }
+    case 'transfer': {
+      const b = armyAt(s, at);
+      const f = facilityAt(s, at);
+      notes.push(`本队携粮 ${a.food.toLocaleString()} · 交给${b ? armyName(s, b) : '粮站'}`);
+      return { title: '交粮', notes, confirmLabel: '交粮', tactic: null, error: null };
+    }
+    default:
+      return { ...empty, error: '未知军令' };
+  }
+};

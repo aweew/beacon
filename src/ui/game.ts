@@ -123,8 +123,8 @@ export class GameController {
   private attackFrom: string | null = null;
   private moveGid: string | null = null;
   private gensView: GensView = { filter: 'mine', query: '' };
-  // 军令台当前分类页签
-  private deckCat: DeckCat = 'city';
+  // 军令台当前分类页签：默认全部收起，点选分类后才展开
+  private deckCat: DeckCat | null = null;
   // 武将录：全员排行（筛选/搜索/排序独立于「武将」页签的管理视图）
   private intelTab: IntelTab = 'roster';
   private rosterView: RosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
