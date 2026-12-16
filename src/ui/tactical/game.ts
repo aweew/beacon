@@ -27,6 +27,8 @@ import { renderTreasuresPanel } from '../panels/treasures';
 import { renderArmyPanel } from '../panels/army';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
 import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
+import { playAct, planAct } from './act';
+import { countUp, deltaBadge } from '../fx';
 
 /** 军令台分类：城市经营 / 搜索 / 军事 / 人事 / 功能（与旧版军令台同一套卡片语汇） */
 type DeckCat = 'city' | 'search' | 'military' | 'personnel' | 'func';
@@ -76,6 +78,9 @@ export class TacticalController {
   private cityPeek: string | null = null;
   /** 非法点击的原因浮层：贴在目标格旁，与底栏同一句 */
   private toast: { at: Hex; text: string } | null = null;
+  private prevTotals: Record<string, number> | null = null;
+  private actCleanup: (() => void) | null = null;
+  private actFx: SVGGElement | null = null;
   private unlockedAwards = new Set<string>();
   private meta: MetaRecord = loadMeta();
   private logDom: string[] = [];
@@ -183,6 +188,7 @@ export class TacticalController {
   /** 释放定时器和全局事件，供测试或切换页面调用 */
   destroy(): void {
     this.disposed = true;
+    this.clearAct();
     this.root.querySelector('.highlight-dialog')?.remove();
     sfx.stopCelebration();
     if (this.aiTimer) clearTimeout(this.aiTimer);
@@ -231,12 +237,41 @@ export class TacticalController {
     }
     this.render();
     if (result.ok) {
+      this.playCommandAct(prior, command, result.message);
       const highlights = collectHighlights(before, this.state.game);
       if (highlights.length) showHighlights(this.root, highlights);
       else if (command.type === 'end') sfx.drum();
       else sfx.confirm();
     } else sfx.fail();
     this.scheduleAi();
+  }
+
+  /** 军令落定后补一段演出：状态已同步结算，这里只是让过程看得见 */
+  private playCommandAct(prior: TacticalState, command: Command, message: string): void {
+    this.clearAct();
+    const plan = planAct(prior, command, message);
+    const stage = this.root.querySelector<HTMLElement>('.tac-map-stage');
+    if (!stage || !this.svg) return;
+    this.actCleanup = playAct(stage, this.svg, plan);
+    this.actFx = this.svg.querySelector<SVGGElement>('.tac-fx');
+    const card = stage.querySelector<HTMLElement>('.tac-act');
+    if (card && plan.at && this.view.w <= FAR_VIEW_WIDTH) {
+      const p = hexPixel(plan.at);
+      const rect = this.svg.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const x = (p.x - this.view.x) / this.view.w * rect.width;
+        const y = (p.y - this.view.y) / this.view.h * rect.height;
+        card.style.left = `${Math.max(8, Math.min(rect.width - 190, x - 90))}px`;
+        card.style.top = `${Math.max(8, Math.min(rect.height - 86, y + 42))}px`;
+      }
+    }
+  }
+
+  /** 撤下上一条军令的演出，避免连续下令时叠加 */
+  private clearAct(): void {
+    this.actCleanup?.();
+    this.actCleanup = null;
+    this.actFx = null;
   }
 
   /** 自动推进敌方时每步存档，玩家可暂停观看 */
@@ -295,6 +330,8 @@ export class TacticalController {
     }
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
     this.svg.innerHTML = renderTacticalMap(this.state, this.selection, this.view);
+    // 演出图层独立于地图重绘：尺寸变化或再次渲染也不打断正在播放的军令
+    if (this.actFx) this.svg.appendChild(this.actFx);
     this.overlayEl = this.svg.querySelector('.tac-overlay');
     this.updateOverlay();
     this.renderFloatCard();
@@ -371,14 +408,28 @@ export class TacticalController {
       <div class="realm-resources" aria-label="我方资源总览">
         <div class="resource-group" role="group" aria-label="疆域与军力">
           <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b>${mine.length}/${Object.values(game.cities).filter((x) => x.kind === 'city').length}</b></span>
-          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('attack')}</i><b>${fmtTroops(sum((c) => c.garrison))}</b></span>
+          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('attack')}</i><b data-res="troops">${fmtTroops(sum((c) => c.garrison))}</b></span>
         </div>
         <div class="resource-group" role="group" aria-label="钱粮与人口">
-          <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b>${fmtTroops(sum((c) => c.gold))}</b></span>
-          <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b>${fmtTroops(sum((c) => c.food))}</b></span>
-          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('people')}</i><b>${fmtPop(sum((c) => c.population))}</b></span>
+          <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold">${fmtTroops(sum((c) => c.gold))}</b></span>
+          <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food">${fmtTroops(sum((c) => c.food))}</b></span>
+          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('people')}</i><b data-res="pop">${fmtPop(sum((c) => c.population))}</b></span>
         </div>
       </div>`;
+    // 数字滚动 + 增减徽记：军令结算后的变化不再只是跳一个数
+    const now = { troops: sum((c) => c.garrison), gold: sum((c) => c.gold), food: sum((c) => c.food), pop: sum((c) => c.population) };
+    const fmts: Record<string, (n: number) => string> = { troops: fmtTroops, gold: fmtTroops, food: fmtTroops, pop: fmtPop };
+    if (this.prevTotals) {
+      for (const k of Object.keys(now)) {
+        const prev = this.prevTotals[k], cur = now[k as keyof typeof now];
+        if (prev === undefined || prev === cur) continue;
+        const b = this.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
+        const res = b?.closest<HTMLElement>('.res');
+        if (b) countUp(b, prev, cur, fmts[k]);
+        if (res) deltaBadge(res, `${cur > prev ? '+' : '-'}${fmts[k](Math.abs(cur - prev))}`, cur > prev);
+      }
+    }
+    this.prevTotals = now;
   }
 
   // ---------- 右栏：旧版六签侧栏 ----------

@@ -107,6 +107,8 @@ saved = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(saved.armies[army.id]), destination[0]);
 assert.equal(saved.armies[army.id].ap, true, '单纯移动不消耗本旬行动');
 assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .portrait-svg`), '肖像随部队移动');
+assert.ok(app.querySelector('.tac-act b')?.textContent?.includes('行军'), '军令落定后给出分步演出');
+assert.ok(app.querySelector('.tac-fx-runner'), '行军演出沿路线跑一支部队');
 // 「更多」：计略与工事逐项一行，没有军师时灰字原因写在行上而非 title
 click('[data-ui="more-toggle"]');
 assert.ok(app.querySelectorAll('.tac-more-row').length >= 7, '「更多」逐项列出计略与工事');

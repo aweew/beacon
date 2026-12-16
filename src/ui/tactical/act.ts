@@ -1,0 +1,146 @@
+import { reachable, hexKey, hexPixel } from '../../core/tactical/grid';
+import { armyName } from '../../core/tactical/combat';
+import { TECHS } from '../../core/tactical/tech';
+import { FACILITIES, WEAPONS, type ArmyAction, type Command, type Hex, type TacticalState } from '../../core/tactical/types';
+import { escapeHtml } from '../labels';
+
+/** 军令演出的种类：行军、交锋、作业、内政、回合 */
+type ActKind = 'move' | 'clash' | 'work' | 'civic' | 'turn';
+
+export interface ActPlan {
+  actor: string;
+  title: string;
+  beats: string[];
+  at: Hex | null;
+  label: string;
+  route: Hex[] | null;
+  color: string;
+  kind: ActKind;
+}
+
+const CIVIC: Record<string, { title: string; beats: string[] }> = {
+  commerce: { title: '兴商', beats: ['清点市肆', '劝课商贾', '簿册入账'] },
+  agriculture: { title: '屯田', beats: ['丈量田亩', '督民垦殖', '秋成入簿'] },
+  defense: { title: '修城', beats: ['察看城垣', '征发民夫', '城防入簿'] },
+  settle: { title: '安民', beats: ['开仓放粮', '招抚流民', '户口入籍'] },
+  conscript: { title: '募兵', beats: ['张榜募兵', '点验壮丁', '编入部曲'] },
+  reserve: { title: '藏兵', beats: ['挑选勇壮', '团练于郊', '隐卒藏籍'] },
+  train: { title: '训兵', beats: ['校阅部曲', '更易器械', '部阵成军'] },
+  search: { title: '访贤', beats: ['遍访乡里', '以礼相请', '回报府中'] },
+  treasure: { title: '寻宝', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
+  recruit: { title: '劝降', beats: ['开谕俘虏', '晓以利害', '听其去就'] },
+};
+
+const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }> = {
+  move: { title: '行军', beats: ['整队启行', '循路推进', '列阵到位'], kind: 'move' },
+  attack: { title: '交锋', beats: ['鼓噪而进', '两军交锋', '胜负已分'], kind: 'clash' },
+  tactic: { title: '战法', beats: ['军师运筹', '战法骤发', '胜负已分'], kind: 'clash' },
+  enter: { title: '入城', beats: ['抵近城门', '整众入城', '府库交割'], kind: 'work' },
+  wait: { title: '待命', beats: ['收兵扎营', '秣马歇息', '气力回复'], kind: 'work' },
+  build: { title: '修筑', beats: ['勘定地形', '征发民夫', '营垒渐成'], kind: 'work' },
+  transfer: { title: '交粮', beats: ['清点粮车', '交接粮草', '入仓登册'], kind: 'work' },
+  fire: { title: '火计', beats: ['暗布火具', '乘风纵火', '烟起敌阵'], kind: 'clash' },
+  discord: { title: '离间', beats: ['散布流言', '动摇军心', '敌将生疑'], kind: 'clash' },
+  disrupt: { title: '扰乱', beats: ['奇谋既定', '骤扰敌阵', '敌军失序'], kind: 'clash' },
+  rally: { title: '鼓舞', beats: ['陈词激励', '士气复振', '军心可用'], kind: 'work' },
+  extinguish: { title: '灭火', beats: ['取土覆压', '扑灭余焰', '烟火尽熄'], kind: 'work' },
+};
+
+/** 从一条已结算的军令里提炼演出：谁在做、做到哪几步、作用在哪个格子 */
+export function planAct(before: TacticalState, command: Command, message: string): ActPlan {
+  const game = before.game;
+  const color = game.factions[game.playerFaction].color;
+  const label = message.length > 22 ? `${message.slice(0, 21)}…` : message;
+  if (command.type === 'end') {
+    return { actor: '军帐', title: '结束本旬', beats: ['收令归营', '诸军点卯', '旬序更替'], at: null, label, route: null, color, kind: 'turn' };
+  }
+  if (command.type === 'internal') {
+    const play = CIVIC[command.action] ?? { title: '军令', beats: ['领令', '奉行', '回报'] };
+    return {
+      actor: game.cities[command.cityId]?.name ?? '城池',
+      title: play.title, beats: play.beats,
+      at: before.cityHex[command.cityId] ?? null,
+      label, route: null, color, kind: 'civic',
+    };
+  }
+  if (command.type === 'research') {
+    return { actor: '主公', title: `研发·${TECHS[command.tech]?.name ?? '科技'}`, beats: ['召集工匠', '考究图籍', '新法颁行'], at: null, label, route: null, color, kind: 'civic' };
+  }
+  if (command.type === 'advisor') {
+    return { actor: '主公', title: command.generalId ? '任军师' : '免军师', beats: ['升帐议事', '颁下印信', '众将知悉'], at: null, label, route: null, color, kind: 'civic' };
+  }
+  if (command.type === 'deploy') {
+    const g = game.generals[command.officers[0]];
+    return {
+      actor: g?.name ?? '我军', title: '出征',
+      beats: ['点验兵马', '整队出城', '旗鼓启行'],
+      at: command.at, label, route: null, color, kind: 'move',
+    };
+  }
+  const play = ARMY[command.action];
+  const a = before.armies[command.armyId];
+  const actor = a ? armyName(before, a) : '我军';
+  const factionColor = a ? game.factions[a.faction]?.color ?? color : color;
+  const at = command.at ?? (a ? { q: a.q, r: a.r } : null);
+  const steps = command.action === 'move' && a && command.at
+    ? reachable(before, a).get(hexKey(command.at))?.path ?? null
+    : null;
+  // 路线要含出发格，否则只走一步的军令画不出行进轨迹
+  const route = steps && steps.length && a ? [{ q: a.q, r: a.r }, ...steps] : null;
+  return { actor, title: play.title, beats: play.beats, at, label, route, color: factionColor, kind: play.kind };
+}
+
+/** 地图上的行军虚线与棋子：沿提交前的路线走一遍，落点后再交还地图 */
+const fxRoute = (plan: ActPlan): string => {
+  if (!plan.route || plan.route.length < 2 || !plan.at) return '';
+  const points = plan.route.map((h) => hexPixel(h));
+  const path = points.map((p, i) => `${i ? 'L' : 'M'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+  return `<path class="tac-fx-route" d="${path}" stroke="${plan.color}"><animate attributeName="opacity" values="0;.9;.9;0" dur="1.1s" fill="freeze"/></path>`
+    + `<circle class="tac-fx-runner" r="6" fill="${plan.color}"><animateMotion dur="0.9s" fill="freeze" path="${path}"/><animate attributeName="opacity" values="0;1;1;0" dur="1.1s" fill="freeze"/></circle>`;
+};
+
+/** 作用点的光晕与结果浮字：让数字变化之前先看到一次「正在办」 */
+const fxTarget = (plan: ActPlan): string => {
+  if (!plan.at) return '';
+  const p = hexPixel(plan.at);
+  const pulse = plan.kind === 'civic' ? '#b8862d' : plan.color;
+  return `<circle class="tac-fx-pulse" cx="${p.x}" cy="${p.y}" r="8" fill="none" stroke="${pulse}" stroke-width="3">`
+    + `<animate attributeName="r" from="8" to="38" dur="0.9s" repeatCount="2"/>`
+    + `<animate attributeName="opacity" from=".85" to="0" dur="0.9s" repeatCount="2"/></circle>`
+    + `<text class="tac-fx-label" x="${p.x}" y="${p.y - 40}" text-anchor="middle">${escapeHtml(plan.label)}<animate attributeName="opacity" values="0;1;1;0" dur="1.9s" fill="freeze"/></text>`;
+};
+
+const marks = (step: number, total: number): string =>
+  Array.from({ length: total }, (_, i) => `<em class="${i <= step ? 'on' : ''}"></em>`).join('');
+
+/**
+ * 在地图上演出一条军令：步骤条逐拍推进，行军虚线沿路跑去，作用点先脉冲再浮出结果。
+ * 状态已在调用处同步结算，本函数只负责一次性视觉反馈；返回的 cleanup 可提前撤下。
+ */
+export function playAct(host: HTMLElement, svg: SVGSVGElement, plan: ActPlan): () => void {
+  const card = document.createElement('div');
+  card.className = 'tac-act';
+  card.innerHTML = `<b>${escapeHtml(plan.actor)} · ${escapeHtml(plan.title)}</b><span></span><i>${marks(0, plan.beats.length)}</i>`;
+  host.appendChild(card);
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.setAttribute('class', 'tac-fx');
+  g.innerHTML = fxRoute(plan) + fxTarget(plan);
+  svg.appendChild(g);
+
+  const span = card.querySelector('span')!;
+  const marksEl = card.querySelector('i')!;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  plan.beats.forEach((beat, i) => {
+    timers.push(setTimeout(() => {
+      span.textContent = beat;
+      marksEl.innerHTML = marks(i, plan.beats.length);
+    }, i * 420));
+  });
+  const clear = (): void => {
+    for (const t of timers) clearTimeout(t);
+    card.remove();
+    g.remove();
+  };
+  timers.push(setTimeout(clear, plan.beats.length * 420 + 700));
+  return clear;
+}
