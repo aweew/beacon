@@ -1,8 +1,10 @@
 import type { GameState, TroopTypeId } from '../types';
+import type { TechId } from './tech';
 
 export interface Hex { q: number; r: number }
 export type Ground = 'plain' | 'forest' | 'hill' | 'mountain' | 'water';
-export interface Tile extends Hex { ground: Ground; road?: boolean; bridge?: boolean; cityId?: string }
+/** ground 为实际可通行地形；base 为区域底色（所属据点的剧本地形，不含单格纹理），供远观底图简化；旧档可缺省，视同 ground */
+export interface Tile extends Hex { ground: Ground; base?: Ground; road?: boolean; bridge?: boolean; cityId?: string }
 export type Weapon = 'spear' | 'halberd' | 'bow' | 'horse' | 'ram' | 'catapult' | 'ship' | 'supply';
 export interface Army extends Hex {
   id: string;
@@ -28,7 +30,8 @@ export type FacilityKind = 'barrier' | 'tower' | 'camp' | 'depot';
 export interface Facility extends Hex { id: string; faction: string; kind: FacilityKind; hp: number; progress: number; food: number }
 export interface Fire extends Hex { expires: number }
 export interface TacticalState {
-  version: 1;
+  /** 2 = 六格城距新布局；1 = 旧密集布局存档，读取时自动迁移为 2 */
+  version: 1 | 2 | 3 | 4;
   revision: number;
   game: GameState;
   width: number;
@@ -46,12 +49,18 @@ export interface TacticalState {
   nextId: number;
   messages: string[];
   landless: number;
+  /** 玩家政令：行动力每旬回满，内政与出征各耗 1；技巧值月入，用于研发科技 */
+  realm: { ap: number; skill: number; techs: TechId[] };
 }
 export type ArmyAction = 'move' | 'attack' | 'tactic' | 'fire' | 'discord' | 'disrupt' | 'rally' | 'extinguish' | 'wait' | 'enter' | 'build' | 'transfer';
 export type Command =
   | { type: 'deploy'; cityId: string; officers: string[]; weapon: Weapon; troops: number; food: number; at: Hex }
   | { type: 'army'; armyId: string; action: ArmyAction; at?: Hex; facility?: FacilityKind }
   | { type: 'internal'; cityId: string; action: 'commerce' | 'agriculture' | 'defense' | 'conscript' | 'search' | 'settle' | 'train' | 'recruit' | 'treasure' | 'reserve'; troop?: TroopTypeId }
+  /** 任免军师：generalId 为 null 即免职，还归自动推举 */
+  | { type: 'advisor'; generalId: string | null }
+  /** 研发科技：消耗技巧值，须满足前置 */
+  | { type: 'research'; tech: TechId }
   | { type: 'end' };
 export interface CommandResult { ok: boolean; state: TacticalState; message: string }
 export interface WeaponDef { name: string; icon: string; source: TroopTypeId; mp: number; min: number; max: number; attack: number; defense: number; wall: number; cost: number; tactic: string }

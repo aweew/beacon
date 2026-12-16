@@ -1,7 +1,8 @@
-import { actConscript, actInternal, cityGenerals, popCap, removeGarrisonMix } from '../engine';
+import { actConscript, actInternal, advisorProvision, cityGenerals, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
-import { armyName, canAttack, damage, hasSkill, hurt, record } from './combat';
+import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record } from './combat';
+import { apMax, hasTech, skillIncome } from './tech';
 import { applyCommand, commandError } from './commands';
 import { cloneState } from './state';
 import { suggestDeployment } from './world';
@@ -43,9 +44,11 @@ const monthly = (s: TacticalState): void => {
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner || c.kind !== 'city') continue;
     const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
-    c.gold += Math.round(c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40);
+    c.gold += Math.round((c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40) * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
+    // 军师督办粮秣：月终按军师智力入粮
+    c.food += advisorProvision(s.game, c.owner);
     // 原粮收入按三旬军粮量级换算，集中在月末入库
-    c.food += Math.round(c.agriculture / 2);
+    c.food += Math.round(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
     const field = Object.values(s.armies).filter(a => a.home === c.id && a.faction === c.owner).flatMap(a => a.officers.map(id => s.game.generals[id]));
     const paid = [...gs, ...field];
     const salary = paid.reduce((n, g) => n + (RANKS[g.rank]?.salary ?? 0), 0);
@@ -59,10 +62,12 @@ const monthly = (s: TacticalState): void => {
     const rank = nextRankOf(g.rank);
     if (rank && g.merit >= rank.merit) g.rank = rank.id;
   }
+  const income = skillIncome(s);
+  s.realm.skill += income;
   s.game.month++;
   if (s.game.month > 12) { s.game.month = 1; s.game.year++; }
   s.game.turnCount++;
-  record(s, `${s.game.year}年${s.game.month}月，税粮入库、俸禄结算，驻城武将恢复内政行动`);
+  record(s, `${s.game.year}年${s.game.month}月，税粮入库、俸禄结算，驻城武将恢复内政行动，技巧值 +${income}`);
 };
 /** 旬末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
 const finishTurn = (s: TacticalState): void => {
@@ -106,8 +111,10 @@ const finishTurn = (s: TacticalState): void => {
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
     a.disrupted = Math.max(0, a.disrupted - 1); a.immunity = Math.max(0, a.immunity - 1);
-    a.mp = a.disrupted > 0 ? Math.floor(WEAPONS[a.weapon].mp / 2) : WEAPONS[a.weapon].mp;
+    const mp = armyMp(s, a.faction, a.weapon);
+    a.mp = a.disrupted > 0 ? Math.floor(mp / 2) : mp;
   }
+  s.realm.ap = apMax(s);
   s.phase = 'player'; s.aiPrepared = false; s.aiArmyIds = []; s.aiIndex = 0;
   defenses(s, s.game.playerFaction);
   const cities = Object.values(s.game.cities).filter(c => c.kind === 'city');
@@ -136,7 +143,8 @@ export const chooseArmyCommand = (s: TacticalState, a: Army): Command => {
   const targetCity = cityTargets.sort((x, y) => distance(a, s.cityHex[x.id]) - distance(a, s.cityHex[y.id]))[0];
   if (!retreat && targetCity && canAttack(s, a, s.cityHex[targetCity.id])) return { type: 'army', armyId: a.id, action: 'attack', at: s.cityHex[targetCity.id] };
   const nearestEnemy = enemies.sort((x, y) => distance(a, x) - distance(a, y))[0];
-  const goal = !retreat && nearestEnemy && distance(a, nearestEnemy) <= 8 ? nearestEnemy : targetCity ? s.cityHex[targetCity.id] : null;
+  // 224×168 舆图配六格城距，追击与应援阈值随地图尺度同步放宽
+  const goal = !retreat && nearestEnemy && distance(a, nearestEnemy) <= 14 ? nearestEnemy : targetCity ? s.cityHex[targetCity.id] : null;
   if (goal && a.mp > 0) {
     const options = [...reachable(s, a)].filter(([key, value]) => value.path.length && !armyAt(s, s.tiles[key]));
     const score = (key: string): number => {
@@ -160,7 +168,7 @@ export const advanceAi = (state: TacticalState): TacticalState => {
       defenses(s, faction);
       const cities = Object.values(s.game.cities).filter(c => c.owner === faction);
       for (const c of cities) {
-        const nearbyEnemy = Object.values(s.game.cities).some(e => e.owner !== faction && distance(s.cityHex[c.id], s.cityHex[e.id]) <= 16);
+        const nearbyEnemy = Object.values(s.game.cities).some(e => e.owner !== faction && distance(s.cityHex[c.id], s.cityHex[e.id]) <= 28);
         const count = Object.values(s.armies).filter(a => a.faction === faction).length;
         const suggestion = nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id) : null;
         if (suggestion && suggestion.troops >= 1000 && deployGuard(s, c.id)) {

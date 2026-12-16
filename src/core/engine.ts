@@ -1,11 +1,11 @@
 import { skillValue, SKILLS } from './skills';
-import { City, FactionId, General, GameState, LogKind, StatKey, TreasureDef, TreasureState, TroopMix, TroopTypeId } from './types';
+import { City, FactionId, General, GameState, LogKind, ScenarioId, StatKey, TreasureDef, TreasureState, TroopMix, TroopTypeId } from './types';
 import { createGame, initialRankFor, nextRankOf, RANKS, tierOfCity, TREASURES } from './data';
 import { TROOP_ORDER, TROOP_TYPES, apportionMix, canTrainNaval, emptyMix, mixTotal, recruitBias } from './units';
 import { runAiTurn } from './ai';
 
-export function createNewGame(seed?: number): GameState {
-  return createGame(seed);
+export function createNewGame(seed?: number, scenario: ScenarioId = 'classic'): GameState {
+  return createGame(seed, scenario);
 }
 
 const LOG_CAP = 800;
@@ -40,6 +40,41 @@ export function ownedNodes(s: GameState, fid: FactionId): City[] {
 
 export function factionGenerals(s: GameState, fid: FactionId): General[] {
   return Object.values(s.generals).filter((g) => !g.dead && g.faction === fid);
+}
+
+/** 是否为当前所属势力的主公：隐藏忠诚展示等用；黄巾张角单独认定 */
+export function isFactionLord(s: GameState, g: General): boolean {
+  if (!g.faction) return false;
+  const faction = s.factions[g.faction];
+  return g.name === faction?.name.replace(/军$/, '') || (g.faction === 'huangjin' && g.id === 'zhangjiao');
+}
+
+/** 势力军师：优先主公所任（须在世、未俘、未去、已登场），否则自动推举在册武将中「统率+智力」最高者；
+ *  所任失效（阵亡/被俘/挂印而去）期间自动推举顶上，复职后所任仍有效 */
+export function factionAdvisor(s: GameState, fid: FactionId): General | null {
+  const appointedId = s.factions[fid]?.advisorId;
+  const appointed = appointedId ? s.generals[appointedId] : undefined;
+  if (appointed && !appointed.dead && !appointed.captive && appointed.faction === fid && appointed.debutYear <= s.year) return appointed;
+  const cands = factionGenerals(s, fid).filter((g) => !g.captive && g.debutYear <= s.year);
+  if (!cands.length) return null;
+  const score = (g: General): number => {
+    const e = effStats(s, g);
+    return e.lead + e.int;
+  };
+  cands.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+  return cands[0];
+}
+
+/** 军师建议（参考三国志11军师智力之设）：访贤、寻宝成功率按军师智力提升 */
+export function advisorFavor(s: GameState, fid: FactionId): number {
+  const a = factionAdvisor(s, fid);
+  return a ? effStats(s, a).int / 2000 : 0;
+}
+
+/** 军师督办粮秣：月结时每城按军师智力入粮 */
+export function advisorProvision(s: GameState, fid: FactionId): number {
+  const a = factionAdvisor(s, fid);
+  return a ? Math.round(effStats(s, a).int / 10) : 0;
 }
 
 export function garrisonCap(c: City): number {
@@ -422,7 +457,8 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
 
   c.gold -= 150;
   g.acted = true;
-  const p = Math.min(.9, .25 + effStats(s, g).int / 250 + skillValue(g, 'chabao'));
+  // 军师在侧，按图索骥更准：成功率受军师智力加成
+  const p = Math.min(.9, .25 + effStats(s, g).int / 250 + skillValue(g, 'chabao') + advisorFavor(s, c.owner as FactionId));
   if (s.rng.chance(p)) {
     const hit = s.rng.pick(hidden);
     hit.holder = { type: 'stash', factionId: c.owner as FactionId };
@@ -455,7 +491,8 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   c.gold -= 100;
   g.acted = true;
   // 智力识才、魅力招贤：二者皆助访贤
-  const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian'));
+  // 军师建议（参考三国志11）：荐才准确，访贤成功率受军师智力加成
+  const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + advisorFavor(s, c.owner as FactionId));
   if (s.rng.chance(p)) {
     const found = s.rng.pick(pool);
     found.faction = c.owner as FactionId;
@@ -529,6 +566,32 @@ export function actMove(s: GameState, generalId: string, toCityId: string): Acti
   return { ok: true, msg };
 }
 
+/** 任军师：主公亲任本势力武将为军师（AI 势力自动推举，不设任免） */
+export function actAppointAdvisor(s: GameState, generalId: string): ActionResult {
+  const g = s.generals[generalId];
+  if (!g || g.dead || g.captive || !g.faction) return fail('武将不可用');
+  if (g.faction !== s.playerFaction) return fail('唯有主公可任免军师');
+  if (g.debutYear > s.year) return fail(`${g.name} 尚未登场，无可任免`);
+  if (s.factions[g.faction].advisorId === g.id) return fail(`${g.name} 已任军师`);
+  s.factions[g.faction].advisorId = g.id;
+  const e = effStats(s, g);
+  const msg = `主公任 ${g.name} 为军师（统${e.lead} 智${e.int}），访贤寻宝得其助，月结诸城入粮`;
+  logLine(s, 'event', msg);
+  return { ok: true, msg };
+}
+
+/** 免军师：取消所任，军师复由「统率+智力」最高者自动推举 */
+export function actDismissAdvisor(s: GameState): ActionResult {
+  const f = s.factions[s.playerFaction];
+  if (!f.advisorId) return fail('未曾另任军师，现行军师即自动推举');
+  const prev = s.generals[f.advisorId];
+  f.advisorId = undefined;
+  const auto = factionAdvisor(s, s.playerFaction);
+  const msg = `免 ${prev?.name ?? '前军师'} 军师之职，还归自动推举${auto ? `，${auto.name} 为首` : ''}`;
+  logLine(s, 'event', msg);
+  return { ok: true, msg };
+}
+
 // ---------- 回合推进 ----------
 
 export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {}): void {
@@ -558,6 +621,9 @@ function monthlyResolution(s: GameState): void {
   for (const c of Object.values(s.cities)) {
     if (c.kind === 'city' && c.owner) cityCountByFaction[c.owner] = (cityCountByFaction[c.owner] ?? 0) + 1;
   }
+  // 军师督办粮秣：月结时每座有将之城按军师智力入粮（无将之城无饷亦无输）
+  const provisionByFaction: Record<string, number> = {};
+  for (const fid of Object.keys(s.factions)) provisionByFaction[fid] = advisorProvision(s, fid);
   const unpaidCities = new Set<string>();
   for (const c of Object.values(s.cities)) {
     if (c.kind !== 'city' || c.owner === null) continue;
@@ -573,6 +639,7 @@ function monthlyResolution(s: GameState): void {
     }
     const polSum = gens.reduce((t, g) => t + g.pol, 0);
     c.gold += Math.round(c.commerce / 20 + polSum / 40);
+    c.food += provisionByFaction[c.owner];
     // 俸禄：每月自驻城府库支给；钱不足则欠俸，诸将忠诚受损
     const salary = gens.reduce((t, g) => t + (g.faction === c.owner ? (RANKS[g.rank]?.salary ?? 0) : 0), 0);
     if (salary > 0) {

@@ -1,3 +1,4 @@
+import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
 import { showBattlefield } from './battlefield';
 import { armySkillNotes, availableOfficers, formationError, formationMembers, selectFormation, type Formation } from '../core/skill-battle';
@@ -5,7 +6,7 @@ import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../core/skills';
 import { icon } from './icons';
 import { MAP_WIDTH, MAP_HEIGHT } from '../core/geography';
 import { layoutMapCities } from './map-layout';
-import { GameState, General, LogEntry, TreasureDef, TroopTypeId } from '../core/types';
+import { GameState, General, LogEntry, ScenarioId, TreasureDef, TroopTypeId } from '../core/types';
 import {
   actConscript,
   actEquip,
@@ -18,6 +19,8 @@ import {
   actSettle,
   actUnequip,
   actTrain,
+  actAppointAdvisor,
+  actDismissAdvisor,
   checkVictory,
   cityGenerals,
   createNewGame,
@@ -27,10 +30,12 @@ import {
   equippedTreasure,
   factionCities,
   factionGenerals,
+  factionAdvisor,
   garrisonCap,
   playerDefeated,
   stashTreasuresOf,
   cityCommandCap,
+  isFactionLord,
   freeGenerals,
   hiddenTreasuresIn,
   pickActor,
@@ -52,32 +57,18 @@ import { CommandProgress, DeckCat, renderCommandDeck } from './command-deck';
 import { renderCityBrief, renderCityDetail } from './city-inspect';
 import { renderTreasuresPanel } from './panels/treasures';
 import { renderArmyPanel } from './panels/army';
-import { renderDeedsPanel } from './panels/deeds';
-import { showEndgame as mountEndgame, showEventModal as mountEventModal, showTreasureFound as mountTreasureFound } from './overlays';
+import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from './panels/deeds';
+import { renderGensPanel, type GensView, type RosterView } from './panels/roster';
+import { renderIntelPanel, type IntelTab } from './panels/intel';
+import { showEndgame as mountEndgame, showEventModal as mountEventModal } from './overlays';
 
 type Mode = 'normal' | 'attack' | 'move';
 type Tab = 'city' | 'gens' | 'intel' | 'treasures' | 'army' | 'deeds';
-type IntelTab = 'cities' | 'roster' | 'treasures' | 'skills' | 'army';
-type GenFilter = 'mine' | 'free' | 'captive' | 'all';
 
 /** 跨局留名堂（localStorage） */
-interface MetaRecord {
-  runs: number;
-  bestCities: number;
-  bestPrestige: number;
-}
-
-const META_KEY = 'fhzl_meta_v1';
 const AWARDS_KEY = 'fhzl_awards_v1';
 const CAMPAIGN_OPEN_KEY = 'fhzl_campaign_open_v1';
 const ACTION_BEAT_MS = 640;
-
-/** 判断武将是否为当前所属势力的主公，用于隐藏忠诚展示 */
-const isFactionLord = (s: GameState, g: General): boolean => {
-  if (!g.faction) return false;
-  const faction = s.factions[g.faction];
-  return g.name === faction?.name.replace(/军$/, '') || (g.faction === 'huangjin' && g.id === 'zhangjiao');
-};
 
 /** 军令演出：先走完步骤，再结算 */
 const ACTION_PLAY: Record<string, { title: string; pref: 'pol' | 'int'; beats: readonly string[] }> = {
@@ -102,24 +93,6 @@ interface ActionPlay {
   step: number;
 }
 
-function loadMeta(): MetaRecord {
-  try {
-    const raw = localStorage.getItem(META_KEY);
-    if (raw) return { runs: 0, bestCities: 0, bestPrestige: 0, ...JSON.parse(raw) };
-  } catch {
-    /* 忽略存储失败 */
-  }
-  return { runs: 0, bestCities: 0, bestPrestige: 0 };
-}
-
-function saveMeta(m: MetaRecord): void {
-  try {
-    localStorage.setItem(META_KEY, JSON.stringify(m));
-  } catch {
-    /* 忽略存储失败 */
-  }
-}
-
 /** 功业卡默认收起为小徽记，展开状态跨局持久化 */
 function loadCampaignOpen(): boolean {
   try {
@@ -141,20 +114,18 @@ function saveCampaignOpen(open: boolean): void {
 export class GameController {
   private s: GameState;
   private root: HTMLElement;
+  private scenario: ScenarioId;
   private mode: Mode = 'normal';
   private tab: Tab = 'city';
   private selected: string | null = null;
   private attackFrom: string | null = null;
   private moveGid: string | null = null;
-  private genFilter: GenFilter = 'mine';
-  private genQuery = '';
+  private gensView: GensView = { filter: 'mine', query: '' };
   // 军令台当前分类页签
   private deckCat: DeckCat = 'city';
   // 武将录：全员排行（筛选/搜索/排序独立于「武将」页签的管理视图）
   private intelTab: IntelTab = 'roster';
-  private rosterFilter: GenFilter | 'pending' = 'all';
-  private rosterQuery = '';
-  private rosterSort: { key: RosterSortKey; dir: RosterSortDir } = { key: 'power', dir: 'desc' };
+  private rosterView: RosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private acting: ActionPlay | null = null;
   private battling = false;
@@ -174,9 +145,10 @@ export class GameController {
   private els!: ShellEls;
   private svg!: SVGSVGElement;
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, scenario: ScenarioId = 'classic') {
     this.root = root;
-    this.s = createNewGame();
+    this.scenario = scenario;
+    this.s = createNewGame(undefined, scenario);
     this.meta.runs += 1;
     saveMeta(this.meta);
     this.buildDom();
@@ -192,7 +164,7 @@ export class GameController {
   // ---------- DOM 骨架 ----------
 
   private buildDom(): void {
-    this.els = mountShell(this.root);
+    this.els = mountShell(this.root, this.scenario);
     this.svg = this.els.svg;
     const get = (id: string) => this.root.querySelector<HTMLElement>('#' + id)!;
     get('btn-sound').addEventListener('click', () => this.toggleSound());
@@ -691,275 +663,39 @@ export class GameController {
     );
   }
 
-  // ----- 武将页签 -----
+  // ----- 武将页签：共享名录组件 -----
 
   private renderGensTab(body: HTMLElement): void {
-    const chips: [GenFilter, string][] = [
-      ['mine', '我方'],
-      ['free', '在野'],
-      ['captive', '俘虏'],
-      ['all', '全部'],
-    ];
-    body.innerHTML = `
-      <div class="filterbar">
-        ${chips.map(([f, label]) => `<button class="chip-btn ${this.genFilter === f ? 'on' : ''}" data-gf="${f}">${label}</button>`).join('')}
-        <input class="gen-search" type="text" placeholder="搜索武将…" value="${escapeHtml(this.genQuery)}" />
-      </div>
-      <div class="gen-count" id="gen-count"></div>
-      <div id="genlist"></div>
-    `;
-    body.querySelectorAll<HTMLButtonElement>('button[data-gf]').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.genFilter = b.dataset.gf as GenFilter;
-        this.renderSidebar();
-      });
-    });
-    const input = body.querySelector<HTMLInputElement>('.gen-search')!;
-    input.addEventListener('input', () => {
-      this.genQuery = input.value;
-      this.renderGenList();
-    });
-    this.renderGenList();
+    renderGensPanel(
+      body,
+      this.s,
+      this.gensView,
+      (patch) => { Object.assign(this.gensView, patch); this.renderSidebar(); },
+      (gid) => this.openGenModal(gid),
+    );
   }
 
-  private rosterGenerals(): General[] {
-    const s = this.s;
-    const q = this.genQuery.trim();
-    let list = Object.values(s.generals).filter((g) => {
-      if (g.dead || g.debutYear > s.year) return false;
-      if (q && !g.name.includes(q)) return false;
-      if (this.genFilter === 'mine') return g.faction === s.playerFaction && !g.captive;
-      if (this.genFilter === 'free') return g.faction === null && !g.captive;
-      if (this.genFilter === 'captive') return g.captive;
-      return true;
-    });
-    list.sort((a, b) => {
-      const am = a.faction === s.playerFaction ? 0 : 1;
-      const bm = b.faction === s.playerFaction ? 0 : 1;
-      if (am !== bm) return am - bm;
-      return effStats(s, b).lead - effStats(s, a).lead;
-    });
-    return list;
-  }
-
-  private renderGenList(): void {
-    const s = this.s;
-    const list = this.rosterGenerals();
-    const countEl = this.els.tabbody.querySelector<HTMLElement>('#gen-count');
-    if (countEl) countEl.textContent = `共 ${list.length} 员`;
-    const wrap = this.els.tabbody.querySelector<HTMLElement>('#genlist');
-    if (!wrap) return;
-    if (!list.length) {
-      wrap.innerHTML = '<div class="note">无名将符合此筛选。</div>';
-      return;
-    }
-    wrap.innerHTML = list
-      .map((g) => {
-        const e = effStats(s, g);
-        const fac = g.faction ? s.factions[g.faction] : null;
-        const loc = g.debutYear > s.year ? `${g.debutYear}年登场` : g.captive
-          ? `囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
-          : g.faction === null
-            ? '江湖在野'
-            : g.cityId
-              ? s.cities[g.cityId].name
-              : '无驻地';
-        const tr = equippedTreasure(s, g);
-        const rankTag = g.faction
-          ? `<i class="rank-tag" title="官职决定指挥上限与月俸">${RANKS[g.rank]?.name ?? ''}</i>`
-          : '';
-        return `<div class="gen-row" data-gid="${g.id}">
-          ${avatarHTML(g, fac ? fac.color : null, 32)}
-          <span class="gr-name">${g.name}</span>
-          ${rankTag}
-          <span class="gr-loc">${loc}</span>
-          <span class="gr-stats">统${e.lead} 武${e.war} 智${e.int} 政${e.pol}</span>
-          ${tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : ''}
-          ${isFactionLord(s, g) ? '' : `<span class="gr-loy">忠${Math.max(0, g.loyalty)}</span>`}
-        </div>`;
-      })
-      .join('');
-    wrap.querySelectorAll<HTMLElement>('.gen-row').forEach((row) => {
-      row.addEventListener('click', () => this.openGenModal(row.dataset.gid!));
-    });
-  }
-
-  /** 汇集全局图鉴，武将录保留独立筛选和排序状态 */
+  /** 情报中心：分类子页与武将录共用共享模块 */
   private renderIntelTab(body: HTMLElement): void {
-    const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '军团']];
-    body.innerHTML = `<div class="section-title">情报中心</div><div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === this.intelTab}" class="chip-btn ${id === this.intelTab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div class="intel-content"></div>`;
-    body.querySelectorAll<HTMLButtonElement>('[data-intel]').forEach((button) => {
-      button.addEventListener('click', () => {
-        this.intelTab = button.dataset.intel as IntelTab;
+    renderIntelPanel(
+      body,
+      this.s,
+      this.intelTab,
+      this.rosterView,
+      (patch) => {
+        if (patch.tab) this.intelTab = patch.tab;
+        if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
-      });
-    });
-    const content = body.querySelector<HTMLElement>('.intel-content')!;
-    const s = this.s;
-    if (this.intelTab === 'roster') {
-      this.renderRosterTab(content);
-    } else if (this.intelTab === 'cities') {
-      content.innerHTML = Object.values(s.cities).map((c) => `<button class="intel-entry" data-city="${c.id}"><b>${c.name} · ${nodeLabel(c)} · ${TERRAINS[c.terrain].name}</b><span>${c.owner ? s.factions[c.owner].name : '无主'} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 士气 ${c.morale}</span><span>钱 ${fmtTroops(c.gold)} · 粮 ${fmtTroops(c.food)} · 守将 ${cityGenerals(s, c.id).map((g) => g.name).join('、') || '无'} · ${TROOP_ORDER.map((t) => `${TROOP_TYPES[t].name}${fmtTroops(c.mix[t])}`).join(' ')}</span></button>`).join('');
-      content.querySelectorAll<HTMLButtonElement>('[data-city]').forEach((button) => {
-        button.addEventListener('click', () => {
-          this.selected = button.dataset.city!;
-          this.openBooks('city');
-          this.renderMapNow();
-          this.renderBrief();
-          this.renderCommands();
-        });
-      });
-    } else if (this.intelTab === 'treasures') {
-      content.innerHTML = Object.values(TREASURES).map((tr) => {
-        const holder = s.treasures[tr.id].holder;
-        const status = holder.type === 'hidden' ? '尚未出土' : holder.type === 'stash' ? `${s.factions[holder.factionId].name}府库` : `${s.generals[holder.generalId].name}佩戴`;
-        return `<div class="intel-entry"><b>${tr.name} · ${RARITY[tr.rarity].label}</b><span>${tr.desc} · ${status}</span><span>${tr.lore}</span></div>`;
-      }).join('');
-    } else if (this.intelTab === 'skills') {
-      content.innerHTML = `<label>特技类别 <select id="skill-category"><option value="">全部（36项）</option>${SKILL_CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select></label><div id="skill-list"></div>`;
-      const renderSkills = (): void => {
-        const category = content.querySelector<HTMLSelectElement>('#skill-category')!.value;
-        content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS).filter((skill) => !category || skill.category === category).map((skill) => `<div class="intel-entry"><b>${skill.name} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${Object.values(s.generals).filter((g) => g.skills.includes(skill.id)).map((g) => `${g.name}${g.debutYear > s.year ? '（未登场）' : ''}`).join('、') || '暂无'}</span></div>`).join('');
-      };
-      content.querySelector('#skill-category')!.addEventListener('change', renderSkills);
-      renderSkills();
-    } else {
-      this.renderArmyTab(content);
-      content.insertAdjacentHTML(
-        'beforeend',
-        Object.values(s.factions)
-          .map(
-            (f) =>
-              `<details class="intel-entry"><summary>${f.name} · 驻将名册</summary><p>${factionGenerals(s, f.id)
-                .filter((g) => !g.captive)
-                .map((g) => `${g.name}（${g.cityId ? s.cities[g.cityId].name : '无驻地'}）`)
-                .join('、') || '暂无驻将'}</p></details>`,
-          )
-          .join(''),
-      );
-    }
-  }
-
-  // ----- 武将录页签（全员排行，可排序） -----
-
-  private renderRosterTab(body: HTMLElement): void {
-    const chips: [GenFilter | 'pending', string][] = [
-      ['all', '全部'],
-      ['pending', '未登场'],
-      ['mine', '我方'],
-      ['free', '在野'],
-      ['captive', '俘虏'],
-    ];
-    body.innerHTML = `
-      <div class="roster-head">
-        <span class="rh-title">武将录</span>
-        <span class="gen-count" id="roster-count" style="margin:0"></span>
-      </div>
-      <div class="filterbar">
-        ${chips.map(([f, label]) => `<button class="chip-btn ${this.rosterFilter === f ? 'on' : ''}" data-rf="${f}">${label}</button>`).join('')}
-        <input class="gen-search" type="text" placeholder="搜索武将…" value="${escapeHtml(this.rosterQuery)}" />
-      </div>
-      <div class="roster-table" tabindex="0" role="region" aria-label="武将排行，可滚动查看">
-        <div class="roster-thead" id="roster-thead"></div>
-        <div id="roster-list"></div>
-      </div>
-      <div class="note">点栏头排序；未登场仅可查阅，到年入在野池。</div>
-    `;
-    body.querySelectorAll<HTMLButtonElement>('button[data-rf]').forEach((b) => {
-      b.addEventListener('click', () => {
-        this.rosterFilter = b.dataset.rf as GenFilter | 'pending';
-        sfx.click();
-        this.renderSidebar();
-      });
-    });
-    const input = body.querySelector<HTMLInputElement>('.gen-search')!;
-    input.addEventListener('input', () => {
-      this.rosterQuery = input.value;
-      this.renderRosterList();
-    });
-    this.renderRosterList();
-  }
-
-  /** 当前筛选与排序下的全员名录（阵亡不录） */
-  private rosterList(): General[] {
-    const s = this.s;
-    const q = this.rosterQuery.trim();
-    const list = Object.values(s.generals).filter((g) => {
-      if (g.dead) return false;
-      if (q && !g.name.includes(q)) return false;
-      if (this.rosterFilter === 'mine') return g.faction === s.playerFaction && !g.captive;
-      if (this.rosterFilter === 'pending') return g.debutYear > s.year;
-      if (this.rosterFilter === 'free') return g.debutYear <= s.year && g.faction === null && !g.captive;
-      if (this.rosterFilter === 'captive') return g.captive;
-      return true;
-    });
-    return sortRoster(s, list, this.rosterSort.key, this.rosterSort.dir);
-  }
-
-  private renderRosterList(): void {
-    const list = this.rosterList();
-    const countEl = this.els.tabbody.querySelector<HTMLElement>('#roster-count');
-    if (countEl) countEl.textContent = `共 ${list.length} 员`;
-    const head = this.els.tabbody.querySelector<HTMLElement>('#roster-thead');
-    if (head) {
-      head.innerHTML = this.rosterHeadHtml();
-      head.querySelectorAll<HTMLButtonElement>('button[data-rk]').forEach((b) => {
-        b.addEventListener('click', () => {
-          const key = b.dataset.rk as RosterSortKey;
-          if (this.rosterSort.key === key) {
-            this.rosterSort.dir = this.rosterSort.dir === 'desc' ? 'asc' : 'desc';
-          } else {
-            this.rosterSort = { key, dir: 'desc' };
-          }
-          sfx.click();
-          this.renderRosterList();
-        });
-      });
-    }
-    const wrap = this.els.tabbody.querySelector<HTMLElement>('#roster-list');
-    if (!wrap) return;
-    if (!list.length) {
-      wrap.innerHTML = '<div class="note">无名将符合此筛选。</div>';
-      return;
-    }
-    wrap.innerHTML = list.map((g, i) => this.rosterRowHtml(g, i)).join('');
-    wrap.querySelectorAll<HTMLElement>('.roster-row').forEach((row) => {
-      row.addEventListener('click', () => this.openGenModal(row.dataset.gid!));
-    });
-  }
-
-  private rosterHeadHtml(): string {
-    const cell = (c: (typeof ROSTER_COLUMNS)[number]): string => {
-      const on = this.rosterSort.key === c.key;
-      const arrow = on ? (this.rosterSort.dir === 'desc' ? '▼' : '▲') : '⇵';
-      const title = on ? `${c.full}：${this.rosterSort.dir === 'desc' ? '高→低' : '低→高'}（点按反向）` : `按${c.full}排行`;
-      return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}<i>${arrow}</i></button>`;
-    };
-    return `<span class="rr-rank-h">#</span><span class="rr-name-h">武将</span>${ROSTER_COLUMNS.map(cell).join('')}`;
-  }
-
-  private rosterRowHtml(g: General, i: number): string {
-    const s = this.s;
-    const e = effStats(s, g);
-    const fac = g.faction ? s.factions[g.faction] : null;
-    const mine = g.faction === s.playerFaction && !g.captive;
-    const loc = g.debutYear > s.year ? `${g.debutYear}年登场` : g.captive
-      ? `囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
-      : g.faction === null
-        ? '在野'
-        : g.cityId
-          ? `驻${s.cities[g.cityId].name}`
-          : '无驻地';
-    const stat = (key: 'lead' | 'war' | 'int' | 'pol' | 'charm', v: number): string =>
-      `<span class="rr-stat ${v >= 90 ? 'hi' : ''}" data-stat="${key}">${v}</span>`;
-    const dot = fac && !g.captive ? `<span class="rr-dot" style="background:${fac.color}" title="${fac.name}"></span>` : '';
-    const tag = g.debutYear > s.year ? `<i class="rr-tag">${g.debutYear}年</i>` : g.captive ? '<i class="rr-tag cap">被俘</i>' : g.faction === null ? '<i class="rr-tag free">在野</i>' : '';
-    return `<div class="roster-row ${mine ? 'me' : ''} ${g.captive ? 'is-captive' : ''}" data-gid="${g.id}" title="${g.name} · ${fac ? fac.name : '在野'} · ${loc}">
-      <span class="rr-rank ${i < 3 ? `top${i + 1}` : ''}">${i + 1}</span>
-      <span class="rr-name">${avatarHTML(g, fac ? fac.color : null, 24)}${dot}<span class="rr-identity"><b>${g.name}</b>${tag}</span></span>
-      <span class="rr-power" data-stat="power">${generalPower(s, g)}</span>
-      ${stat('lead', e.lead)}${stat('war', e.war)}${stat('int', e.int)}${stat('pol', e.pol)}${stat('charm', g.charm)}
-    </div>`;
+      },
+      (gid) => this.openGenModal(gid),
+      (cityId) => {
+        this.selected = cityId;
+        this.openBooks('city');
+        this.renderMapNow();
+        this.renderBrief();
+        this.renderCommands();
+      },
+    );
   }
 
   // ----- 宝物页签 -----
@@ -997,6 +733,7 @@ export class GameController {
     const e = effStats(s, g);
     const isMine = g.faction === s.playerFaction && !g.captive;
     const fac = g.faction ? s.factions[g.faction] : null;
+    const isAdvisorOf = !!g.faction && factionAdvisor(s, g.faction)?.id === g.id;
     const tr = equippedTreasure(s, g);
     const loc = g.debutYear > s.year ? `尚未登场 · ${g.debutYear}年起可访贤登用` : g.dead
       ? '已阵亡'
@@ -1045,7 +782,7 @@ export class GameController {
         <div class="gm-head">
           <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g) })}</div>
           <div class="gm-id">
-            <div class="gm-name">${g.name}<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${g.debutYear > s.year ? '未登场' : fac ? fac.name : '在野'}</span>${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}</div>
+            <div class="gm-name">${g.name}<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${g.debutYear > s.year ? '未登场' : fac ? fac.name : '在野'}</span>${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
             <div class="gm-loc">${loc}${!g.dead && !g.captive && g.faction && !isFactionLord(s, g) ? ` · 忠诚 ${Math.max(0, g.loyalty)}` : ''}${!g.dead && g.acted ? ' · 本月已行动' : ''}</div>
           </div>
           <button class="mini gm-close" id="btn-close-gen">×</button>
@@ -1086,6 +823,7 @@ export class GameController {
             ? `<div class="btnrow">
                 <button id="btn-equip-gm">佩宝物</button>
                 ${!g.acted && g.cityId && s.cities[g.cityId].owner === s.playerFaction ? '<button id="btn-move-gm">调任</button>' : ''}
+                ${!g.dead && !g.captive && g.debutYear <= s.year ? (s.factions[s.playerFaction].advisorId === g.id ? '<button id="btn-dismiss-advisor">免军师</button>' : '<button id="btn-appoint-advisor">任军师</button>') : ''}
                 <button id="btn-close-gen2" class="primary">关闭</button>
               </div>`
             : '<div class="btnrow"><button id="btn-close-gen2" class="primary">关闭</button></div>'
@@ -1117,6 +855,24 @@ export class GameController {
       mv.addEventListener('click', () => {
         close();
         this.startMove(g.id);
+      });
+    }
+    const ap = overlay.querySelector('#btn-appoint-advisor');
+    if (ap) {
+      ap.addEventListener('click', () => {
+        const r = actAppointAdvisor(s, g.id);
+        this.toast(r.msg);
+        close();
+        this.render();
+      });
+    }
+    const dm = overlay.querySelector('#btn-dismiss-advisor');
+    if (dm) {
+      dm.addEventListener('click', () => {
+        const r = actDismissAdvisor(s);
+        this.toast(r.msg);
+        close();
+        this.render();
       });
     }
   }
@@ -1204,7 +960,7 @@ export class GameController {
   }
 
   private showTreasureFound(def: TreasureDef): void {
-    mountTreasureFound(this.els.overlayRoot, def);
+    void showHighlights(this.els.overlayRoot, [treasureHighlight(def)]).then(() => this.syncSound());
   }
 
   // ---------- 交互 ----------
@@ -1440,6 +1196,7 @@ export class GameController {
     const cid = this.selected;
     if (!cid) return;
     const s = this.s;
+    const beforeHighlights = captureHighlights(s);
     const [base, arg] = act.split(':');
     let r;
     switch (base) {
@@ -1500,6 +1257,7 @@ export class GameController {
     this.toast(r.msg);
     this.render();
     this.refreshAwards();
+    if (r.ok) void showHighlights(this.els.overlayRoot, collectHighlights(beforeHighlights, s)).then(() => this.syncSound());
   }
 
   /** 行动结果短榜书文案（城头浮字与侧栏浮字共用） */
@@ -1805,6 +1563,10 @@ export class GameController {
     }
     await showBattlefield(this.els.overlayRoot, this.s, report);
     await this.showBattleReport(report);
+    if (report.captured && report.attacker === this.s.playerFaction) {
+      await showHighlights(this.els.overlayRoot, [cityHighlight(this.s, report.toId)]);
+      this.syncSound();
+    }
   }
 
   private showDuel(d: DuelReport): Promise<void> {
@@ -2083,7 +1845,7 @@ export class GameController {
 
   private resetGame(): void {
     this.stopActionPlay();
-    this.s = createNewGame(Date.now() % 2147483647);
+    this.s = createNewGame(Date.now() % 2147483647, this.scenario);
     this.meta.runs += 1;
     saveMeta(this.meta);
     this.unlockedAwards = new Set();
@@ -2093,12 +1855,9 @@ export class GameController {
     this.selected = null;
     this.attackFrom = null;
     this.moveGid = null;
-    this.genFilter = 'mine';
-    this.genQuery = '';
+    this.gensView = { filter: 'mine', query: '' };
     this.intelTab = 'roster';
-    this.rosterFilter = 'all';
-    this.rosterQuery = '';
-    this.rosterSort = { key: 'power', dir: 'desc' };
+    this.rosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
     this.logDom = [];
     this.render();
     this.focusCity('xuchang');

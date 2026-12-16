@@ -16,10 +16,15 @@ import {
   actSearch,
   actReserve,
   garrisonCap,
+  actAppointAdvisor,
+  actDismissAdvisor,
+  advisorFavor,
+  advisorProvision,
+  factionAdvisor,
 } from '../src/core/engine';
-import { CITY_TIERS, RANKS, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
+import { CITY_TIERS, RANKS, createGame, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
 import { TERRAIN_MATRIX, TROOP_ORDER, TROOP_TYPES, apportionMix, effectiveTroops, emptyMix, mixTotal, recruitBias, terrainFactor } from '../src/core/units';
-import { TroopMix } from '../src/core/types';
+import { GameState, TroopMix } from '../src/core/types';
 import { generalPower, rosterStatOf, sortRoster, RosterSortKey } from '../src/core/roster';
 import { applyDefenderLosses, defensePower, roughPower, tryAttack } from '../src/core/battle';
 
@@ -228,6 +233,63 @@ const assert = (cond: boolean, msg: string): void => {
   assert(s2.generals.caohong.loyalty === 52, '魅力 ≥85：每月忠诚 +2');
 }
 
+// ---------- 军师：自动推举 / 任免 / 建议与粮秣加成 ----------
+{
+  const s = createNewGame(42);
+  // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘不参与）
+  assert(factionAdvisor(s, 'cao')?.id === 'caocao', '曹操军自动推举曹操为军师（统96+智91最高）');
+  assert(factionAdvisor(s, 'huangjin')?.id === 'zhangjiao', '黄巾军自动推举张角（统52+智92最高）');
+
+  // 任免：所任覆盖自动推举；被俘期间自动顶上，复职后所任仍有效；免职还归自动
+  const ap = actAppointAdvisor(s, 'xiahoudun');
+  assert(ap.ok && factionAdvisor(s, 'cao')?.id === 'xiahoudun', '主公可任军师，覆盖自动推举');
+  s.generals.xiahoudun.captive = true;
+  assert(factionAdvisor(s, 'cao')?.id === 'caocao', '所任军师被俘期间自动推举顶上');
+  s.generals.xiahoudun.captive = false;
+  assert(factionAdvisor(s, 'cao')?.id === 'xiahoudun', '所任军师复职，所任仍有效');
+  const dis = actDismissAdvisor(s);
+  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'caocao', '免军师还归自动推举');
+  // 唯有主公可任免；未登场武将不可任
+  assert(!actAppointAdvisor(s, 'huangfusong').ok, '他势力武将不得任为军师');
+  assert(!actAppointAdvisor(s, 'xunyu').ok, '未登场武将不可任军师');
+  assert(!actDismissAdvisor(s).ok, '未曾另任军师时免职被拒');
+
+  // 建议：访贤、寻宝成功率按军师智力提升（智力/2000）
+  const s2 = createNewGame(42);
+  assert(Math.abs(advisorFavor(s2, 'cao') - 91 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（曹操智91）');
+  actAppointAdvisor(s2, 'xiahoudun');
+  assert(Math.abs(advisorFavor(s2, 'cao') - 60 / 2000) < 1e-9, '所任军师变更，建议加成随之（夏侯惇智60）');
+
+  // 粮秣：月结每城按军师智力入粮（智力/10 四舍五入）；所任变更影响结算
+  const isolate = (seed: number): GameState => {
+    const t = createNewGame(seed);
+    // 隔离 AI 战争：非玩家城尽撤驻军，只留宛、襄阳与黄巾免触一统判定
+    for (const city of Object.values(t.cities)) {
+      if (city.owner !== t.playerFaction) { city.garrison = 0; city.mix = emptyMix(); }
+    }
+    t.cities.wancheng.owner = 'huangjin';
+    t.cities.xiangyang.owner = 'huangjin';
+    return t;
+  };
+  const foodDelta = (t: GameState): number => {
+    const c = t.cities.chenliu;
+    c.food = 5000;
+    const before = c.food;
+    endTurn(t);
+    return c.food - before;
+  };
+  const s3 = isolate(7);
+  const c3 = s3.cities.chenliu;
+  const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
+  const upkeep = Math.round((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
+  const agri = Math.round(c3.agriculture / 8);
+  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（曹操智91 → 9）');
+  assert(foodDelta(s3) === agri - upkeep + 9, '月结入粮含军师粮秣（+9/城）');
+  const s4 = isolate(7);
+  actAppointAdvisor(s4, 'xiahoudun');
+  assert(advisorProvision(s4, 'cao') === 6 && foodDelta(s4) === agri - upkeep + 6, '所任军师变更粮秣（夏侯惇智60 → +6/城）');
+}
+
 // ---------- 武将录：综合战力与排行 ----------
 {
   const s = createNewGame(42);
@@ -308,9 +370,12 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(123);
   const all = Object.values(s.generals);
-  assert(all.length >= 250, '扩展名录覆盖至少250名人物');
+  assert(all.length >= 440, '扩展名录覆盖至少440名人物');
   assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
+  const heroes = createGame(123, 'heroes');
+  assert(heroes.scenario === 'heroes' && Object.values(heroes.generals).every((g) => g.debutYear === 184), '英雄集结全员开局登场');
+  assert(Object.values(heroes.generals).filter((g) => g.faction === null).length > 380, '英雄集结将后世人物放入在野人才池');
   assert(all.filter((g) => g.debutYear > s.year).every((g) => g.faction === null && g.cityId === null && g.rank === 'common'), '未登场武将没有驻地、势力与官职');
   assert(!freeGenerals(s).some((g) => ['zhugeliang', 'jiangwei', 'sunce'].includes(g.id)), '开局不能招募后期武将');
   s.year = 206;

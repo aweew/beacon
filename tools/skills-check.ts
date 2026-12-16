@@ -117,4 +117,4 @@ for (let i = 0; i < 3; i++) {
   }
   assert.deepEqual(x.cities, y.cities);
 }
-console.log('技能校验通过：36项定义、274人配置、席位/地形/计策反制、经营、上限、分兵守恒、1000次交锋及3组24回合同种子回归');
+console.log(`技能校验通过：${Object.keys(SKILLS).length}项定义、${Object.keys(s.generals).length}人配置、席位/地形/计策反制、经营、上限、分兵守恒、1000次交锋及3组24回合同种子回归`);

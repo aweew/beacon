@@ -1,5 +1,6 @@
 import { icon } from './icons';
 import { MAP_HEIGHT, MAP_WIDTH } from '../core/geography';
+import type { ScenarioId } from '../core/types';
 
 export interface ShellEls {
   topinfo: HTMLElement;
@@ -22,8 +23,9 @@ export interface ShellEls {
 }
 
 /** 挂载昼间军帐骨架：舆图为主、侧栏按需、底栏军令 */
-export function mountShell(root: HTMLElement): ShellEls {
+export function mountShell(root: HTMLElement, scenario: ScenarioId = 'classic'): ShellEls {
   root.classList.add('wide-map');
+  const scenarioHref = scenario === 'heroes' ? '?mode=classic' : '?mode=classic&scenario=heroes';
   root.innerHTML = `
     <div class="topbar">
       <div class="topinfo" id="topinfo"></div>
@@ -35,6 +37,8 @@ export function mountShell(root: HTMLElement): ShellEls {
             <div class="title">烽火逐鹿</div>
             <button id="btn-sound" title="音效开关">音</button>
             <button id="btn-new">${icon('refresh')}<span>新对局</span></button>
+            <a href="${scenarioHref}">${scenario === 'heroes' ? '史实剧本' : '英雄集结'}</a>
+            <a href="${scenario === 'heroes' ? '?scenario=heroes' : '?'}">${scenario === 'heroes' ? '战术模式' : '城市模式'}</a>
           </div>
         </details>
       </div>
@@ -66,7 +70,7 @@ export function mountShell(root: HTMLElement): ShellEls {
             <button id="map-ref-close" class="map-ref-close" title="收起参考" aria-label="收起舆图参考">${icon('close')}</button>
           </div>
         </div>
-        <div class="map-heading"><span>中平元年 · 群雄并起</span><b>山河形势</b></div>
+        <div class="map-heading"><span>${scenario === 'heroes' ? '英雄集结 · 群英毕至' : '中平元年 · 群雄并起'}</span><b>山河形势</b></div>
         <div class="campaign" id="campaign"></div>
         <div class="city-brief" id="city-brief" hidden></div>
         <div class="mapzoom" id="mapzoom" aria-label="舆图工具">

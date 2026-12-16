@@ -1,6 +1,7 @@
 import { effStats } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
-import { WEAPONS, type Army, type Hex, type TacticalState } from './types';
+import { WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
+import { hasTech } from './tech';
 
 /** 当前部队名称 */
 export const armyName = (s: TacticalState, a: Army): string => `${s.game.generals[a.officers[0]]?.name ?? '守军'}队`;
@@ -38,6 +39,8 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): numb
   if (a.weapon === 'horse' && s.tiles[hexKey(a)]?.ground === 'plain' && hasSkill(s, a, 'tieqi')) bonus += .15;
   if (a.weapon === 'bow' && hasSkill(s, a, 'liannu')) bonus += .12;
   if (a.weapon === 'ship' && hasSkill(s, a, 'zhouzhan')) bonus += .1;
+  if (a.weapon === 'bow' && hasTech(s, a.faction, 'qiangnu')) scale *= 1.1;
+  if (hasTech(s, b.faction, 'jinglian')) scale *= .92;
   const attack = WEAPONS[a.weapon].attack * (.6 + atk.lead / 200 + atk.war / 500);
   const defense = WEAPONS[b.weapon].defense * (.6 + def.lead / 150);
   return Math.max(1, Math.round(600 * Math.sqrt(a.troops / 3000) * attack / defense * (.7 + a.morale / 200) * scale * (1 + Math.min(.25, bonus))));
@@ -50,7 +53,9 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
   return tile && !tile.cityId && !armyAt(s, h) && facilityAt(s, h)?.kind !== 'barrier' && Number.isFinite(terrainCost(tile, b)) ? h : null;
 };
 /** 计略概率，预览不读取随机流 */
-export const strategyChance = (s: TacticalState, a: Army, b: Army): number => Math.max(.05, Math.min(.8, Math.max(.2, .55 + (combatStats(s, a).int - combatStats(s, b).int) * .01) - (hasSkill(s, b, 'liaodi', 'advisor') ? .15 : 0)));
+export const strategyChance = (s: TacticalState, a: Army, b: Army): number => Math.max(.05, Math.min(.8, Math.max(.2, .55 + (combatStats(s, a).int - combatStats(s, b).int) * .01) - (hasSkill(s, b, 'liaodi', 'advisor') ? .15 : 0) + (hasTech(s, a.faction, 'bingfa') ? .1 : 0)));
+/** 每旬移动力：斥候 +1，封顶 6 */
+export const armyMp = (s: TacticalState, faction: string, weapon: Weapon): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0));
 /** 攻击预览描述使用实际规则与伤害上下限 */
 export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false): string => {
   if (!canAttack(s, a, at, tactic)) return '目标不在合法射程内，或射线被山地遮挡';

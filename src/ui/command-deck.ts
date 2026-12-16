@@ -72,7 +72,7 @@ const actCard = (a: Act, winner: boolean): string =>
 /** 地图军令台：唯一下令入口，军令按分类收纳，右下角圆形结束回合 */
 export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
   const { s, selected, mode, winner, progress, cat, muted, onCommand, onCat, onEndTurn, onCancel, onHome } = ctx;
-  const endturn = `<button id="btn-endturn" class="endturn" title="结束回合" aria-label="结束回合">${icon('hourglass')}</button>`;
+  const endturn = `<button id="btn-endturn" class="endturn" title="结束回合" aria-label="结束回合">${icon('stamp')}</button>`;
   const c = selected ? s.cities[selected] : null;
   if (!c) {
     el.innerHTML = `<div class="command-empty"><span class="command-seal">令</span><div><b>坐镇中原</b><small>点选城池下达军令</small></div><button id="command-home">前往许昌</button></div>${endturn}`;
@@ -147,9 +147,9 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
 
   let controls = '';
   if (progress) {
-    controls = `<div class="command-process" aria-live="polite">${progress.faceHtml}<div><b>${escapeHtml(progress.name)} · ${escapeHtml(progress.title)}</b><small>${escapeHtml(progress.beat)}</small><span class="command-steps">${stepMarks(progress.step, progress.total)}</span></div></div>`;
+    controls = `<div class="command-process" aria-live="polite">${progress.faceHtml}<div><b>${escapeHtml(progress.name)} · ${escapeHtml(progress.title)}</b><small>${escapeHtml(progress.beat)}</small><span class="command-steps">${stepMarks(progress.step, progress.total)}</span></div></div>${endturn}`;
   } else if (mode !== 'normal') {
-    controls = `<div class="command-mode">${mode === 'attack' ? '军令已下 · 点击朱色目标部署兵力' : '选择友方城池调任武将'}</div><button id="command-cancel">撤回军令</button>`;
+    controls = `<div class="command-mode">${mode === 'attack' ? '军令已下 · 点击朱色目标部署兵力' : '选择友方城池调任武将'}</div><button id="command-cancel">撤回军令</button>${endturn}`;
   } else if (mine && c.kind === 'city') {
     const tabs = catMeta
       .map(
@@ -163,9 +163,10 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
           `<div class="command-group" role="tabpanel" aria-label="${label}" data-cat="${id}"${id === cat ? '' : ' hidden'}>${groups[id].map((a) => actCard(a, winner)).join('')}</div>`,
       )
       .join('');
-    controls = `<div class="command-ops"><div class="command-tabs" role="tablist" aria-label="军令分类">${tabs}</div><div class="command-groups">${panels}</div></div>`;
+    // 军令卡与结束回合同处一行：右侧圆钮与卡片垂直居中对齐，不随页签行上浮
+    controls = `<div class="command-ops"><div class="command-tabs" role="tablist" aria-label="军令分类">${tabs}</div><div class="command-row"><div class="command-groups">${panels}</div>${endturn}</div></div>`;
   } else {
-    controls = `<div class="command-mode">${mine ? '据点驻防' : '敌境侦察 · 邻城出征'}<small>${nodeLabel(c)} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense}</small></div>`;
+    controls = `<div class="command-mode">${mine ? '据点驻防' : '敌境侦察 · 邻城出征'}<small>${nodeLabel(c)} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense}</small></div>${endturn}`;
   }
 
   el.innerHTML = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${c.name}</b><small>${
@@ -174,7 +175,7 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
       : mine && c.kind === 'city'
         ? `待命 ${ready} 将 · 驻军 ${fmtTroops(c.garrison)}`
         : nodeLabel(c)
-  }</small></div></div>${controls}${endturn}`;
+  }</small></div></div>${controls}`;
 
   el.querySelectorAll<HTMLButtonElement>('[data-command]').forEach((b) =>
     b.addEventListener('click', () => onCommand(b.dataset.command!)),

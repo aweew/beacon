@@ -1,5 +1,8 @@
 export type FactionId = string;
 
+/** 剧本：史实分年登场 / 英雄集结（全员开局可用） */
+export type ScenarioId = 'classic' | 'heroes';
+
 /** 兵种 id：步/骑/弓/水（配表见 core/units.ts TROOP_TYPES） */
 export type TroopTypeId = 'inf' | 'cav' | 'arc' | 'nav';
 
@@ -14,6 +17,8 @@ export interface Faction {
   name: string;
   color: string;
   isPlayer?: boolean;
+  /** 军师任免（唯主公可任）：未设或所任失效时自动推举「统率+智力」最高者，见 engine.factionAdvisor */
+  advisorId?: string;
 }
 
 export interface SkillDef {
@@ -165,6 +170,7 @@ import type { Rng } from './rng';
 export interface GameState {
   rng: Rng;
   seed: number;
+  scenario: ScenarioId;
   year: number;
   month: number;
   turnCount: number;

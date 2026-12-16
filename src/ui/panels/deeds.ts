@@ -2,10 +2,31 @@ import { GameState } from '../../core/types';
 import { AWARDS, PRESTIGE_TITLES, nextPrestigeTitle, prestigeTitleOf } from '../../core/awards';
 import { fmtNum } from '../../core/format';
 
+/** 跨局留名堂（localStorage）：旧版城市模式与战术模式共用 */
 export interface MetaRecord {
   runs: number;
   bestCities: number;
   bestPrestige: number;
+}
+
+const META_KEY = 'fhzl_meta_v1';
+
+export function loadMeta(): MetaRecord {
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (raw) return { runs: 0, bestCities: 0, bestPrestige: 0, ...JSON.parse(raw) };
+  } catch {
+    /* 忽略存储失败 */
+  }
+  return { runs: 0, bestCities: 0, bestPrestige: 0 };
+}
+
+export function saveMeta(m: MetaRecord): void {
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(m));
+  } catch {
+    /* 忽略存储失败 */
+  }
 }
 
 export function renderDeedsPanel(

@@ -1,8 +1,9 @@
 import { skillsForGeneral } from './skill-roster';
 import { EXTRA_GENERALS } from './general-catalog';
+import { HERO_GENERALS } from './hero-catalog';
 import { CITY_LOCATIONS, projectGeo } from './geography';
 import { apportionMix, mixTotal, recruitBias } from './units';
-import { City, CityTierDef, CityTierId, Faction, FactionId, General, GameState, NodeKind, RankDef, RankId, TerrainId, TreasureDef, TreasureState } from './types';
+import { City, CityTierDef, CityTierId, Faction, FactionId, General, GameState, NodeKind, RankDef, RankId, ScenarioId, TerrainId, TreasureDef, TreasureState } from './types';
 import { Rng } from './rng';
 
 export { SKILLS } from './skills';
@@ -190,7 +191,7 @@ interface CitySeed {
   trade?: number; // 港口：每月贸易饷银
 }
 
-// 184年（中平元年·黄巾之乱）舆图：47 城 + 5 副城 + 4 关隘 + 3 港口
+// 184年（中平元年·黄巾之乱）舆图：51 城 + 4 副城 + 4 关隘 + 4 港口
 // 城池可经营可称雄；副城附主城输粮饷、主城陷则俱陷；关隘扼 roads、守者得城防之利；
 // 港口通海水、行水路奇袭、贸饷银入靠附之城。
 // terrain 为选址地形（地理抽象）：北方平原多骑、凉州草地、荆襄扬之水滨、关隘山地、岭南山林。
@@ -233,6 +234,9 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'xiangyang', name: '襄阳', kind: 'city', size: 4, owner: 'huangjin', terrain: 'river', commerce: 340, agriculture: 380, defense: 160, gold: 1000, food: 2200, garrison: 9000, morale: 60, population: 120000 },
   { id: 'jiangling', name: '江陵', kind: 'city', size: 3, owner: null, terrain: 'river', commerce: 260, agriculture: 300, defense: 115, gold: 650, food: 1500, garrison: 5000, morale: 60, population: 76000 },
   { id: 'jiangxia', name: '夏口', kind: 'city', size: 3, owner: 'liubiao', terrain: 'river', commerce: 270, agriculture: 310, defense: 120, gold: 680, food: 1550, garrison: 5200, morale: 60, population: 80000 },
+  // 长江中上游：夷陵（彝陵，先主伐吴败于此）、赤壁（周瑜、刘备破曹操处）
+  { id: 'yiling', name: '夷陵', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 200, agriculture: 240, defense: 85, gold: 450, food: 1100, garrison: 3200, morale: 60, population: 45000 },
+  { id: 'chibi', name: '赤壁', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 180, agriculture: 220, defense: 80, gold: 400, food: 1000, garrison: 3000, morale: 58, population: 40000 },
   { id: 'changsha', name: '长沙', kind: 'city', size: 3, owner: 'sun', terrain: 'plain', commerce: 260, agriculture: 320, defense: 100, gold: 700, food: 1600, garrison: 6000, morale: 70, population: 70000 },
   { id: 'lingling', name: '零陵', kind: 'city', size: 2, owner: null, terrain: 'mountain', commerce: 210, agriculture: 250, defense: 85, gold: 460, food: 1100, garrison: 2000, morale: 60, population: 42000 },
   // ----- 荆南四郡（长沙、零陵、桂阳、武陵）-----
@@ -246,6 +250,9 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'guangling', name: '广陵', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 250, agriculture: 260, defense: 95, gold: 560, food: 1250, garrison: 3800, morale: 60, population: 55000 },
   { id: 'kuaiji', name: '会稽', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 230, agriculture: 240, defense: 90, gold: 520, food: 1150, garrison: 3600, morale: 60, population: 50000 },
   { id: 'yuzhang', name: '豫章', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 220, agriculture: 260, defense: 90, gold: 520, food: 1200, garrison: 3800, morale: 60, population: 52000 },
+  // 江滨：柴桑（豫章郡，周瑜操练水军处）、庐江（庐江郡治舒县，周瑜故里）
+  { id: 'chaisang', name: '柴桑', kind: 'city', size: 2, owner: null, terrain: 'river', commerce: 240, agriculture: 280, defense: 90, gold: 550, food: 1300, garrison: 4200, morale: 62, population: 52000 },
+  { id: 'lujiang', name: '庐江', kind: 'city', size: 2, owner: null, terrain: 'hill', commerce: 230, agriculture: 270, defense: 90, gold: 520, food: 1250, garrison: 4000, morale: 60, population: 50000 },
   // ----- 岭南、南中 -----
   { id: 'panyu', name: '番禺', kind: 'city', size: 3, owner: 'shixie', terrain: 'river', commerce: 280, agriculture: 300, defense: 110, gold: 750, food: 1500, garrison: 5500, morale: 62, population: 80000 },
   { id: 'weixian', name: '味县', kind: 'city', size: 2, owner: null, terrain: 'hill', commerce: 150, agriculture: 170, defense: 75, gold: 380, food: 900, garrison: 2200, morale: 55, population: 35000 },
@@ -257,7 +264,6 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'xinye', name: '新野', kind: 'fort', size: 1, owner: 'huangjin', terrain: 'plain', commerce: 0, agriculture: 0, defense: 70, gold: 0, food: 0, garrison: 1800, morale: 60, population: 0, mainId: 'wancheng', yieldGold: 90, yieldFood: 180 },
   { id: 'guandu', name: '官渡', kind: 'fort', size: 1, owner: 'cao', terrain: 'plain', commerce: 0, agriculture: 0, defense: 75, gold: 0, food: 0, garrison: 1800, morale: 60, population: 0, mainId: 'xuchang', yieldGold: 100, yieldFood: 200 },
   { id: 'gongan', name: '公安', kind: 'fort', size: 1, owner: 'liubiao', terrain: 'plain', commerce: 0, agriculture: 0, defense: 65, gold: 0, food: 0, garrison: 1500, morale: 55, population: 0, mainId: 'jiangxia', yieldGold: 80, yieldFood: 160 },
-  { id: 'xiao', name: '小邾', kind: 'fort', size: 1, owner: 'liu', terrain: 'plain', commerce: 0, agriculture: 0, defense: 70, gold: 0, food: 0, garrison: 1600, morale: 60, population: 0, mainId: 'xiaopei', yieldGold: 85, yieldFood: 170 },
   { id: 'hefei', name: '合肥', kind: 'fort', size: 1, owner: null, terrain: 'plain', commerce: 0, agriculture: 0, defense: 70, gold: 0, food: 0, garrison: 1600, morale: 60, population: 0, mainId: 'shouchun', yieldGold: 85, yieldFood: 170 },
   // ----- 关隘：扼住道路，守者得城防之利 -----
   { id: 'hangu', name: '函谷关', kind: 'pass', size: 1, owner: null, terrain: 'mountain', commerce: 0, agriculture: 0, defense: 300, gold: 0, food: 0, garrison: 3000, morale: 60, population: 0 },
@@ -268,6 +274,8 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'zhifu', name: '之罘', kind: 'port', size: 1, owner: null, terrain: 'river', commerce: 0, agriculture: 0, defense: 55, gold: 0, food: 0, garrison: 1500, morale: 60, population: 0, linkId: 'beihai', trade: 110 },
   { id: 'jingkou', name: '京口', kind: 'port', size: 1, owner: null, terrain: 'river', commerce: 0, agriculture: 0, defense: 60, gold: 0, food: 0, garrison: 1600, morale: 60, population: 0, linkId: 'jianye', trade: 130 },
   { id: 'yuhang', name: '余杭', kind: 'port', size: 1, owner: null, terrain: 'river', commerce: 0, agriculture: 0, defense: 55, gold: 0, food: 0, garrison: 1400, morale: 60, population: 0, linkId: 'wu', trade: 100 },
+  // 三江口：鄂县樊口，江分三支在此会合（演义水战要地）；江港无海水路，靠附夏口收贸易饷银
+  { id: 'sanjiangkou', name: '三江口', kind: 'port', size: 1, owner: null, terrain: 'river', commerce: 0, agriculture: 0, defense: 55, gold: 0, food: 0, garrison: 1500, morale: 60, population: 0, linkId: 'jiangxia', trade: 110 },
 ];
 
 // 陆路：关隘串在路中（a—关—a? 即 a—关—b，无直达路），副城另接主城与路两端（不阻路）
@@ -284,7 +292,6 @@ const EDGE_PAIRS: [string, string][] = [
   ['beihai', 'zhifu'],
   ['beihai', 'langya'],
   ['langya', 'xiaopei'],
-  ['langya', 'xiao'],
   ['chenliu', 'xuchang'],
   ['chenliu', 'luoyang'],
   ['chenliu', 'xiaopei'],
@@ -313,7 +320,6 @@ const EDGE_PAIRS: [string, string][] = [
   ['hanzhong', 'jiange'],
   ['jiange', 'chengdu'],
   ['xiaopei', 'xiapi'],
-  ['xiaopei', 'xiao'],
   ['xiapi', 'jianye'],
   ['shouchun', 'jianye'],
   ['shouchun', 'hefei'],
@@ -340,6 +346,15 @@ const EDGE_PAIRS: [string, string][] = [
   ['wu', 'kuaiji'],
   ['changsha', 'yuzhang'],
   ['yuzhang', 'jianye'],
+  // ----- 扩充：长江中下游——夷陵、赤壁、三江口、柴桑、庐江 -----
+  ['yiling', 'jiangling'],
+  ['jiangling', 'chibi'],
+  ['chibi', 'jiangxia'],
+  ['jiangxia', 'sanjiangkou'],
+  ['sanjiangkou', 'chaisang'],
+  ['chaisang', 'yuzhang'],
+  ['shouchun', 'lujiang'],
+  ['lujiang', 'jianye'],
   // ----- 扩充：南中 -----
   ['chengdu', 'weixian'],
   // ----- 扩充：北面（上党、渔阳、河套） -----
@@ -388,7 +403,6 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['beihai', 'zhifu', 'plain'],
   ['beihai', 'langya', 'hill'],
   ['langya', 'xiaopei', 'plain'],
-  ['langya', 'xiao', 'plain'],
   // 豫州、司隶：中原四达；函谷、武关扼险，入关之道皆山
   ['chenliu', 'xuchang', 'plain'],
   ['chenliu', 'luoyang', 'plain'],
@@ -421,7 +435,6 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['jiange', 'chengdu', 'mountain'],
   // 徐州、扬州：淮泗津渡、江滨路口
   ['xiaopei', 'xiapi', 'plain'],
-  ['xiaopei', 'xiao', 'plain'],
   ['xiapi', 'jianye', 'river'], // 逾淮而南
   ['shouchun', 'jianye', 'river'], // 渡江
   ['shouchun', 'hefei', 'plain'],
@@ -472,6 +485,15 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['cangwu', 'panyu', 'river'], // 桂水东下入番禺
   ['chengdu', 'jiangzhou', 'hill'], // 成都平原东下，丘陵相次
   ['jiangling', 'jiangzhou', 'river'], // 出峡东下，三峡水行
+  // 扩充：长江中下游——夷陵、赤壁、三江口、柴桑、庐江
+  ['yiling', 'jiangling', 'plain'], // 夷陵至江陵，峡口出平野
+  ['jiangling', 'chibi', 'river'], // 江南岸东下，赤壁在焉
+  ['chibi', 'jiangxia', 'river'], // 顺流至夏口
+  ['jiangxia', 'sanjiangkou', 'river'], // 樊口三江之会
+  ['sanjiangkou', 'chaisang', 'river'], // 循江而东，直至柴桑
+  ['chaisang', 'yuzhang', 'hill'], // 庐山南北，丘陵相次
+  ['shouchun', 'lujiang', 'plain'], // 淮河南逾庐江，陂湖相间的
+  ['lujiang', 'jianye', 'plain'], // 庐江至建业，陵坡官道
 ];
 
 /** 道路键：两城 id 排序归一，保证正反查同一条路 */
@@ -621,7 +643,7 @@ const GEN_SEEDS: GenSeed[] = [
   { id: 'simayi', debutYear: 208, name: '司马懿', faction: null, lead: 88, war: 60, int: 96, pol: 82, charm: 74, skills: [] },
 ];
 
-GEN_SEEDS.push(...EXTRA_GENERALS.map((g) => ({ ...g, faction: null })));
+GEN_SEEDS.push(...[...EXTRA_GENERALS, ...HERO_GENERALS].map((g) => ({ ...g, faction: null })));
 
 // 矿物颜料系势力色：石青、黛紫（汉室）、雌黄（黄巾）、朱砂、赭石、磁青、藤黄、铅粉
 const FACTION_SEEDS: Faction[] = [
@@ -641,7 +663,7 @@ const FACTION_SEEDS: Faction[] = [
   { id: 'gongsundu', name: '公孙度军', color: '#5a63b2' },
 ];
 
-export function createGame(seed = 20261212): GameState {
+export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): GameState {
   const rng = new Rng(seed);
 
   const cities: Record<string, City> = {};
@@ -719,11 +741,12 @@ export function createGame(seed = 20261212): GameState {
   const byFaction: Record<string, string[]> = {};
   for (const g of GEN_SEEDS) {
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
-    const faction = (g.debutYear ?? 184) <= 184 ? g.faction : null;
+    const debutYear = scenario === 'heroes' ? 184 : (g.debutYear ?? 184);
+    const faction = debutYear <= 184 ? g.faction : null;
     generals[g.id] = {
       id: g.id,
       name: g.name,
-      debutYear: g.debutYear ?? 184,
+      debutYear,
       lead: g.lead,
       war: g.war,
       int: g.int,
@@ -753,6 +776,7 @@ export function createGame(seed = 20261212): GameState {
   const state: GameState = {
     rng,
     seed,
+    scenario,
     year: 184,
     month: 7,
     turnCount: 0,
@@ -785,5 +809,8 @@ export function createGame(seed = 20261212): GameState {
     { year: 184, month: 7, kind: 'event', text: '刘表聚众镇夏口，士燮保交趾于南，公孙度起辽东——群雄各拥土地，观天下之变。' },
     { year: 184, month: 7, kind: 'event', text: '你奉命起于曹操军，据陈留、许昌两城。当此乱世，何以图之？' },
   );
+  if (scenario === 'heroes') {
+    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：天下群英不拘年份，皆于此时在野待聘。访贤可得三国名将与后世英豪。' });
+  }
   return state;
 }

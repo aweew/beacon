@@ -5,7 +5,7 @@
   "type": "module",
   "description": "烽火逐鹿 —— 三国题材回合制策略游戏原型",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "sim": "tsx src/core/sim.ts",

@@ -1,31 +1,43 @@
-.tactical-app { height:100dvh; min-height:540px; display:flex; flex-direction:column; overflow:hidden; background:#eeeade; color:#283c32; font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif; }
+/* 战术模式：顶栏、右栏页签、底栏军令台与军情实录均沿用旧版舆图界面（styles.css 全局类）。
+ * 本文件只保留战术原生构件（缩放、对话框、军令台侧按钮、菜单内存档入口）与布局/响应式规则。 */
+.tactical-app { position:relative; height:100dvh; min-height:540px; display:flex; flex-direction:column; overflow:hidden; background:#eeeade; color:#283c32; font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif; }
 .tactical-app * { box-sizing:border-box; }
 .tactical-app button,.tactical-app select,.tactical-app input { font:inherit; }
-.tactical-app button { min-height:44px; padding:9px 13px; border:1px solid #c3c7b8; border-radius:5px; background:#f6f3e8; color:#304c3e; box-shadow:none; cursor:pointer; font-size:13px; }
-.tactical-app button:hover:not(:disabled) { background:#e0e6d9; border-color:#788b77; }
-.tactical-app button:disabled { opacity:.45; cursor:not-allowed; }
-.tactical-app button:focus-visible,.tactical-app select:focus-visible,.tactical-app input:focus-visible { outline:3px solid #527b63; outline-offset:2px; }
+/* 基础按钮外观只作用于战术原生控件，避免覆盖旧版组件（顶栏/页签/军令卡/日志）的既有样式 */
+.tac-map-tools button,.tac-dialog button { min-height:44px; padding:9px 13px; border:1px solid #c3c7b8; border-radius:5px; background:#f6f3e8; color:#304c3e; box-shadow:none; cursor:pointer; font-size:13px; }
+.tac-map-tools button:hover:not(:disabled),.tac-dialog button:hover:not(:disabled) { background:#e0e6d9; border-color:#788b77; }
 .tactical-app .tac-primary { background:#355747; border-color:#355747; color:#fff9e9; }
 .tactical-app .tac-primary:hover:not(:disabled) { background:#274435; }
-.tac-header { display:flex; align-items:center; gap:24px; padding:8px 20px; border-bottom:1px solid #c6cbbd; background:#f5f1e5; z-index:3; }
-.tac-brand { text-decoration:none; color:#2b4536; font-family:serif; font-size:24px; font-weight:600; letter-spacing:3px; }
-.tac-brand small { display:block; font:11px/1.7 sans-serif; color:#788475; letter-spacing:1px; }
-#tac-date { display:flex; flex-direction:column; gap:4px; font-size:14px; }
-#tac-date span { font-size:12px; color:#778271; }
-.tac-header-actions { margin-left:auto; display:flex; gap:8px; align-items:center; }
-.tac-menu { position:relative; }
-.tac-menu summary { cursor:pointer; padding:12px; font-size:13px; }
-.tac-menu>div { position:absolute; right:0; top:45px; width:180px; padding:8px; display:grid; gap:6px; border:1px solid #c3c7b8; background:#f6f3e8; box-shadow:0 6px 22px #24382720; z-index:20; }
-.tac-menu a,.tac-import { color:#304c3e; padding:10px; font-size:13px; cursor:pointer; text-decoration:none; }
+/* 顶栏字体与旧版一致：-apple-system 兜底字面更宽，窄屏会把人口一列挤出屏幕 */
+.tactical-app .topbar { font-family:var(--font-ui); }
+/* 顶栏沿用旧版 .topbar；资源与日期/令牌一行底对齐，避免悬在姓名与日期之间 */
+.tactical-app .topinfo { align-items:flex-end; }
+.tactical-app .realm-resources { align-self:flex-end; padding-bottom:1px; }
+/* 「更多」菜单里的存档入口与旧版模式链接对齐菜单按钮样式 */
+.tactical-app .top-menu a,.tactical-app .top-menu .tac-import { display:block; width:100%; padding:10px; border:none; border-radius:6px; background:transparent; color:var(--ink); font-size:13px; text-align:left; text-decoration:none; cursor:pointer; }
+.tactical-app .top-menu a:hover,.tactical-app .top-menu .tac-import:hover { background:var(--paper-2); }
 .tac-import input { width:100%; font-size:10px; margin-top:8px; }
-.tac-main { min-height:0; flex:1; display:grid; grid-template-columns:minmax(0,1fr) 284px; }
-.tac-map-area { position:relative; min-height:0; overflow:hidden; background:#e5e5d4; }
+/* 即时军情条：旧版 .hint 的浅色变体，与顶栏衔接 */
+.tactical-app .hint { display:flex; gap:14px; align-items:baseline; background:linear-gradient(180deg,#f7f4e8,#efeada); color:#5c6a58; border-bottom:1px solid #c6cbbd; }
+.tactical-app .hint small { color:#8a917d; font-size:10px; }
+.tac-main { min-height:0; flex:1; display:grid; grid-template-columns:minmax(0,1fr) 400px; }
+.tac-map-area { display:flex; flex-direction:column; min-height:0; min-width:0; overflow:hidden; background:#e5e5d4; }
+.tac-map-stage { position:relative; flex:1; min-height:0; }
 .tac-map { display:block; width:100%; height:100%; touch-action:none; user-select:none; cursor:grab; }
 .tac-map:active { cursor:grabbing; }
 .tac-hex { outline:none; cursor:pointer; }
 .tac-hex:focus-visible>polygon:first-child { stroke:#234b35; stroke-width:4px; }
-.tac-city-label { text-anchor:middle; font-size:12px; fill:#2b3f31; font-weight:600; }
 .tac-small { text-anchor:middle; font-size:9px; font-family:system-ui,sans-serif; }
+/* 远观简绘层：城池/部队记号与带描边的名字，保证缩略时可读 */
+.tac-far-name { text-anchor:middle; font-size:11px; font-family:system-ui,sans-serif; fill:#3c4a3a; paint-order:stroke; stroke:#f2eeda; stroke-width:3px; }
+.tac-far-icon { text-anchor:middle; font-size:10px; fill:#2b3a2e; }
+/* 城池之间的连续道路：浅色描边垫底、深色路面行于其上；桥面以褐色标出，海程为虚线航路。
+ * 线宽不随缩放变化（与旧版路网同法），天下视野与近观都保持清晰 */
+.tac-road-casing { fill:none; stroke:#f5f1de; stroke-width:5; opacity:.8; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.tac-road { fill:none; stroke:#6d5d41; stroke-width:2; opacity:.65; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.tac-bridge { fill:none; stroke:#806b4d; stroke-width:5.5; opacity:.9; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+.tac-sea-wide { fill:none; stroke:#7fa0ab; stroke-width:7; opacity:.16; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+.tac-sea { fill:none; stroke:#4c7284; stroke-width:1.8; stroke-dasharray:7 6; opacity:.6; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
 .tac-unit-type { text-anchor:middle; font-size:22px; font-family:serif; font-weight:600; fill:#263d31; }
 .tac-cost { text-anchor:middle; font-size:13px; fill:#2b6146; font-family:system-ui,sans-serif; }
 .tac-map-caption { position:absolute; top:20px; left:24px; pointer-events:none; display:flex; flex-direction:column; gap:5px; padding:8px 12px; background:#f7f4e5d9; border-left:3px solid #788b70; }
@@ -35,102 +47,182 @@
 .tac-map-tools button { background:#f8f5e9ec; }
 .tac-map-tools [aria-pressed=true] { background:#405d4b; color:white; }
 .tac-map-key { position:absolute; bottom:14px; left:20px; display:flex; flex-wrap:wrap; gap:14px; padding:8px 12px; background:#f8f4e4dc; font-size:10px; color:#66765f; pointer-events:none; }
-.tac-sidebar { min-height:0; overflow-y:auto; padding:22px 18px; border-left:1px solid #bec6b4; background:#f3f0e5; }
-.tac-detail-heading { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
-.tac-detail-heading>svg { width:68px; height:76px; flex:none; }
-.tac-detail-heading small { font-size:11px; color:#74826f; }
-.tac-sidebar h1 { font-size:24px; font-weight:600; margin:5px 0 8px; }
-.tac-detail-heading span { font-size:11px; color:#687e65; }
-.tac-city-seal { width:56px; height:62px; display:grid; place-items:center; border:2px solid #65785f; background:#e1e5d4; color:#435f45; font:32px serif; }
-.tac-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; padding-bottom:16px; border-bottom:1px solid #d1d4c5; font-variant-numeric:tabular-nums; }
-.tac-stats small { font-size:11px; color:#778170; display:block; margin-bottom:4px; }
-.tac-stats b { font-size:21px; font-weight:500; }
-.tac-stats i { font-size:12px; color:#8b9282; font-style:normal; }
-.tac-officers,.tac-muted { font-size:12px; line-height:1.8; color:#79816f; margin:14px 0; }
-.tac-actions { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:14px 0; }
-.tac-actions button { display:flex; align-items:center; justify-content:space-between; gap:4px; }
-.tac-actions button.active { background:#dce6d8; border-color:#4c745a; }
+/* 战场脱离 SVG 固有尺寸参与布局，始终填满可用容器 */
+.tac-map-stage > svg.tac-map { position:absolute; inset:0; display:block; width:100%; height:100%; max-height:none; }
+
+/* ---- 底栏军令台：旧版 .command-deck 木色横档，置于地图下方 ---- */
+.tac-deck { border-radius:0; }
+.tac-deck .cmd-card.on { border-color:var(--seal); box-shadow:0 0 0 1px var(--seal); background:rgba(168, 58, 38, 0.10); }
+.tac-deck .cmd-tx small kbd { border:1px solid currentColor; border-radius:3px; padding:0 3px; opacity:.7; }
+.tac-deck .command-preview { display:flex; align-items:center; gap:8px; flex:1; min-width:0; }
+.tac-deck .command-preview .command-mode { color:var(--on-wood-dim); }
+.tac-deck .command-preview button.mini { background:rgba(243, 234, 212, 0.10); color:var(--on-wood); border:1px solid rgba(201, 163, 92, 0.45); min-height:32px; }
+.tac-deck .command-preview button.mini:hover:not(:disabled) { background:rgba(243, 234, 212, 0.2); }
+.tac-deck-side { display:flex; gap:6px; align-items:center; flex:none; }
+.tac-deck-side button { min-height:30px; padding:4px 10px; font-size:12px; border:1px solid rgba(201, 163, 92, 0.45); border-radius:5px; background:transparent; color:var(--on-wood-dim); cursor:pointer; }
+.tac-deck-side button:hover:not(:disabled) { border-color:var(--gold); color:var(--on-wood); }
+.tac-deck-side button:disabled { opacity:.45; cursor:not-allowed; }
+.tac-deck-fac { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--on-wood-dim); }
+.tac-deck-fac select { background:#2a2013; color:var(--on-wood); border:1px solid var(--wood-line); padding:6px 8px; border-radius:4px; }
+.tactical-app .endturn:disabled { opacity:.45; cursor:not-allowed; }
+/* 右栏沿用旧版 .sidebar/.tabbar/.tabbody，仅收窄与圆角适配 */
+.tac-side { min-width:0; }
+/* 六签收进窄栏：网格均分保证签签可见，字距与图标收窄 */
+.tac-side .tabbar { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px; padding:6px 6px 0; }
+.tac-side .tabbar button { min-width:0; padding:8px 0 6px; font-size:13px; letter-spacing:1px; }
+.tac-side .tabbar .ui-icon { width:14px; height:14px; }
+
+/* ---- 对话框与表单：战术原生 ---- */
 .tactical-app kbd { font:10px system-ui,sans-serif; color:inherit; opacity:.6; }
 .tac-full { width:100%; }
-.tac-sidebar h2 { font-size:14px; font-weight:600; margin:24px 0 12px; }
-.tac-sidebar h2 small { font-size:11px; margin-left:8px; font-weight:400; color:#8a9181; }
-.tac-roster button { display:flex; justify-content:space-between; width:100%; background:transparent; border:0; border-bottom:1px solid #d9ddce; border-radius:0; font-size:12px; }
-.tac-roster button.active { background:#e0e7d9; }
-.tac-log { margin-top:24px; border-top:1px solid #d1d5c5; padding-top:14px; }
-.tac-log summary { font-size:13px; cursor:pointer; }
-.tac-log p { font-size:11px; line-height:1.8; color:#7a8271; padding-bottom:9px; border-bottom:1px solid #dfe0d4; }
-.tac-preview { background:#e5ebdd; padding:14px; border-left:3px solid #53785d; margin-top:16px; }
-.tac-preview b { font-size:13px; }
-.tac-preview p { font-size:12px; line-height:1.7; }
-.tac-preview>div { display:flex; gap:6px; }
-.tac-footer { display:flex; align-items:center; gap:16px; padding:12px 20px; border-top:1px solid #c3cbbb; background:#f6f3e8; min-height:60px; }
-.tac-status { flex:1; min-width:0; font-size:12px; line-height:1.6; }
-.tac-status small { display:block; color:#89917d; font-size:10px; }
-.tac-footer-actions { display:flex; align-items:center; gap:8px; }
-.tac-footer-actions [data-ui=end] { min-width:120px; }
+.tac-muted { font-size:12px; line-height:1.8; color:#79816f; }
 .tac-dialog { width:min(520px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; padding:28px; border:1px solid #aeb9a5; border-radius:8px; color:#2a4032; background:#f6f2e5; box-shadow:0 20px 80px #1b2c2940; }
 .tac-dialog::backdrop { background:#1b2c294f; }
 .tac-dialog h1 { font-size:23px; font-weight:600; margin:0 30px 14px 0; }
 .tac-dialog p,.tac-dialog li { font-size:13px; line-height:1.8; color:#6d7965; }
-.tac-dialog-close { position:absolute; top:12px; right:12px; }
+.tac-dialog .tac-dialog-close { position:absolute; top:12px; right:12px; min-height:32px; width:32px; padding:0; border-radius:50%; font-size:16px; line-height:1; }
+.tac-dialog > svg { display:block; margin:14px auto 0; width:100%; max-width:280px; }
+
+/* 科技树：三支并列卡片，节点纵向串联，按钮与说明不再互相压叠 */
+.tac-dialog.tech-dialog { width:min(860px, calc(100vw - 32px)); }
+.tech-tree { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:18px; }
+.tech-col { display:flex; flex-direction:column; gap:10px; padding:12px; border:1px solid #cbd5c5; border-radius:10px; background:#edf1e5; }
+.tech-col h2 { margin:0; padding-bottom:8px; border-bottom:1px solid #cbd5c5; color:#2f4c39; font-size:15px; font-weight:600; letter-spacing:2px; }
+.tech-node { display:grid; gap:6px; padding:10px 12px; border:1px solid #c7d0bd; border-radius:8px; background:#fbfaf1; }
+.tech-node b { color:#2c4534; font-size:13px; }
+.tech-node small { color:#6d7965; font-size:11px; line-height:1.6; }
+.tech-node button { justify-self:start; min-height:30px; padding:4px 12px; border:1px solid #4c6b54; border-radius:6px; background:#355747; color:#fff9e9; font-size:12px; }
+.tech-node button:hover:not(:disabled) { background:#274435; border-color:#274435; }
+.tech-node button:disabled { border-color:#c7d0bd; background:#f2f1e7; color:#9aa396; cursor:not-allowed; }
+.tech-node .tac-muted { color:#a08055; font-size:11px; }
+.tech-tag { justify-self:start; padding:2px 8px; border-radius:10px; background:#e4ecd9; color:#355747; font-size:11px; }
+.tech-link { display:block; height:10px; margin-left:18px; border-left:2px dashed #9fb09a; }
+@media (max-width: 700px) {
+  .tech-tree { grid-template-columns:1fr; }
+  .tech-col { gap:8px; }
+}
+
+/* 顶栏战局筹码：行动力与技巧值做成紧凑令牌 */
+.date-line { display:flex; align-items:center; gap:8px; min-width:0; }
+.date-line .date-badge { white-space:nowrap; }
+.realm-chip { display:inline-flex; align-items:center; gap:4px; min-height:24px; padding:2px 8px; border:1px solid #cbd5c5; border-radius:12px; background:#eef1e5; color:#355747; white-space:nowrap; }
+button.realm-chip { cursor:pointer; }
+button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
+.realm-chip i { font-style:normal; font-size:10px; opacity:.72; }
+.realm-chip b { font-size:12px; font-variant-numeric:tabular-nums; }
+.realm-tech-btn { width:100%; margin-top:10px; min-height:34px; border:1px solid #4c6b54; border-radius:6px; background:#355747; color:#fff9e9; font-size:12px; }
+.tac-gen-head { display:flex; gap:14px; align-items:center; margin:10px 0; }
+.tac-gen-head > svg { width:84px; height:94px; flex:none; border:1px solid #aeb9a5; border-radius:6px; }
+.tac-gen-head p { margin:2px 0; font-size:12px; color:#6d7965; }
+.tac-gen-stats { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; font-size:13px; color:#4c5c48; }
+.tac-gen-stats span { background:#e9ead9; padding:4px 8px; border-radius:4px; }
 .tac-field { display:flex; flex-direction:column; gap:7px; margin:14px 0; font-size:12px; color:#66775f; }
 .tac-field select,.tac-field input { width:100%; min-height:44px; border:1px solid #c3cbb7; background:#fffdf1; border-radius:4px; padding:8px; color:#2c4534; }
 .tac-form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .tac-form-error { color:#a0402d!important; }
 .tac-slot-list { display:grid; gap:10px; }
-@media(max-width:900px) { .tac-main { grid-template-columns:minmax(0,1fr) 252px; } .tac-header { padding:10px 14px; gap:14px; } .tac-map-caption span { display:none; } .tac-map-caption { top:72px; left:10px; } .tac-sidebar { padding:16px 12px; } }
-@media(max-width:640px) { .tactical-app { min-height:600px; } .tac-header { gap:10px; padding:8px 12px; } .tac-brand { font-size:18px; letter-spacing:1px; } .tac-brand small { font-size:9px; } #tac-date { font-size:11px; } #tac-date span { font-size:10px; } .tac-header-actions { gap:4px; } .tac-header-actions>button { padding:6px 8px; font-size:11px; } .tac-menu summary { padding:8px; } .tac-main { display:flex; flex-direction:column; } .tac-map-area { flex:1; min-height:260px; } .tac-sidebar { height:195px; flex:none; border-left:0; border-top:1px solid #bac6b1; padding:12px 16px; } .tac-detail-heading { margin-bottom:12px; } .tac-detail-heading>svg { width:44px; height:48px; } .tac-sidebar h1 { font-size:20px; margin:3px 0; } .tac-stats { grid-template-columns:repeat(3,1fr); gap:10px; } .tac-stats b { font-size:18px; } .tac-actions { grid-template-columns:repeat(3,1fr); } .tac-map-tools { top:8px; right:8px; gap:3px; } .tac-map-tools button { min-height:44px; padding:7px 10px; font-size:11px; } .tac-map-caption { top:60px; padding:5px 8px; } .tac-map-caption b { font-size:14px; } .tac-map-key { display:none; } .tac-footer { padding:8px 12px; flex-wrap:wrap; gap:6px; } .tac-status { flex-basis:100%; font-size:11px; } .tac-footer-actions { width:100%; } .tac-footer-actions [data-ui=end] { margin-left:auto; } .tac-footer-actions button { font-size:11px; } }
-@media(prefers-reduced-motion:reduce) { .tactical-app * { animation:none!important; transition:none!important; } }
-/* 战场脱离 SVG 固有尺寸参与布局，始终填满可用容器 */
-.tactical-app .tac-map-area > svg.tac-map { position:absolute; inset:0; display:block; width:100%; height:100%; max-height:none; }
-#app.tactical-app { height:100dvh; min-height:540px; }
-@media(max-width:640px) { #app.tactical-app { height:100dvh; min-height:600px; } }
 
-/* ---- 手机横屏：高度成为瓶颈。取消竖屏的最小高度兜底，压缩顶栏/底栏/侧栏，
- * 保持地图可视与“结束本旬”按钮常驻；命令面板留在右侧而非底部抽屉。
- * 置于文件末尾，确保覆盖前面按宽度命中的竖屏规则（含 ≤640px 的堆叠布局）。 */
+/* ---- 军情实录：收起时仅余底缘细条；展开为浮层抽屉，盖在军令台上方，不向上挤压地图。
+ * 抽屉高度随条目自适应、以 --log-h 封顶，条目多时内部滚动 ---- */
+.tactical-app .logwrap { --log-h:min(240px,36dvh); height:32px; }
+.tactical-app .logwrap[open] { position:absolute; left:0; right:0; bottom:0; z-index:9; height:auto; max-height:var(--log-h); box-shadow:0 -14px 36px rgba(20,26,20,.28); }
+.tactical-app .logwrap[open] .log { height:auto; max-height:calc(var(--log-h) - 32px); }
+
+/* 右栏宽度跟随旧版：桌面 400、≤1200 360、横屏矮屏 280、竖屏堆叠全宽 */
+#app.tactical-app { height:100dvh; min-height:540px; }
+@media(max-width:1200px) { .tac-main { grid-template-columns:minmax(0,1fr) 360px; } }
+@media(max-width:900px) { .tac-map-caption span { display:none; } .tac-map-caption { top:72px; left:10px; } }
+@media(max-width:640px) {
+  #app.tactical-app { height:100dvh; min-height:600px; }
+  .tac-main { display:flex; flex-direction:column; }
+  .tac-map-area { flex:1; min-height:240px; }
+  .tac-side { width:auto; height:225px; flex:none; border-left:0; border-top:1px solid #120c05; }
+  .tac-side .tabbar { padding:4px 6px 0; }
+  .tac-side .tabbar button { font-size:12px; letter-spacing:1px; padding:6px 0 5px; }
+  .tac-side .tabbody { padding:8px; }
+  .tac-deck { padding:8px 10px; gap:8px; min-height:0; }
+  .tac-deck .cmd-card { padding:6px 8px; height:40px; flex-basis:96px; min-width:88px; }
+  .tac-deck .cmd-tx small { display:none; }
+  .tac-deck .command-city b { font-size:16px; }
+  .tac-map-tools { top:8px; right:8px; gap:3px; }
+  .tac-map-tools button { min-height:44px; padding:7px 10px; font-size:11px; }
+  .tac-map-caption { top:60px; padding:5px 8px; }
+  .tac-map-caption b { font-size:14px; }
+  .tac-map-key { display:none; }
+  .tactical-app .logwrap { --log-h:min(300px,46dvh); }
+  .tac-dialog { padding:18px; }
+}
+@media(prefers-reduced-motion:reduce) { .tactical-app * { animation:none!important; transition:none!important; } }
+
+/* ---- 手机横屏：高度成为瓶颈。压缩军令台/日志，顶栏由旧版横屏规则收窄，右栏保持 280px 网格 ---- */
 @media (orientation:landscape) and (max-height:500px) {
   #app.tactical-app,.tactical-app { min-height:0; }
-  .tac-header { gap:10px; padding:4px 12px; }
-  .tac-brand { font-size:16px; letter-spacing:1px; }
-  .tac-brand small { display:none; }
-  #tac-date { flex-direction:row; align-items:baseline; gap:8px; font-size:11px; }
-  #tac-date span { font-size:10px; }
-  .tac-header-actions { gap:4px; }
-  .tac-header-actions>button { min-height:36px; padding:5px 9px; font-size:11px; }
-  .tac-menu summary { min-height:36px; padding:7px 8px; font-size:11px; }
-  .tac-menu>div { top:40px; }
-  .tac-main { display:grid; grid-template-columns:minmax(0,1fr) 252px; }
+  .tactical-app .hint { min-height:0; padding:2px 12px; font-size:11px; }
+  .tac-main { grid-template-columns:minmax(0,1fr) 280px; }
   .tac-map-area { min-height:0; }
-  .tac-sidebar { height:auto; flex:initial; min-height:0; border-top:0; border-left:1px solid #bec6b4; padding:10px 12px; }
-  .tac-detail-heading { gap:8px; margin-bottom:10px; }
-  .tac-detail-heading>svg { width:44px; height:48px; }
-  .tac-city-seal { width:42px; height:46px; font-size:24px; }
-  .tac-sidebar h1 { margin:2px 0; font-size:17px; }
-  .tac-stats { grid-template-columns:repeat(3,1fr); gap:6px 10px; padding-bottom:8px; }
-  .tac-stats small { margin-bottom:2px; }
-  .tac-stats b { font-size:15px; }
-  .tac-officers,.tac-muted { margin:8px 0; font-size:11px; line-height:1.6; }
-  .tac-actions { grid-template-columns:repeat(3,1fr); gap:4px; margin:8px 0; }
-  .tac-actions button { min-height:38px; padding:6px 8px; font-size:12px; }
-  .tac-sidebar h2 { margin:12px 0 8px; font-size:13px; }
-  .tac-roster button { padding:6px 4px; }
-  .tac-log { margin-top:12px; padding-top:8px; }
-  .tac-preview { margin-top:10px; padding:10px; }
+  .tac-side .tabbar button { font-size:11px; letter-spacing:1px; padding:5px 0 4px; }
+  .tac-side .tabbody { padding:8px; }
+  .tac-deck { padding:6px 10px; gap:8px; min-height:0; }
+  .tac-deck .cmd-card { padding:5px 8px; height:40px; flex-basis:100px; min-width:92px; }
+  .tac-deck .cmd-tx small { display:none; }
+  .tac-deck .command-city small { display:none; }
+  .tac-deck-side button { min-height:30px; padding:4px 8px; font-size:11px; }
   .tac-map-caption { top:8px; left:10px; padding:4px 8px; }
   .tac-map-caption b { font-size:13px; letter-spacing:2px; }
   .tac-map-caption span { display:none; }
   .tac-map-tools { top:8px; right:8px; gap:3px; }
   .tac-map-tools button { min-height:38px; padding:5px 9px; font-size:11px; }
   .tac-map-key { display:none; }
-  .tac-footer { flex-wrap:nowrap; gap:10px; min-height:0; padding:6px 12px; }
-  .tac-status { flex-basis:auto; font-size:11px; }
-  .tac-footer-actions { width:auto; }
-  .tac-footer-actions button { min-height:38px; padding:6px 10px; font-size:11px; }
-  .tac-footer-actions [data-ui=end] { min-width:96px; margin-left:0; }
+  .tactical-app .logwrap { --log-h:min(200px,52dvh); }
   .tac-dialog { width:min(560px,calc(100vw - 24px)); max-height:94dvh; padding:16px 20px; }
   .tac-dialog h1 { margin-bottom:8px; font-size:18px; }
   .tac-field { margin:8px 0; }
   .tac-field select,.tac-field input { min-height:38px; }
   .tac-slot-list { grid-template-columns:repeat(3,1fr); }
+}
+
+/* 手机以地图为主，详情覆盖展开，不再常驻挤压战场；横竖屏共用触控尺寸 */
+.tac-panel-toggle,.tac-panel-close { display:none; }
+@media (max-width:640px), (orientation:landscape) and (max-height:500px) {
+  #app.tactical-app { min-height:0; padding-bottom:env(safe-area-inset-bottom); }
+  .tac-main { position:relative; display:flex; flex-direction:column; overflow:hidden; }
+  .tac-map-area { flex:1; min-height:0; width:100%; }
+  .tac-map-stage { min-height:100px; }
+  .tac-side { display:none; }
+  .tac-panel-open .tac-side { display:flex; flex-direction:column; position:absolute; inset:0 0 0 auto; width:min(100%,400px); height:100%; z-index:10; background:var(--paper); box-shadow:-8px 0 24px #0003; }
+  .tac-panel-close { display:block; flex:none; min-height:44px; border:0; border-bottom:1px solid var(--wood-line); background:var(--paper-2); color:var(--ink); }
+  .tac-map-tools .tac-panel-toggle { display:block; }
+  .tac-side .tabbody { flex:1; min-height:0; overflow:auto; }
+  .tac-side .tabbar button,.tac-deck button,.tac-map-tools button { min-height:44px; }
+  .tac-map-caption { display:none; }
+  .tac-map-tools { top:4px; right:4px; max-width:calc(100% - 8px); gap:2px; }
+  .tac-map-tools button { padding:6px 8px; }
+  .tactical-app .hint { padding:4px 10px; font-size:11px; }
+  .tactical-app .hint > span { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .tactical-app .hint small { display:none; }
+  .tac-deck { max-height:42dvh; overflow-y:auto; padding:6px 8px; gap:4px 8px; align-content:start; }
+  .tac-deck .command-city { flex:1; }
+  .tac-deck .command-city small,.tac-deck .command-seal { display:none; }
+  .tac-deck .endturn { width:44px; height:44px; min-width:44px; margin:0; }
+  .tac-deck .command-ops { gap:4px; }
+  .tac-deck .command-tabs { flex-wrap:nowrap; overflow-x:auto; }
+  .tac-deck .command-tabs button { flex:none; padding:4px 10px; }
+  .tac-deck .command-group { flex-wrap:nowrap; overflow-x:auto; gap:6px; padding-bottom:2px; }
+  .tac-deck .cmd-card { flex:0 0 auto; min-width:92px; height:44px; }
+  .tac-deck .tac-deck-side { margin-left:auto; }
+  .tac-deck .command-preview { order:3; flex-basis:100%; flex-wrap:wrap; }
+  .tac-deck .command-preview .command-mode { flex:1 1 100%; }
+  .tac-deck .command-preview button.mini { min-height:44px; flex:1; }
+  .tac-deck .command-row { flex-wrap:wrap; gap:4px 8px; }
+  .tac-deck .command-row .command-groups { flex:1 1 100%; }
+  .tac-deck.has-pending .command-tabs,.tac-deck.has-pending .command-groups { display:none; }
+  .tactical-app .logwrap { height:28px; flex:none; }
+  .tac-dialog input,.tac-dialog select { font-size:16px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .tac-map-area { flex-direction:row; }
+  .tac-map-stage { flex:1; min-width:0; }
+  .tac-deck { width:250px; max-height:100%; flex:none; border-top:0; border-left:1px solid var(--wood-line); }
+  .tac-deck .command-group { flex-wrap:wrap; overflow:visible; }
+  .tac-deck .cmd-card { flex:1 1 92px; }
 }

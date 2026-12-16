@@ -42,6 +42,7 @@ function genRowHtml(
   g: General,
   isMine: boolean,
   mode: CommandMode,
+  allowMove = true,
 ): string {
   const e = effStats(s, g);
   const bonus = (base: number, v: number): string =>
@@ -54,7 +55,7 @@ function genRowHtml(
   const tr = equippedTreasure(s, g);
   const trTag = tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : '';
   const moveBtn =
-    isMine && !g.acted && mode === 'normal'
+    isMine && !g.acted && mode === 'normal' && allowMove
       ? `<button class="mini" data-movegen="${g.id}">调任</button>`
       : '';
   const fac = g.faction ? s.factions[g.faction] : null;
@@ -116,6 +117,7 @@ export function renderCityDetail(
   mode: CommandMode,
   onOpenGen: (gid: string) => void,
   onStartMove: (gid: string) => void,
+  opts?: { allowMove?: boolean },
 ): void {
   if (!cityId || !s.cities[cityId]) {
     body.innerHTML = '<div class="placeholder">点选舆图上的城池查阅详情。</div>';
@@ -181,7 +183,7 @@ export function renderCityDetail(
 
   if (gens.length) {
     html += `<div class="section-title">守将（${gens.length}）</div>`;
-    for (const g of gens) html += genRowHtml(s, g, isMine, mode);
+    for (const g of gens) html += genRowHtml(s, g, isMine, mode, opts?.allowMove !== false);
   } else if (c.kind === 'city') {
     html += `<div class="note">无将镇守</div>`;
   }

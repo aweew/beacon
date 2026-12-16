@@ -9,18 +9,18 @@ export const projectGeo = ([lon, lat]: GeoPoint): { x: number; y: number } => ({
   y: Math.round((43 - lat) * 120),
 });
 
-/** 古地名的近似定位；函谷关采用汉函谷关（新安），小邾采用黄州一带 */
+/** 古地名的近似定位；函谷关采用汉函谷关（新安） */
 export const CITY_LOCATIONS: Record<string, GeoPoint> = {
   zhuo: [114.6, 36.28], ji: [114.07, 35.41], pingyuan: [116.43, 37.16],
   nanpi: [116.7, 38.04], jinyang: [112.48, 37.73], beihai: [118.48, 36.7],
-  langya: [119.88, 35.65], xiaopei: [116.94, 34.73], xiapi: [117.95, 34.3],
+  langya: [119.4, 35.99], xiaopei: [116.94, 34.73], xiapi: [117.95, 34.3],
   shouchun: [116.79, 32.58], chenliu: [114.61, 34.68], xuchang: [113.85, 34.03],
   luoyang: [112.65, 34.72], changan: [108.86, 34.27], anding: [106.27, 36.01],
   wancheng: [112.53, 33.0], xiangyang: [112.14, 32.04], jiangling: [112.19, 30.35],
   jiangxia: [114.3, 30.56], changsha: [112.98, 28.2], lingling: [111.62, 26.22],
   jianye: [118.78, 32.05], wu: [120.58, 31.3], hanzhong: [107.02, 33.07],
   chengdu: [104.07, 30.67], xinye: [112.36, 32.52], guandu: [114.01, 34.8],
-  gongan: [112.23, 30.06], xiao: [114.9, 30.45], hefei: [117.23, 31.86],
+  gongan: [112.23, 30.06], hefei: [117.23, 31.86],
   hangu: [112.15, 34.75], wuguan: [110.58, 33.69], jiange: [105.52, 32.29],
   jingxing: [114.14, 37.99], zhifu: [121.4, 37.55], jingkou: [119.45, 32.21],
   yuhang: [119.95, 30.27],
@@ -35,6 +35,10 @@ export const CITY_LOCATIONS: Record<string, GeoPoint> = {
   jincheng: [103.8, 36.05], dunhuang: [94.7, 40.1], chencang: [107.2, 34.4],
   hongnong: [111.0, 34.5], chen: [114.65, 33.73], cangwu: [111.3, 23.6],
   jiangzhou: [106.55, 29.56],
+  // 扩充：长江中下游——夷陵、赤壁、三江口、柴桑、庐江
+  yiling: [111.29, 30.69], chibi: [113.9, 29.72],
+  sanjiangkou: [115.0, 30.18], chaisang: [116.0, 29.75],
+  lujiang: [116.94, 31.28],
 };
 
 /** 河海轮廓为地理示意采样，黄河下游保留北入渤海的历史概形 */

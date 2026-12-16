@@ -17,6 +17,7 @@ const MUTE_KEY = 'fhzl_mute';
 
 class Sfx {
   private ctx: AudioContext | null = null;
+  private voices = new Set<OscillatorNode>();
   private muted: boolean = (() => {
     try {
       return localStorage.getItem(MUTE_KEY) === '1';
@@ -32,6 +33,7 @@ class Sfx {
   /** 切换静音，返回切换后的状态 */
   toggleMute(): boolean {
     this.muted = !this.muted;
+    if (this.muted) this.stopCelebration();
     try {
       localStorage.setItem(MUTE_KEY, this.muted ? '1' : '0');
     } catch {
@@ -72,11 +74,31 @@ class Sfx {
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       osc.connect(g);
       g.connect(ctx.destination);
+      this.voices.add(osc);
+      osc.onended = () => { this.voices.delete(osc); osc.disconnect(); g.disconnect(); };
       osc.start(t0);
       osc.stop(t0 + dur + 0.05);
     } catch {
       /* 忽略音频异常 */
     }
+  }
+
+  /** 停止已排程的音符，跳过或静音即时生效 */
+  stopCelebration(): void {
+    for (const voice of this.voices) { try { voice.stop(); } catch { /* 已结束 */ } }
+    this.voices.clear();
+  }
+
+  /** 原创五声音阶短乐句：战鼓起势、主旋律揭晓、低音收束 */
+  celebrate(kind: 'general' | 'city' | 'treasure'): void {
+    this.stopCelebration();
+    const melody = kind === 'city' ? [196, 294, 392, 440, 392, 587, 784] : kind === 'general' ? [294, 330, 392, 587, 440, 587, 784] : [523, 587, 784, 880, 1046, 880, 1046];
+    melody.forEach((f, i) => {
+      this.tone({ f, t: 'triangle', dur: i === 6 ? 1.3 : .45, gain: .055, at: .18 + i * .24 });
+      this.tone({ f: f / 2, dur: .55, gain: .025, at: .18 + i * .24 });
+    });
+    [0, .48, .96, 1.44].forEach(at => this.tone({ f: 130, to: 45, dur: .3, gain: kind === 'city' ? .1 : .045, at }));
+    if (kind === 'city') this.gong();
   }
 
   /** 轻点：木质感短音 */

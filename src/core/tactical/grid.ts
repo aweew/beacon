@@ -1,6 +1,8 @@
 import type { Army, Hex, TacticalState, Tile } from './types';
 
 export const DIRECTIONS: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
+/** 六角地格边长（世界坐标）：区域块显示尺寸的唯一定数，渲染与天下视野共用 */
+export const HEX_SIZE = 24;
 /** 稳定地格键 */
 export const hexKey = (h: Hex): string => `${h.q},${h.r}`;
 /** 六角距离 */
@@ -12,7 +14,12 @@ export const armyAt = (s: TacticalState, h: Hex): Army | undefined => Object.val
 /** 地格设施 */
 export const facilityAt = (s: TacticalState, h: Hex) => Object.values(s.facilities).find(f => f.q === h.q && f.r === h.r);
 /** 轴坐标映射到平面 */
-export const hexPixel = (h: Hex, size = 32): { x: number; y: number } => ({ x: Math.sqrt(3) * size * (h.q + h.r / 2), y: size * 1.5 * h.r });
+export const hexPixel = (h: Hex, size = HEX_SIZE): { x: number; y: number } => ({ x: Math.sqrt(3) * size * (h.q + h.r / 2), y: size * 1.5 * h.r });
+/** 平面坐标反算地格：hexPixel 的逆变换，供沿直线取地格带共用 */
+export const pixelToHex = (x: number, y: number, size = HEX_SIZE): Hex => {
+  const r = y / (size * 1.5);
+  return roundHex(x / (Math.sqrt(3) * size) - r / 2, r);
+};
 /** 将浮点立方坐标取整到唯一六角格 */
 export const roundHex = (q: number, r: number): Hex => {
   let x = Math.round(q), z = Math.round(r);

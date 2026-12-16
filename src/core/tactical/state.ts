@@ -1,6 +1,8 @@
 import { Rng } from '../rng';
 import { FACILITIES, WEAPONS, type TacticalState } from './types';
 import { hexKey } from './grid';
+import { migrateLegacyLayout } from './world';
+import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
 /** 序列化当前随机位置，不能仅保存初始种子 */
@@ -8,13 +10,19 @@ export const serialize = (s: TacticalState): string => JSON.stringify({ ...s, ga
 /** 校验存档的结构与核心守恒条件，损坏档不会进入规则核心 */
 export const deserialize = (raw: string): TacticalState => {
   if (raw.length > 12_000_000) throw new Error('存档过大');
-  const s = JSON.parse(raw) as TacticalState;
-  if (!s || s.version !== 1 || !s.game || !s.tiles || !s.cityHex || !s.armies || !s.facilities || !s.fires || !Array.isArray(s.messages) || !Array.isArray(s.aiArmyIds)) throw new Error('存档版本或结构无效');
+  const parsed = JSON.parse(raw) as TacticalState;
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
+  // v1/v2 旧档（密集布局、折线路网）、v3 旧档（随机地形）：先按现行规则重铺世界，再走统一校验
+  const s = parsed.version < 4 ? migrateLegacyLayout(parsed) : parsed;
+  if (s.game.scenario !== 'heroes') s.game.scenario = 'classic';
   const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
-  if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 200) || !integer(s.height, 200) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
+  if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 256) || !integer(s.height, 256) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
   if (!s.game.cities || !s.game.generals || !s.game.factions || !s.game.factions[s.game.playerFaction] || !s.game.treasures || !s.game.stats || !Array.isArray(s.game.log) || !integer(s.game.year) || !integer(s.game.month, 12) || s.game.month < 1) throw new Error('剧本状态无效');
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
+  }
+  for (const f of Object.values(s.game.factions)) {
+    if (f.advisorId && !s.game.generals[f.advisorId]) throw new Error('军师数据无效');
   }
   if (s.messages.some(m => typeof m !== 'string') || s.aiArmyIds.some(id => typeof id !== 'string')) throw new Error('军情或AI队列无效');
   for (const [key, t] of Object.entries(s.tiles)) {
@@ -39,8 +47,12 @@ export const deserialize = (raw: string): TacticalState => {
   for (const [id, f] of Object.entries(s.facilities)) {
     if (f.id !== id || !Object.hasOwn(FACILITIES, f.kind) || !s.game.factions[f.faction] || !s.tiles[hexKey(f)] || !integer(f.hp, FACILITIES[f.kind].hp) || !integer(f.progress, FACILITIES[f.kind].steps) || !integer(f.food)) throw new Error('设施无效');
   }
+  // 早于政令系统的存档补齐行动力与技巧值，按当前疆域回满
+  if (s.realm === undefined) s.realm = { ap: 0, skill: 0, techs: [] };
+  if (!s.realm || !integer(s.realm.ap, 12) || !integer(s.realm.skill) || !Array.isArray(s.realm.techs) || s.realm.techs.some(id => !Object.hasOwn(TECHS, id)) || new Set(s.realm.techs).size !== s.realm.techs.length) throw new Error('政令数据无效');
   for (const [key, f] of Object.entries(s.fires)) if (hexKey(f) !== key || !s.tiles[key] || !integer(f.expires)) throw new Error('火势无效');
   s.game.rng = Rng.restore(s.game.rng as unknown as number);
+  if (!parsed.realm) s.realm.ap = apMax(s);
   return s;
 };
 /** 克隆命令事务，校验失败时原局面保持不变 */

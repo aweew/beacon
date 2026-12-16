@@ -1,0 +1,92 @@
+import type { GameState, TreasureDef } from '../core/types';
+import { SKILLS, TREASURES } from '../core/data';
+import { portraitSVG } from './portrait';
+import { escapeHtml } from './labels';
+import { sfx } from './audio';
+
+export type Highlight = { kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
+
+/** 仅记录已归属玩家的成果；不消费游戏随机数 */
+export const captureHighlights = (s: GameState) => ({
+  generals: new Set(Object.values(s.generals).filter(g => g.faction === s.playerFaction && !g.captive && !g.dead).map(g => g.id)),
+  cities: new Set(Object.values(s.cities).filter(c => c.owner === s.playerFaction).map(c => c.id)),
+  treasures: new Set(Object.values(s.treasures).filter(t => t.holder.type === 'stash' && t.holder.factionId === s.playerFaction || t.holder.type === 'held' && s.generals[t.holder.generalId]?.faction === s.playerFaction).map(t => t.defId)),
+});
+
+/** 夺城展示真实驻军和当前版图，不额外发放奖励 */
+export const cityHighlight = (s: GameState, id: string): Highlight => ({
+  kind: 'city', title: '旌旗所至 · 再下一城', name: s.cities[id].name,
+  detail: '城头易帜，山河入我版图。', art: '<div class="hl-banner" aria-hidden="true">破<span>城</span></div>',
+  stats: [`麾下据点 ${Object.values(s.cities).filter(c => c.owner === s.playerFaction).length}`, `城中驻军 ${s.cities[id].garrison}`],
+});
+
+/** 宝物信息沿用配表，揭晓不改变归属 */
+export const treasureHighlight = (def: TreasureDef): Highlight => ({
+  kind: 'treasure', title: '宝光乍现 · 奇珍入手', name: def.name, detail: def.lore,
+  art: '<div class="hl-treasure" aria-hidden="true">宝</div>', stats: [def.desc],
+});
+
+/** 根据结算前后归属识别成果，俘虏不算新招募武将 */
+export const collectHighlights = (before: ReturnType<typeof captureHighlights>, s: GameState): Highlight[] => {
+  const after = captureHighlights(s);
+  const items: Highlight[] = [];
+  for (const id of after.cities) if (!before.cities.has(id)) items.push(cityHighlight(s, id));
+  for (const id of after.generals) {
+    if (before.generals.has(id)) continue;
+    const g = s.generals[id];
+    const peak = Math.max(g.lead, g.war, g.int, g.pol, g.charm);
+    items.push({ kind: 'general', title: peak >= 90 ? '名将来投 · 如虎添翼' : '求贤得士 · 共赴大业', name: g.name,
+      detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · '), art: portraitSVG(g),
+      stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`] });
+  }
+  for (const id of after.treasures) if (!before.treasures.has(id) && TREASURES[id]) items.push(treasureHighlight(TREASURES[id]));
+  return items;
+};
+
+/** 逐项揭晓成果；原生模态负责焦点隔离，关闭只结束演出 */
+export const showHighlights = (root: HTMLElement, items: Highlight[]): Promise<void> => {
+  if (!items.length || root.querySelector('.highlight-dialog')) return Promise.resolve();
+  return new Promise<void>(resolve => {
+    const previous = document.activeElement;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'highlight-dialog';
+    dialog.setAttribute('aria-label', '战果揭晓');
+    root.append(dialog);
+    let index = 0;
+    /** 结束时停止本段配乐并恢复原操作焦点 */
+    const close = (): void => {
+      sfx.stopCelebration();
+      dialog.remove();
+      resolve();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+    /** 每个真实成果拥有独立入场节奏 */
+    const reveal = (): void => {
+      const item = items[index];
+      dialog.innerHTML = `<section class="highlight hl-${item.kind}">
+        <div class="hl-top"><span>捷报 · ${index + 1} / ${items.length}</span><button class="hl-sound" aria-label="切换庆功音效">${sfx.isMuted ? '开启声音' : '静音'}</button></div>
+        <p class="hl-kicker">${escapeHtml(item.title)}</p><div class="hl-art">${item.art}</div>
+        <h1>${escapeHtml(item.name)}</h1><p class="hl-detail">${escapeHtml(item.detail)}</p>
+        <div class="hl-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div>
+        <button class="hl-next primary">${index < items.length - 1 ? '下一项战果' : '壮哉！继续征途'}</button><small>Enter 继续 · Esc 跳过演出</small>
+      </section>`;
+      dialog.querySelector<HTMLButtonElement>('.hl-next')!.onclick = () => { if (++index < items.length) reveal(); else close(); };
+      dialog.querySelector<HTMLButtonElement>('.hl-sound')!.onclick = (event) => {
+        sfx.toggleMute();
+        (event.currentTarget as HTMLElement).textContent = sfx.isMuted ? '开启声音' : '静音';
+        const soundButton = document.querySelector<HTMLElement>('[data-ui="sound"]');
+        if (soundButton) {
+          soundButton.textContent = sfx.isMuted ? '开启声音' : '关闭声音';
+          soundButton.setAttribute('aria-pressed', String(!sfx.isMuted));
+        }
+        if (!sfx.isMuted) sfx.celebrate(item.kind);
+      };
+      dialog.querySelector<HTMLButtonElement>('.hl-next')!.focus();
+      sfx.celebrate(item.kind);
+    };
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    reveal();
+  });
+};
