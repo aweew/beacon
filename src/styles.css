@@ -562,8 +562,30 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
   border-radius: 3px;
   transition: background 0.15s;
 }
+.gen-officer {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 10px;
+  row-gap: 6px;
+  padding: 10px 6px;
+}
+.gen-officer .gen-av { grid-column: 1; grid-row: 1 / 3; width: 36px; height: 36px; align-self: center; }
+.gen-identity { grid-column: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.gen-identity .gen-name { min-width: 0; white-space: nowrap; font-weight: 600; letter-spacing: .5px; }
+.gen-identity .loyalty { margin-left: 0; white-space: nowrap; font-size: 11px; }
+.gen-abilities { grid-column: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.gen-officer .mini { grid-column: 2; justify-self: end; }
 .gen:hover { background: rgba(201, 163, 92, 0.14); }
 .gen.acted { opacity: 0.45; filter: saturate(0.6); }
+.gen-officer:hover { background: rgba(39, 129, 102, .045); }
+.gen-officer.acted { opacity: 1; filter: none; }
+.gen-officer.acted .gen-av { filter: saturate(.5); }
+.gen-officer.acted .gen-name { color: var(--ink-2); }
+.gen-status { font-size: 10px; color: var(--ink-3); padding-left: 7px; border-left: 1px solid var(--line-soft); line-height: 1.2; }
+.gen-officer .gen-stats { display: inline-flex; gap: 8px; font-size: 10px; }
+.gen-officer .gen-stats > span { display: inline-flex; gap: 3px; align-items: baseline; white-space: nowrap; }
+.gen-officer .gen-stats b { font-size: 12px; font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.gen-officer .gen-av { box-shadow: 0 0 0 1px var(--line-soft); border-width: 1px; border-radius: 6px; }
 .gen-name { font-weight: bold; min-width: 52px; letter-spacing: 1px; }
 .gen-stats { color: var(--ink-3); font-size: 12px; }
 .bonus { font-style: normal; color: var(--green); font-size: 11px; margin-left: 1px; }
@@ -599,19 +621,65 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
   border-color: var(--rar-epic);
   color: #5d3f6e;
 }
-/* 官职印：官职决定指挥上限与月俸 */
+/* 官职绶带与特技纹章：身份和能力采用不同轮廓 */
 .rank-tag {
-  font-style: normal;
-  background: linear-gradient(180deg, #ead9ac, #ddc890);
-  border: 1px solid var(--bronze);
-  color: #6b4a1a;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  border: 0;
+  border-left: 2px solid var(--bronze);
+  border-radius: 2px 8px 8px 2px;
+  background: #eee8da;
+  color: #6c5632;
   font-size: 11px;
-  padding: 0 5px;
-  border-radius: 2px;
+  font-style: normal;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
   cursor: help;
   flex: none;
-  letter-spacing: 1px;
 }
+.rank-tag .ui-icon { width: 14px; height: 14px; flex: none; }
+.skill-badge {
+  --skill-ink: #386778;
+  --skill-paper: #e8eff1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 3px;
+  border: 1px solid color-mix(in srgb, var(--skill-ink) 22%, transparent);
+  border-radius: 5px;
+  background: var(--skill-paper);
+  color: var(--skill-ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: middle;
+  flex: none;
+}
+.skill-emblem { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; }
+.skill-emblem .ui-icon { width: 17px; height: 17px; flex: none; }
+.skill-valor { --skill-ink: #963e32; --skill-paper: #f6eae4; }
+.skill-strategy { --skill-ink: #66527c; --skill-paper: #eeeaf2; }
+.skill-guard { --skill-ink: #4c626b; --skill-paper: #e8edef; }
+.skill-economy { --skill-ink: #376a4a; --skill-paper: #e8f0e5; }
+.skill-talent { --skill-ink: #7a5c2e; --skill-paper: #f3eddf; }
+/* 守将行保持文字标签的尺度，避免徽章抢占姓名和属性的层级 */
+.gen-officer .rank-tag {
+  gap: 3px;
+  padding: 0 4px;
+  border-left-width: 0;
+  border-radius: 3px;
+  font-size: 10px;
+  line-height: 18px;
+}
+.gen-officer .rank-tag .ui-icon { width: 11px; height: 11px; }
+.gen-officer .skill-badge { gap: 3px; padding: 1px 5px; border: 0; border-radius: 4px; font-size: 10px; line-height: 18px; }
+.gen-officer .skill-emblem { width: 14px; height: 14px; }
+.gen-officer .skill-emblem .ui-icon { width: 13px; height: 13px; }
+
 .loyalty { color: var(--ink-3); font-size: 11.5px; margin-left: auto; }
 .captive-tag { color: var(--seal); font-size: 11.5px; margin-left: auto; }
 

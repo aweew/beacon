@@ -1,3 +1,4 @@
+import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
 import { showBattlefield } from './battlefield';
@@ -757,7 +758,7 @@ export class GameController {
       ? g.skills
           .map((id) => SKILLS[id])
           .filter(Boolean)
-          .map((sk) => `<div class="gm-skill"><b>${sk.name} · 本命</b>　${sk.desc}<small>（${sk.category} · ${SKILL_SEAT_LABELS[sk.seat]}）</small></div>`)
+          .map((sk) => `<div class="gm-skill"><b>${skillBadge(sk.id)} · 本命</b>　${sk.desc}<small>（${sk.category} · ${SKILL_SEAT_LABELS[sk.seat]}）</small></div>`)
           .join('')
       : '<div class="note">未习特技。</div>';
 
@@ -790,7 +791,7 @@ export class GameController {
         </div>
         <div class="gm-body">
           <div class="stats gm-info">
-            ${infoRow('官职', g.faction ? rankDef.name : '白身（未仕）')}
+            ${infoRow('官职', g.faction ? rankBadge(g.rank) : '白身（未仕）')}
             ${infoRow('指挥', inService ? `上限 ${fmtTroops(commandCapOf(g))}` : '—')}
             ${infoRow('俸禄', inService ? `${rankDef.salary} 钱/月` : '—')}
             ${infoRow('功勋', `${g.merit}`)}

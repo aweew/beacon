@@ -1,7 +1,7 @@
 /** 武将名录与武将录：旧版城市模式与战术模式共用的右栏面板 */
 import { GameState, General } from '../../core/types';
 import { effStats, equippedTreasure, isFactionLord } from '../../core/engine';
-import { RANKS } from '../../core/data';
+import { rankBadge } from '../general-badges';
 import { ROSTER_COLUMNS, RosterSortDir, RosterSortKey, generalPower, sortRoster } from '../../core/roster';
 import { avatarHTML } from '../portrait';
 import { escapeHtml } from '../labels';
@@ -102,7 +102,7 @@ function renderGensList(body: HTMLElement, s: GameState, view: GensView): void {
             : '无驻地';
       const tr = equippedTreasure(s, g);
       const rankTag = g.faction
-        ? `<i class="rank-tag" title="官职决定指挥上限与月俸">${RANKS[g.rank]?.name ?? ''}</i>`
+        ? rankBadge(g.rank)
         : '';
       return `<div class="gen-row" data-gid="${g.id}">
         ${avatarHTML(g, fac ? fac.color : null, 32)}

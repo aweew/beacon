@@ -1,3 +1,4 @@
+import { rankBadge, skillBadge } from './general-badges';
 import { City, GameState, General } from '../core/types';
 import {
   captivesIn,
@@ -9,7 +10,7 @@ import {
   popCap,
 } from '../core/engine';
 import { fmtTroops } from '../core/battle';
-import { RANKS, SKILLS, tierOfCity } from '../core/data';
+import { tierOfCity } from '../core/data';
 import { TERRAINS, TROOP_ORDER, TROOP_TYPES, canTrainNaval, recruitBias } from '../core/units';
 import { avatarHTML } from './portrait';
 import { fmtPop, nodeLabel } from './labels';
@@ -47,10 +48,7 @@ function genRowHtml(
   const e = effStats(s, g);
   const bonus = (base: number, v: number): string =>
     v > base ? `${v}<em class="bonus">+${v - base}</em>` : `${v}`;
-  const skills = g.skills
-    .map((id) => SKILLS[id])
-    .filter(Boolean)
-    .map((sk) => `<i class="skill" title="${sk.desc}">${sk.name}</i>`)
+  const skills = g.skills.map(skillBadge)
     .join(' ');
   const tr = equippedTreasure(s, g);
   const trTag = tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : '';
@@ -60,15 +58,15 @@ function genRowHtml(
       : '';
   const fac = g.faction ? s.factions[g.faction] : null;
   const rankTag = g.faction
-    ? `<i class="rank-tag" title="官职决定指挥上限与月俸">${RANKS[g.rank]?.name ?? ''}</i>`
+    ? rankBadge(g.rank)
     : '';
-  return `<div class="gen ${g.acted ? 'acted' : ''}" data-gid="${g.id}">
+  return `<div class="gen gen-officer ${g.acted ? 'acted' : ''}" data-gid="${g.id}">
       ${avatarHTML(g, fac ? fac.color : null, 36, 'gen-av')}
-      <span class="gen-name">${g.name}</span>
+      <span class="gen-identity"><span class="gen-name">${g.name}</span>
       ${rankTag}
-      <span class="gen-stats">统${bonus(g.lead, e.lead)} 武${bonus(g.war, e.war)} 智${bonus(g.int, e.int)} 政${bonus(g.pol, e.pol)}</span>
-      ${skills}${trTag}
-      <span class="loyalty">忠${g.loyalty}${g.acted ? ' · 已行动' : ''}</span>
+      <span class="loyalty">忠${g.loyalty}</span>${g.acted ? '<span class="gen-status">已行动</span>' : ''}</span>
+      <span class="gen-abilities"><span class="gen-stats"><span>统<b>${bonus(g.lead, e.lead)}</b></span><span>武<b>${bonus(g.war, e.war)}</b></span><span>智<b>${bonus(g.int, e.int)}</b></span><span>政<b>${bonus(g.pol, e.pol)}</b></span></span>
+      ${skills}${trTag}</span>
       ${moveBtn}
     </div>`;
 }

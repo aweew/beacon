@@ -1,3 +1,4 @@
+import { skillBadge } from '../general-badges';
 /** 情报中心：旧版城市模式与战术模式共用的右栏页签（城池/武将录/宝物/技能/军团） */
 import { GameState } from '../../core/types';
 import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../../core/skills';
@@ -48,7 +49,7 @@ export function renderIntelPanel(
     content.innerHTML = `<label>特技类别 <select id="skill-category"><option value="">全部（36项）</option>${SKILL_CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select></label><div id="skill-list"></div>`;
     const renderSkills = (): void => {
       const category = content.querySelector<HTMLSelectElement>('#skill-category')!.value;
-      content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS).filter((skill) => !category || skill.category === category).map((skill) => `<div class="intel-entry"><b>${skill.name} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${Object.values(s.generals).filter((g) => g.skills.includes(skill.id)).map((g) => `${g.name}${g.debutYear > s.year ? '（未登场）' : ''}`).join('、') || '暂无'}</span></div>`).join('');
+      content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS).filter((skill) => !category || skill.category === category).map((skill) => `<div class="intel-entry"><b>${skillBadge(skill.id)} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${Object.values(s.generals).filter((g) => g.skills.includes(skill.id)).map((g) => `${g.name}${g.debutYear > s.year ? '（未登场）' : ''}`).join('、') || '暂无'}</span></div>`).join('');
     };
     content.querySelector('#skill-category')!.addEventListener('change', renderSkills);
     renderSkills();
