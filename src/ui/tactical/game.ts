@@ -509,19 +509,46 @@ export class TacticalController {
     this.realmBody.innerHTML = body;
   }
 
-  /** 科技树：三支三阶，按阶研发，消耗技巧值 */
+  /** 科技树：技巧为根，三支为干，每支三阶顺次展开 */
   private techDialog(): void {
     const s = this.state;
-    const cols = TECH_BRANCHES.map(([branch, label]) => {
-      const nodes = Object.values(TECHS).filter(t => t.branch === branch).sort((a, b) => a.tier - b.tier).map(t => {
+    const total = Object.values(TECHS).length;
+    const glyph = { civil: '政', military: '兵', strategy: '谋' };
+    const tierName = ['一阶', '二阶', '三阶'];
+
+    const branches = TECH_BRANCHES.map(([branch, label]) => {
+      const branchTechs = Object.values(TECHS).filter(t => t.branch === branch).sort((a, b) => a.tier - b.tier);
+      const doneCount = branchTechs.filter(t => s.realm.techs.includes(t.id)).length;
+      const progress = doneCount === branchTechs.length ? 'complete' : doneCount ? 'active' : 'idle';
+      const nodes = branchTechs.map(t => {
         const done = s.realm.techs.includes(t.id);
-        const error = done ? null : researchError(s, t.id);
-        const state = done ? 'done' : error ? 'locked' : 'ready';
-        return `<div class="tech-node tech-${state}"><b>${t.name}</b><small>${t.desc}</small>${done ? '<span class="tech-tag">已研发</span>' : `<button data-tech="${t.id}" ${error ? 'disabled' : ''} title="${escapeHtml(error ?? '研发')}">研发 · ${t.cost} 技巧</button>${error && error !== `技巧值不足（需 ${t.cost}）` ? `<span class="tac-muted">${escapeHtml(error)}</span>` : ''}`}</div>`;
-      }).join('<i class="tech-link" aria-hidden="true"></i>');
-      return `<section class="tech-col"><h2>${label}</h2>${nodes}</section>`;
+        const reason = done ? null : researchError(s, t.id);
+        const state = done ? 'done' : reason ? 'locked' : 'ready';
+        const status = done ? '已研' : !reason ? '可研发' : reason.startsWith('技巧值不足') ? '技巧不足' : '未解锁';
+        const requirement = reason && !reason.startsWith('技巧值不足') ? `<span class="tech-require">${escapeHtml(reason)}</span>` : '';
+        return `<article class="tech-node tech-${state}">
+          <div class="tech-node-top"><span class="tech-tier">${tierName[t.tier - 1]}</span><span class="tech-state">${status}</span></div>
+          <b class="tech-name">${escapeHtml(t.name)}</b>
+          <p class="tech-desc">${escapeHtml(t.desc)}</p>
+          <div class="tech-node-foot"><span class="tech-cost">${t.cost}<small>技巧</small></span>${done ? '<span class="tech-tag">✓ 已研发</span>' : `<button data-tech="${t.id}" ${reason ? 'disabled' : ''} title="${escapeHtml(reason ?? '研发')}">研发</button>`}</div>
+          ${requirement}
+        </article>`;
+      }).join('');
+      return `<section class="tech-branch tech-branch-${branch} tech-branch-${progress}">
+        <header class="tech-branch-head"><span class="tech-branch-glyph">${glyph[branch]}</span><span class="tech-branch-name"><b>${escapeHtml(label)}</b><small>${doneCount}/${branchTechs.length} 已研</small></span></header>
+        <div class="tech-branch-nodes">${nodes}</div>
+      </section>`;
     }).join('');
-    this.dialog(`<h1>科技 · 技巧值 ${s.realm.skill}</h1><p class="tac-muted">每月入 ${skillIncome(s)} 点：每座己城 3 点，军师智力每 20 再加 1。每支须由浅入深依次研发。</p><div class="tech-tree">${cols}</div>`, 'tech-dialog');
+
+    this.dialog(`<header class="tech-header">
+      <div class="tech-heading"><span class="tech-eyebrow">治学 · 传承</span><h1>科技树</h1><p class="tac-muted">每月入 ${skillIncome(s)} 点：每座己城 3 点，军师智力每 20 再加 1。每支须由浅入深依次研发。</p></div>
+      <div class="tech-skill-badge"><small>可用技巧</small><b>${s.realm.skill}</b><em>已研 ${s.realm.techs.length}/${total}</em></div>
+    </header>
+    <div class="tech-board"><div class="tech-tree">
+      <div class="tech-root"><span class="tech-root-seal">技</span><b>技巧根本</b><small>由根生枝</small></div>
+      ${branches}
+    </div>
+    <footer class="tech-legend"><span><i class="tech-line done"></i>已研发</span><span><i class="tech-line ready"></i>可研发</span><span><i class="tech-line locked"></i>未解锁</span><em>由根生枝，逐级而进</em></footer></div>`, 'tech-dialog');
   }
 
   /** 提交研发命令后原地刷新科技树 */
