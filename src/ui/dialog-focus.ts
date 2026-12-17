@@ -1,10 +1,11 @@
-/** 将初始焦点放在弹窗容器上，避免默认突出关闭或确认按钮
+/** 将初始焦点放在标题或弹窗容器上，避免默认突出关闭或确认按钮
  * @param dialog 已挂载的弹窗容器
  */
 export const focusDialog = (dialog: HTMLElement): void => {
-  dialog.tabIndex = -1;
-  dialog.classList.add('dialog-focus-root');
-  dialog.focus({ preventScroll: true });
+  const target = dialog.querySelector<HTMLElement>('h1, h2, [role=heading]') ?? dialog;
+  target.tabIndex = -1;
+  target.classList.add('dialog-focus-root');
+  target.focus({ preventScroll: true });
 };
 
 /** 点击遮罩时执行原有关闭流程；从弹窗内部拖到遮罩不算关闭
@@ -50,7 +51,11 @@ export const openDialog = (dialog: HTMLDialogElement): void => {
     dismissibleDialogs.add(dialog);
   }
   dialog.tabIndex = -1;
-  dialog.autofocus = true;
+  const target = dialog.querySelector<HTMLElement>('h1, h2, [role=heading]') ?? dialog;
+  dialog.querySelectorAll('[autofocus]').forEach(element => element.removeAttribute('autofocus'));
+  dialog.autofocus = target === dialog;
+  target.tabIndex = -1;
+  target.autofocus = true;
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
   focusDialog(dialog);

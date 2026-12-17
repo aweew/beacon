@@ -186,3 +186,9 @@
   .art-general-treasure span { display: inline; margin-right: 8px; }
   .art-general-dialog .art-general-skill p { font-size: 12px; margin-top: 4px; }
 }
+
+/* 头像直接呈现人物；数值与单位各占固定列 */
+.tactical-app .art-general-heading .avatar { border: 0; padding: 0; background: transparent; box-shadow: none; }
+.art-general-heading .portrait-svg > .portrait-frame { display: none; }
+.art-general-facts dd { display: grid; grid-template-columns: auto 1em; align-items: baseline; gap: 4px; text-align: right; }
+.art-general-facts dd small { margin: 0; text-align: left; min-width: 1em; }

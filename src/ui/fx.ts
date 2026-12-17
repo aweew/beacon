@@ -79,7 +79,7 @@ export function countUp(el: HTMLElement, from: number, to: number, fmt: (n: numb
   raf(step);
 }
 
-/** 增量徽记：+N 绿 / -N 朱，浮于资源牌内淡出 */
+/** 增量徽记：+N 红 / -N 绿，浮于资源牌内淡出 */
 export function deltaBadge(host: HTMLElement, text: string, up: boolean): void {
   const el = document.createElement('span');
   el.className = `delta ${up ? 'up' : 'down'}`;

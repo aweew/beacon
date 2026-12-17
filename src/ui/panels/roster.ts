@@ -151,13 +151,9 @@ export function renderRosterPanel(
     ['captive', '俘虏'],
   ];
   body.innerHTML = `
-    <div class="roster-head">
-      <span class="rh-title">武将录</span>
-      <span class="gen-count" id="roster-count" style="margin:0"></span>
-    </div>
     <div class="filterbar">
       ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}">${label}</button>`).join('')}
-      <input class="gen-search" type="text" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
+      <input class="gen-search" type="text" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
     </div>
     <div class="roster-table" tabindex="0" role="region" aria-label="武将排行，可滚动查看">
       <div class="roster-thead" id="roster-thead"></div>
@@ -182,11 +178,9 @@ export function renderRosterPanel(
 
 function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onPatch?: (patch: Partial<RosterView>) => void): void {
   const list = rosterList(s, view);
-  const countEl = body.querySelector<HTMLElement>('[id="roster-count"]');
-  if (countEl) countEl.textContent = `共 ${list.length} 员`;
   const head = body.querySelector<HTMLElement>('[id="roster-thead"]');
   if (head) {
-    head.innerHTML = rosterHeadHtml(view);
+    head.innerHTML = rosterHeadHtml(view, list.length);
     head.querySelectorAll<HTMLButtonElement>('button[data-rk]').forEach((b) => {
       b.addEventListener('click', () => {
         const key = b.dataset.rk as RosterSortKey;
@@ -210,14 +204,14 @@ function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onP
   });
 }
 
-function rosterHeadHtml(view: RosterView): string {
+function rosterHeadHtml(view: RosterView, count: number): string {
   const cell = (c: (typeof ROSTER_COLUMNS)[number]): string => {
     const on = view.sortKey === c.key;
     const arrow = on ? (view.sortDir === 'desc' ? '▼' : '▲') : '⇵';
     const title = on ? `${c.full}：${view.sortDir === 'desc' ? '高→低' : '低→高'}（点按反向）` : `按${c.full}排行`;
     return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}<i>${arrow}</i></button>`;
   };
-  return `<span class="rr-rank-h">#</span><span class="rr-name-h">武将</span>${ROSTER_COLUMNS.map(cell).join('')}`;
+  return `<span class="rr-rank-h">#</span><span class="rr-name-h">武将 <span class="roster-count" id="roster-count">共 ${count} 员</span></span>${ROSTER_COLUMNS.map(cell).join('')}`;
 }
 
 function rosterRowHtml(s: GameState, g: General, i: number): string {

@@ -58,7 +58,7 @@ body {
   background: var(--wood);
   color: var(--text);
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: 13px;
   overflow: hidden;
 }
 
@@ -769,19 +769,6 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
 
 /* ---- 武将录（全员排行） ---- */
 
-.roster-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.roster-head .rh-title {
-  font-size: 17px; font-weight: bold; color: var(--ink); letter-spacing: 3px;
-  display: inline-flex; align-items: center;
-}
-.roster-head .rh-title::before {
-  content: "";
-  width: 4px; height: 15px;
-  background: var(--seal);
-  border-radius: 1px;
-  margin-right: 7px;
-}
-
 .roster-thead,
 .roster-row {
   display: grid;
@@ -806,6 +793,7 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
 }
 .rr-rank-h, .rr-name-h { color: var(--ink-3); font-size: 11.5px; letter-spacing: 1px; }
 .rr-name-h { padding-left: 2px; }
+.roster-count { margin-left: 4px; font-size: 10px; letter-spacing: 0; white-space: nowrap; }
 .rr-sort {
   border: none;
   background: none;
@@ -1568,8 +1556,8 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
   animation: deltaUp 1.5s ease-out forwards;
   z-index: 6;
 }
-.topinfo .delta.up { color: #9fb98a; background: rgba(64, 121, 92, 0.25); }
-.topinfo .delta.down { color: #e08a72; background: rgba(168, 58, 38, 0.25); }
+.topinfo .delta.up { color: var(--seal); background: rgba(168, 58, 38, 0.25); }
+.topinfo .delta.down { color: var(--green); background: rgba(64, 121, 92, 0.25); }
 @keyframes deltaUp {
   0% { opacity: 0; transform: translateY(4px); }
   20% { opacity: 1; transform: translateY(0); }
@@ -2642,3 +2630,7 @@ details.intel-entry { display: block; }
   .wide-map #map { height: 56dvh; }
   .sidebar { min-height: 0; }
 }
+
+/* 触控不保留浏览器的点击高亮，键盘导航仍使用 focus-visible */
+button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+html, body { overscroll-behavior: none; }

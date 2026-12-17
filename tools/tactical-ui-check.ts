@@ -73,11 +73,33 @@ for (let i = 0; i < 2; i++) {
   click('[data-ui="deploy"]');
 }
 const form = app.querySelector<HTMLFormElement>('form')!;
+assert.equal(dom.window.document.activeElement, deployDialog.querySelector('h1'), '弹窗初始焦点落在标题，关闭按钮不自动选中');
+click('[aria-label="选择副将"]');
+const picker = deployDialog.querySelector<HTMLElement>('.deployment-picker')!;
+assert.ok(form.hidden && !picker.hidden, '候选列表独立呈现');
+assert.ok(picker.querySelector('button[disabled]')?.textContent?.includes('已占其他席位'), '主将不能重复选为副将');
+const search = picker.querySelector<HTMLInputElement>('input')!;
+search.value = '不存在的武将';
+search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+assert.ok(picker.textContent?.includes('没有匹配选项'), '搜索空结果有提示');
+search.value = '曹仁';
+search.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+click('.deployment-options button');
+assert.equal((form.elements.namedItem('deputy') as HTMLSelectElement).value, 'caoren', '点选后写回真实编成');
+assert.ok(!form.hidden && picker.hidden, '点选后返回编成');
+click('[aria-label="选择副将"]');
+click('.deployment-options button');
+assert.equal((form.elements.namedItem('deputy') as HTMLSelectElement).value, '', '可取消副将配置');
 (form.elements.namedItem('troops') as HTMLInputElement).value = '1000';
 (form.elements.namedItem('food') as HTMLInputElement).value = '60';
 form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
 let saved = loadGame(dom.window.localStorage)!;
 assert.ok(saved); let army = Object.values(saved.armies)[0]; assert.ok(army);
+click('[data-realm-view="armies"]');
+assert.equal(app.querySelector<HTMLElement>('#realm-army-panel')!.hidden, false);
+click(`#realm-army-list [data-select-army="${army.id}"]`);
+assert.ok(app.querySelector('#realm-army-list .active'), '部队列表可定位并指挥出征队伍');
+click('[data-realm-view="cities"]');
 // 出征后直接进入指挥态：不再选模式，绿格、棋子状态、待命/更多同时就位
 assert.ok(app.querySelector('[data-ui="wait"]'), '部队底栏提供待命');
 assert.ok(app.querySelector('[data-ui="more-toggle"]'), '部队底栏提供「更多」');
@@ -113,7 +135,7 @@ assert.ok(app.querySelector('.intel-content .army-table'), '势力情报保留�
 assert.ok(app.querySelector('.intel-content details.intel-entry'), '势力情报保留军师与驻将名册');
 assert.ok(app.querySelector(`.intel-content [data-select-army="${army.id}"]`), '势力情报列出我军部队');
 click('[data-intel="cities"]');
-assert.equal(app.querySelector('[data-select-army]'), null, '切换情报分类后不残留部队列表');
+assert.equal(app.querySelector('.intel-content [data-select-army]'), null, '切换情报分类后不残留部队列表');
 click('[data-intel="army"]');
 click('.intel-content .mycity-row[data-cid="xuchang"]');
 assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.includes('许昌'), '势力情报仍可选择己方城池');

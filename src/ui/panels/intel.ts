@@ -29,7 +29,7 @@ export function renderIntelPanel(
   onPickCity: (cityId: string) => void,
 ): void {
   const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '势力情报']];
-  body.innerHTML = `<div class="section-title">情报中心</div><div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div class="intel-content"></div>`;
+  body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div class="intel-content"></div>`;
   body.querySelectorAll<HTMLButtonElement>('[data-intel]').forEach((button) => {
     button.addEventListener('click', () => {
       onPatch({ tab: button.dataset.intel as IntelTab });

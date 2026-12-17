@@ -574,8 +574,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
         : '';
 
   return `<svg class="portrait-svg" viewBox="0 0 120 120" role="img" aria-label="${escapeHtml(g.name)}像" xmlns="http://www.w3.org/2000/svg">
-    <rect width="120" height="120" rx="10" fill="#e7dcbd"/>
-    ${opts.color ? `<rect width="120" height="120" rx="10" fill="${opts.color}" opacity="0.13"/>` : ''}
+    <rect width="120" height="120" rx="10" fill="${opts.color ?? '#e7dcbd'}"/>
     <path d="M10 22 q8 -10 18 -4 q-8 -1 -11 5 q-4 6 2 9" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.08"/>
     <path d="M110 98 q-8 10 -18 4 q8 1 11 -5 q4 -6 -2 -9" fill="none" stroke="${INK}" stroke-width="1.4" opacity="0.08"/>
     ${female ? femaleHairBackSvg() : ''}
@@ -608,7 +607,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${art ? `<image data-portrait-art="${escapeHtml(g.id)}" href="${escapeHtml(art.src)}" x="0" y="0" width="120" height="120" preserveAspectRatio="xMidYMid slice"/>` : ''}
     ${mood === 'captive' ? '<rect width="120" height="120" rx="10" fill="#3a3a3a" opacity="0.22"/>' : ''}
     ${moodMark}
-    <rect x="3.5" y="3.5" width="113" height="113" rx="8" fill="none" stroke="${INK}" stroke-width="1.6" opacity="0.4"/>
+    <rect class="portrait-frame" x="3.5" y="3.5" width="113" height="113" rx="8" fill="none" stroke="${INK}" stroke-width="1.6" opacity="0.4"/>
   </svg>`;
 }
 

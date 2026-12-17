@@ -2,6 +2,7 @@ import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
 import { openDialog } from '../dialog-focus';
+import { mountDeploymentChoices } from './deployment-choices';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
@@ -95,7 +96,7 @@ export class TacticalController {
   private tabbody!: HTMLElement;
   private logBody!: HTMLElement;
   private realmBody!: HTMLElement;
-  private realmView: 'cities' | 'generals' = 'cities';
+  private realmView: 'cities' | 'generals' | 'armies' = 'cities';
   private resizeObserver: ResizeObserver | null = null;
   private mapFrame: number | null = null;
   private renderedView: Viewport | null = null;
@@ -138,9 +139,9 @@ export class TacticalController {
       </div>
     </div>
       <div class="hint" id="tac-hint" role="status" aria-live="polite"></div>
-      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池与武将调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">武将</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><details class="realm-section"><summary>资源</summary><div id="realm-resources"></div></details></div></aside><details class="tac-events" id="tac-events" open><summary>事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
+      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events" open><summary>事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
         <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('book')}<span>情报</span></button>
-        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('panel')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="tab-gens">${icon('people')}名册</button><button data-ui="tab-treasures">${icon('treasure')}宝物</button><button data-ui="tab-deeds">${icon('award')}功业</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
+        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('panel')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tab-gens">${icon('people')}名册</button><button data-ui="tab-treasures">${icon('treasure')}宝物</button><button data-ui="tab-deeds">${icon('award')}功业</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
         <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
         <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
           <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}<span>放大</span></button>
@@ -165,7 +166,7 @@ export class TacticalController {
             <a href="?mode=classic${this.scenario === 'heroes' ? '&scenario=heroes' : ''}">旧版城市模式</a>
             <a href="?${this.scenario === 'heroes' ? '' : 'scenario=heroes'}">${this.scenario === 'heroes' ? '史实剧本' : '英雄集结'}</a>
           </div>
-        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close">收起详情 · 返回地图</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('people')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
+        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close" aria-label="关闭详情">${icon('close')}</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('people')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
     this.svg = this.root.querySelector('.tac-map')!;
     this.topinfo = this.root.querySelector('#tac-topinfo')!;
@@ -568,6 +569,7 @@ export class TacticalController {
     const moreStrip = this.selection.more ? `<div class="command-preview"><span class="command-mode">正在选${STRATEGY_NAMES[this.selection.more.action] ?? '行动'}的目标 · 点地图上的紫色亮格</span><button class="mini" data-ui="more-cancel">取消</button></div>` : '';
 
     let head: string, controls: string;
+    let shortcut = '';
     if (a) {
       const g = game.generals[a.officers[0]];
       const w = WEAPONS[a.weapon];
@@ -594,9 +596,10 @@ export class TacticalController {
       if (!mine || c.kind !== 'city') {
         controls = `<div class="command-mode">据点驻防<small>驻军 ${c.garrison.toLocaleString()}${c.reserve > 0 ? ` + 藏兵 ${c.reserve.toLocaleString()}` : ''} · 城防 ${c.defense}</small></div>`;
       } else {
+        shortcut = `<button class="tac-deploy-shortcut" data-ui="deploy" ${canAct && ready ? '' : 'disabled'}>${icon('attack')}<span>出征</span></button>`;
         const internal = (action: 'commerce' | 'agriculture' | 'defense' | 'settle' | 'search' | 'treasure' | 'conscript' | 'reserve' | 'recruit', name: string, desc: string, ic: IconName, primary = false): string => {
           const error = commandError(s, { type: 'internal', cityId: c.id, action });
-          return `<button data-internal="${action}" ${canAct && !error ? '' : 'disabled'} class="cmd-card${primary ? ' primary' : ''}" title="${escapeHtml(error ?? desc)}">${icon(ic)}<span class="cmd-tx"><b>${name}</b><small>${desc}</small></span></button>`;
+          return `<button data-internal="${action}" ${canAct && !error ? '' : 'disabled'} class="cmd-card${primary ? ' primary' : ''}" title="${escapeHtml(error ?? desc)}">${icon(ic)}<span class="cmd-tx"><b>${name}</b>${s.realm.ap < 1 ? '' : `<small>${escapeHtml(error ?? desc)}</small>`}</span></button>`;
         };
         const groups: Record<DeckCat, string> = {
           city: [internal('commerce', '兴商', '商业+', 'commerce'), internal('agriculture', '屯田', '农业+', 'agriculture'), internal('defense', '修城', '城防+', 'defense'), internal('settle', '安民', '粮200', 'people')].join(''),
@@ -611,7 +614,7 @@ export class TacticalController {
           personnel: [internal('recruit', '劝降', '俘在押则可', 'flag'), `<button data-ui="advisor" ${canAct ? '' : 'disabled'} class="cmd-card" title="任免本势力军师">${icon('book')}<span class="cmd-tx"><b>军师</b><small>任免</small></span></button>`].join(''),
         };
         const tabs = DECK_CATS.map(([id, label, ic]) => `<button type="button" id="tac-cat-${id}" data-cat="${id}" aria-controls="tac-group-${id}" aria-expanded="${this.deckCat === id}" class="${this.deckCat === id ? 'active' : ''}">${icon(ic)}<span>${label}</span><span class="tac-nav-chevron" aria-hidden="true"></span></button>`).join('');
-        const panels = DECK_CATS.map(([id, label]) => `<section class="tac-command-sheet" id="tac-group-${id}" aria-labelledby="tac-cat-${id}"${this.deckCat === id ? '' : ' hidden'}><div class="tac-sheet-heading"><div><b>${label}</b><small>${escapeHtml(c.name)} · 待命 ${ready} 将</small></div><button data-ui="deck-close" aria-label="收起${label}菜单">${icon('close')}</button></div><div class="command-group" data-cat="${id}"${this.deckCat === id ? '' : ' hidden'}>${groups[id]}</div></section>`).join('');
+        const panels = DECK_CATS.map(([id]) => `<section class="tac-command-sheet" id="tac-group-${id}" aria-labelledby="tac-cat-${id}"${this.deckCat === id ? '' : ' hidden'}><div class="command-group" data-cat="${id}"${this.deckCat === id ? '' : ' hidden'}>${groups[id]}</div></section>`).join('');
         controls = `<div class="command-ops"><nav class="command-tabs" aria-label="军令分类">${tabs}</nav>${panels}${preview}${side}</div>`;
       }
     } else {
@@ -619,10 +622,10 @@ export class TacticalController {
       controls = `${preview}${side}`;
     }
     // 结束本旬朱印作为底栏直接子元素：桌面在最右垂直居中，竖屏移到城名行右侧
-    const endturn = `<button class="endturn" data-ui="end" title="结束本旬" aria-label="结束本旬" ${s.phase === 'player' && !game.winner ? '' : 'disabled'}>${icon('stamp')}</button>`;
+    const endturn = `<button class="endturn" data-ui="end" title="结束本旬" aria-label="结束本旬" ${s.phase === 'player' && !game.winner ? '' : 'disabled'}>${icon('stamp')}<span>结束本旬</span></button>`;
     this.deck.classList.toggle('has-pending', !!pending);
     this.deck.classList.toggle('has-city-nav', !a && !!c && c.owner === game.playerFaction && c.kind === 'city');
-    this.deck.innerHTML = `${head}${endturn}${controls}`;
+    this.deck.innerHTML = `${head}${shortcut}${endturn}${controls}`;
   }
 
   /** 「更多」：计略与工事逐项一行，花费与不能用时的灰字原因直接写在行上，不放进 title */
@@ -682,8 +685,6 @@ export class TacticalController {
   private renderRealm(): void {
     const s = this.state, game = s.game, fid = game.playerFaction;
     const { cities, generals } = realmOverview(s);
-    const mine = factionCities(game, fid);
-    const sum = (fn: (c: (typeof mine)[number]) => number): number => mine.reduce((t, c) => t + fn(c), 0);
     const field = Object.values(s.armies).filter(a => a.faction === fid);
     this.realmBody.querySelectorAll<HTMLElement>('[data-realm-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.realmView === this.realmView)));
     this.realmBody.querySelector<HTMLElement>('#realm-city-panel')!.hidden = this.realmView !== 'cities';
@@ -694,14 +695,26 @@ export class TacticalController {
     this.realmBody.querySelector('#realm-gen-list')!.innerHTML = generals.length ? generals.map(({ general, armyId, isReady, status, location }) =>
       `<button class="realm-row${isReady ? '' : ' is-unavailable'}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" aria-label="${escapeHtml(general.name)}，${status}，${escapeHtml(location)}" title="${status} · ${armyId ? '定位并指挥所属部队' : '定位驻城并查看武将'}"><b>${escapeHtml(general.name)}</b><small>${escapeHtml(location)}</small></button>`).join('')
       : '<p class="realm-empty">麾下暂无可列出的武将。</p>';
+    this.realmBody.querySelector<HTMLElement>('#realm-army-panel')!.hidden = this.realmView !== 'armies';
+    this.realmBody.querySelector('#realm-army-list')!.innerHTML = field.length ? field.map(a =>
+      `<button class="realm-row${a.ap ? '' : ' is-unavailable'}${a.id === this.selection.army ? ' active' : ''}" data-select-army="${a.id}" aria-pressed="${a.id === this.selection.army}"><b>${escapeHtml(armyName(s, a))}</b><small>${fmtTroops(a.troops)}</small></button>`).join('')
+      : '<p class="realm-empty">暂无在外部队，可从城池出征。</p>';
+  }
+
+  /** 打开我方资源明细，按当前战局汇总 */
+  private resourcesDialog = (): void => {
+    const s = this.state, game = s.game, fid = game.playerFaction;
+    const mine = factionCities(game, fid);
+    const sum = (fn: (c: (typeof mine)[number]) => number): number => mine.reduce((t, c) => t + fn(c), 0);
+    const field = Object.values(s.armies).filter(a => a.faction === fid);
     const rows: [string, string][] = [
       ['金钱', fmtTroops(sum(c => c.gold))], ['粮草', fmtTroops(sum(c => c.food))], ['人口', fmtPop(sum(c => c.population))],
       ['城中兵力', fmtTroops(sum(c => c.garrison))], ['野战部队', `${field.length} 队 · ${fmtTroops(field.reduce((n, a) => n + a.troops, 0))}`],
       ['技巧值', `${s.realm.skill}（月入 ${skillIncome(s)}）`],
       ['已研科技', s.realm.techs.length ? s.realm.techs.map(id => TECHS[id].name).join('、') : '无'],
     ];
-    this.realmBody.querySelector('#realm-resources')!.innerHTML = `<dl class="realm-res">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl><button class="realm-tech-btn" data-ui="tech">研发科技</button>`;
-  }
+    this.dialog(`<h1>资源总览</h1><dl class="realm-res">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl><button class="realm-tech-btn" data-ui="tech">研发科技</button>`);
+  };
 
   /** 科技树：技巧为根，三支为干，每支三阶顺次展开 */
   private techDialog(): void {
@@ -896,8 +909,8 @@ export class TacticalController {
       <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span>主公</span>' : isAdvisor ? '<span>军师</span>' : ''}<span class="art-general-location">${escapeHtml(loc)}</span><span class="art-general-status">${status}</span></div>
     </div>
     <dl class="art-general-facts">
-      <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}</dd></div>
-      <div><dt>功勋</dt><dd>${g.merit}</dd></div>
+      <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}<small></small></dd></div>
+      <div><dt>功勋</dt><dd>${g.merit}<small></small></dd></div>
       <div><dt>指挥上限</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
       <div><dt>官职月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
     </dl></header>
@@ -943,7 +956,7 @@ export class TacticalController {
     if (!cityId || this.state.phase !== 'player') return;
     const s = this.state, city = s.game.cities[cityId], officers = deployOfficers(s, cityId), suggested = suggestDeployment(s, cityId);
     const options = officers.map(g => `<option value="${g.id}">${escapeHtml(g.name)} · 统${g.lead} 武${g.war} 智${g.int} · 领兵${commandCapOf(g)}</option>`).join('');
-    const dialog = this.dialog(`<h1>${escapeHtml(city.name)} · 编队出征</h1><p>每支部队单独占格、单独行动；留守武将可继续经营城池。</p><form id="tac-deploy-form"><label class="tac-field">主将<select name="leader" required>${options}</select></label><label class="tac-field">副将<select name="deputy"><option value="">不配置</option>${options}</select></label><label class="tac-field">军师<select name="advisor"><option value="">不配置</option>${options}</select></label><label class="tac-field">兵装<select name="weapon">${Object.entries(WEAPONS).map(([id, w]) => `<option value="${id}" ${id === suggested?.weapon ? 'selected' : ''}>${w.name} · 兵源 ${city.mix[w.source]}${w.cost ? ` · 器械 ${w.cost} 金` : ''}</option>`).join('')}</select></label><div class="tac-form-row"><label class="tac-field">兵力<input name="troops" type="number" min="1000" step="1" value="${Math.max(1000, suggested?.troops ?? 1000)}" required/></label><label class="tac-field">携粮<input name="food" type="number" min="0" step="1" value="${Math.min(city.food, Math.ceil((suggested?.troops ?? 1000) / 100) * 6)}" required/></label></div><label class="tac-field">出城位置<select name="exit"></select></label><p class="tac-form-error" role="alert"></p><button type="submit" class="tac-primary tac-full">确认出征</button></form>`);
+    const dialog = this.dialog(`<h1>${escapeHtml(city.name)} · 编队出征</h1><p>选择三席与兵装，确认兵粮后出城。</p><form id="tac-deploy-form"><label class="tac-field">主将<select name="leader" required>${options}</select></label><label class="tac-field">副将<select name="deputy"><option value="">不配置</option>${options}</select></label><label class="tac-field">军师<select name="advisor"><option value="">不配置</option>${options}</select></label><label class="tac-field">兵装<select name="weapon">${Object.entries(WEAPONS).map(([id, w]) => `<option value="${id}" ${id === suggested?.weapon ? 'selected' : ''}>${w.name} · 兵源 ${city.mix[w.source]}${w.cost ? ` · 器械 ${w.cost} 金` : ''}</option>`).join('')}</select></label><div class="tac-form-row"><label class="tac-field">兵力<input name="troops" type="number" min="1000" step="1" value="${Math.max(1000, suggested?.troops ?? 1000)}" required/></label><label class="tac-field">携粮<input name="food" type="number" min="0" step="1" value="${Math.min(city.food, Math.ceil((suggested?.troops ?? 1000) / 100) * 6)}" required/></label></div><label class="tac-field">出城位置<select name="exit"></select></label><p class="tac-form-error" role="alert"></p><button type="submit" class="tac-primary tac-full">确认出征</button></form>`, 'tac-deploy-dialog');
     const form = dialog.querySelector<HTMLFormElement>('form')!;
     const leader = form.elements.namedItem('leader') as HTMLSelectElement;
     if (suggested) leader.value = suggested.officer.id;
@@ -951,6 +964,7 @@ export class TacticalController {
     const exit = form.elements.namedItem('exit') as HTMLSelectElement;
     const update = (): void => { exit.innerHTML = deployTiles(this.state, cityId, weapon.value as Weapon).map(h => `<option value="${hexKey(h)}">${h.q}, ${h.r} · ${GROUND_NAMES[this.state.tiles[hexKey(h)].ground]}</option>`).join(''); };
     weapon.addEventListener('change', update); update();
+    mountDeploymentChoices(form);
     form.addEventListener('submit', event => {
       event.preventDefault();
       const value = (name: string): string => (form.elements.namedItem(name) as HTMLInputElement).value;
@@ -1097,7 +1111,7 @@ export class TacticalController {
       return;
     }
     const realmView = el.closest<HTMLElement>('[data-realm-view]')?.dataset.realmView;
-    if (realmView === 'cities' || realmView === 'generals') {
+    if (realmView === 'cities' || realmView === 'generals' || realmView === 'armies') {
       this.realmView = realmView; this.renderRealm(); return;
     }
     const realmCity = el.closest<HTMLElement>('[data-realm-city]');
@@ -1152,7 +1166,6 @@ export class TacticalController {
         this.tab = 'intel'; this.setPanelOpen(open); this.renderSidebar(); break;
       }
       case 'discoveries': this.openDiscoveries(); break;
-      case 'deck-close': this.closeDeck(true); break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;
       case 'cancel': this.selection.pending = null; this.render(); break;
@@ -1171,6 +1184,7 @@ export class TacticalController {
       case 'deselect': this.clearSelection(); break;
       case 'deploy': this.deployDialog(); break;
       case 'advisor': this.advisorDialog(); break;
+      case 'resources': this.resourcesDialog(); break;
       case 'tech': this.techDialog(); break;
       case 'quick-deploy': this.quickDeploy(); break;
       case 'close-dialog': this.closeDialog(); break;
