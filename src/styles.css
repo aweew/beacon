@@ -70,6 +70,8 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: #b7a98a; }
 
 :focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; }
+/* 弹窗容器只承接初始焦点；内部按钮仍保留键盘导航描边 */
+.dialog-focus-root:focus { outline: none; }
 
 /* ============ 顶栏：中军帐下的横匾 ============ */
 

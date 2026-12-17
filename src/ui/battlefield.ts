@@ -3,6 +3,7 @@ import { BATTLE_PLANS } from '../core/siege';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/types';
 import { escapeHtml } from './labels';
+import { focusDialog } from './dialog-focus';
 
 /** 以军阵、箭线、城垣和旗帜呈现当前真实战斗快照 */
 const fieldSVG = (attacking: number, defending: number, wall: number, breached: boolean): string => {
@@ -45,6 +46,7 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
     <div class="battle-controls"><button id="battle-pause">暂停</button><button id="battle-speed">速度 ×1</button><button id="battle-replay">重播</button><button class="primary" id="battle-finish">查看战果</button></div>
   </section>`;
   root.appendChild(overlay);
+  const dialog = overlay.querySelector<HTMLElement>('.battle-modal')!;
   let cursor = -1;
   let paused = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let speed = 1;
@@ -89,9 +91,9 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
     if (e.key === 'Tab') {
       const buttons = Array.from(overlay.querySelectorAll<HTMLButtonElement>('button'));
       const first = buttons[0]; const last = buttons[buttons.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
   });
-  render(); schedule(); pauseButton.focus({ preventScroll: true });
+  render(); schedule(); focusDialog(dialog);
 });

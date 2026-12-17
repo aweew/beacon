@@ -3,6 +3,7 @@ import { GameController } from './ui/game';
 import { TacticalController } from './ui/tactical/game';
 import './ui/tactical/styles.css';
 import './ui/highlights.css';
+import './ui/action-dialog.css';
 import './ui/art/tokens.css';
 import { mountArtFallback } from './ui/art/manifest';
 import { mountFullscreen } from './ui/fullscreen';

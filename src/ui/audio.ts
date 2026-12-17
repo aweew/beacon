@@ -106,6 +106,14 @@ class Sfx {
     this.tone({ f: 640, t: 'triangle', dur: 0.07, gain: 0.045, to: 240 });
   }
 
+  /** 行事阶段的脚步与作业节奏，服从全局静音 */
+  actionBeat(kind: 'journey' | 'work', step: number): void {
+    const f = kind === 'journey' ? 294 + step * 49 : 180 + step * 40;
+    this.tone({ f, t: 'triangle', dur: .16, gain: .035, to: f * .7 });
+    this.tone({ f: f * 1.5, t: 'triangle', dur: .12, gain: .025, at: .32 });
+    this.tone({ f: f * 2, dur: .24, gain: .018, at: .66 });
+  }
+
   /** 确认／行动成功 */
   confirm(): void {
     this.tone({ f: 520, t: 'triangle', dur: 0.09, gain: 0.05 });

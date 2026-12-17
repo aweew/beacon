@@ -3,6 +3,7 @@ import { SKILLS, TREASURES } from '../core/data';
 import { portraitSVG } from './portrait';
 import { escapeHtml } from './labels';
 import { sfx } from './audio';
+import { focusDialog, openDialog } from './dialog-focus';
 import { cityScene } from './art/atlas';
 
 export type Highlight = { kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
@@ -82,12 +83,17 @@ export const showHighlights = (root: HTMLElement, items: Highlight[]): Promise<v
         }
         if (!sfx.isMuted) sfx.celebrate(item.kind);
       };
-      dialog.querySelector<HTMLButtonElement>('.hl-next')!.focus();
+      focusDialog(dialog);
       sfx.celebrate(item.kind);
     };
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
+    dialog.addEventListener('keydown', event => {
+      if (event.target === dialog && event.key === 'Enter' && !event.repeat) {
+        event.preventDefault();
+        dialog.querySelector<HTMLButtonElement>('.hl-next')?.click();
+      }
+    });
+    openDialog(dialog);
     reveal();
   });
 };

@@ -1,3 +1,5 @@
+import { openDialog } from './dialog-focus';
+
 type FullscreenDocument = Document & {
   webkitFullscreenEnabled?: boolean;
   webkitFullscreenElement?: Element | null;
@@ -55,7 +57,7 @@ export const mountFullscreen = (menu: HTMLElement): void => {
     dialog.addEventListener('close', () => dialog.remove(), { once: true });
     doc.body.append(dialog);
     doc.querySelector('details.tac-menu, details.top-more')?.removeAttribute('open');
-    dialog.showModal();
+    openDialog(dialog);
   };
 
   /** 读取浏览器实际全屏状态，兼容 Esc 或系统手势退出 */

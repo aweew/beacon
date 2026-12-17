@@ -1,6 +1,8 @@
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, showHighlights } from '../highlights';
 import { sfx } from '../audio';
+import { openDialog } from '../dialog-focus';
+import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
 import { newAwards } from '../../core/awards';
@@ -217,6 +219,7 @@ export class TacticalController {
 
   /** 提交一条军令并保留错误时的原始状态 */
   private commit(command: Command, revision = this.state.revision): void {
+    if (this.root.querySelector('.action-dialog')) return;
     const prior = this.state;
     const before = captureHighlights(prior.game);
     const result = applyCommand(prior, command, revision);
@@ -241,11 +244,24 @@ export class TacticalController {
     }
     this.render();
     if (result.ok) {
-      this.playCommandAct(prior, command, result.message);
       const highlights = collectHighlights(before, this.state.game);
-      if (highlights.length) showHighlights(this.root, highlights);
-      else if (command.type === 'end') sfx.drum();
-      else sfx.confirm();
+      if (command.type === 'internal' || command.type === 'research' || command.type === 'advisor') {
+        this.clearAct();
+        const plan = planAct(prior, command, result.message);
+        const city = command.type === 'internal' ? prior.game.cities[command.cityId] : null;
+        const scene = createActionDialog(this.root, {
+          ...plan, action: command.type === 'internal' ? command.action : command.type,
+          art: city ? cityScene(city, plan.color, 'action-city') : icon('book'),
+        }, () => this.clearAct());
+        const timers = plan.beats.slice(1).map((_, i) => setTimeout(() => scene.step(i + 1), (i + 1) * ACTION_BEAT_MS));
+        timers.push(setTimeout(() => scene.reveal({ ok: true, message: result.message, highlights }), plan.beats.length * ACTION_BEAT_MS));
+        this.actCleanup = () => { timers.forEach(clearTimeout); scene.close(); };
+      } else {
+        this.playCommandAct(prior, command, result.message);
+        if (highlights.length) showHighlights(this.root, highlights);
+        else if (command.type === 'end') sfx.drum();
+        else sfx.confirm();
+      }
     } else sfx.fail();
     this.scheduleAi();
   }
@@ -815,7 +831,8 @@ export class TacticalController {
     const dialog = this.root.querySelector<HTMLDialogElement>('.tac-dialog')!;
     dialog.className = `tac-dialog ${className}`.trim();
     dialog.innerHTML = `<button class="tac-dialog-close" data-ui="close-dialog" aria-label="关闭">×</button>${content}`;
-    if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.setAttribute('open', '');
+    dialog.setAttribute('aria-label', dialog.querySelector('h1')?.textContent ?? '详情');
+    openDialog(dialog);
     return dialog;
   }
 
@@ -991,7 +1008,7 @@ export class TacticalController {
   /** 所有按钮从稳定根节点代理 */
   private handleClick = (event: MouseEvent): void => {
     const el = event.target instanceof Element ? event.target : null;
-    if (!el || el.closest('.highlight-dialog')) return;
+    if (!el || el.closest('.highlight-dialog') || this.root.querySelector('.action-dialog')) return;
     if (this.svg.contains(el) && Date.now() < this.suppressMapClickUntil) return;
     const tile = el.closest<SVGGElement>('[data-hex]');
     if (tile) { if (this.dragMoved) { this.dragMoved = false; return; } const [q, r] = tile.dataset.hex!.split(',').map(Number); this.selectHex({ q, r }); return; }

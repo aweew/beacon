@@ -50,6 +50,8 @@ import { AWARDS, PRESTIGE_TITLES, addPrestige, newAwards, nextPrestigeTitle } fr
 import { EventDef, rollEvent } from '../core/events';
 import { countUp, deltaBadge, floatAt, quake, retriggerAnim, sealToast, turnBanner } from './fx';
 import { sfx } from './audio';
+import { ACTION_BEAT_MS, createActionDialog, type ActionOutcome } from './action-dialog';
+import { cityScene } from './art/atlas';
 import { animateMarch, displayedCity, renderMap } from './map';
 import { avatarHTML, moodOf, portraitSVG } from './portrait';
 import { radarSVG } from './radar';
@@ -70,7 +72,6 @@ type Tab = 'city' | 'gens' | 'intel' | 'treasures' | 'army' | 'deeds';
 /** 跨局留名堂（localStorage） */
 const AWARDS_KEY = 'fhzl_awards_v1';
 const CAMPAIGN_OPEN_KEY = 'fhzl_campaign_open_v1';
-const ACTION_BEAT_MS = 640;
 
 /** 军令演出：先走完步骤，再结算 */
 const ACTION_PLAY: Record<string, { title: string; pref: 'pol' | 'int'; beats: readonly string[] }> = {
@@ -132,6 +133,7 @@ export class GameController {
   private acting: ActionPlay | null = null;
   private battling = false;
   private actTimer: number | null = null;
+  private actionDialog: ReturnType<typeof createActionDialog> | null = null;
   private logDom: LogEntry[] = [];
   private meta: MetaRecord = loadMeta();
   private unlockedAwards = new Set<string>();
@@ -275,7 +277,6 @@ export class GameController {
 
   private applyView(): void {
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
-    if (this.acting) this.placeActPlay();
     this.positionMapzoom();
   }
 
@@ -1048,6 +1049,11 @@ export class GameController {
       return;
     }
     this.acting = { cityId: cid, act, generalId: actor.id, title: play.title, beats: play.beats, step: 0 };
+    this.actionDialog = createActionDialog(this.els.overlayRoot, {
+      actor: `${this.s.cities[cid].name} · ${actor.name}`, title: play.title,
+      action: act.split(':')[0], beats: play.beats,
+      art: cityScene(this.s.cities[cid], this.s.factions[this.s.playerFaction].color, 'action-city'),
+    }, () => { this.stopActionPlay(); this.render(); });
     this.showActionBeat();
     this.armActionBeat();
   }
@@ -1113,7 +1119,7 @@ export class GameController {
     };
   }
 
-  /** 刷新军令台、城头步骤和提示，不结算 */
+  /** 刷新军令台、城池状态和提示，不结算 */
   private showActionBeat(): void {
     this.root.classList.add('is-acting');
     this.els.toast.classList.remove('show');
@@ -1121,7 +1127,7 @@ export class GameController {
     this.syncActionChrome();
   }
 
-  /** 城头步骤条与底栏提示跟着手令走 */
+  /** 城池标记与底栏提示跟着手令走 */
   private syncActionChrome(): void {
     const progress = this.commandProgress();
     if (!progress || !this.acting) return;
@@ -1129,28 +1135,6 @@ export class GameController {
     this.els.hint.textContent = `${progress.name} 奉令${progress.title} · ${progress.beat}`;
     this.svg.querySelectorAll('.city.working').forEach((node) => node.classList.remove('working'));
     this.svg.querySelector(`[data-cid="${this.acting.cityId}"]`)?.classList.add('working');
-    this.placeActPlay();
-  }
-
-  /** 把当前步骤钉在行事城头上 */
-  private placeActPlay(): void {
-    const play = this.acting;
-    const progress = this.commandProgress();
-    if (!play || !progress) return;
-    let el = this.els.mapwrap.querySelector<HTMLElement>('.act-play');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'act-play';
-      this.els.mapwrap.appendChild(el);
-    }
-    const marks = Array.from({ length: progress.total }, (_, i) => `<em class="${i <= progress.step ? 'on' : ''}"></em>`).join('');
-    el.innerHTML = `<b>${escapeHtml(progress.name)} · ${escapeHtml(progress.title)}</b><span>${escapeHtml(progress.beat)}</span><i>${marks}</i>`;
-    const shown = displayedCity(this.svg, this.s.cities[play.cityId]);
-    const point = this.svgToScreen(shown.x, shown.y - 52);
-    const svgBox = this.svg.getBoundingClientRect();
-    const wrapBox = this.els.mapwrap.getBoundingClientRect();
-    el.style.left = `${point.x + svgBox.left - wrapBox.left}px`;
-    el.style.top = `${point.y + svgBox.top - wrapBox.top}px`;
   }
 
   /** 当前步骤停留后再进入下一步 */
@@ -1170,15 +1154,17 @@ export class GameController {
       return;
     }
     this.acting.step = next;
+    this.actionDialog?.step(next);
     this.showActionBeat();
     this.armActionBeat();
   }
 
-  /** 步骤走完，撤下演出并结算 */
+  /** 步骤走完后只结算一次，回报停留在原弹窗内 */
   private finishActionPlay(): void {
     const act = this.acting?.act;
-    this.stopActionPlay();
-    if (act) this.commitAction(act);
+    if (!act) return;
+    const result = this.commitAction(act, true);
+    if (result) this.actionDialog?.reveal(result);
   }
 
   /** 撤下进行中的军令演出，不结算 */
@@ -1187,14 +1173,15 @@ export class GameController {
       clearTimeout(this.actTimer);
       this.actTimer = null;
     }
+    this.actionDialog?.close();
+    this.actionDialog = null;
     this.acting = null;
     this.root.classList.remove('is-acting');
-    this.els?.mapwrap.querySelector('.act-play')?.remove();
     this.svg?.querySelectorAll('.city.working').forEach((node) => node.classList.remove('working'));
   }
 
   /** 结算一条军令并给出结果 */
-  private commitAction(act: string): void {
+  private commitAction(act: string, inDialog = false): ActionOutcome | void {
     const cid = this.selected;
     if (!cid) return;
     const s = this.s;
@@ -1228,6 +1215,11 @@ export class GameController {
         break;
       case 'seektreasure': {
         const tr = actSearchTreasure(s, cid);
+        if (inDialog) {
+          this.render();
+          this.refreshAwards();
+          return { ok: tr.ok, message: tr.msg, highlights: collectHighlights(beforeHighlights, s) };
+        }
         this.toast(tr.msg);
         if (tr.found) {
           sfx.sparkle();
@@ -1247,6 +1239,11 @@ export class GameController {
         return;
       default:
         return;
+    }
+    if (inDialog) {
+      this.render();
+      this.refreshAwards();
+      return { ok: r.ok, message: r.msg, highlights: collectHighlights(beforeHighlights, s) };
     }
     if (r.ok) {
       if (r.msg.includes('访贤得') || r.msg.includes('归降')) sfx.success();

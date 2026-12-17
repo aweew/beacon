@@ -12,6 +12,7 @@ const w = dom.window as unknown as Window & typeof globalThis;
 const g = globalThis as Record<string, unknown>;
 g.window = w;
 g.document = w.document;
+g.HTMLElement = w.HTMLElement;
 
 const { GameController } = await import('../src/ui/game');
 const { createNewGame } = await import('../src/core/engine');
@@ -169,45 +170,45 @@ click(app.querySelector('.command-tabs [data-cat="city"]'));
 
 click(app.querySelector('[data-command="agriculture"]'));
 assert(app.querySelector('.command-process')?.textContent?.includes('屯田') === true, '屯田先走出行事步骤');
-assert(app.querySelector('.act-play')?.textContent?.includes('丈量田亩') === true, '城头显示当前步骤');
+assert(app.querySelector('.action-dialog')?.textContent?.includes('丈量田亩') === true, '独立弹窗显示当前步骤');
 assert(app.querySelector('.toast.show') === null, '步骤未完不结算');
 assert(app.querySelector('.city.working .city-name')?.textContent === '许昌', '行事城池标为进行中');
 const mid = await waitFor(() => {
-  const el = app.querySelector('.act-play');
+  const el = app.querySelector('.action-beat');
   return el?.textContent?.includes('督民垦殖') ? el : null;
 }, 3000);
 assert(mid !== null, '屯田会从丈量推进到督民垦殖');
 let toast = await waitFor(() => {
-  const t = app.querySelector('.toast.show');
+  const t = app.querySelector('.action-result');
   return t?.textContent?.includes('农业') ? t : null;
 });
 assert(toast !== null, '地图军令演完过程后反馈屯田');
-assert(app.querySelector('.command-process') === null, '屯田结束后回到军令');
+assert(app.querySelector('.action-dialog[data-complete]') !== null, '结果停留在原弹窗');
+click(app.querySelector('.action-result'));
+assert(app.querySelector('.command-process') === null, '点击结果后回到军令');
 
 click(app.querySelector('[data-command="seektreasure"]'));
 assert(app.querySelector('.command-process')?.textContent?.includes('寻宝') === true, '寻宝先走出行事步骤');
 toast = await waitFor(() => {
-  const t = app.querySelector('.toast.show');
+  const t = app.querySelector('.action-result');
   return t?.textContent?.includes('掘') ? t : null;
 });
 assert(toast !== null, '寻宝行动产生反馈');
-const foundOk = app.querySelector('#btn-treasure-ok');
-if (foundOk) {
-  assert(app.querySelector('.treasure-found') !== null, '出土宝物演出弹窗');
-  click(foundOk);
-  assert(app.querySelector('.overlay') === null, '宝物弹窗可关闭');
-}
+assert(app.querySelector('.highlight-dialog') === null, '寻宝不另开成果弹窗');
+click(app.querySelector('.action-result'));
+assert(app.querySelector('.action-dialog') === null, '点击后关闭寻宝回报');
 
 // 开局许昌两将已行动，推进一月后验证商业
 click(app.querySelector('#btn-endturn'));
 await closeEventIfAny();
 click(app.querySelector('[data-command="commerce"]'));
-assert(app.querySelector('.act-play')?.textContent?.includes('清点市肆') === true, '兴商从清点市肆做起');
+assert(app.querySelector('.action-dialog')?.textContent?.includes('清点市肆') === true, '兴商从清点市肆做起');
 toast = await waitFor(() => {
-  const t = app.querySelector('.toast.show');
+  const t = app.querySelector('.action-result');
   return t?.textContent?.includes('商业') ? t : null;
 });
 assert(toast !== null, '内政行动产生反馈');
+click(app.querySelector('.action-result'));
 
 // 训兵：内陆之城可改练骑兵，水兵不可练
 click(app.querySelector('[data-command="train"]'));
@@ -217,10 +218,11 @@ assert(navPick?.classList.contains('disabled') === true, '内陆许昌不可练�
 click(app.querySelector('.troop-pick[data-troop="cav"]'));
 assert(app.querySelector('.command-process')?.textContent?.includes('训兵') === true, '训兵先走出行事步骤');
 const trainToast = await waitFor(() => {
-  const t = app.querySelector('.toast.show');
+  const t = app.querySelector('.action-result');
   return t?.textContent?.includes('改练为骑兵') ? t : null;
 });
 assert(trainToast !== null, '训兵结算：改练为骑兵');
+click(app.querySelector('.action-result'));
 
 // 音效开关
 const soundBtn = app.querySelector<HTMLElement>('#btn-sound');

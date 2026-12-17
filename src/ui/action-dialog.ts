@@ -1,0 +1,110 @@
+import { sfx } from './audio';
+import { openDialog } from './dialog-focus';
+import { escapeHtml } from './labels';
+import { icon, type IconName } from './icons';
+import type { Highlight } from './highlights';
+
+export const ACTION_BEAT_MS = 1100;
+
+export interface ActionOutcome {
+  ok: boolean;
+  message: string;
+  highlights: Highlight[];
+}
+
+interface ActionScene {
+  actor: string;
+  title: string;
+  action: string;
+  beats: readonly string[];
+  art: string;
+}
+
+const actionIcons: Record<string, IconName> = {
+  commerce: 'commerce', agriculture: 'agriculture', defense: 'city',
+  settle: 'people', conscript: 'flag', reserve: 'flag', train: 'attack',
+  search: 'search', treasure: 'treasure', seektreasure: 'treasure', recruit: 'people', research: 'book',
+};
+
+/** 独立军令弹窗：步骤与结果共用同一画面，结果必须由玩家主动收起 */
+export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClose: () => void) => {
+  const previous = document.activeElement;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'action-dialog';
+  dialog.setAttribute('aria-label', `${scene.actor} · ${scene.title}`);
+  dialog.setAttribute('aria-busy', 'true');
+  const isJourney = ['search', 'treasure', 'seektreasure', 'recruit'].includes(scene.action);
+  dialog.innerHTML = `<section class="action-content">
+    <header><span>${escapeHtml(scene.actor)} · 奉令行事</span><h1>${escapeHtml(scene.title)}</h1></header>
+    <div class="action-scene ${isJourney ? 'action-journey' : 'action-work'}" aria-hidden="true">
+      <div class="action-scenery">${scene.art}</div>
+      <div class="action-route"></div>
+      <div class="action-worker">${icon(isJourney ? 'people' : actionIcons[scene.action] ?? 'book')}</div>
+      <div class="action-milestones">${scene.beats.map(() => `<span>${icon(actionIcons[scene.action] ?? 'book')}</span>`).join('')}</div>
+    </div>
+    <ol class="action-steps">${scene.beats.map(beat => `<li>${escapeHtml(beat)}</li>`).join('')}</ol>
+    <div class="action-report" role="status" aria-live="polite"><p class="action-beat"></p></div>
+  </section>`;
+  root.append(dialog);
+  let isComplete = false;
+  let isClosed = false;
+
+  /** 销毁时同样停止音效，恢复仍然存在的原操作焦点 */
+  const close = (): void => {
+    if (isClosed) return;
+    isClosed = true;
+    sfx.stopCelebration();
+    dialog.remove();
+    if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+  };
+  /** 演出中禁止误触，结果出现后才接受关闭 */
+  const dismiss = (): void => {
+    if (!isComplete || isClosed) return;
+    close();
+    onClose();
+  };
+  dialog.addEventListener('click', event => {
+    event.stopPropagation();
+    // 原生 dialog 的遮罩点击也以 dialog 为 target，必须检查真实边界
+    const rect = dialog.getBoundingClientRect();
+    if (event.target !== dialog || event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) dismiss();
+  });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+  dialog.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (['Enter', ' ', 'Escape'].includes(event.key)) { event.preventDefault(); if (!event.repeat) dismiss(); }
+  });
+  openDialog(dialog);
+
+  /** 阶段推进保留场景，人物移动、作业与进度同步变化 */
+  const step = (index: number): void => {
+    if (isClosed || isComplete) return;
+    dialog.style.setProperty('--action-progress', String((index + 1) / scene.beats.length));
+    dialog.dataset.step = String(index);
+    dialog.querySelector('.action-beat')!.textContent = scene.beats[index];
+    dialog.querySelectorAll('.action-steps li').forEach((el, i) => {
+      el.classList.toggle('done', i < index);
+      el.classList.toggle('current', i === index);
+      if (i === index) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    });
+    dialog.querySelectorAll('.action-milestones span').forEach((el, i) => el.classList.toggle('on', i <= index));
+    sfx.actionBeat(isJourney ? 'journey' : 'work', index);
+  };
+
+  /** 完整回报与新武将、宝物直接揭晓，绝不另起成果弹窗 */
+  const reveal = (result: ActionOutcome): void => {
+    if (isClosed || isComplete) return;
+    isComplete = true;
+    dialog.dataset.complete = 'true';
+    dialog.setAttribute('aria-busy', 'false');
+    dialog.querySelector('.action-report')!.innerHTML = `<p class="action-result-title">${result.ok ? '行事回报' : '未能成事'}</p><p class="action-result">${escapeHtml(result.message)}</p>
+      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div></div></div>`).join('')}`;
+    dialog.querySelectorAll('.action-steps li').forEach(el => { el.className = 'done'; el.removeAttribute('aria-current'); });
+    if (result.highlights.length) sfx.celebrate(result.highlights[0].kind);
+    else if (result.ok) sfx.confirm();
+    else sfx.fail();
+  };
+  step(0);
+  return { step, reveal, close };
+};
