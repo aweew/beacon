@@ -83,17 +83,51 @@
 .art-city-scene { width: 100%; height: auto; display: block; }
 .tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #eaf0eb; }
 .tactical-app .city-art .art-city-scene { max-height: 106px; }
-.tactical-app .tac-dialog.art-general-dialog { width: min(610px, calc(100vw - 28px)); }
-.art-general-heading { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 22px; align-items: center; padding: 8px 0 20px; border-bottom: 1px solid var(--art-line-soft); }
-.art-general-heading .avatar { width: 124px !important; height: 142px !important; }
+/* 人物档案：身份、任职、能力与特技按阅读顺序分组 */
+.tactical-app .tac-dialog.art-general-dialog { width: min(760px, calc(100vw - 28px)); max-height: calc(100dvh - 32px); padding: 24px; }
+.art-general-dialog .art-general-heading { display: grid; grid-template-columns: 76px minmax(0, 1fr) 280px; gap: 16px; align-items: center; padding: 0 32px 16px 0; border-bottom: 1px solid var(--art-line-soft); }
+.art-general-heading .avatar { width: 76px !important; height: 88px !important; }
 .art-general-heading .avatar .portrait-svg { object-fit: cover; }
-.art-general-heading h1 { font-family: var(--font-brush); font-size: 30px; letter-spacing: .15em; margin-bottom: 10px; }
-.art-general-kicker { color: var(--art-muted); font-size: 11px; letter-spacing: .2em; margin-bottom: 8px; }
-.art-general-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 18px 0 12px; }
-.art-general-stat { display: grid; gap: 5px; color: var(--art-muted); font-size: 12px; }
-.art-general-stat b { font-size: 22px; font-weight: 500; color: var(--art-ink); font-variant-numeric: tabular-nums; }
-.art-general-skills { display: flex; gap: 6px; flex-wrap: wrap; }
-.art-general-dialog > svg { max-width: 230px; }
+.art-general-identity { min-width: 0; }
+.art-general-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+.art-general-dialog .art-general-heading h1 { font-family: var(--font-brush); font-size: 30px; font-weight: 500; letter-spacing: .08em; margin: 0; overflow-wrap: anywhere; }
+.art-general-kicker { color: var(--art-muted); font-size: 12px; letter-spacing: .04em; }
+.art-general-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.art-general-status { color: var(--art-muted); }
+.art-general-dialog .art-general-location { color: var(--art-muted); font-size: 12px; }
+.art-general-facts { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--art-line-soft); }
+.art-general-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.art-general-facts dt { color: var(--art-muted); font-size: 11px; white-space: nowrap; }
+.art-general-facts dd { margin: 0; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.art-general-facts small { margin-left: 4px; color: var(--art-muted); font-size: 11px; font-weight: 400; }
+.art-general-section-title { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.art-general-section-title h2 { margin: 0; font-family: var(--font-ui); font-size: 14px; font-weight: 600; letter-spacing: .08em; color: var(--art-ink); }
+.art-general-section-title > span { font-size: 11px; color: var(--art-muted); }
+.art-general-ability { padding-top: 16px; }
+.art-general-ability-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 28px; }
+.art-general-radar { margin: 8px 0 0; min-width: 0; }
+.art-general-radar svg { display: block; width: 100%; max-width: 210px; margin: auto; }
+.art-general-radar figcaption { display: flex; justify-content: center; gap: 16px; color: var(--art-muted); font-size: 11px; }
+.art-general-stats { display: grid; gap: 10px; padding-block: 12px; }
+.art-general-stat { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; color: var(--art-muted); font-size: 12px; align-items: baseline; }
+.art-general-stat b { color: var(--art-ink); font-size: 18px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.art-general-stat .bonus { font-size: 11px; margin-left: 5px; font-style: normal; }
+.art-general-stat-track { grid-column: 1 / -1; height: 4px; background: var(--art-paper-muted); overflow: hidden; border-radius: 2px; }
+.art-general-stat-track i { display: block; height: 100%; background: var(--art-pine); border-radius: inherit; }
+.art-general-details { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; border-top: 1px solid var(--art-line-soft); padding-top: 16px; margin-top: 8px; }
+.art-general-skills { min-width: 0; }
+.art-general-skill { margin-top: 10px; }
+.art-general-skill > div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.art-general-skill-seat { font-size: 11px; color: var(--art-muted); }
+.art-general-dialog .art-general-skill p { margin: 6px 0 0; font-size: 13px; line-height: 1.6; }
+.art-general-treasure { display: flex; align-items: flex-start; gap: 8px; padding-left: 20px; border-left: 1px solid var(--art-line-soft); }
+.art-general-treasure > .ui-icon { width: 20px; height: 20px; flex: none; color: var(--art-ochre); }
+.art-general-treasure > div { min-width: 0; }
+.art-general-treasure span { display: block; font-size: 12px; color: var(--art-muted); margin-bottom: 8px; }
+.art-general-treasure b { font-size: 13px; font-weight: 500; }
+.art-general-dialog .art-general-treasure p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; }
+.tactical-app .art-general-dialog .tac-dialog-close { top: 12px; right: 12px; width: 44px; height: 44px; border: 0; border-radius: 4px; background: transparent; font-size: 24px; }
+.tactical-app .art-general-dialog .tac-dialog-close:focus-visible { outline: 2px solid var(--art-pine); outline-offset: 2px; }
 .highlight-dialog { border-color: var(--art-line); color: var(--art-ink); background: var(--art-paper-raised); box-shadow: 0 20px 80px #253a314d; border-radius: 4px; }
 .highlight-dialog::backdrop { background: #253a31bb; }
 .highlight { background: none; }
@@ -109,12 +143,46 @@
 .hl-next:focus-visible, .hl-sound:focus-visible { outline-color: var(--art-pine); }
 @media (max-height: 500px) and (orientation: landscape) {
   .tactical-app .city-art { display: none; }
-  .art-general-heading { grid-template-columns: 80px minmax(0, 1fr); padding-bottom: 12px; }
-  .art-general-heading .avatar { width: 80px !important; height: 90px !important; }
+}
+@media (max-width: 650px) {
+  .art-general-dialog .art-general-heading { grid-template-columns: 76px minmax(0, 1fr); gap: 12px 16px; padding-right: 24px; }
+  .art-general-heading .avatar { width: 76px !important; height: 92px !important; }
+  .art-general-facts { grid-column: 1 / -1; grid-template-columns: 1.2fr 1fr; gap: 10px 24px; padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--art-line-soft); }
+  .art-general-facts dt { font-size: 11px; }
+  .art-general-facts dd { font-size: 17px; }
+  .art-general-facts small { font-size: 10px; margin-left: 2px; }
+  .art-general-ability-body { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+  .art-general-details { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; }
+  .art-general-treasure { border-left: 0; padding: 10px 0 0; border-top: 1px solid var(--art-line-soft); }
+  .art-general-treasure span { display: inline; margin-right: 12px; }
 }
 @media (max-width: 500px) {
-  .art-general-heading { grid-template-columns: 90px minmax(0, 1fr); gap: 16px; }
-  .art-general-heading .avatar { width: 90px !important; height: 108px !important; }
-  .art-general-stats { gap: 4px; }
-  .art-general-stat b { font-size: 20px; }
+  .tactical-app .tac-dialog.art-general-dialog { padding: 16px; max-height: calc(100dvh - 24px); }
+  .art-general-dialog .art-general-heading { padding-bottom: 12px; }
+  .art-general-dialog .art-general-heading h1 { font-size: 28px; }
+  .art-general-kicker { font-size: 10px; letter-spacing: .08em; }
+  .art-general-tags { gap: 6px; }
+  .art-general-ability { padding-top: 12px; }
+  .art-general-stat b { font-size: 16px; }
+  .art-general-dialog .art-general-skill p { font-size: 12px; margin-top: 4px; }
+}
+/* 矮横屏利用横向空间放置能力与特技，避免整页纵向堆叠 */
+@media (max-height: 600px) and (min-width: 651px) {
+  .tactical-app .tac-dialog.art-general-dialog { width: min(900px, calc(100vw - 28px)); padding: 12px 20px; }
+  .art-general-dialog[open] { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: 20px; }
+  .art-general-dialog .art-general-heading { grid-column: 1 / -1; grid-template-columns: 64px minmax(0, 1fr) 280px; padding-bottom: 12px; }
+  .art-general-heading .avatar { width: 64px !important; height: 76px !important; }
+  .art-general-dialog .art-general-heading h1 { font-size: 26px; }
+  .art-general-name-row { margin-bottom: 8px; }
+  .art-general-facts { gap: 8px 16px; }
+  .art-general-facts dd { font-size: 17px; }
+  .art-general-ability { padding-top: 12px; }
+  .art-general-ability-body { gap: 12px; }
+  .art-general-radar svg { max-width: 180px; }
+  .art-general-stats { gap: 8px; padding-block: 8px; }
+  .art-general-stat b { font-size: 16px; }
+  .art-general-details { display: block; margin-top: 12px; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--art-line-soft); }
+  .art-general-treasure { margin-top: 12px; padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--art-line-soft); }
+  .art-general-treasure span { display: inline; margin-right: 8px; }
+  .art-general-dialog .art-general-skill p { font-size: 12px; margin-top: 4px; }
 }

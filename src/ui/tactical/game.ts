@@ -6,7 +6,8 @@ import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
 import { newAwards } from '../../core/awards';
-import { TREASURES } from '../../core/data';
+import { RANKS, SKILLS, TREASURES } from '../../core/data';
+import { SKILL_SEAT_LABELS } from '../../core/skills';
 import { advanceAi, chooseArmyCommand } from '../../core/tactical/turn';
 import { applyCommand, commandError } from '../../core/tactical/commands';
 import { armyName, canAttack } from '../../core/tactical/combat';
@@ -855,18 +856,41 @@ export class TacticalController {
     const e = effStats(game, g);
     const fac = g.faction ? game.factions[g.faction] : null;
     const tr = equippedTreasure(game, g);
-    const loc = g.dead ? '阵亡' : g.captive ? `囚于${g.cityId ? game.cities[g.cityId].name : '?'}` : g.debutYear > game.year ? `${g.debutYear}年登场` : g.faction === null ? '江湖在野' : g.cityId ? `驻${game.cities[g.cityId].name}` : '无驻地';
+    const pending = g.debutYear > game.year;
+    const deployed = Object.values(this.state.armies).some(army => army.officers.includes(g.id));
+    const loc = g.dead ? '阵亡' : g.captive ? `囚于${g.cityId ? game.cities[g.cityId].name : '?'}` : pending ? `${g.debutYear}年登场` : g.faction === null ? '江湖在野' : deployed ? '随军出征' : g.cityId ? `驻${game.cities[g.cityId].name}` : '无驻地';
     const isAdvisor = !!g.faction && factionAdvisor(game, g.faction)?.id === g.id;
-    const bonus = (base: number, v: number): string => (v > base ? `${v}<em class="bonus">+${v - base}</em>` : `${v}`);
-    const skills = g.skills.map(skillBadge).join(' ') || '<span class="tac-muted">未习特技。</span>';
-    const stats = [['统率', bonus(g.lead, e.lead)], ['武力', bonus(g.war, e.war)], ['智力', bonus(g.int, e.int)], ['政治', bonus(g.pol, e.pol)], ['魅力', String(g.charm)]];
-    this.dialog(`<div class="art-general-heading">${avatarHTML(g, fac?.color ?? null, 124)}<div>
-      <div class="art-general-kicker">人物志 · ${fac ? escapeHtml(fac.name) : '在野'}${g.captive ? ' · 被俘' : ''}${isAdvisor ? ' · 军师' : ''}</div>
-      <h1>${escapeHtml(g.name)}</h1><p>${escapeHtml(loc)} · ${rankBadge(g.rank)}</p>
-      <p>${isFactionLord(game, g) ? '主公' : `忠诚 ${Math.max(0, g.loyalty)}`} · 功勋 ${g.merit}</p>
-    </div></div><div class="art-general-stats">${stats.map(([label, value]) => `<div class="art-general-stat"><span>${label}</span><b>${value}</b></div>`).join('')}</div>
-    <div class="art-general-skills">${skills}</div>${tr ? `<p class="tac-muted">佩宝：${escapeHtml(tr.name)} · ${escapeHtml(tr.desc)}</p>` : ''}
-    ${radarSVG({ axes: [{ label: '统率', value: e.lead }, { label: '武力', value: e.war }, { label: '智力', value: e.int }, { label: '政治', value: e.pol }, { label: '魅力', value: g.charm }] })}`, 'art-general-dialog');
+    const isLord = isFactionLord(game, g);
+    const serving = !g.dead && !g.captive && !pending && !!g.faction;
+    const status = g.dead ? '阵亡' : g.captive ? '被俘' : pending ? '尚未登场' : !fac ? '在野' : g.acted ? '本月已行动' : '本月未行动';
+    const skills = g.skills.map(id => SKILLS[id]).filter(Boolean).map(sk => `<article class="art-general-skill">
+      <div>${skillBadge(sk.id)}<span class="art-general-skill-seat">${escapeHtml(SKILL_SEAT_LABELS[sk.seat])}</span></div>
+      <p>${escapeHtml(sk.desc)}</p></article>`).join('') || '<p class="tac-muted">暂无本命特技</p>';
+    const axes = [
+      { label: '统率', value: e.lead, base: g.lead },
+      { label: '武力', value: e.war, base: g.war },
+      { label: '智力', value: e.int, base: g.int },
+      { label: '政治', value: e.pol, base: g.pol },
+      { label: '魅力', value: g.charm, base: g.charm },
+    ];
+    const hasBonus = axes.some(ax => ax.value > ax.base);
+    this.dialog(`<header class="art-general-heading">${avatarHTML(g, fac?.color ?? null, 104)}<div class="art-general-identity">
+      <div class="art-general-name-row"><h1>${escapeHtml(g.name)}</h1><span class="art-general-kicker">${pending ? '尚未登场' : fac ? escapeHtml(fac.name) : '在野'}</span></div>
+      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span>主公</span>' : isAdvisor ? '<span>军师</span>' : ''}<span class="art-general-location">${escapeHtml(loc)}</span><span class="art-general-status">${status}</span></div>
+    </div>
+    <dl class="art-general-facts">
+      <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}</dd></div>
+      <div><dt>功勋</dt><dd>${g.merit}</dd></div>
+      <div><dt>指挥上限</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
+      <div><dt>官职月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
+    </dl></header>
+    <section class="art-general-ability" aria-labelledby="general-ability-title">
+      <div class="art-general-section-title"><h2 id="general-ability-title">五维能力</h2><span>${hasBonus ? '已计入宝物加成' : '属性基准 100'}</span></div>
+      <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
+      <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
+    </section>
+    <div class="art-general-details"><section class="art-general-skills" aria-labelledby="general-skills-title"><div class="art-general-section-title"><h2 id="general-skills-title">本命特技</h2></div>${skills}</section>
+    <section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${tr ? escapeHtml(tr.name) : '暂无佩宝'}</b>${tr ? `<p>${escapeHtml(tr.desc)}</p>` : ''}</div></section></div>`, 'art-general-dialog');
   }
 
   /** 佩宝 chooser：府库宝物指定武将佩戴，直接结算并提升版本 */
