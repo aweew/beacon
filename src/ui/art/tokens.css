@@ -1,12 +1,12 @@
 /* 绢本美术基线。旧变量映射留在战术宿主内，避免重置旧版城市模式。 */
 :root {
-  --art-paper: #f6f1e3;
-  --art-paper-raised: #fbf7ec;
-  --art-paper-muted: #eae6d5;
+  --art-paper: #f2f5f3;
+  --art-paper-raised: #fafbf9;
+  --art-paper-muted: #e4eae6;
   --art-ink: #293c32;
-  --art-muted: #626c5c;
-  --art-line: #c4c7b0;
-  --art-line-soft: #dedfcd;
+  --art-muted: #5f6b64;
+  --art-line: #bdc9c1;
+  --art-line-soft: #dbe3dd;
   --art-cinnabar: #a34835;
   --art-pine: #416957;
   --art-water: #547e7a;
@@ -16,7 +16,7 @@
 .tactical-app {
   --paper: var(--art-paper);
   --paper-2: var(--art-paper-muted);
-  --paper-3: #dce1cb;
+  --paper-3: #d8e3dc;
   --wood: var(--art-paper);
   --wood-2: var(--art-paper-raised);
   --wood-3: var(--art-paper-muted);
@@ -52,7 +52,7 @@
 .tactical-app .realm-chip { border-color: var(--art-line-soft); background: var(--art-paper); color: var(--art-muted); }
 .tactical-app .lord-portrait { border-radius: 4px; border-color: var(--art-line); }
 .tactical-app .lord-portrait .avatar { border-radius: 3px; }
-.tactical-app .avatar { border-radius: 3px; background: var(--art-paper-muted); border-color: #b2b59c; box-shadow: none; }
+.tactical-app .avatar { border-radius: 3px; background: var(--art-paper-muted); border-color: var(--art-line); box-shadow: none; }
 .tactical-app .avatar .portrait-svg { border-radius: 2px; }
 .tactical-app .city-head { padding-bottom: 6px; }
 .tactical-app .city-head h2 { letter-spacing: .12em; font-size: 26px; }
@@ -61,13 +61,12 @@
 .tactical-app .ibar.warn i b { background: var(--art-cinnabar); }
 .tactical-app .section-title { color: var(--art-muted); border-color: var(--art-line-soft); }
 .tactical-app .gen { border-color: var(--art-line-soft); }
-.tactical-app .gen:hover { background: #e7e9d779; }
+.tactical-app .gen:hover { background: #e3ebe679; }
 .tactical-app .mix-chip { background: var(--art-paper); border-color: var(--art-line-soft); }
 .tactical-app .endturn { background: var(--art-cinnabar); box-shadow: none; border: 1px solid #8b3d2c; }
-.tactical-app .tac-map-tools button, .tactical-app .tac-map-key > summary {
-  border-color: #b9bea7; background: #f8f3e6f5; color: var(--art-ink); border-radius: 3px;
+.tactical-app .tac-map-key > summary {
+  border-color: var(--art-line); background: #f7faf8f5; color: var(--art-ink); border-radius: 3px;
 }
-.tactical-app .tac-map-tools button:hover { background: var(--art-paper-raised); border-color: var(--art-pine); }
 .tactical-app .tac-cmd-card { background: var(--art-paper-raised); border-color: #9aa98b; border-left-color: var(--art-pine); box-shadow: 0 8px 24px #34473624; }
 .tactical-app .tac-more-row.off em { color: #866247; }
 .tactical-app .tac-deck-fac select { background: var(--art-paper-raised); color: var(--art-ink); }
@@ -75,14 +74,14 @@
 .tactical-app .tac-dialog::backdrop { background: #243c3375; }
 .tactical-app .tac-dialog p { color: var(--art-muted); }
 .tactical-app .tac-dialog-close { min-width: 44px; min-height: 44px; }
-.tactical-app .tac-road-casing { stroke: #efe9d3; stroke-width: 3.5; opacity: .75; }
-.tactical-app .tac-road { stroke: #93866a; stroke-width: 1.2; opacity: .65; }
-.tactical-app .tac-bridge { stroke: #7f8160; }
-.tactical-app .tac-far-name { fill: var(--art-ink); stroke: #f1ecd8; }
+.tactical-app .tac-road-casing { stroke: #f1f4ee; stroke-width: 3.5; opacity: .75; }
+.tactical-app .tac-road { stroke: #85918a; stroke-width: 1.2; opacity: .65; }
+.tactical-app .tac-bridge { stroke: #748679; }
+.tactical-app .tac-far-name { fill: var(--art-ink); stroke: var(--art-paper); }
 .tactical-app .art-city .city-name { font-family: var(--font-ui); font-weight: 600; letter-spacing: .5px; paint-order: normal; stroke: none; }
 .tactical-app .art-city.selected .city-name { fill: var(--art-pine); }
 .art-city-scene { width: 100%; height: auto; display: block; }
-.tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #efeedc; }
+.tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #eaf0eb; }
 .tactical-app .city-art .art-city-scene { max-height: 106px; }
 .tactical-app .tac-dialog.art-general-dialog { width: min(610px, calc(100vw - 28px)); }
 .art-general-heading { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 22px; align-items: center; padding: 8px 0 20px; border-bottom: 1px solid var(--art-line-soft); }

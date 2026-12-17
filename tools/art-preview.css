@@ -17,13 +17,16 @@ figure { margin: 0; min-width: 0; text-align: center; }
 figcaption { font-size: 12px; padding: 6px 0 12px; color: #55634f; }
 .asset-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
 .asset-grid figure { border-bottom: 1px solid #d3d8be; background: #edeedb; }
-.asset-grid svg { display: block; width: 100%; height: 135px; }
+.asset-grid > figure > svg { display: block; width: 100%; height: 135px; }
+.flag-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.flag-grid > figure > svg { height: 230px; }
+.city-flag .flag-name { fill: #fff9e9; font-family: system-ui, sans-serif; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(30, 34, 28, .7); }
 .asset-definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
 .terrain-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .variants { display: grid; grid-template-columns: repeat(3, 1fr); }
 .variants svg { width: 100%; height: 110px; }
 .map-preview { overflow: hidden; border: 1px solid #b9c1a8; }
-.map-preview svg { display: block; width: 100%; }
+.map-preview > svg { display: block; width: 100%; }
 .map-preview .city-name, .tac-small { text-anchor: middle; font-family: system-ui, sans-serif; }
 .map-preview .tac-road-casing { fill: none; stroke: #efe9d3; stroke-width: 3.5; }
 .map-preview .tac-road { fill: none; stroke: #93866a; stroke-width: 1; }

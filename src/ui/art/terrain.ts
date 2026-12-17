@@ -23,5 +23,5 @@ export const shorelineArt = (s: TacticalState, tile: Tile): string => {
     const a = angle - Math.PI / 6, b = angle + Math.PI / 6;
     edges += `M${(p.x + HEX_SIZE * Math.cos(a)).toFixed(2)} ${(p.y + HEX_SIZE * Math.sin(a)).toFixed(2)}L${(p.x + HEX_SIZE * Math.cos(b)).toFixed(2)} ${(p.y + HEX_SIZE * Math.sin(b)).toFixed(2)}`;
   }
-  return edges ? `<path d="${edges}" fill="none" stroke="#d9d5b5" stroke-width="3" stroke-linejoin="round"/><path d="${edges}" fill="none" stroke="#839c86" stroke-width=".7" stroke-linejoin="round"/>` : '';
+  return edges ? `<path d="${edges}" fill="none" stroke="#dae4d8" stroke-width="3" stroke-linejoin="round"/><path d="${edges}" fill="none" stroke="#809c91" stroke-width=".7" stroke-linejoin="round"/>` : '';
 };

@@ -1,6 +1,6 @@
 import { GREAT_WALL, COAST, YANGTZE, YELLOW_RIVER, HAN, WEI, HUAI, MAP_WIDTH, MAP_HEIGHT, projectGeo, smoothPath, type GeoPoint } from '../core/geography';
 import { City, GameState } from '../core/types';
-import { garrisonCap } from '../core/engine';
+import { garrisonCap, isFactionLord } from '../core/engine';
 import { routeTerrain } from '../core/data';
 import { TERRAINS } from '../core/units';
 import { fmtNum } from '../core/format';
@@ -40,6 +40,46 @@ function txt(x: number, y: number, cls: string, content: string): SVGElement {
   const t = el('text', { x, y }, cls);
   t.textContent = content;
   return t;
+}
+
+const COMPOUND_SURNAMES = ['公孙', '皇甫', '欧阳', '司马', '诸葛', '夏侯', '尉迟', '上官'];
+const surnameOf = (name: string): string => COMPOUND_SURNAMES.find(s => name.startsWith(s)) ?? name.slice(0, 1);
+
+/** 势力主公姓氏：优先在册主公，汉室无在册君主时按刘氏处理，其余回退势力名 */
+const lordSurnameOf = (s: GameState, factionId: string): string => {
+  const lord = Object.values(s.generals).find(g => g.faction === factionId && !g.dead && isFactionLord(s, g));
+  return surnameOf(lord?.name ?? (factionId === 'han' ? '刘' : undefined) ?? s.factions[factionId]?.name.replace(/军$/, '') ?? '');
+};
+
+/** 给 SVG 元素加首尾循环的属性动画 */
+function animateAttr(parent: Element, attr: string, values: string[], dur = '2.4s'): void {
+  const a = document.createElementNS(NS, 'animate');
+  a.setAttribute('attributeName', attr);
+  a.setAttribute('values', [...values, values[0]].join(';'));
+  a.setAttribute('dur', dur);
+  a.setAttribute('repeatCount', 'indefinite');
+  parent.appendChild(a);
+}
+
+/** 城头军旗：旗面平直不歪，写主公姓；用路径形变做波浪飘动，不靠左右伸缩 */
+function appendFlag(g: SVGGElement, poleX: number, poleBottom: number, clothTop: number, w: number, h: number, color: string, surname: string, fontSize: number): void {
+  const clothW = surname.length > 1 ? w + 8 : w;
+  const left = poleX + 1.3, right = left + clothW, mid = left + clothW / 2, bottom = clothTop + h;
+  const wave = [
+    `M ${left} ${clothTop} Q ${mid} ${clothTop} ${right} ${clothTop} L ${right} ${bottom} Q ${mid} ${bottom} ${left} ${bottom} Z`,
+    `M ${left} ${clothTop} Q ${mid} ${clothTop - 2} ${right} ${clothTop - 2} L ${right} ${bottom - 2} Q ${mid} ${bottom - 2} ${left} ${bottom} Z`,
+    `M ${left} ${clothTop} Q ${mid} ${clothTop + 2} ${right} ${clothTop + 2} L ${right} ${bottom + 2} Q ${mid} ${bottom + 2} ${left} ${bottom} Z`,
+  ];
+  g.appendChild(el('line', { x1: poleX, y1: poleBottom, x2: poleX, y2: clothTop }, 'flag-pole'));
+  g.appendChild(el('circle', { cx: poleX, cy: clothTop - 0.8, r: 1.2 }, 'flag-pole'));
+  const cloth = el('path', { d: wave[0], fill: color }, 'flag');
+  if (!reducedMotion()) animateAttr(cloth, 'd', wave);
+  g.appendChild(cloth);
+  const baseY = clothTop + h / 2 + fontSize * 0.35;
+  const label = txt(mid, baseY, 'flag-name', surname);
+  if (!reducedMotion()) animateAttr(label, 'y', [baseY, baseY - 2, baseY + 2].map(String));
+  label.setAttribute('style', `font-size:${fontSize}px`);
+  g.appendChild(label);
 }
 
 /** 势力色与纸色调和（t 为势力色占比），用于城壁淡染 */
@@ -375,7 +415,7 @@ const cityLookOf = (size: number): CityLook => {
 };
 
 /** 城池字形：夯土城壁、门上题额、谯楼与军旗，四等城池外观逐级变化 */
-function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
+function cityGlyph(g: SVGGElement, c: City, color: string | null, surname: string): void {
   const look = cityLookOf(c.size);
   const { hw, wallH } = look;
   const top = -wallH;
@@ -455,21 +495,7 @@ function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
     ridge = t1 - 18.5;
   }
   // 军旗（无主不竖旗）
-  if (color) {
-    const poleTop = ridge - look.flagH;
-    g.appendChild(el('line', { x1: 0, y1: ridge, x2: 0, y2: poleTop }, 'flag-pole'));
-    g.appendChild(el('circle', { cx: 0, cy: poleTop - 0.8, r: 1.2 }, 'flag-pole'));
-    g.appendChild(
-      el(
-        'path',
-        {
-          d: `M 1.3 ${poleTop} C 7.5 ${poleTop + 0.8}, 13 ${poleTop + 2.8}, 17.5 ${poleTop + 4.8} C 13 ${poleTop + 6.8}, 7.5 ${poleTop + 8.6}, 1.3 ${poleTop + 9.4} Z`,
-          fill: color,
-        },
-        'flag',
-      ),
-    );
-  }
+  if (color) appendFlag(g, 0, ridge, ridge - look.flagH - 4, 18, 15, color, surname, 11);
 
   // 驻军条（描边木槽 + 势力色填注）
   const barW = (hw + 3) * 2;
@@ -485,8 +511,8 @@ function cityGlyph(g: SVGGElement, c: City, color: string | null): void {
   wallInscription(g, c.name, -(gh + 3 + look.plaqueSize + 4), look.plaqueSize);
 }
 
-/** 副城字形：低垣寨墙 + 鹿角枪排 + 望楼小旗，规模小于城池 */
-function fortGlyph(g: SVGGElement, c: City, color: string | null): void {
+/** 副城字形：低垣寨墙 + 鹿角枪排 + 墙头小旗，规模小于城池 */
+function fortGlyph(g: SVGGElement, c: City, color: string | null, surname: string): void {
   const hw = 18;
   const wallH = 23;
   const top = -wallH;
@@ -506,16 +532,7 @@ function fortGlyph(g: SVGGElement, c: City, color: string | null): void {
     g.appendChild(el('line', { x1: px, y1: top - 0.5, x2: px + 1.6, y2: top - 6.5 }, 'piling'));
     g.appendChild(el('line', { x1: px + 3, y1: top - 0.5, x2: px + 1.4, y2: top - 6.5 }, 'piling'));
   }
-  if (color) {
-    g.appendChild(el('line', { x1: 0, y1: top - 4, x2: 0, y2: top - 14 }, 'flag-pole'));
-    g.appendChild(
-      el(
-        'path',
-        { d: `M 1 ${top - 13.6} C 5 ${top - 13}, 9 ${top - 11.6}, 12 ${top - 10.2} C 9 ${top - 8.8}, 5 ${top - 7.6}, 1 ${top - 7} Z`, fill: color },
-        'flag',
-      ),
-    );
-  }
+  if (color) appendFlag(g, 0, top, top - 18, 14, 12, color, surname, 9);
   const barW = (hw + 2) * 2;
   const cap = Math.max(1, garrisonCap(c));
   const ratio = Math.max(0, Math.min(1, c.garrison / cap));
@@ -526,7 +543,7 @@ function fortGlyph(g: SVGGElement, c: City, color: string | null): void {
 }
 
 /** 关隘字形：双峰夹道、一门扼险，门上小旗 */
-function passGlyph(g: SVGGElement, c: City, color: string | null): void {
+function passGlyph(g: SVGGElement, c: City, color: string | null, surname: string): void {
   g.appendChild(el('circle', { cx: 0, cy: -12, r: 34 }, 'city-ring'));
   g.appendChild(el('ellipse', { cx: 0, cy: 3, rx: 30, ry: 3.8 }, 'city-shadow'));
   const wall = color ? mix(color, '#efe5c8', 0.3) : '#efe5c8';
@@ -544,16 +561,7 @@ function passGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(
     el('path', { d: 'M -4 0 L -4 -4.6 A 4 4 0 0 1 4 -4.6 L 4 0 Z' }, 'city-gate'),
   );
-  if (color) {
-    g.appendChild(el('line', { x1: 0, y1: -11.5, x2: 0, y2: -21 }, 'flag-pole'));
-    g.appendChild(
-      el(
-        'path',
-        { d: `M 1 ${-20.6} C 5 ${-20}, 9 ${-18.6}, 12 ${-17.2} C 9 ${-15.8}, 5 ${-14.6}, 1 ${-14} Z`, fill: color },
-        'flag',
-      ),
-    );
-  }
+  if (color) appendFlag(g, 0, -11.5, -25, 14, 12, color, surname, 9);
   const barW = 52;
   const cap = Math.max(1, garrisonCap(c));
   const ratio = Math.max(0, Math.min(1, c.garrison / cap));
@@ -564,7 +572,7 @@ function passGlyph(g: SVGGElement, c: City, color: string | null): void {
 }
 
 /** 港口字形：栈桥泊船、桅帆波纹、门上小旗 */
-function portGlyph(g: SVGGElement, c: City, color: string | null): void {
+function portGlyph(g: SVGGElement, c: City, color: string | null, surname: string): void {
   g.appendChild(el('circle', { cx: 0, cy: -10, r: 28 }, 'city-ring'));
   g.appendChild(el('ellipse', { cx: 0, cy: 8, rx: 24, ry: 3.4 }, 'city-shadow'));
   // 栈桥平台与桩
@@ -578,16 +586,7 @@ function portGlyph(g: SVGGElement, c: City, color: string | null): void {
   g.appendChild(
     el('path', { d: 'M -1 -23 Q 9 -18 10 -6 Q 4 -9 -1 -8 Z' }, 'sail'),
   );
-  if (color) {
-    g.appendChild(el('line', { x1: -2, y1: -24, x2: -2, y2: -27 }, 'flag-pole'));
-    g.appendChild(
-      el(
-        'path',
-        { d: `M -1 ${-26.6} C 2.6 ${-26.2}, 6 ${-25.2}, 8.6 ${-24.2} C 6 ${-23.2}, 2.6 ${-22.2}, -1 ${-21.8} Z`, fill: color },
-        'flag',
-      ),
-    );
-  }
+  if (color) appendFlag(g, -2, -24, -36, 12, 11, color, surname, 8);
   // 港外波纹
   g.appendChild(el('path', { d: 'M 12 9 q 4 -3 8 0 q 4 3 8 0' }, 'wave'));
   g.appendChild(el('path', { d: 'M 14 13 q 3.5 -2.6 7 0' }, 'wave'));
@@ -740,10 +739,11 @@ export function renderMap(
     const body = el('g', {}, 'city-body') as unknown as SVGGElement;
 
     const color = c.owner ? s.factions[c.owner].color : null;
-    if (c.kind === 'city') cityGlyph(body, c, color);
-    else if (c.kind === 'fort') fortGlyph(body, c, color);
-    else if (c.kind === 'pass') passGlyph(body, c, color);
-    else portGlyph(body, c, color);
+    const surname = c.owner ? lordSurnameOf(s, c.owner) : '';
+    if (c.kind === 'city') cityGlyph(body, c, color, surname);
+    else if (c.kind === 'fort') fortGlyph(body, c, color, surname);
+    else if (c.kind === 'pass') passGlyph(body, c, color, surname);
+    else portGlyph(body, c, color, surname);
 
     g.addEventListener('click', () => onCityClick(c.id));
     g.addEventListener('keydown', (e) => {

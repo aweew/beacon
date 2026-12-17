@@ -5,33 +5,33 @@ import type { FacilityKind, Weapon } from '../../core/tactical/types';
 const terrain = `
 <symbol id="art-mountain-0" viewBox="-24 -32 48 56">
   <path d="M-24 15Q-18 9-13-4L-7-17-3-13 3-29Q7-31 10-18L17-3 24 13Q5 24-24 15" fill="#a5b19d"/>
-  <path d="M-23 14Q-15 5-9-12L-7-17-3-10 3-29 5-22 1-2 6 9 12 17" fill="#d8d9bd"/>
+  <path d="M-23 14Q-15 5-9-12L-7-17-3-10 3-29 5-22 1-2 6 9 12 17" fill="#d9e2d7"/>
   <path d="M3-29L8-10 5-3 13 11 24 13M-7-17-11 3-17 11M-2-9-5 4 0 11" fill="none" stroke="#637d70" stroke-width=".8" stroke-linecap="round"/>
   <path d="M7-15 12-3M10-6 15 5M-12 5-8 1M8 12l8 3M-19 15q16 7 36 2" fill="none" stroke="#819582" stroke-width=".6"/>
 </symbol>
 <symbol id="art-mountain-1" viewBox="-24 -32 48 56">
   <path d="M-24 15-17 3-11-20-5-14 1 1 9-24 15-8 24 16Q1 23-24 15" fill="#a3b29e"/>
-  <path d="M-24 15-17 3-11-20-9-8-13 1-7 11 0 17M1 8 9-24 10-9 7-1 13 12 20 18" fill="#d3d6bb"/>
+  <path d="M-24 15-17 3-11-20-9-8-13 1-7 11 0 17M1 8 9-24 10-9 7-1 13 12 20 18" fill="#d4dfd3"/>
   <path d="M-11-20-6-4-9 2-2 13M9-24l4 22 6 12M-18 13l7 3M2 18l12 2" fill="none" stroke="#6f8778" stroke-width=".8" stroke-linecap="round"/>
 </symbol>
 <symbol id="art-mountain-2" viewBox="-24 -32 48 56">
   <path d="M-24 15-19 4-13 1-6-25 0-29 7-10 13-13 24 15Q2 23-24 15" fill="#9eaf9b"/>
-  <path d="M-24 15-13 1-6-25 0-29-3-9 1-4-4 3 7 15 18 18" fill="#d9d9bc"/>
+  <path d="M-24 15-13 1-6-25 0-29-3-9 1-4-4 3 7 15 18 18" fill="#dce4d8"/>
   <path d="M0-29 3-10 0-4 7 9M13-13 14 0 21 12M-6-18-10 1-6 8M-17 13l9 3M1 16l12 2" fill="none" stroke="#6c8475" stroke-width=".8"/>
 </symbol>
 <symbol id="art-hill-0" viewBox="-24 -24 48 48">
   <path d="M-24 13Q-17 8-13 0T-2-7Q5-6 8 3T24 14Q1 21-24 13" fill="#b3bea3"/>
-  <path d="M-24 13Q-17 8-13 0T-2-7Q-7 0-6 5T4 16" fill="#d5d6b6"/>
+  <path d="M-24 13Q-17 8-13 0T-2-7Q-7 0-6 5T4 16" fill="#d4dfcf"/>
   <path d="M-2-7Q0 0 8 6M-17 12q7 3 13 2M9 13l8 2" fill="none" stroke="#87987b" stroke-width=".7"/>
 </symbol>
 <symbol id="art-hill-1" viewBox="-24 -24 48 48">
   <path d="M-23 14Q-14-9-4 1Q3-19 13-2L24 14Q2 20-23 14" fill="#b5bea1"/>
-  <path d="M-23 14Q-14-9-4 1L1 15M-4 5Q3-19 9-6L6 1 15 17" fill="#d6d5b4"/>
+  <path d="M-23 14Q-14-9-4 1L1 15M-4 5Q3-19 9-6L6 1 15 17" fill="#d6e0d0"/>
   <path d="M9-6 12 5 19 13M-15 10l10 3M4 16l8 1" stroke="#8e9c80" stroke-width=".7" fill="none"/>
 </symbol>
 <symbol id="art-hill-2" viewBox="-24 -24 48 48">
   <path d="M-24 15Q-19 1-12 2Q-3-12 6-5Q13-8 24 15Z" fill="#bac3a8"/>
-  <path d="M-24 15Q-19 1-12 2Q-3-12 6-5Q-3 0 0 8L10 16" fill="#d9d8b9"/>
+  <path d="M-24 15Q-19 1-12 2Q-3-12 6-5Q-3 0 0 8L10 16" fill="#d9e2d3"/>
   <path d="M6-5 11 7 19 13M-16 12l8 2" stroke="#8a9d81" stroke-width=".7" fill="none"/>
 </symbol>
 <symbol id="art-tree" viewBox="-8 -20 16 27">
@@ -61,9 +61,9 @@ const terrain = `
   <use href="#art-tree" x="-20" y="-27" width="19" height="32"/><use href="#art-tree" x="0" y="-29" width="17" height="31"/>
   <use href="#art-tree" x="-10" y="-17" width="19" height="33"/><use href="#art-pine" x="9" y="-17" width="13" height="30"/>
 </symbol>
-<symbol id="art-plain-0" viewBox="-24 -24 48 48"><path d="M-12 8l-2-4m2 4 2-6m-2 6 4-2M9-4l-1-3m1 3 2-4M-16 15q7 1 12-1M7 9l7 1" stroke="#b2b69a" stroke-width=".7" fill="none"/></symbol>
-<symbol id="art-plain-1" viewBox="-24 -24 48 48"><path d="M-13 3q6-2 10 0M4 11l-1-4m1 4 3-5m-3 5 5-1M10-9l5 1" stroke="#b2b69a" stroke-width=".7" fill="none"/></symbol>
-<symbol id="art-plain-2" viewBox="-24 -24 48 48"><path d="M-15 11q8 2 14 0M9 0l-2-3m2 3 2-5m-2 5 4-1" stroke="#b2b69a" stroke-width=".7" fill="none"/></symbol>
+<symbol id="art-plain-0" viewBox="-24 -24 48 48"><path d="M-12 8l-2-4m2 4 2-6m-2 6 4-2M9-4l-1-3m1 3 2-4M-16 15q7 1 12-1M7 9l7 1" stroke="#a5b7a9" stroke-width=".7" fill="none"/></symbol>
+<symbol id="art-plain-1" viewBox="-24 -24 48 48"><path d="M-13 3q6-2 10 0M4 11l-1-4m1 4 3-5m-3 5 5-1M10-9l5 1" stroke="#a5b7a9" stroke-width=".7" fill="none"/></symbol>
+<symbol id="art-plain-2" viewBox="-24 -24 48 48"><path d="M-15 11q8 2 14 0M9 0l-2-3m2 3 2-5m-2 5 4-1" stroke="#a5b7a9" stroke-width=".7" fill="none"/></symbol>
 <symbol id="art-water-0" viewBox="-24 -24 48 48"><path d="M-17 3q7-3 14 0t14 0M-7 10q7-2 14 0M5-10l9 1" fill="none" stroke="#e3ebe0" stroke-width=".8" opacity=".7"/></symbol>
 <symbol id="art-water-1" viewBox="-24 -24 48 48"><path d="M-16-5q9-2 17 0M-6 7q7-3 14 0t12 0" fill="none" stroke="#e3ebe0" stroke-width=".8" opacity=".7"/></symbol>
 <symbol id="art-water-2" viewBox="-24 -24 48 48"><path d="M-18 9q8-3 15 0M0-2q7-2 14 0M-12-11l9 1" fill="none" stroke="#e3ebe0" stroke-width=".8" opacity=".7"/></symbol>`;
@@ -71,7 +71,7 @@ const terrain = `
 /** 汉式单体建筑：前墙受光、侧墙背光、灰青瓦面 */
 const house = (x: number, y: number, scale = 1): string => `<g transform="translate(${x} ${y}) scale(${scale})">
   <path d="M-9 0 3 4 10 0V-10L-9-14Z" fill="#b7b59d" stroke="#5d6d62" stroke-width=".7"/>
-  <path d="M-9 0 3 4V-8L-9-12Z" fill="#e0d7b9"/>
+  <path d="M-9 0 3 4V-8L-9-12Z" fill="#dde2d5"/>
   <path d="M-13-12 0-20 15-13 4-6Z" fill="#637f75" stroke="#495e55" stroke-width=".8"/>
   <path d="M-13-12 0-20 4-16-6-9Z" fill="#8d9e89"/>
   <path d="M-11-12 4-7 14-13M-7-13 4-9M-4-15l12 5M-1-17l12 5" fill="none" stroke="#cad0b3" stroke-width=".5"/>
@@ -84,7 +84,7 @@ const town = (large: boolean): string => `
   <path d="M-33-4 2-20 33-5 0 13Z" fill="#c2c5a7" stroke="#7c8e78" stroke-width=".7"/>
   ${house(-13, -2, .65)}${house(15, -4, .7)}${house(0, -10, large ? 1.12 : .8)}
   ${large ? house(-2, -21, .65) + house(23, 3, .5) : ''}
-  <path d="M-33-4 0 10 33-5V8L0 24-33 9Z" fill="#d5d0b1" stroke="#687c6b" stroke-width="1"/>
+  <path d="M-33-4 0 10 33-5V8L0 24-33 9Z" fill="#d1d9ca" stroke="#687c6b" stroke-width="1"/>
   <path d="M0 10 33-5V8L0 24Z" fill="#a6b09a"/>
   <path d="M-33-4V-9l5 2v4l6 3v-4l5 2v4l6 3v-4l5 2v4l6 3v-4l5-2v4l6-3v-4l5-2v4l6-3v-4l5-2v4l6-3" fill="none" stroke="#687c6b" stroke-width="1.6"/>
   <path d="M-30 3 0 16 30 2M-28 8-17 13M8 16 28 7" fill="none" stroke="#a2ad92" stroke-width=".7"/>
@@ -145,6 +145,26 @@ export const artDefinitions = (): string => `<defs>${terrain}${Object.entries(un
 export const structureKey = (city: Pick<City, 'kind' | 'size'>): string =>
   city.kind === 'city' ? city.size >= 5 ? 'city-capital' : city.size === 4 ? 'city-large' : city.size === 3 ? 'city-medium' : 'city-small' : city.kind;
 
+export interface StructureFlagLayout { x: number; y: number; poleHeight: number; clothScale: number }
+
+// 坐标与建筑母版共用 -40 -48 80 80 空间；落点略入屋脊，保证杆脚接实。
+const structureFlags: Record<string, StructureFlagLayout> = {
+  'city-small': { x: 0, y: -25.5, poleHeight: 29, clothScale: 1 },
+  'city-medium': { x: 0, y: -25.5, poleHeight: 31, clothScale: 1.05 },
+  'city-large': { x: -2, y: -33.5, poleHeight: 32, clothScale: 1.15 },
+  'city-capital': { x: 0, y: -41.5, poleHeight: 34, clothScale: 1.2 },
+  fort: { x: 1, y: -17.5, poleHeight: 26, clothScale: .9 },
+  pass: { x: 1, y: -26.5, poleHeight: 29, clothScale: 1 },
+  port: { x: -20, y: 3, poleHeight: 41, clothScale: .85 },
+};
+
+/** 依据实际建筑母版取旗杆落点与比例，供地图和美术联系表共用
+ * @param city 据点类型与规模
+ * @returns 建筑母版坐标中的旗杆布局
+ */
+export const structureFlagLayout = (city: Pick<City, 'kind' | 'size'>): StructureFlagLayout =>
+  structureFlags[structureKey(city)];
+
 /** 军阵图案保持兵种身份，阵营色只染衣甲，不改变地形与状态色 */
 export const unitArt = (weapon: Weapon, x: number, y: number, color: string): string =>
   `<use class="art-unit" href="#art-unit-${weapon}" x="${x - 27}" y="${y - 38}" width="54" height="54" style="color:${color}" pointer-events="none"/>`;
@@ -158,9 +178,9 @@ export const cityScene = (city: Pick<City, 'kind' | 'size'>, color: string, pref
   const key = structureKey(city);
   return `<svg class="art-city-scene" viewBox="0 0 360 120" aria-hidden="true" focusable="false">
     <defs><symbol id="${prefix}-town" viewBox="-40 -48 80 80">${structures[key]}</symbol></defs>
-    <path d="M0 90Q45 61 91 77T188 70T290 66T360 75V120H0Z" fill="#e4e1cb"/>
-    <path d="M0 89 28 66 42 76 63 44 98 87 112 77 140 94M241 96 273 69 285 80 317 52 360 90" fill="#c7d1b9"/>
-    <path d="M26 89 63 44 57 77 77 91M293 94 317 52 313 79 332 97" fill="#dbe0c8"/>
+    <path d="M0 90Q45 61 91 77T188 70T290 66T360 75V120H0Z" fill="#dfe7dd"/>
+    <path d="M0 89 28 66 42 76 63 44 98 87 112 77 140 94M241 96 273 69 285 80 317 52 360 90" fill="#c6d5c8"/>
+    <path d="M26 89 63 44 57 77 77 91M293 94 317 52 313 79 332 97" fill="#d9e4d7"/>
     <path d="M0 108Q77 94 150 108T360 103" fill="none" stroke="#afbda1" stroke-width=".7"/>
     <use href="#${prefix}-town" x="119" y="-3" width="122" height="122"/>
     <path d="M202 48V14" stroke="#6c7b61" stroke-width="1.1"/><path d="M203 14l25 4-5 7-20 1Z" fill="${color}"/>

@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { createTacticalGame } from '../src/core/tactical/world';
+import { hexKey, hexPixel } from '../src/core/tactical/grid';
+import { renderTacticalMap, visibleMapTiles, type MapSelection, type Viewport } from '../src/ui/tactical/map';
+
+const state = createTacticalGame();
+const center = hexPixel(state.cityHex.xuchang);
+const selection: MapSelection = { army: null, city: 'xuchang', pending: null, approach: null, more: null, threat: false };
+const tiles = Object.values(state.tiles);
+const views: Viewport[] = [
+  { x: center.x - 625, y: center.y - 375, w: 1250, h: 750 },
+  { x: -300, y: -300, w: 500, h: 800 },
+  { x: 10400, y: 6700, w: 700, h: 450 },
+  { x: -2000, y: -2000, w: 260, h: 260 },
+];
+// 半格偏移、奇偶行和视口恰好切过地格中心时，与全图裁剪保持一致
+for (const tile of tiles.filter((_, i) => i % 997 === 0)) {
+  const p = hexPixel(tile);
+  views.push({ x: p.x + 110, y: p.y + 110, w: 260, h: 400 });
+}
+for (const view of views) {
+  const expected = tiles.filter(tile => {
+    const p = hexPixel(tile);
+    return p.x >= view.x - 110 && p.x <= view.x + view.w + 110 && p.y >= view.y - 110 && p.y <= view.y + view.h + 110;
+  });
+  assert.deepEqual(visibleMapTiles(state, view).map(hexKey), expected.map(hexKey), '视口裁剪不能漏格或改变绘制顺序');
+}
+const far = { ...views[0], w: 6000 };
+const initial = renderTacticalMap(state, selection, far);
+state.game.cities.xuchang.name = '缓存更新检查';
+state.revision++;
+assert.notEqual(renderTacticalMap(state, selection, far), initial, '同一状态原地更新 revision 后远景必须刷新');
+
+const dom = new JSDOM('<main id="app"></main>', { pretendToBeVisual: true, url: 'http://localhost/' });
+const globals = globalThis as Record<string, unknown>;
+for (const name of ['window', 'document', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'HTMLInputElement']) {
+  globals[name] = (dom.window as unknown as Record<string, unknown>)[name];
+}
+let nextFrame = 0;
+const frames = new Map<number, FrameRequestCallback>();
+dom.window.requestAnimationFrame = callback => { frames.set(++nextFrame, callback); return nextFrame; };
+dom.window.cancelAnimationFrame = id => { frames.delete(id); };
+/** 推进一个可控动画帧，验证事件合并而不依赖机器耗时 */
+const flushFrame = (): void => {
+  const pending = [...frames.values()];
+  frames.clear();
+  for (const callback of pending) callback(0);
+};
+const { TacticalController } = await import('../src/ui/tactical/game');
+const app = dom.window.document.getElementById('app')!;
+const controller = new TacticalController(app);
+const svg = app.querySelector<SVGSVGElement>('.tac-map')!;
+svg.getBoundingClientRect = () => ({ width: 1250, height: 760, x: 0, y: 0, top: 0, left: 0, right: 1250, bottom: 760, toJSON: () => ({}) });
+/** 通过真实事件入口发送拖图手势 */
+const pointer = (type: string, x: number): void => {
+  const event = new dom.window.MouseEvent(type, { bubbles: true, clientX: x, clientY: 200, button: 0 });
+  Object.defineProperty(event, 'pointerId', { value: 1 });
+  svg.dispatchEvent(event);
+};
+const ground = svg.querySelector('.tac-ground');
+const before = svg.getAttribute('viewBox');
+pointer('pointerdown', 200);
+pointer('pointermove', 210);
+pointer('pointermove', 220);
+assert.equal(frames.size, 1, '同一帧多次拖动只安排一次绘图');
+assert.equal(svg.getAttribute('viewBox'), before, '绘图延至动画帧');
+flushFrame();
+assert.notEqual(svg.getAttribute('viewBox'), before);
+assert.equal(svg.querySelector('.tac-ground'), ground, '余量内平移保留原地格节点');
+pointer('pointermove', 500);
+pointer('pointerup', 500);
+assert.equal(frames.size, 0, '抬手刷新最后位置并取消旧帧');
+assert.notEqual(svg.querySelector('.tac-ground'), ground, '移出预绘范围后补齐新地格');
+const w = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+for (let i = 0; i < 3; i++) svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: 100, cancelable: true }));
+assert.equal(frames.size, 1, '连续滚轮合并绘制但保留全部缩放增量');
+flushFrame();
+assert.ok(Math.abs(Number(svg.getAttribute('viewBox')!.split(' ')[2]) - w * 1.12 ** 3) < .0001);
+app.querySelector('[data-ui="overview"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+const farNode = svg.firstElementChild;
+pointer('pointerdown', 200);
+pointer('pointermove', 500);
+flushFrame();
+assert.equal(svg.firstElementChild, farNode, '全国平移复用整图节点');
+pointer('pointerup', 500);
+app.querySelector('[data-ui="focus"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+assert.ok(svg.querySelector('.tac-ground'), '从全国定位后恢复近景地格');
+assert.ok(svg.querySelector('symbol#art-city-capital'), '恢复近景时重新接入美术母版');
+svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
+app.querySelector('[data-ui="threat"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+assert.equal(frames.size, 0, '同步选择态刷新取消旧手势帧');
+svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
+controller.destroy();
+assert.equal(frames.size, 0, '销毁控制器释放待执行地图帧');
+dom.window.close();
+console.log('map performance checks passed: 边界裁剪、缓存失效、手势合帧、节点复用、末帧刷新与销毁清理');

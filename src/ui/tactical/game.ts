@@ -94,6 +94,8 @@ export class TacticalController {
   private realmBody!: HTMLElement;
   private realmTab: 'cities' | 'gens' | 'res' = 'cities';
   private resizeObserver: ResizeObserver | null = null;
+  private mapFrame: number | null = null;
+  private renderedView: Viewport | null = null;
 
   constructor(private root: HTMLElement, scenario: ScenarioId = 'classic') {
     this.scenario = scenario;
@@ -188,6 +190,8 @@ export class TacticalController {
   /** 释放定时器和全局事件，供测试或切换页面调用 */
   destroy(): void {
     this.disposed = true;
+    if (this.mapFrame !== null) window.cancelAnimationFrame(this.mapFrame);
+    this.mapFrame = null;
     this.clearAct();
     this.root.querySelector('.highlight-dialog')?.remove();
     sfx.stopCelebration();
@@ -322,20 +326,44 @@ export class TacticalController {
   private focus(h: Hex): void { const p = hexPixel(h); this.view.x = p.x - this.view.w / 2; this.view.y = p.y - this.view.h / 2; }
 
   /** 根据当前视口绘制地图，范围层仅在本方行动时出现 */
-  private renderMap(): void {
+  private renderMap(force = true): void {
+    if (this.mapFrame !== null) window.cancelAnimationFrame(this.mapFrame);
+    this.mapFrame = null;
+    if (this.disposed) return;
     const rect = this.svg.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       const height = this.view.w * rect.height / rect.width;
       this.view.y += (this.view.h - height) / 2; this.view.h = height;
     }
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
-    this.svg.innerHTML = renderTacticalMap(this.state, this.selection, this.view);
-    // 演出图层独立于地图重绘：尺寸变化或再次渲染也不打断正在播放的军令
-    if (this.actFx) this.svg.appendChild(this.actFx);
-    this.overlayEl = this.svg.querySelector('.tac-overlay');
-    this.updateOverlay();
+    const previous = this.renderedView;
+    // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。
+    const reuse = !force && previous && previous.w === this.view.w && (
+      this.view.w > FAR_VIEW_WIDTH || (
+        this.view.x >= previous.x - 50 && this.view.y >= previous.y - 50 &&
+        this.view.x + this.view.w <= previous.x + previous.w + 50 &&
+        this.view.y + this.view.h <= previous.y + previous.h + 50
+      )
+    );
+    if (!reuse) {
+      this.svg.innerHTML = renderTacticalMap(this.state, this.selection, this.view);
+      this.renderedView = { ...this.view };
+      // 演出图层独立于地图重绘：尺寸变化或再次渲染也不打断正在播放的军令
+      if (this.actFx) this.svg.appendChild(this.actFx);
+      this.overlayEl = this.svg.querySelector('.tac-overlay');
+      this.updateOverlay();
+    }
     this.renderFloatCard();
   }
+
+  /** 高频手势合并到下一帧，状态更新仍同步绘制，避免旧帧覆盖新军令 */
+  private scheduleMapRender = (): void => {
+    if (this.mapFrame !== null || this.disposed) return;
+    this.mapFrame = window.requestAnimationFrame(() => {
+      this.mapFrame = null;
+      this.renderMap(false);
+    });
+  };
 
   /** 目标旁的确认卡/原因浮层：待确认时贴结果与按钮，非法点击时贴原因。
    *  与底栏共用 pendingView 与 hints 的同一句文案；位置随缩放平移实时重算 */
@@ -1070,16 +1098,19 @@ export class TacticalController {
   };
 
   /** 缩放保持当前中心 */
-  private zoom(factor: number): void {
+  private zoom(factor: number, schedule = false): void {
     const width = Math.max(260, Math.min(this.overviewWidth(), this.view.w * factor)), ratio = width / this.view.w;
     this.view.x += (this.view.w - width) / 2; this.view.y += (this.view.h - this.view.h * ratio) / 2;
-    this.view.w = width; this.view.h *= ratio; this.renderMap();
+    this.view.w = width; this.view.h *= ratio;
+    if (schedule) this.scheduleMapRender();
+    else this.renderMap();
   }
   /** 滚轮只在战场内拦截 */
-  private wheel = (event: WheelEvent): void => { event.preventDefault(); this.zoom(event.deltaY > 0 ? 1.12 : .89); };
+  private wheel = (event: WheelEvent): void => { event.preventDefault(); this.zoom(event.deltaY > 0 ? 1.12 : .89, true); };
   /** 拖拽阈值区分选格和平移 */
   private pointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;
+    if (this.mapFrame !== null) this.renderMap(false);
     const hit = event.target instanceof Element ? event.target.closest<SVGElement>('.tac-entity, .tac-far-city, .tac-hex') : null;
     const key = hit?.dataset.hex;
     this.pointerEntity = key ? { q: Number(key.split(',')[0]), r: Number(key.split(',')[1]) } : null;
@@ -1095,7 +1126,7 @@ export class TacticalController {
     if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()], distance = Math.hypot(b.x - a.x, b.y - a.y);
-      if (this.pinchDistance > 0 && distance > 0) this.zoom(this.pinchDistance / distance);
+      if (this.pinchDistance > 0 && distance > 0) this.zoom(this.pinchDistance / distance, true);
       this.pinchDistance = distance; return;
     }
     if (!this.drag) return;
@@ -1104,10 +1135,11 @@ export class TacticalController {
     this.drag.moved = true; this.dragMoved = true;
     const rect = this.svg.getBoundingClientRect(), scale = Math.max(this.view.w / Math.max(1, rect.width), this.view.h / Math.max(1, rect.height));
     this.view.x = this.drag.view.x - dx * scale; this.view.y = this.drag.view.y - dy * scale;
-    this.renderMap();
+    this.scheduleMapRender();
   };
   /** 完成平移，后续 click 不触发军令 */
   private pointerUp = (event: PointerEvent): void => {
+    if (this.mapFrame !== null) this.renderMap(false);
     const tracked = this.pointers.has(event.pointerId);
     const tap = tracked && !!this.drag && !this.dragMoved && event.type !== 'pointercancel';
     this.pointers.delete(event.pointerId);

@@ -1,8 +1,8 @@
 import type { Ground } from '../../core/tactical/types';
 
-/** 绢本舆图基础色；远近景共用，操作状态由独立覆盖层表达 */
+/** 中性灰绿绢本舆图基础色；远近景共用，操作状态由独立覆盖层表达 */
 export const MAP_PALETTE: Record<Ground, string> = {
-  plain: '#e6dfc9', forest: '#d4dbc1', hill: '#dad3b9', mountain: '#c9cdbb', water: '#a6c3bf',
+  plain: '#e1e8e1', forest: '#cddcd0', hill: '#d5dfd2', mountain: '#c5d2cb', water: '#a6c5c8',
 };
 
 /** 原画成品必须使用本地资源，裁切后保留完整头像安全区 */

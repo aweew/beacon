@@ -284,19 +284,20 @@ button.mini { padding: 1px 8px; font-size: 12px; letter-spacing: 0; }
   stroke: var(--ink);
   stroke-width: 0.8;
   stroke-linejoin: round;
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: flagwave 2.4s ease-in-out infinite;
 }
-@keyframes flagwave {
-  0%, 100% { transform: skewY(0deg) scaleX(1); }
-  30% { transform: skewY(-5deg) scaleX(0.94); }
-  65% { transform: skewY(4deg) scaleX(1.02); }
+.flag-name {
+  fill: #fff9e9;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(30, 34, 28, 0.7);
+  stroke-width: 0.8px;
+  pointer-events: none;
 }
 
 .city-ring { fill: none; stroke: transparent; stroke-width: 2.4; }
 .city.selected .city-ring { stroke: rgba(190, 73, 52, 0.45); stroke-width: 1.6; }
-.city.working .flag { animation-duration: 0.7s; }
 .city.selected .city-name { fill: var(--gold-dim); }
 .city.target .city-ring { stroke: var(--seal-2); stroke-dasharray: 7 5; animation: ringpulse 1.2s infinite; }
 .city.source .city-ring { stroke: var(--green); stroke-dasharray: 5 4; }
@@ -2195,11 +2196,6 @@ button { border-radius: 2px; box-shadow: none; min-height: 36px; letter-spacing:
 }
 .city.selected .city-ring { animation: none; stroke-width: 1.6; stroke: rgba(190, 73, 52, 0.45); }
 .city:focus-visible .city-ring { stroke: rgba(190, 73, 52, 0.6); stroke-width: 1.8; }
-.flag { animation: flagWave 2.4s ease-in-out infinite; transform-origin: bottom center; }
-@keyframes flagWave {
-  0%, 100% { transform: rotate(-2deg); }
-  50% { transform: rotate(3deg); }
-}
 .wide-map .sidebar { display: none; }
 @media (max-width: 1200px) {
   .sidebar { width: 360px; }
@@ -2250,7 +2246,6 @@ button { border-radius: 2px; box-shadow: none; min-height: 36px; letter-spacing:
 }
 @media (prefers-reduced-motion: reduce) {
   .campaign-progress > span { transition: none; }
-  .flag { animation: none; }
   .command-process small, .act-play span { animation: none; }
 }
 
