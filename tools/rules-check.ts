@@ -1,5 +1,5 @@
 /**
- * 规则校验（无头）：官职/指挥/俸禄/功勋迁转/魅力效果/兵种地形。
+ * 规则校验（无头）：官职/指挥/俸禄/主公无忠诚/功勋迁转/魅力效果/兵种地形。
  * 运行：npx tsx tools/rules-check.ts
  */
 import {
@@ -15,12 +15,14 @@ import {
   removeGarrisonMix,
   actSearch,
   actReserve,
+  actRecruit,
   garrisonCap,
   actAppointAdvisor,
   actDismissAdvisor,
   advisorFavor,
   advisorProvision,
   factionAdvisor,
+  isFactionLord,
   commandCapOf,
 } from '../src/core/engine';
 import { CITY_TIERS, RANKS, createGame, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
@@ -188,9 +190,60 @@ const assert = (cond: boolean, msg: string): void => {
   endTurn(s2);
   assert(s2.log.some((l) => l.text.includes('不能支俸')), '欠俸写入军情');
   assert(
-    cityGenerals(s2, 'chenliu').every((g) => g.loyalty === loyBefore[g.id] - 3),
+    cityGenerals(s2, 'chenliu').filter((g) => g.id !== 'caocao').every((g) => g.loyalty === loyBefore[g.id] - 3),
     '欠俸：驻将忠诚 -3 且当月无增长',
   );
+  assert(s2.generals.caocao.loyalty === loyBefore.caocao, '欠俸不改变主公忠诚');
+}
+
+// ---------- 主公无忠诚：不增不减、不挂印而去；被俘即沦为普通武将 ----------
+{
+  const s = createNewGame(7);
+  const lord = s.generals.caocao;
+  assert(isFactionLord(s, lord) && lord.cityId === 'chenliu', '开局认定曹操为曹操军主公，驻陈留');
+  const loy = lord.loyalty;
+  s.cities.chenliu.gold = 1000;
+  s.cities.chenliu.food = 1000;
+  endTurn(s);
+  assert(s.generals.caohong.loyalty === loy + 1, '常月足俸：诸将忠诚 +1');
+  assert(lord.loyalty === loy, '常月：主公忠诚不增');
+
+  // 末城：诸将逐月 -3 乃至挂印而去，主公不衰减、不挂印而去
+  const s3 = createNewGame(7);
+  for (const city of Object.values(s3.cities)) {
+    if (city.owner !== s3.playerFaction) { city.garrison = 0; city.mix = emptyMix(); }
+  }
+  s3.cities.wancheng.owner = 'huangjin';
+  s3.cities.xiangyang.owner = 'huangjin';
+  s3.cities.xuchang.owner = 'huangjin'; // 曹操军只剩陈留一城，触发末城衰减
+  s3.cities.xuchang.garrison = 0;
+  s3.cities.xuchang.mix = emptyMix();
+  s3.generals.caocao.loyalty = 5;
+  s3.generals.caohong.loyalty = 5;
+  for (let i = 0; i < 3; i++) endTurn(s3);
+  assert(s3.generals.caohong.faction === null && s3.generals.caohong.rank === 'common', '末城忠诚归零：诸将挂印而去');
+  assert(s3.generals.caocao.faction === 'cao' && s3.generals.caocao.loyalty === 5, '末城：主公不衰减、不挂印而去');
+
+  // 被俘即失主公身份：可被劝降，归降后为新势力普通武将
+  const s4 = createNewGame(7);
+  const cap = s4.generals.caocao;
+  cap.captive = true;
+  cap.cityId = 'puyang'; // 陷于黄巾濮阳
+  cap.loyalty = 40;
+  assert(!isFactionLord(s4, cap), '被俘即不具主公身份');
+  s4.rng.chance = () => true;
+  const r = actRecruit(s4, 'puyang');
+  assert(r.ok && cap.faction === 'huangjin' && !cap.captive && cap.loyalty === 70, '被俘主公可被劝降，归降后为普通武将');
+
+  // 被俘主公忠诚归零则越狱归国，复为主公
+  const s5 = createNewGame(7);
+  const esc = s5.generals.caocao;
+  esc.captive = true;
+  esc.cityId = 'puyang';
+  esc.loyalty = 1;
+  s5.rng.chance = () => false; // 隔离 AI 劝降：只验月结越狱
+  endTurn(s5);
+  assert(!esc.captive && esc.cityId === 'chenliu' && esc.loyalty === 30 && isFactionLord(s5, esc), '被俘主公忠诚归零越狱归国，复为主公');
 }
 
 // ---------- 功勋迁转：逐月进位，直至大将军 ----------
@@ -237,19 +290,21 @@ const assert = (cond: boolean, msg: string): void => {
 // ---------- 军师：自动推举 / 任免 / 建议与粮秣加成 ----------
 {
   const s = createNewGame(42);
-  // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘不参与）
-  assert(factionAdvisor(s, 'cao')?.id === 'caocao', '曹操军自动推举曹操为军师（统96+智91最高）');
-  assert(factionAdvisor(s, 'huangjin')?.id === 'zhangjiao', '黄巾军自动推举张角（统52+智92最高）');
+  // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘、主公不参与）
+  assert(factionAdvisor(s, 'cao')?.id === 'caoren', '曹操军自动推举曹仁为军师（主公曹操不参与，曹仁统85+智64与夏侯惇同分、按 id 定序）');
+  assert(factionAdvisor(s, 'huangjin')?.id === 'bocai', '黄巾军自动推举波才为军师（主公张角不参与）');
+  assert(factionAdvisor(s, 'han')?.id === 'huangfusong', '汉室无主公武将，自动推举皇甫嵩');
 
   // 任免：所任覆盖自动推举；被俘期间自动顶上，复职后所任仍有效；免职还归自动
+  assert(!actAppointAdvisor(s, 'caocao').ok, '主公不可任为军师');
   const ap = actAppointAdvisor(s, 'xiahoudun');
   assert(ap.ok && factionAdvisor(s, 'cao')?.id === 'xiahoudun', '主公可任军师，覆盖自动推举');
   s.generals.xiahoudun.captive = true;
-  assert(factionAdvisor(s, 'cao')?.id === 'caocao', '所任军师被俘期间自动推举顶上');
+  assert(factionAdvisor(s, 'cao')?.id === 'caoren', '所任军师被俘期间自动推举顶上');
   s.generals.xiahoudun.captive = false;
   assert(factionAdvisor(s, 'cao')?.id === 'xiahoudun', '所任军师复职，所任仍有效');
   const dis = actDismissAdvisor(s);
-  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'caocao', '免军师还归自动推举');
+  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'caoren', '免军师还归自动推举');
   // 唯有主公可任免；未登场武将不可任
   assert(!actAppointAdvisor(s, 'huangfusong').ok, '他势力武将不得任为军师');
   assert(!actAppointAdvisor(s, 'xunyu').ok, '未登场武将不可任军师');
@@ -257,7 +312,7 @@ const assert = (cond: boolean, msg: string): void => {
 
   // 建议：访贤、寻宝成功率按军师智力提升（智力/2000）
   const s2 = createNewGame(42);
-  assert(Math.abs(advisorFavor(s2, 'cao') - 91 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（曹操智91）');
+  assert(Math.abs(advisorFavor(s2, 'cao') - 64 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（曹仁智64）');
   actAppointAdvisor(s2, 'xiahoudun');
   assert(Math.abs(advisorFavor(s2, 'cao') - 60 / 2000) < 1e-9, '所任军师变更，建议加成随之（夏侯惇智60）');
 
@@ -284,11 +339,11 @@ const assert = (cond: boolean, msg: string): void => {
   const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
   const upkeep = Math.round((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
   const agri = Math.round(c3.agriculture / 8);
-  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（曹操智91 → 9）');
-  assert(foodDelta(s3) === agri - upkeep + 9, '月结入粮含军师粮秣（+9/城）');
+  assert(advisorProvision(s3, 'cao') === 6, '粮秣 = 智力/10 四舍五入（曹仁智64 → 6）');
+  assert(foodDelta(s3) === agri - upkeep + 6, '月结入粮含军师粮秣（+6/城）');
   const s4 = isolate(7);
-  actAppointAdvisor(s4, 'xiahoudun');
-  assert(advisorProvision(s4, 'cao') === 6 && foodDelta(s4) === agri - upkeep + 6, '所任军师变更粮秣（夏侯惇智60 → +6/城）');
+  actAppointAdvisor(s4, 'caohong');
+  assert(advisorProvision(s4, 'cao') === 5 && foodDelta(s4) === agri - upkeep + 5, '所任军师变更粮秣（曹洪智54 → +5/城）');
 }
 
 // ---------- 武将录：综合战力与排行 ----------

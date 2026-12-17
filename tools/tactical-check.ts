@@ -226,6 +226,21 @@ check('三旬完成一次月结，AI途中存档续跑完全一致', () => {
   }
   assert.equal(s.game.month, month + 1); assert.equal(s.turn, 3);
 });
+check('月结俸禄只及诸将：主公忠诚不增不减', () => {
+  let s = deploy(copy());
+  s.game.cities.chenliu.garrison = 50000; // 重兵镇陈留，隔离战事
+  const loyBefore = Object.fromEntries(['caocao', 'xiahuiyuan', 'caohong'].map((id) => [id, s.game.generals[id].loyalty]));
+  for (let turn = 0; turn < 3; turn++) {
+    s = applyCommand(s, { type: 'end' }).state;
+    s = advanceAi(s);
+    let guard = 0;
+    while (s.phase === 'ai' && guard++ < 600) s = advanceAi(s);
+    assert.ok(guard < 600, 'AI 必须结束');
+  }
+  assert.equal(s.game.generals.caocao.loyalty, loyBefore.caocao, '月结：主公忠诚不增不减');
+  assert.equal(s.game.generals.xiahuiyuan.loyalty, loyBefore.xiahuiyuan + 1, '月结：足俸诸将忠诚 +1');
+  assert.equal(s.game.generals.caohong.loyalty, loyBefore.caohong + 1, '月结：足俸诸将忠诚 +1');
+});
 check('设施分次扣费、完工后禁止重复修建', () => {
   let s = deploy(copy()); let a = Object.values(s.armies)[0];
   const at = neighbors(a).find(h => s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId && s.tiles[hexKey(h)].ground !== 'water' && !armyAt(s, h))!;
@@ -260,9 +275,10 @@ check('粮道被敌控制区截断；缺粮不产生负库存', () => {
 });
 check('任免军师：所任覆盖自动推举，免职还归自动，他势力与未登场者不可任', () => {
   const s = copy(), before = serialize(s);
-  assert.equal(factionAdvisor(s.game, 'cao')?.id, 'caocao');
+  assert.equal(factionAdvisor(s.game, 'cao')?.id, 'caoren');
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'huangfusong' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'xunyu' }).ok, false);
+  assert.equal(applyCommand(s, { type: 'advisor', generalId: 'caocao' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: null }).ok, false);
   assert.equal(serialize(s), before);
   const r = applyCommand(s, { type: 'advisor', generalId: 'xiahoudun' });
@@ -272,7 +288,7 @@ check('任免军师：所任覆盖自动推举，免职还归自动，他势力�
   const d = applyCommand(r.state, { type: 'advisor', generalId: null });
   assert.equal(d.ok, true, d.message);
   assert.equal(d.state.game.factions.cao.advisorId, undefined);
-  assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'caocao');
+  assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'caoren');
 });
 check('新增特技进入六角规则：疾行、丛战、猛烈、坚壁、神机与燎原', () => {
   const speed = arena(), sa = Object.values(speed.armies)[0];

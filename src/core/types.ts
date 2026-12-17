@@ -17,7 +17,7 @@ export interface Faction {
   name: string;
   color: string;
   isPlayer?: boolean;
-  /** 军师任免（唯主公可任）：未设或所任失效时自动推举「统率+智力」最高者，见 engine.factionAdvisor */
+  /** 军师任免（唯主公可任，主公本人不可为军师）：未设或所任失效时自动推举在册「统率+智力」最高者（主公除外），见 engine.factionAdvisor */
   advisorId?: string;
 }
 

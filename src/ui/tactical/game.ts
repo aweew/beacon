@@ -878,12 +878,12 @@ export class TacticalController {
     const cur = factionAdvisor(game, fid);
     const appointed = game.factions[fid].advisorId;
     const cands = factionGenerals(game, fid)
-      .filter((g) => !g.captive && g.debutYear <= game.year)
+      .filter((g) => !g.captive && g.debutYear <= game.year && !isFactionLord(game, g))
       .sort((a, b) => {
         const ea = effStats(game, a), eb = effStats(game, b);
         return eb.lead + eb.int - (ea.lead + ea.int) || a.id.localeCompare(b.id);
       });
-    const dialog = this.dialog(`<h1>势力军师</h1><p>现行军师：${cur ? `${cur.name}（${appointed === cur.id ? '所任' : '自动推举'}）` : '无'}。军师建议使访贤、寻宝成功率 +${(advisorFavor(game, fid) * 100).toFixed(1)}%，月结每城依军师智力入粮 +${advisorProvision(game, fid)}。任的新军师即覆盖自动推举；免职还归自动。</p><div class="tac-slot-list">${cands.map((g) => {
+    const dialog = this.dialog(`<h1>势力军师</h1><p>现行军师：${cur ? `${cur.name}（${appointed === cur.id ? '所任' : '自动推举'}）` : '无'}。军师建议使访贤、寻宝成功率 +${(advisorFavor(game, fid) * 100).toFixed(1)}%，月结每城依军师智力入粮 +${advisorProvision(game, fid)}。任的新军师即覆盖自动推举；免职还归自动。主公不可任为军师，亦不参与推举。</p><div class="tac-slot-list">${cands.map((g) => {
       const e = effStats(game, g);
       return `<button data-advisor="${g.id}" ${appointed === g.id ? 'disabled' : ''}>${g.name} · 统${e.lead} 智${e.int}${cur?.id === g.id ? ' · 现行' : ''}</button>`;
     }).join('')}</div>${appointed ? '<button data-advisor-dismiss>免军师（还归自动推举）</button>' : ''}`);

@@ -1,6 +1,6 @@
-import { GameState } from './types';
+import { General, GameState } from './types';
 import { TREASURES } from './data';
-import { addGarrisonMix, logLine, removeGarrisonMix } from './engine';
+import { addGarrisonMix, isFactionLord, logLine, removeGarrisonMix } from './engine';
 import { addPrestige } from './awards';
 
 /** 事件抉择：label 按钮文案；apply 结算并返回一句结果文案 */
@@ -25,6 +25,10 @@ const myCities = (s: GameState) =>
 const each = (s: GameState, fn: (c: ReturnType<typeof myCities>[number], i: number) => void): void => {
   myCities(s).forEach(fn);
 };
+
+/** 忠诚增减只及麾下诸将：主公无忠诚一说，不在其列 */
+const subjects = (s: GameState): General[] =>
+  Object.values(s.generals).filter((g) => g.faction === s.playerFaction && !g.captive && !g.dead && !isFactionLord(s, g));
 
 /** 月度随机事件池：一事一抉择，抉择皆有两难或得失 */
 export const EVENTS: EventDef[] = [
@@ -127,11 +131,7 @@ export const EVENTS: EventDef[] = [
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 300);
           });
-          for (const g of Object.values(s.generals)) {
-            if (g.faction === s.playerFaction && !g.captive && !g.dead) {
-              g.loyalty = Math.min(100, g.loyalty + 6);
-            }
-          }
+          for (const g of subjects(s)) g.loyalty = Math.min(100, g.loyalty + 6);
           return '名至则众贤附，诸将见主公礼贤若此，莫不感励。';
         },
       },
@@ -142,11 +142,7 @@ export const EVENTS: EventDef[] = [
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 100);
           });
-          for (const g of Object.values(s.generals)) {
-            if (g.faction === s.playerFaction && !g.captive && !g.dead) {
-              g.loyalty = Math.min(100, g.loyalty + 2);
-            }
-          }
+          for (const g of subjects(s)) g.loyalty = Math.min(100, g.loyalty + 2);
           return '赠金遣归，名士称谢而去；门下诸将亦感主公待士之礼。';
         },
       },
@@ -200,9 +196,7 @@ export const EVENTS: EventDef[] = [
         label: '赐诸将收心',
         desc: '武力最高诸将忠诚 +8',
         apply: (s) => {
-          const mine = Object.values(s.generals).filter(
-            (g) => g.faction === s.playerFaction && !g.captive && !g.dead,
-          );
+          const mine = subjects(s);
           if (!mine.length) return '麾下无人可赐，马匹充入军骑。';
           mine.sort((a, b) => b.war - a.war);
           for (const g of mine.slice(0, 3)) g.loyalty = Math.min(100, g.loyalty + 8);
@@ -251,11 +245,7 @@ export const EVENTS: EventDef[] = [
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 300);
           });
-          for (const g of Object.values(s.generals)) {
-            if (g.faction === s.playerFaction && !g.captive && !g.dead) {
-              g.loyalty = Math.min(100, g.loyalty + 3);
-            }
-          }
+          for (const g of subjects(s)) g.loyalty = Math.min(100, g.loyalty + 3);
           return '家给户赐，将士无内顾之忧，皆愿效死。';
         },
       },
@@ -263,11 +253,7 @@ export const EVENTS: EventDef[] = [
         label: '权且忽略',
         desc: '忠诚 -3，士气 -3',
         apply: (s) => {
-          for (const g of Object.values(s.generals)) {
-            if (g.faction === s.playerFaction && !g.captive && !g.dead) {
-              g.loyalty = Math.max(0, g.loyalty - 3);
-            }
-          }
+          for (const g of subjects(s)) g.loyalty = Math.max(0, g.loyalty - 3);
           each(s, (c) => {
             c.morale = Math.max(5, c.morale - 3);
           });

@@ -2,7 +2,7 @@ import { BATTLE_PLANS, resolveSiege, type BattlePlan, type SiegeRound } from './
 import { armyPower, armySkill, armySkillNotes, distributeLosses, evaluateClash, formationError, formationMembers, selectFormation, type ArmyContext, type Formation } from './skill-battle';
 import { skillValue } from './skills';
 import { City, FactionId, General, GameState, TerrainId, TroopMix } from './types';
-import { addGarrisonMix, addMerit, deployCap, effStats, logLine, cityGenerals, removeGarrisonMix, sweepOrphanNodes } from './engine';
+import { addGarrisonMix, addMerit, deployCap, effStats, isFactionLord, logLine, cityGenerals, removeGarrisonMix, sweepOrphanNodes } from './engine';
 import { routeTerrain, tierOfCity } from './data';
 import { TERRAINS, TROOP_ORDER, apportionMix, combineMixes, mixTotal, recruitBias, terrainNotes } from './units';
 import { fmtNum } from './format';
@@ -287,7 +287,8 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
     const a = aGens[0];
     const b = bGens[0];
     if (a && b) {
-      const acceptP = clamp(0.25 + effStats(s, b).war / 250 + (b.loyalty - 50) / 300, 0.1, 0.95);
+      // 主公无忠诚一说：应战与否不涉忠诚考量
+      const acceptP = clamp(0.25 + effStats(s, b).war / 250 + (isFactionLord(s, b) ? 0 : (b.loyalty - 50) / 300), 0.1, 0.95);
       if (s.rng.chance(acceptP)) {
         duel = simulateDuel(s, a, b);
         lines.push(`${a.name} 单挑 ${b.name}：${duel.outcomeText}`);

@@ -42,20 +42,21 @@ export function factionGenerals(s: GameState, fid: FactionId): General[] {
   return Object.values(s.generals).filter((g) => !g.dead && g.faction === fid);
 }
 
-/** 是否为当前所属势力的主公：隐藏忠诚展示等用；黄巾张角单独认定 */
+/** 是否为当前所属势力的主公：忠诚展示与忠诚结算皆豁免（主公无忠诚一说）；
+ *  一旦被俘便失去主公身份，按普通武将结算（忠诚照减、可劝降、可越狱）；黄巾张角单独认定 */
 export function isFactionLord(s: GameState, g: General): boolean {
-  if (!g.faction) return false;
+  if (!g.faction || g.captive) return false;
   const faction = s.factions[g.faction];
   return g.name === faction?.name.replace(/军$/, '') || (g.faction === 'huangjin' && g.id === 'zhangjiao');
 }
 
-/** 势力军师：优先主公所任（须在世、未俘、未去、已登场），否则自动推举在册武将中「统率+智力」最高者；
- *  所任失效（阵亡/被俘/挂印而去）期间自动推举顶上，复职后所任仍有效 */
+/** 势力军师：优先主公所任（须在世、未俘、未去、已登场，且非主公本人），否则自动推举在册武将中
+ *  「统率+智力」最高者（主公不参与推举）；所任失效（阵亡/被俘/挂印而去）期间自动推举顶上，复职后所任仍有效 */
 export function factionAdvisor(s: GameState, fid: FactionId): General | null {
   const appointedId = s.factions[fid]?.advisorId;
   const appointed = appointedId ? s.generals[appointedId] : undefined;
-  if (appointed && !appointed.dead && !appointed.captive && appointed.faction === fid && appointed.debutYear <= s.year) return appointed;
-  const cands = factionGenerals(s, fid).filter((g) => !g.captive && g.debutYear <= s.year);
+  if (appointed && !appointed.dead && !appointed.captive && appointed.faction === fid && appointed.debutYear <= s.year && !isFactionLord(s, appointed)) return appointed;
+  const cands = factionGenerals(s, fid).filter((g) => !g.captive && g.debutYear <= s.year && !isFactionLord(s, g));
   if (!cands.length) return null;
   const score = (g: General): number => {
     const e = effStats(s, g);
@@ -573,6 +574,7 @@ export function actAppointAdvisor(s: GameState, generalId: string): ActionResult
   const g = s.generals[generalId];
   if (!g || g.dead || g.captive || !g.faction) return fail('武将不可用');
   if (g.faction !== s.playerFaction) return fail('唯有主公可任免军师');
+  if (isFactionLord(s, g)) return fail('主公不可任为军师');
   if (g.debutYear > s.year) return fail(`${g.name} 尚未登场，无可任免`);
   if (s.factions[g.faction].advisorId === g.id) return fail(`${g.name} 已任军师`);
   s.factions[g.faction].advisorId = g.id;
@@ -650,7 +652,7 @@ function monthlyResolution(s: GameState): void {
       } else {
         unpaidCities.add(c.id);
         for (const g of gens) {
-          if (g.faction === c.owner) g.loyalty = Math.max(0, g.loyalty - 3);
+          if (g.faction === c.owner && !isFactionLord(s, g)) g.loyalty = Math.max(0, g.loyalty - 3);
         }
         if (c.owner === s.playerFaction) {
           logLine(s, 'event', `${c.name} 府库空虚，是月不能支俸（欠 ${salary - c.gold} 钱），诸将离心（忠诚 -3）`);
@@ -698,6 +700,7 @@ function monthlyResolution(s: GameState): void {
     if (g.dead) continue;
     g.acted = false;
     if (g.captive) {
+      // 被俘者不具主公身份（见 isFactionLord），一律按普通俘虏结算
       g.loyalty -= 2;
       if (g.loyalty <= 0 && g.cityId) {
         const here = s.cities[g.cityId];
@@ -716,7 +719,8 @@ function monthlyResolution(s: GameState): void {
     } else if (g.cityId && g.faction) {
       const c = s.cities[g.cityId];
       if (c.owner === g.faction) {
-        if (cityCountByFaction[g.faction] === 1) {
+        // 主公无忠诚一说：末城不衰减、不挂印而去，常月亦无增长
+        if (cityCountByFaction[g.faction] === 1 && !isFactionLord(s, g)) {
           g.loyalty -= 3;
           if (g.loyalty <= 0) {
             g.faction = null;
@@ -727,7 +731,7 @@ function monthlyResolution(s: GameState): void {
           }
         } else {
           // 魅力高的武将深得民心，忠诚增长更快；是月欠俸则无增长
-          if (!unpaidCities.has(c.id)) {
+          if (!unpaidCities.has(c.id) && !isFactionLord(s, g)) {
             g.loyalty = Math.min(100, g.loyalty + 1 + (g.charm >= 85 ? 1 : 0) + (cityGenerals(s, c.id).some((ally) => ally.faction === c.owner && ally.debutYear <= s.year && skillValue(ally, 'fuzhong')) ? 1 : 0));
           }
         }

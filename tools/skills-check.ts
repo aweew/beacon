@@ -94,13 +94,16 @@ for (const skill of ['jianxian', 'chabao']) {
   for (const x of [base, boosted]) {
     for (const general of Object.values(x.state.generals)) if (general.cityId === x.city.id) general.skills = [];
     x.actor.loyalty = 60;
+    x.state.generals.xiahuiyuan.loyalty = 60;
   }
   boosted.actor.skills = ['jieliang', 'fuzhong'];
   // 其余势力没有行动人员，避免AI行动影响待测城市
   for (const x of [base, boosted]) for (const general of Object.values(x.state.generals)) if (general.faction !== x.state.playerFaction) general.acted = true;
   endTurn(base.state); endTurn(boosted.state);
   assert.ok(boosted.city.food > base.city.food);
-  assert.equal(boosted.actor.loyalty, base.actor.loyalty + 1);
+  assert.equal(boosted.state.generals.xiahuiyuan.loyalty, base.state.generals.xiahuiyuan.loyalty + 1);
+  assert.equal(base.actor.loyalty, 60);
+  assert.equal(boosted.actor.loyalty, 60);
 }
 // 固定阵容千次计算验证上下界与可复现性
 mage.skills = ['huoji']; mage.int = 99; g.skills = ['buzhen', 'guli']; enemy.skills = []; b.formation = { leader: enemy.id }; a.terrain = 'forest';

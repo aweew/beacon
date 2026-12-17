@@ -7,6 +7,7 @@ import {
   equippedTreasure,
   effStats,
   garrisonCap,
+  isFactionLord,
   popCap,
 } from '../core/engine';
 import { fmtTroops } from '../core/battle';
@@ -60,11 +61,13 @@ function genRowHtml(
   const rankTag = g.faction
     ? rankBadge(g.rank)
     : '';
+  // 主公无忠诚一说：忠诚位记「—」
+  const loyaltyTag = `忠${isFactionLord(s, g) ? '—' : Math.max(0, g.loyalty)}`;
   return `<div class="gen gen-officer ${g.acted ? 'acted' : ''}" data-gid="${g.id}">
       ${avatarHTML(g, fac ? fac.color : null, 36, 'gen-av')}
       <span class="gen-identity"><span class="gen-name">${g.name}</span>
       ${rankTag}
-      <span class="loyalty">忠${g.loyalty}</span>${g.acted ? '<span class="gen-status">已行动</span>' : ''}</span>
+      <span class="loyalty">${loyaltyTag}</span>${g.acted ? '<span class="gen-status">已行动</span>' : ''}</span>
       <span class="gen-abilities"><span class="gen-stats"><span>统<b>${bonus(g.lead, e.lead)}</b></span><span>武<b>${bonus(g.war, e.war)}</b></span><span>智<b>${bonus(g.int, e.int)}</b></span><span>政<b>${bonus(g.pol, e.pol)}</b></span></span>
       ${skills}${trTag}</span>
       ${moveBtn}

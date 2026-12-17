@@ -1,4 +1,4 @@
-import { actConscript, actInternal, advisorProvision, cityGenerals, popCap, removeGarrisonMix } from '../engine';
+import { actConscript, actInternal, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record } from './combat';
@@ -54,7 +54,8 @@ const monthly = (s: TacticalState): void => {
     const salary = paid.reduce((n, g) => n + (RANKS[g.rank]?.salary ?? 0), 0);
     const enough = c.gold >= salary;
     c.gold = Math.max(0, c.gold - salary);
-    for (const g of paid) g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
+    // 主公无忠诚一说：俸禄照支，忠诚不增不减
+    for (const g of paid) if (!isFactionLord(s.game, g)) g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
     c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
   }
   for (const g of Object.values(s.game.generals)) {
