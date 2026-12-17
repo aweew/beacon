@@ -67,9 +67,9 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(42);
   s.cities.chenliu.garrison = 50000; // 抬高出兵额，令越界可测
   const cap = cityCommandCap(s, 'chenliu');
-  const bad = tryAttack(s, [{ fromId: 'chenliu', troops: cap + 100 }], 'xiaopei', false);
+  const bad = tryAttack(s, [{ fromId: 'chenliu', troops: cap + 100 }], 'puyang', false);
   assert(!bad.ok && (bad.msg ?? '').includes('指挥上限'), '越界出兵被拒并提示指挥上限');
-  const good = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'xiaopei', false);
+  const good = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'puyang', false);
   assert(good.ok && good.report?.captured === true, '上限内出兵可克城');
   const merit = ['caocao', 'xiahuiyuan', 'caohong'].reduce((t, id) => t + s.generals[id].merit, 0);
   assert(merit === 15, '克城之功：参战三将各 +5 功勋');
@@ -162,9 +162,9 @@ const assert = (cond: boolean, msg: string): void => {
   // 克城则藏兵闻风而散
   const s5 = createNewGame(42);
   s5.cities.chenliu.garrison = 50000;
-  s5.cities.xiaopei.reserve = 1000;
-  const atk = tryAttack(s5, [{ fromId: 'chenliu', troops: cityCommandCap(s5, 'chenliu') }], 'xiaopei', false);
-  assert(atk.ok && atk.report?.captured === true && s5.cities.xiaopei.reserve === 0, '克城时藏兵闻风而散');
+  s5.cities.puyang.reserve = 1000;
+  const atk = tryAttack(s5, [{ fromId: 'chenliu', troops: cityCommandCap(s5, 'chenliu') }], 'puyang', false);
+  assert(atk.ok && atk.report?.captured === true && s5.cities.puyang.reserve === 0, '克城时藏兵闻风而散');
 }
 
 // ---------- 俸禄：足食则扣、欠俸伤忠诚且当月无增长 ----------
@@ -358,13 +358,13 @@ const assert = (cond: boolean, msg: string): void => {
   const { MAP_WIDTH, MAP_HEIGHT } = await import('../src/core/geography');
   const { waterRoutePoints } = await import('../src/ui/map');
   const s = createNewGame();
-  const { jingkou, jianye, wu, zhifu } = s.cities;
-  assert(jingkou.x > jianye.x && jingkou.y < jianye.y && jingkou.x < wu.x && jingkou.y < wu.y, '京口在建业东北、吴西北');
+  const { jingkou, jianye, wu, sanjiangkou } = s.cities;
+  assert(jingkou.x < jianye.x && jingkou.y > jianye.y && jingkou.x < wu.x && jingkou.y < wu.y, '濡须口在建业西南、吴郡西北');
   assert(Object.values(s.cities).every((c) => c.x >= 0 && c.x <= MAP_WIDTH && c.y >= 0 && c.y <= MAP_HEIGHT), '全部据点落在扩大后的画布内');
-  const outward = waterRoutePoints(jingkou, zhifu);
-  const homeward = waterRoutePoints(zhifu, jingkou).reverse();
-  assert(outward.length > 10 && outward.every((p, i) => p.x === homeward[i].x && p.y === homeward[i].y), '水程出海绕岸，往返共用同一路径');
-  assert(outward[0] === jingkou && outward[outward.length - 1] === zhifu, '水程精确衔接两端港口');
+  const outward = waterRoutePoints(jingkou, sanjiangkou);
+  const homeward = waterRoutePoints(sanjiangkou, jingkou).reverse();
+  assert(outward.length > 10 && outward.every((p, i) => p.x === homeward[i].x && p.y === homeward[i].y), '水程沿江往返共用同一路径');
+  assert(outward[0] === jingkou && outward[outward.length - 1] === sanjiangkou, '水程精确衔接两端港口');
 }
 
 // 分年登场：未登场者不参与开局驻守、访贤；跨年一次开放
@@ -427,8 +427,8 @@ const assert = (cond: boolean, msg: string): void => {
   );
   const jk = s.cities.jingkou;
   assert(jk.mix.nav / jk.garrison >= 0.5, '港口舟师居半');
-  const ad = s.cities.anding;
-  assert(ad.mix.cav === Math.max(...TROOP_ORDER.map((t) => ad.mix[t])) && ad.mix.cav / ad.garrison >= 0.35, '草地安定骑兵最多');
+  const ad = s.cities.tianshui;
+  assert(ad.mix.cav === Math.max(...TROOP_ORDER.map((t) => ad.mix[t])) && ad.mix.cav / ad.garrison >= 0.35, '草地天水骑兵最多');
   assert(s.cities.xiangyang.mix.nav > 0 && s.cities.chenliu.mix.nav === 0, '江陵之城有水兵、内陆陈留无水兵');
   assert(s.cities.hangu.mix.inf > s.cities.hangu.mix.cav, '关隘以步弓为本');
   // 征募偏向配表自洽：权重和为 100 的整数比
@@ -441,11 +441,14 @@ const assert = (cond: boolean, msg: string): void => {
 // ---------- 道路地形配表 ----------
 {
   const s = createNewGame(42);
-  assert(routeTerrain(s.cities.zhifu, s.cities.jingkou) === 'sea', '港口之间海程为水路');
-  assert(routeTerrain(s.cities.zhuo, s.cities.jingxing) === 'mountain', '邺至井陉为太行山道');
+  assert(routeTerrain(s.cities.sanjiangkou, s.cities.jingkou) === 'sea', '港口之间水程为水路');
+  assert(routeTerrain(s.cities.zhuo, s.cities.jinyang) === 'mountain', '邺至晋阳为太行山道');
+  assert(!s.cities.chenliu.neighbors.includes('jingxing'), '陈留不直连虎牢关');
+  assert(routeTerrain(s.cities.chenliu, s.cities.guandu) === 'plain', '陈留至官渡为平原');
+  assert(routeTerrain(s.cities.guandu, s.cities.jingxing) === 'mountain', '官渡至虎牢关为山道');
   assert(routeTerrain(s.cities.chenliu, s.cities.xuchang) === 'plain', '中原官道为平原');
-  assert(routeTerrain(s.cities.jianye, s.cities.jingkou) === 'river', '建业至京口为江河');
-  assert(routeTerrain(s.cities.jianye, s.cities.jingkou) === routeTerrain(s.cities.jingkou, s.cities.jianye), '路线地形双向一致');
+  assert(routeTerrain(s.cities.lujiang, s.cities.jingkou) === 'river', '庐江至濡须口为江河');
+  assert(routeTerrain(s.cities.lujiang, s.cities.jingkou) === routeTerrain(s.cities.jingkou, s.cities.lujiang), '路线地形双向一致');
 }
 
 // ---------- 构成运算：有效兵力与最大余数法 ----------
@@ -539,12 +542,12 @@ const assert = (cond: boolean, msg: string): void => {
   s.cities.chenliu.garrison = 50000;
   s.cities.chenliu.mix = { inf: 25000, cav: 15000, arc: 10000, nav: 0 };
   const cap = cityCommandCap(s, 'chenliu');
-  const atk = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'xiaopei', false);
+  const atk = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'puyang', false);
   assert(atk.ok && atk.report?.captured === true, '上限内出兵可克城（构成地形版）');
   assert(s.cities.chenliu.garrison === 50000 - cap && mixTotal(s.cities.chenliu.mix) === s.cities.chenliu.garrison, '出兵按比例抽减且守恒');
-  const xiaopei = s.cities.xiaopei;
-  assert(mixTotal(xiaopei.mix) === xiaopei.garrison && xiaopei.garrison > 0, '克城后驻军构成守恒');
-  assert(xiaopei.mix.inf / xiaopei.garrison > 0.4, '克城驻军构成随联军（步居其半）');
+  const puyang = s.cities.puyang;
+  assert(mixTotal(puyang.mix) === puyang.garrison && puyang.garrison > 0, '克城后驻军构成守恒');
+  assert(puyang.mix.inf / puyang.garrison > 0.4, '克城驻军构成随联军（步居其半）');
   assert(atk.report?.lines.some((l) => l.includes('平原')), '战报载明来路地形战况');
   assert(atk.report?.lines.some((l) => l.includes('为守')), '战报载明守地地形');
 }

@@ -11,34 +11,25 @@ export const projectGeo = ([lon, lat]: GeoPoint): { x: number; y: number } => ({
 
 /** 古地名的近似定位；函谷关采用汉函谷关（新安） */
 export const CITY_LOCATIONS: Record<string, GeoPoint> = {
-  zhuo: [114.6, 36.28], ji: [114.07, 35.41], pingyuan: [116.43, 37.16],
-  nanpi: [116.7, 38.04], jinyang: [112.48, 37.73], beihai: [118.48, 36.7],
-  langya: [119.4, 35.99], xiaopei: [116.94, 34.73], xiapi: [117.95, 34.3],
-  shouchun: [116.79, 32.58], chenliu: [114.61, 34.68], xuchang: [113.85, 34.03],
-  luoyang: [112.65, 34.72], changan: [108.86, 34.27], anding: [106.27, 36.01],
-  wancheng: [112.53, 33.0], xiangyang: [112.14, 32.04], jiangling: [112.19, 30.35],
-  jiangxia: [114.3, 30.56], changsha: [112.98, 28.2], lingling: [111.62, 26.22],
-  jianye: [118.78, 32.05], wu: [120.58, 31.3], hanzhong: [107.02, 33.07],
-  chengdu: [104.07, 30.67], xinye: [112.36, 32.52], guandu: [114.01, 34.8],
-  gongan: [112.23, 30.06], hefei: [117.23, 31.86],
-  hangu: [112.15, 34.75], wuguan: [110.58, 33.69], jiange: [105.52, 32.29],
-  jingxing: [114.14, 37.99], zhifu: [121.4, 37.55], jingkou: [119.45, 32.21],
-  yuhang: [119.95, 30.27],
-  // 扩充：幽燕辽东、凉州河西、岭南、江东东部、荆南四郡、南中
-  zhuoxian: [115.98, 39.48], xiangping: [123.2, 41.2],
-  tianshui: [105.72, 34.58], wuwei: [102.64, 37.93], jiuquan: [98.52, 39.74],
-  panyu: [113.26, 23.13], guangling: [119.42, 32.43], kuaiji: [120.58, 30.0],
-  yuzhang: [115.89, 28.68], guiyang: [113.02, 25.77], wuling: [111.68, 29.0],
-  weixian: [103.8, 25.5],
-  // 扩充：上党、渔阳、五原、金城、敦煌、陈仓、弘农、陈、苍梧、江州
-  shangdang: [113.05, 36.15], yuyang: [117.0, 40.3], wuyuan: [110.0, 40.6],
-  jincheng: [103.8, 36.05], dunhuang: [94.7, 40.1], chencang: [107.2, 34.4],
-  hongnong: [111.0, 34.5], chen: [114.65, 33.73], cangwu: [111.3, 23.6],
-  jiangzhou: [106.55, 29.56],
-  // 扩充：长江中下游——夷陵、赤壁、三江口、柴桑、庐江
-  yiling: [111.29, 30.69], chibi: [113.9, 29.72],
-  sanjiangkou: [115.0, 30.18], chaisang: [116.0, 29.75],
-  lujiang: [116.94, 31.28],
+  zhuo: [114.6, 36.28], pingyuan: [116.43, 37.16], nanpi: [116.7, 38.04],
+  jinyang: [112.48, 37.73], julu: [115.0, 37.1], puyang: [115.03, 35.75],
+  zhuoxian: [115.98, 39.48], xiangping: [123.2, 41.2], jixian: [116.4, 39.9],
+  beihai: [118.48, 36.7], langya: [119.4, 35.99], xiaopei: [116.94, 34.73],
+  xiapi: [117.95, 34.3], shouchun: [116.79, 32.58], xuzhou: [117.18, 34.26],
+  chenliu: [114.61, 34.68], xuchang: [113.85, 34.03], qiao: [115.78, 33.85],
+  luoyang: [112.65, 34.72], changan: [108.86, 34.27], chencang: [107.2, 34.4],
+  hongnong: [110.6, 34.6], hangu: [112.15, 34.75], wuguan: [110.58, 33.69],
+  jiange: [105.52, 32.29], jingxing: [113.35, 34.82], tianshui: [105.72, 34.58],
+  hanzhong: [107.02, 33.07], wancheng: [112.53, 33.0], xiangyang: [112.14, 32.04],
+  jiangling: [112.19, 30.35], jiangxia: [114.3, 30.56], yiling: [111.29, 30.69],
+  chibi: [113.9, 29.72], changsha: [112.98, 28.2], lingling: [111.62, 26.22],
+  guiyang: [113.02, 25.77], wuling: [111.68, 29.0], jianye: [118.78, 32.05],
+  wu: [120.58, 31.3], guangling: [119.42, 32.43], kuaiji: [120.58, 30.0],
+  yuzhang: [115.89, 28.68], chaisang: [116.0, 29.75], lujiang: [116.94, 31.28],
+  sanjiangkou: [115.0, 30.18], jingkou: [117.5, 31.6], panyu: [113.26, 23.13],
+  longbian: [105.85, 21.1], weixian: [103.8, 25.5], chengdu: [104.07, 30.67],
+  langzhong: [106.0, 31.6], jiangzhou: [106.55, 29.56], xinye: [112.36, 32.52],
+  guandu: [114.01, 34.8], gongan: [112.23, 30.06], hefei: [116.3, 31.55],
 };
 
 /** 河海轮廓为地理示意采样，黄河下游保留北入渤海的历史概形 */

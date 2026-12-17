@@ -22,15 +22,15 @@ for (const plan of Object.keys(BATTLE_PLANS) as BattlePlan[]) {
   for (const seed of [1, 42, 801]) {
     const s = createNewGame(seed);
     const before = s.cities.chenliu.garrison;
-    const report = tryAttack(s, [{ fromId: 'chenliu', troops: Math.min(before, 8000) }], 'xiaopei', false, plan).report!;
+    const report = tryAttack(s, [{ fromId: 'chenliu', troops: Math.min(before, 8000) }], 'puyang', false, plan).report!;
     assert.ok(report);
     const last = report.rounds.at(-1);
     if (last) {
       assert.equal(last.attackers, report.troops - report.attackerLoss);
       assert.equal(last.defenders, report.initialDefenders - report.defenderLoss);
-      assert.equal(s.cities.xiaopei.defense, last.wall);
+      assert.equal(s.cities.puyang.defense, last.wall);
     }
-    if (report.captured) assert.equal(s.cities.xiaopei.garrison, report.troops - report.attackerLoss);
+    if (report.captured) assert.equal(s.cities.puyang.garrison, report.troops - report.attackerLoss);
     else assert.equal(s.cities.chenliu.garrison, before - report.attackerLoss);
     for (const city of Object.values(s.cities)) assert.equal(mixTotal(city.mix), city.garrison);
   }

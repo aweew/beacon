@@ -80,13 +80,15 @@ const YANGTZE_D = terrainPath(YANGTZE.filter(([lon]) => lon >= 106.5));
 const HAN_RIVER_D = terrainPath(HAN);
 const WEI_RIVER_D = terrainPath(WEI);
 
-/** 港口水程：出长江口，绕山东半岛；余杭线经杭州湾接内河 */
+/** 港口水程：三江口沿江东下至濡须口 */
 export const waterRoutePoints = (a: City, b: City): { x: number; y: number }[] => {
   const key = [a.id, b.id].sort().join('~');
-  const lowerYangtze: GeoPoint[] = [[119.45,32.27],[120,32.05],[120.55,31.95],[121.1,31.8],[121.85,31.45]];
+  const yangtze: GeoPoint[] = [
+    [115.1,30.2],[115.4,30.28],[115.7,30.4],[116,30.55],[116.3,30.75],[116.6,30.95],
+    [116.9,31.15],[117.1,31.3],[117.3,31.45],[117.45,31.55],
+  ];
   const routes: Record<string, GeoPoint[]> = {
-    'jingkou~zhifu': [...lowerYangtze, [122.2,32.1],[121.6,33.3],[121.1,34.4],[121.1,35.5],[122.7,36.25],[123,37.2],[122.4,37.85],[121.4,37.8]],
-    'jingkou~yuhang': [...lowerYangtze,[122.05,30.8],[121.5,30.5],[120.7,30.3],[120.25,30.3]],
+    'jingkou~sanjiangkou': yangtze,
   };
   const coords = routes[key];
   if (!coords) return [a, b];
@@ -249,7 +251,7 @@ function renderTerrain(svg: SVGElement, cities: City[]): void {
   tree(906, 786, 0.85);
   tree(986, 692, 0.9); // 夏口林泽
   tree(1014, 664, 0.85);
-  tree(432, 296, 0.8); // 安定川原
+  tree(432, 296, 0.8); // 陇右川原
 
   // ---- 云气（边徼 mist） ----
   const cloud = (x: number, y: number, s: number, o: number): void => {

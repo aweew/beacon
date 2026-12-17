@@ -12,7 +12,7 @@ for (const g of Object.values(s.generals)) {
   for (const id of g.skills) assert.ok(SKILLS[id], id);
 }
 for (const id of Object.keys(SKILLS)) assert.ok(Object.values(s.generals).some((g) => g.skills.includes(id)), id);
-const c = s.cities.chenliu; const d = s.cities.xiaopei;
+const c = s.cities.chenliu; const d = s.cities.xiaopei; const adjacent = s.cities.puyang;
 const g = s.generals.caocao; const mage = s.generals.jiaxu; const enemy = s.generals.liubei;
 for (const officer of Object.values(s.generals)) officer.cityId = null;
 Object.assign(g, { cityId: c.id, faction: c.owner, skills: [], acted: false });
@@ -42,10 +42,10 @@ for (let count = 0; count <= 17; count++) assert.equal(distributeLosses(count, [
 assert.deepEqual(distributeLosses(2, [1, 1, 1]), [1, 1, 0]);
 const savedRng = s.rng.next.bind(s.rng);
 s.rng.next = () => { throw new Error('预览不应消耗随机数'); };
-previewAttack(s, [{ fromId: c.id, troops: 5000 }], d);
+previewAttack(s, [{ fromId: c.id, troops: 5000 }], adjacent);
 s.rng.next = savedRng;
-assert.equal(tryAttack(s, [{ fromId: c.id, troops: .1 }], d.id, false).ok, false);
-assert.equal(tryAttack(s, [{ fromId: c.id, troops: 1000 }, { fromId: d.id, troops: 1000 }], d.id, false).ok, false);
+assert.equal(tryAttack(s, [{ fromId: c.id, troops: .1 }], adjacent.id, false).ok, false);
+assert.equal(tryAttack(s, [{ fromId: c.id, troops: 1000 }, { fromId: adjacent.id, troops: 1000 }], adjacent.id, false).ok, false);
 
 // 执行类技能、上限与人口守恒
 const setup = () => {

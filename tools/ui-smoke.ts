@@ -99,8 +99,8 @@ assert(app.querySelector('#city-brief')!.innerHTML.includes('函谷关'), '关�
 assert(app.querySelector('#city-brief')!.innerHTML.includes('关隘'), '关隘类型可见');
 assert(app.querySelector('button[data-act="commerce"]') === null, '关隘无侧栏内政按钮');
 
-click(findCity('京口'));
-assert(app.querySelector('#city-brief')!.innerHTML.includes('京口'), '港口简卡显示');
+click(findCity('濡须口'));
+assert(app.querySelector('#city-brief')!.innerHTML.includes('濡须口'), '港口简卡显示');
 assert(app.querySelector('#city-brief')!.innerHTML.includes('港口'), '港口类型可见');
 
 click(findCity('新野'));

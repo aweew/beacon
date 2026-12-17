@@ -31,6 +31,7 @@ const nameOf = (id: string) => {
     sun: '孙坚', liuyan: '刘焉', zhanglu: '张鲁', kong: '孔融',
     dongzhuo: '董卓', gongsunzan: '公孙瓒',
     liubiao: '刘表', shixie: '士燮', gongsundu: '公孙度',
+    yuanshu: '袁术', taoqian: '陶谦',
   };
   return names[id] ?? id;
 };
