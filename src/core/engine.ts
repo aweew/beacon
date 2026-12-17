@@ -479,11 +479,11 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
   return { ok: true, msg };
 }
 
-export function actSearch(s: GameState, cityId: string, generalId?: string): ActionResult {
+export function actSearch(s: GameState, cityId: string, generalId?: string, deferEnlist = false): ActionResult {
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可搜索');
   if (c.kind !== 'city') return fail('副城关隘港口无可访之贤');
-  const pool = freeGenerals(s);
+  const pool = freeGenerals(s).filter(g => !deferEnlist || g.discovery?.factionId !== c.owner || s.cities[g.discovery.cityId]?.owner !== c.owner);
   if (!pool.length) return fail('附近已无可寻的贤才');
   const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'int', 'search');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
@@ -498,6 +498,14 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   const p = Math.min(.95, .2 + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + skillValue(g, 'qingyu') + advisorFavor(s, c.owner as FactionId));
   if (s.rng.chance(p)) {
     const found = s.rng.pick(pool);
+    if (deferEnlist) {
+      found.discovery = { factionId: c.owner as FactionId, cityId, loyalty: Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100)) };
+      addMerit(s, g, 1);
+      const msg = `${g.name} 访得 ${found.name}，可登用入仕，也可稍后再请。`;
+      logLine(s, 'event', msg);
+      return { ok: true, msg };
+    }
+    delete found.discovery;
     found.faction = c.owner as FactionId;
     found.cityId = cityId;
     found.loyalty = Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100));
@@ -513,6 +521,27 @@ export function actSearch(s: GameState, cityId: string, generalId?: string): Act
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
+
+/** 登用已访得的在野武将；访贤已付费用，不重复消耗资源
+ * @param s 当前战局
+ * @param cityId 访贤所在城池
+ * @param generalId 已发现的武将
+ */
+export const actEnlist = (s: GameState, cityId: string, generalId: string): ActionResult => {
+  const c = s.cities[cityId], g = s.generals[generalId];
+  if (s.winner || !c || c.kind !== 'city' || c.owner !== s.playerFaction) return fail('只能在己方城市登用');
+  if (!g || g.dead || g.captive || g.faction !== null || g.debutYear > s.year || g.discovery?.factionId !== s.playerFaction || g.discovery.cityId !== cityId) return fail('此武将当前不可登用');
+  g.faction = s.playerFaction;
+  g.cityId = cityId;
+  g.loyalty = g.discovery.loyalty;
+  g.acted = true;
+  g.rank = initialRankFor(g.lead);
+  delete g.discovery;
+  s.stats.recruits += 1;
+  const msg = `${g.name} 已登用，授 ${RANKS[g.rank].name}，驻于${c.name}。`;
+  logLine(s, 'event', msg);
+  return { ok: true, msg };
+};
 
 export function actRecruit(s: GameState, cityId: string, generalId?: string): ActionResult {
   const c = s.cities[cityId];

@@ -51,3 +51,34 @@
 @media (prefers-reduced-motion: reduce) {
   .action-dialog *, .action-dialog[data-complete] .action-report { animation: none !important; transition: none !important; }
 }
+
+/* 结果呈现替换过程画面，避免人物卡与动画上下堆叠造成裁切 */
+.action-dialog { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+.action-dialog[data-complete].has-rewards .action-scene,
+.action-dialog[data-complete].has-rewards .action-steps { display: none; }
+.action-dialog[data-complete].has-rewards { cursor: default; }
+.action-dialog[data-complete].has-rewards .action-report { min-height: 0; }
+.action-reward { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; }
+.action-reward-art { width: 88px; min-width: 0; }
+.action-reward-art > svg { height: 108px; }
+.action-reward-info { min-width: 0; }
+.action-reward .action-stats { gap: 4px 10px; }
+.action-stats > span { white-space: nowrap; }
+.action-delta { font-weight: 600; font-variant-numeric: tabular-nums; }
+.action-delta.is-gain { color: var(--art-cinnabar); }
+.action-delta.is-loss { color: var(--art-pine); }
+.action-enlist, .action-later { min-height: 44px; margin-top: 12px; padding: 8px 20px; border: 1px solid var(--art-line); border-radius: 6px; font: inherit; cursor: pointer; }
+.action-enlist { background: var(--art-pine); color: var(--art-paper-raised); }
+.action-later { background: transparent; color: var(--art-muted); }
+.action-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.action-result-actions small { color: var(--art-muted); font-size: 12px; }
+.action-enlist:focus-visible, .action-later:focus-visible { outline: 2px solid var(--art-pine); outline-offset: 2px; }
+.discovery-list { display: grid; gap: 16px; }
+.discovery-list .action-reward { padding-bottom: 16px; border-bottom: 1px solid var(--art-line-soft); }
+@media (max-height: 500px) {
+  .action-dialog[data-complete].has-rewards .action-content { padding: 12px 18px; }
+  .action-dialog[data-complete].has-rewards h1 { font-size: 22px; margin: 4px 0 8px; }
+  .action-dialog[data-complete].has-rewards .action-result { font-size: 14px; }
+  .action-reward { padding-top: 10px; }
+  .action-result-actions { margin-top: 0; }
+}

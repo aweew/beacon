@@ -68,6 +68,7 @@ export interface General {
   int: number; // 智力
   pol: number; // 政治
   charm: number; // 魅力：访贤/劝降/征兵与忠诚增长
+  discovery?: { factionId: FactionId; cityId: string; loyalty: number }; // 已访得、尚未登用
   female?: boolean; // 女将：头像用女式造型（发髻步摇、无胡须），见 ui/portrait.ts
   skills: string[];
   faction: FactionId | null; // null = 在野

@@ -1,4 +1,4 @@
-import type { GameState, TreasureDef } from '../core/types';
+import type { GameState, General, TreasureDef } from '../core/types';
 import { SKILLS, TREASURES } from '../core/data';
 import { portraitSVG } from './portrait';
 import { escapeHtml } from './labels';
@@ -6,7 +6,7 @@ import { sfx } from './audio';
 import { focusDialog, openDialog } from './dialog-focus';
 import { cityScene } from './art/atlas';
 
-export type Highlight = { kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
+export type Highlight = { generalId?: string; kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
 
 /** 仅记录已归属玩家的成果；不消费游戏随机数 */
 export const captureHighlights = (s: GameState) => ({
@@ -26,6 +26,15 @@ export const cityHighlight = (s: GameState, id: string): Highlight => ({
 export const treasureHighlight = (def: TreasureDef): Highlight => ({
   kind: 'treasure', title: '宝光乍现 · 奇珍入手', name: def.name, detail: def.lore,
   art: '<div class="hl-treasure" aria-hidden="true">宝</div>', stats: [def.desc],
+});
+
+/** 访贤结果使用真实人物数据，发现不等于入仕
+ * @param g 已发现的在野武将
+ */
+export const discoveryHighlight = (g: General): Highlight => ({
+  generalId: g.id, kind: 'general', title: '访得贤才', name: g.name,
+  detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · '), art: portraitSVG(g),
+  stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`],
 });
 
 /** 根据结算前后归属识别成果，俘虏不算新招募武将 */

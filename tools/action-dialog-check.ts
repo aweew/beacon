@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { createActionDialog, ACTION_BEAT_MS } from '../src/ui/action-dialog';
+import { createActionDialog, formatActionResult, ACTION_BEAT_MS } from '../src/ui/action-dialog';
 import { sfx } from '../src/ui/audio';
 
 const dom = new JSDOM('<button id="origin">访贤</button><main></main>', { url: 'http://localhost/', pretendToBeVisual: true });
@@ -37,9 +37,25 @@ assert.equal(document.activeElement, origin, '关闭恢复原焦点');
 assert.equal(stopped, 1, '关闭停止音效');
 scene.close(); assert.equal(stopped, 1, '清理可重复调用');
 
+assert.match(formatActionResult('商业 +1,200，粮食 −50'), /is-gain">\+1,200/);
+assert.match(formatActionResult('商业 +1,200，粮食 −50'), /is-loss">−50/);
+assert.equal(formatActionResult('<img src=x> +5').includes('<img'), false, '结果文本仍经过转义');
+let enlistedId = '';
+const choice = createActionDialog(root, { actor: '许昌', title: '访贤', action: 'search', beats: ['访贤'], art: '' }, () => {});
+choice.reveal({ ok: true, message: '访得贤才', highlights: [{ generalId: 'candidate', kind: 'general', title: '访得贤才', name: '贤才', detail: '特技', stats: ['统 80'], art: '' }], onEnlist: id => { enlistedId = id; } });
+assert.equal(root.querySelector('.action-result-title'), null, '成功结果移除行事回报标题');
+root.querySelector<HTMLElement>('.action-result')!.click();
+assert.ok(root.querySelector('.action-dialog'), '有登用选择时点击正文不关闭');
+root.querySelector('.action-dialog')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+assert.equal(enlistedId, '', '标题上的 Enter 不自动登用');
+const enlistButton = root.querySelector<HTMLButtonElement>('[data-enlist]')!;
+enlistButton.click(); enlistButton.click();
+assert.equal(enlistedId, 'candidate', '登用按钮传递武将标识');
+assert.equal(root.querySelector('.action-dialog'), null, '登用前关闭结果弹层');
+
 mock.timers.enable({ apis: ['setTimeout'] });
 const { TacticalController } = await import('../src/ui/tactical/game');
-const { loadGame } = await import('../src/core/tactical/state');
+const { loadGame, saveGame } = await import('../src/core/tactical/state');
 const controller = new TacticalController(root);
 /** 通过真实按钮触发命令 */
 const click = (selector: string): void => {
@@ -72,6 +88,18 @@ for (const general of gained) assert.match(root.querySelector('.action-reward')!
 root.querySelector('.action-dialog')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 assert.equal(root.querySelector('.action-dialog'), null, '键盘可关闭结果');
 controller.destroy();
+const deferred = loadGame(dom.window.localStorage)!;
+const candidate = Object.values(deferred.game.generals).find(g => !g.dead && !g.captive && g.faction === null && g.debutYear <= deferred.game.year)!;
+candidate.discovery = { cityId: 'xuchang', factionId: deferred.game.playerFaction, loyalty: 80 };
+saveGame(deferred, dom.window.localStorage);
+const resumed = new TacticalController(root);
+click('[data-cat="search"]'); click('[data-ui="discoveries"]');
+assert.match(root.querySelector('.discovery-list')!.textContent!, new RegExp(candidate.name));
+click(`[data-enlist="${candidate.id}"]`);
+assert.equal(loadGame(dom.window.localStorage)!.game.generals[candidate.id].faction, deferred.game.playerFaction, '读档后可从已访贤才登用');
+mock.timers.tick(ACTION_BEAT_MS * 3);
+assert.match(root.querySelector('.action-result')!.textContent!, /已登用/);
+resumed.destroy();
 const replacement = new TacticalController(root, 'heroes');
 click('[data-cat="city"]'); click('[data-internal="commerce"]');
 replacement.destroy();

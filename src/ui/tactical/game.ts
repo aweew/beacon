@@ -1,5 +1,5 @@
 import { rankBadge, skillBadge } from '../general-badges';
-import { captureHighlights, collectHighlights, showHighlights } from '../highlights';
+import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
 import { openDialog } from '../dialog-focus';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
@@ -266,6 +266,8 @@ export class TacticalController {
       const highlights = collectHighlights(before, this.state.game);
       if (command.type === 'internal' || command.type === 'research' || command.type === 'advisor') {
         this.clearAct();
+        const discoveries = command.type === 'internal' && command.action === 'search'
+          ? Object.values(this.state.game.generals).filter(g => g.faction === null && g.discovery?.factionId === this.state.game.playerFaction && g.discovery.cityId === command.cityId && JSON.stringify(g.discovery) !== JSON.stringify(prior.game.generals[g.id]?.discovery)) : [];
         const plan = planAct(prior, command, result.message);
         const city = command.type === 'internal' ? prior.game.cities[command.cityId] : null;
         const scene = createActionDialog(this.root, {
@@ -273,7 +275,7 @@ export class TacticalController {
           art: city ? cityScene(city, plan.color, 'action-city') : icon('book'),
         }, () => this.clearAct());
         const timers = plan.beats.slice(1).map((_, i) => setTimeout(() => scene.step(i + 1), (i + 1) * ACTION_BEAT_MS));
-        timers.push(setTimeout(() => scene.reveal({ ok: true, message: result.message, highlights }), plan.beats.length * ACTION_BEAT_MS));
+        timers.push(setTimeout(() => scene.reveal({ ok: true, message: result.message, highlights: [...discoveries.map(discoveryHighlight), ...highlights], onEnlist: command.type === 'internal' && command.action === 'search' ? generalId => this.commit({ type: 'internal', action: 'enlist', cityId: command.cityId, generalId }) : undefined }), plan.beats.length * ACTION_BEAT_MS));
         this.actCleanup = () => { timers.forEach(clearTimeout); scene.close(); };
       } else {
         this.playCommandAct(prior, command, result.message);
@@ -598,7 +600,7 @@ export class TacticalController {
         };
         const groups: Record<DeckCat, string> = {
           city: [internal('commerce', '兴商', '商业+', 'commerce'), internal('agriculture', '屯田', '农业+', 'agriculture'), internal('defense', '修城', '城防+', 'defense'), internal('settle', '安民', '粮200', 'people')].join(''),
-          search: [internal('search', '访贤', '钱100', 'search'), internal('treasure', '寻宝', '钱150', 'treasure')].join(''),
+          search: [internal('search', '访贤', '钱100', 'search'), internal('treasure', '寻宝', '钱150', 'treasure'), `<button data-ui="discoveries" class="cmd-card" title="查看已发现、尚未登用的武将">${icon('people')}<span class="cmd-tx"><b>已访贤才</b><small>待登用</small></span></button>`].join(''),
           military: [
             internal('conscript', '募兵', '钱200·粮150', 'flag'),
             `<button data-ui="train" ${canAct ? '' : 'disabled'} class="cmd-card" title="钱100·粮100 · 改练兵种">${icon('defense')}<span class="cmd-tx"><b>训兵</b><small>改练兵种</small></span></button>`,
@@ -846,6 +848,23 @@ export class TacticalController {
     openDialog(dialog);
     return dialog;
   }
+
+  /** 暂缓登用的贤才保留在存档内，城池失守或已被他人招募后不可登用 */
+  private openDiscoveries = (): void => {
+    const game = this.state.game;
+    const candidates = Object.values(game.generals).filter(g => !g.dead && !g.captive && g.faction === null && g.debutYear <= game.year && g.discovery?.factionId === game.playerFaction && game.cities[g.discovery.cityId]?.owner === game.playerFaction);
+    const dialog = this.dialog(`<h1>已访贤才</h1><div class="discovery-list">${candidates.map(g => {
+      const item = discoveryHighlight(g);
+      return `<article class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(g.name)}</h2><p>${escapeHtml(game.cities[g.discovery!.cityId].name)} · ${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div><button class="action-enlist" data-enlist="${escapeHtml(g.id)}" ${this.state.phase === 'player' && !game.winner ? '' : 'disabled'}>登用</button></div></article>`;
+    }).join('') || '<p>暂无待登用的贤才，可先访贤。</p>'}</div>`, 'discovery-dialog');
+    dialog.querySelectorAll<HTMLButtonElement>('[data-enlist]').forEach(button => button.addEventListener('click', () => {
+      if (button.disabled) return;
+      const g = this.state.game.generals[button.dataset.enlist!];
+      if (!g?.discovery) return;
+      this.closeDialog();
+      this.commit({ type: 'internal', action: 'enlist', cityId: g.discovery.cityId, generalId: g.id });
+    }));
+  };
 
   /** 武将详情：肖像、五维、特技与佩宝（战术模式只读查阅） */
   private openTacGen(gid: string): void {
@@ -1132,6 +1151,7 @@ export class TacticalController {
         const open = !this.root.classList.contains('tac-panel-open') || this.tab !== 'intel';
         this.tab = 'intel'; this.setPanelOpen(open); this.renderSidebar(); break;
       }
+      case 'discoveries': this.openDiscoveries(); break;
       case 'deck-close': this.closeDeck(true); break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;

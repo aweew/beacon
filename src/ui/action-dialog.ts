@@ -10,6 +10,7 @@ export interface ActionOutcome {
   ok: boolean;
   message: string;
   highlights: Highlight[];
+  onEnlist?: (generalId: string) => void;
 }
 
 interface ActionScene {
@@ -25,6 +26,14 @@ const actionIcons: Record<string, IconName> = {
   settle: 'people', conscript: 'flag', reserve: 'flag', train: 'attack',
   search: 'search', treasure: 'treasure', seektreasure: 'treasure', recruit: 'people', research: 'book',
 };
+
+/** 保留正负号并着色，先转义原文以免插入不可信标记
+ * @param message 结算产生的纯文本
+ */
+export const formatActionResult = (message: string): string => escapeHtml(message).replace(
+  /([+＋−－-])\s*\d+(?:[,，]\d{3})*(?:\.\d+)?%?/g,
+  value => `<strong class="action-delta ${/^[+＋]/.test(value) ? 'is-gain' : 'is-loss'}">${value}</strong>`,
+);
 
 /** 独立军令弹窗：步骤与结果共用同一画面，结果必须由玩家主动收起 */
 export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClose: () => void) => {
@@ -48,6 +57,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   root.append(dialog);
   let isComplete = false;
   let isClosed = false;
+  let hasRecruitChoice = false;
 
   /** 销毁时同样停止音效，恢复仍然存在的原操作焦点 */
   const close = (): void => {
@@ -65,6 +75,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   };
   dialog.addEventListener('click', event => {
     event.stopPropagation();
+    if (hasRecruitChoice) return;
     // 原生 dialog 的遮罩点击也以 dialog 为 target，必须检查真实边界
     const rect = dialog.getBoundingClientRect();
     if (event.target !== dialog || event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) dismiss();
@@ -72,6 +83,8 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('keydown', event => {
     event.stopPropagation();
+    if (event.target instanceof Element && event.target.closest('button')) return;
+    if (hasRecruitChoice && event.key !== 'Escape') return;
     if (['Enter', ' ', 'Escape'].includes(event.key)) { event.preventDefault(); if (!event.repeat) dismiss(); }
   });
   openDialog(dialog);
@@ -98,8 +111,21 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     isComplete = true;
     dialog.dataset.complete = 'true';
     dialog.setAttribute('aria-busy', 'false');
-    dialog.querySelector('.action-report')!.innerHTML = `<p class="action-result-title">${result.ok ? '行事回报' : '未能成事'}</p><p class="action-result">${escapeHtml(result.message)}</p>
-      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div></div></div>`).join('')}`;
+    hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
+    dialog.classList.toggle('has-rewards', result.highlights.length > 0);
+    dialog.querySelector('.action-report')!.innerHTML = `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(result.message)}</p>
+      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div>${item.generalId && result.onEnlist ? `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId)}">登用</button>` : ''}</div></div>`).join('')}
+      ${hasRecruitChoice ? '<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button><small>可从搜索菜单的「已访贤才」再次登用</small></div>' : ''}`;
+    dialog.querySelectorAll<HTMLButtonElement>('[data-enlist]').forEach(button => {
+      button.addEventListener('click', event => {
+        event.stopPropagation();
+        if (isClosed) return;
+        const id = button.dataset.enlist!;
+        dismiss();
+        result.onEnlist?.(id);
+      });
+    });
+    dialog.querySelector('.action-later')?.addEventListener('click', event => { event.stopPropagation(); dismiss(); });
     dialog.querySelectorAll('.action-steps li').forEach(el => { el.className = 'done'; el.removeAttribute('aria-current'); });
     if (result.highlights.length) sfx.celebrate(result.highlights[0].kind);
     else if (result.ok) sfx.confirm();

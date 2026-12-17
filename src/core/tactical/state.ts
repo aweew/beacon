@@ -64,6 +64,10 @@ export const deserialize = (raw: string): TacticalState => {
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
   }
+  for (const g of Object.values(s.game.generals)) {
+    const d = g.discovery;
+    if (d !== undefined && (!d || !s.game.factions[d.factionId] || !s.game.cities[d.cityId] || !integer(d.loyalty, 100))) throw new Error('访贤记录无效');
+  }
   for (const f of Object.values(s.game.factions)) {
     if (f.advisorId && !s.game.generals[f.advisorId]) throw new Error('军师数据无效');
   }

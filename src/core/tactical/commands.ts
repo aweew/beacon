@@ -1,4 +1,4 @@
-import { actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, commandCapOf, garrisonCap } from '../engine';
+import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, commandCapOf, garrisonCap } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, hasSkill, hurt, record, resolveAttack, strategyChance } from './combat';
 import { cloneState } from './state';
@@ -13,11 +13,11 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   if (s.phase === 'player' && actor !== s.game.playerFaction || s.phase === 'ai' && actor === s.game.playerFaction) return '当前不是你的行动阶段';
   if (command.type === 'end') return s.phase === 'player' ? null : '敌军正在行动';
   // 玩家内政与出征消耗行动力；AI 势力不受政令约束
-  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' || command.type === 'deploy');
+  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
   if (needsAp && s.realm.ap < 1) return '行动力已用尽，结束本旬后回满';
   if (command.type === 'research') return actor !== s.game.playerFaction ? '唯有主公可研发' : researchError(s, command.tech);
   if (command.type === 'internal') {
-    if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve'].includes(command.action)) return '未知内政命令';
+    if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';
     const c = s.game.cities[command.cityId];
     return !c || c.owner !== actor ? '只能经营己方城市' : c.kind !== 'city' ? '此据点不能执行内政' : null;
   }
@@ -99,7 +99,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
   const error = commandError(s, command, actor);
   if (error) return { ok: false, state: s, message: error };
   const next = cloneState(s);
-  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' || command.type === 'deploy');
+  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
   if (command.type === 'end') {
     next.phase = 'ai'; next.aiIndex = 0; next.aiPrepared = false; next.aiArmyIds = [];
     record(next, '我军结束行动，敌军开始调动');
@@ -107,7 +107,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
     const game = next.game;
     // 旧内政 API 以 playerFaction 判断权限，AI 事务内临时设置后恢复
     const player = game.playerFaction; game.playerFaction = actor;
-    const result = command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId) : command.action === 'search' ? actSearch(game, command.cityId) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action);
+    const result = command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action);
     game.playerFaction = player;
     if (!result.ok) return { ok: false, state: s, message: result.msg };
     record(next, result.msg);

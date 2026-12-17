@@ -28,6 +28,7 @@ const CIVIC: Record<string, { title: string; beats: string[] }> = {
   train: { title: '训兵', beats: ['校阅部曲', '更易器械', '部阵成军'] },
   search: { title: '访贤', beats: ['遍访乡里', '以礼相请', '回报府中'] },
   treasure: { title: '寻宝', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
+  enlist: { title: '登用', beats: ['以礼相请', '授予官职', '入仕效力'] },
   recruit: { title: '劝降', beats: ['开谕俘虏', '晓以利害', '听其去就'] },
 };
 
