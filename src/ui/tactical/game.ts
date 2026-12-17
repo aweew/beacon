@@ -30,6 +30,8 @@ import { renderArmyPanel } from '../panels/army';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
 import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
 import { playAct, planAct } from './act';
+import { settlementLegend } from './markers';
+import { realmOverview } from './realm';
 import { countUp, deltaBadge } from '../fx';
 
 /** 军令台分类：城市经营 / 搜索 / 军事 / 人事 / 功能（与旧版军令台同一套卡片语汇） */
@@ -94,7 +96,8 @@ export class TacticalController {
   private tabbody!: HTMLElement;
   private logBody!: HTMLElement;
   private realmBody!: HTMLElement;
-  private realmTab: 'cities' | 'gens' | 'res' = 'cities';
+  private realmView: 'cities' | 'generals' = 'cities';
+  private realmFilters: Record<'cities' | 'generals', 'all' | 'unacted' | 'acted'> = { cities: 'all', generals: 'all' };
   private resizeObserver: ResizeObserver | null = null;
   private mapFrame: number | null = null;
   private renderedView: Viewport | null = null;
@@ -151,7 +154,18 @@ export class TacticalController {
       </div>
     </div>
       <div class="hint" id="tac-hint" role="status" aria-live="polite"></div>
-      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><details class="tac-realm" id="tac-realm" open><summary>势力总览 <span id="tac-realm-sum"></span></summary><div class="tac-realm-tabs" role="tablist" aria-label="势力总览分类"><button data-realm="cities" role="tab">城池</button><button data-realm="gens" role="tab">武将</button><button data-realm="res" role="tab">资源</button></div><div class="tac-realm-body" id="tac-realm-body"></div></details><details class="tac-events" id="tac-events" open><summary>事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><div class="tac-map-tools"><button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false">详情</button><button data-ui="zoom-in" aria-label="放大">＋</button><button data-ui="zoom-out" aria-label="缩小">−</button><button data-ui="focus">定位</button><button data-ui="overview">天下</button><button data-ui="threat" aria-pressed="false">敌射界</button></div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body"><div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点目标预览，再点一次确认。</p></div></details></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close">收起详情 · 返回地图</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('people')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="army">${icon('flag')}<span>军情</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
+      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><details class="tac-realm" id="tac-realm" open><summary>势力总览 <span id="tac-realm-sum"></span></summary><div class="tac-realm-body" id="tac-realm-body"><div class="realm-orders" id="tac-realm-orders"></div><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">武将</button></div><div class="realm-filters" role="group" aria-label="行动状态筛选"><button type="button" data-realm-filter="all">全部</button><button type="button" data-realm-filter="unacted">未行动</button><button type="button" data-realm-filter="acted">已行动</button></div><section id="realm-city-panel" aria-label="城池列表"><p class="realm-count" id="realm-city-count" role="status"></p><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><p class="realm-count" id="realm-gen-count" role="status"></p><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><details class="realm-section"><summary>资源</summary><div id="realm-resources"></div></details></div></details><details class="tac-events" id="tac-events" open><summary>事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><div class="tac-map-tools" role="group" aria-label="地图工具">
+        <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}</button>
+        <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
+          <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}</button>
+          <button data-ui="zoom-out" aria-label="缩小" title="缩小地图">${icon('minus')}</button>
+        </div>
+        <div class="tac-map-tool-group" role="group" aria-label="地图视野">
+          <button data-ui="focus" aria-label="定位" title="定位选中城池或部队">${icon('locate')}</button>
+          <button data-ui="overview" aria-label="天下" title="天下全览">${icon('expand')}</button>
+        </div>
+        <button class="tac-threat-toggle" data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程"><span>敌射界</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
+      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点目标预览，再点一次确认。</p></div></details></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close">收起详情 · 返回地图</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('people')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
     this.svg = this.root.querySelector('.tac-map')!;
     this.topinfo = this.root.querySelector('#tac-topinfo')!;
@@ -161,9 +175,9 @@ export class TacticalController {
     this.tabbody = this.root.querySelector('#tac-tabbody')!;
     this.logBody = this.root.querySelector('#tac-log')!;
     this.realmBody = this.root.querySelector('#tac-realm-body')!;
-    // 手机与矮屏横屏以地图为主，两块浮层默认收起
+    // 手机与矮屏横屏默认收起事件，调度列表保持可见
     if (window.matchMedia?.('(max-width:640px), (orientation:landscape) and (max-height:500px)').matches) {
-      for (const id of ['#tac-realm', '#tac-events']) (this.root.querySelector(id) as HTMLDetailsElement).open = false;
+      (this.root.querySelector('#tac-events') as HTMLDetailsElement).open = false;
     }
     // 顶栏名册直达右栏武将页签；「更多」菜单点外面即收起，与旧版舆图一致
     this.root.querySelector('#tac-btn-books')!.addEventListener('click', () => { this.tab = 'gens'; this.setPanelOpen(true); this.renderSidebar(); });
@@ -659,38 +673,39 @@ export class TacticalController {
     this.logBody.scrollTop = this.logBody.scrollHeight;
   }
 
-  /** 左上势力总览：己方城池、武将与资源，点城池定位、点武将看详情 */
+  /** 城池与武将分别保留筛选，状态更新后沿用当前视图和排序 */
   private renderRealm(): void {
     const s = this.state, game = s.game, fid = game.playerFaction;
+    const { cities, generals } = realmOverview(s);
     const mine = factionCities(game, fid);
-    const gens = factionGenerals(game, fid).filter(g => !g.captive && g.debutYear <= game.year);
     const sum = (fn: (c: (typeof mine)[number]) => number): number => mine.reduce((t, c) => t + fn(c), 0);
     const field = Object.values(s.armies).filter(a => a.faction === fid);
-    this.root.querySelector('#tac-realm-sum')!.textContent = `${mine.length} 城 · ${gens.length} 将`;
-    for (const b of this.root.querySelectorAll<HTMLElement>('[data-realm]')) b.setAttribute('aria-selected', String(b.dataset.realm === this.realmTab));
-    let body: string;
-    if (this.realmTab === 'cities') {
-      body = mine.length ? mine.map(c => `<button class="realm-row${c.id === this.selection.city ? ' active' : ''}" data-realm-city="${c.id}"><b>${escapeHtml(c.name)}</b><span>兵 ${fmtTroops(c.garrison)}</span><span>金 ${fmtTroops(c.gold)}</span><span>粮 ${fmtTroops(c.food)}</span></button>`).join('')
-        : '<p class="tac-muted">已无城池，尽快以部队夺城。</p>';
-    } else if (this.realmTab === 'gens') {
-      const where = (gid: string, cityId: string | null): string => {
-        if (cityId) return game.cities[cityId]?.name ?? '';
-        const a = field.find(x => x.officers.includes(gid));
-        return a ? '出征' : '在外';
-      };
-      const sorted = [...gens].sort((x, y) => Number(x.acted) - Number(y.acted) || (y.lead + y.war + y.int + y.pol) - (x.lead + x.war + x.int + x.pol));
-      body = sorted.length ? sorted.map(g => `<button class="realm-row" data-realm-gen="${g.id}"><b>${escapeHtml(g.name)}</b><span>${escapeHtml(where(g.id, g.cityId))}</span><span>统${g.lead} 武${g.war} 智${g.int}</span><span class="${g.acted ? 'tac-muted' : 'realm-ready'}">${g.acted ? '已行动' : '待命'}</span></button>`).join('')
-        : '<p class="tac-muted">麾下暂无武将。</p>';
-    } else {
-      const rows: [string, string][] = [
-        ['金钱', fmtTroops(sum(c => c.gold))], ['粮草', fmtTroops(sum(c => c.food))], ['人口', fmtPop(sum(c => c.population))],
-        ['城中兵力', fmtTroops(sum(c => c.garrison))], ['野战部队', `${field.length} 队 · ${fmtTroops(field.reduce((n, a) => n + a.troops, 0))}`],
-        ['行动力', `${s.realm.ap}/${apMax(s)}（每旬回满）`], ['技巧值', `${s.realm.skill}（月入 ${skillIncome(s)}）`],
-        ['已研科技', s.realm.techs.length ? s.realm.techs.map(id => TECHS[id].name).join('、') : '无'],
-      ];
-      body = `<dl class="realm-res">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl><button class="realm-tech-btn" data-ui="tech">研发科技</button>`;
-    }
-    this.realmBody.innerHTML = body;
+    this.root.querySelector('#tac-realm-sum')!.textContent = `${cities.length} 据点 · ${generals.length} 将`;
+    this.realmBody.querySelector('#tac-realm-orders')!.innerHTML = `<span>共享政令 <b>${s.realm.ap}/${apMax(s)}</b></span><small>每旬恢复</small>`;
+    const cityFilter = this.realmFilters.cities;
+    const generalFilter = this.realmFilters.generals;
+    // 未行动与当前可操作分开判断：政令耗尽不等于已经行动，空城仅在全部中列出
+    const shownCities = cities.filter(c => cityFilter === 'all' || (cityFilter === 'unacted' ? c.ready > 0 : c.total > 0 && c.ready === 0));
+    const shownGenerals = generals.filter(g => generalFilter === 'all' || (generalFilter === 'acted' ? g.hasActed : !g.hasActed));
+    this.realmBody.querySelectorAll<HTMLElement>('[data-realm-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.realmView === this.realmView)));
+    this.realmBody.querySelectorAll<HTMLElement>('[data-realm-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.realmFilter === this.realmFilters[this.realmView])));
+    this.realmBody.querySelector<HTMLElement>('#realm-city-panel')!.hidden = this.realmView !== 'cities';
+    this.realmBody.querySelector<HTMLElement>('#realm-gen-panel')!.hidden = this.realmView !== 'generals';
+    this.realmBody.querySelector('#realm-city-count')!.textContent = `显示 ${shownCities.length}/${cities.length} · ${cities.filter(c => c.isReady).length} 可调度`;
+    this.realmBody.querySelector('#realm-gen-count')!.textContent = `显示 ${shownGenerals.length}/${generals.length} · ${generals.filter(g => g.isReady).length} 待命`;
+    this.realmBody.querySelector('#realm-city-list')!.innerHTML = shownCities.length ? shownCities.map(({ city, ready, total, status, isReady }) =>
+      `<button class="realm-row${isReady ? '' : ' is-unavailable'}${city.id === this.selection.city ? ' active' : ''}" data-realm-city="${city.id}" aria-pressed="${city.id === this.selection.city}" title="本城待命武将与共享政令决定可派令上限；具体军令还需满足钱粮及目标条件"><b>${escapeHtml(city.name)}</b><span class="realm-state">${status}</span><small>待命 ${ready}/${total} 将${city.kind !== 'city' ? ' · 仅出征' : ''}</small><small>兵 ${fmtTroops(city.garrison)}</small></button>`).join('')
+      : `<p class="realm-empty">${cities.length ? '没有符合筛选的城池。' : '暂无城池，可指挥部队夺城。'}</p>`;
+    this.realmBody.querySelector('#realm-gen-list')!.innerHTML = shownGenerals.length ? shownGenerals.map(({ general, armyId, hasActed, isReady, status, location }) =>
+      `<button class="realm-row${isReady ? '' : ' is-unavailable'}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" title="${armyId ? '定位并指挥所属部队' : '定位驻城并查看武将'}${hasActed ? '（已行动仍可查看）' : ''}"><b>${escapeHtml(general.name)}</b><span class="realm-state">${status}</span><small>${escapeHtml(location)}</small><small>${armyId ? '每旬恢复' : '每月恢复'}</small></button>`).join('')
+      : `<p class="realm-empty">${generals.length ? '没有符合筛选的武将。' : '麾下暂无可列出的武将。'}</p>`;
+    const rows: [string, string][] = [
+      ['金钱', fmtTroops(sum(c => c.gold))], ['粮草', fmtTroops(sum(c => c.food))], ['人口', fmtPop(sum(c => c.population))],
+      ['城中兵力', fmtTroops(sum(c => c.garrison))], ['野战部队', `${field.length} 队 · ${fmtTroops(field.reduce((n, a) => n + a.troops, 0))}`],
+      ['技巧值', `${s.realm.skill}（月入 ${skillIncome(s)}）`],
+      ['已研科技', s.realm.techs.length ? s.realm.techs.map(id => TECHS[id].name).join('、') : '无'],
+    ];
+    this.realmBody.querySelector('#realm-resources')!.innerHTML = `<dl class="realm-res">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl><button class="realm-tech-btn" data-ui="tech">研发科技</button>`;
   }
 
   /** 科技树：技巧为根，三支为干，每支三阶顺次展开 */
@@ -1017,12 +1032,30 @@ export class TacticalController {
     // 分类页签只在页签列表内匹配，避免军令卡片被所在分组容器的 data-cat 截获
     const catButton = el.closest<HTMLElement>('.command-tabs [data-cat]');
     if (catButton) { this.deckCat = catButton.dataset.cat as DeckCat; this.render(); return; }
-    const realmTab = el.closest<HTMLElement>('[data-realm]');
-    if (realmTab) { this.realmTab = realmTab.dataset.realm as typeof this.realmTab; this.renderRealm(); return; }
+    const realmView = el.closest<HTMLElement>('[data-realm-view]')?.dataset.realmView;
+    if (realmView === 'cities' || realmView === 'generals') {
+      this.realmView = realmView; this.renderRealm(); return;
+    }
+    const realmFilter = el.closest<HTMLElement>('[data-realm-filter]')?.dataset.realmFilter;
+    if (realmFilter === 'all' || realmFilter === 'unacted' || realmFilter === 'acted') {
+      this.realmFilters[this.realmView] = realmFilter;
+      this.realmBody.querySelectorAll<HTMLElement>('.realm-list').forEach(list => { list.scrollTop = 0; });
+      this.renderRealm(); return;
+    }
     const realmCity = el.closest<HTMLElement>('[data-realm-city]');
     if (realmCity) { this.tab = 'city'; this.pickCity(realmCity.dataset.realmCity!); return; }
     const realmGen = el.closest<HTMLElement>('[data-realm-gen]');
-    if (realmGen) { this.openTacGen(realmGen.dataset.realmGen!); return; }
+    if (realmGen) {
+      const gid = realmGen.dataset.realmGen!;
+      const army = Object.values(this.state.armies).find(a => a.faction === this.state.game.playerFaction && a.officers.includes(gid));
+      if (army) { this.setPanelOpen(false); this.selectArmy(army.id, true); this.render(); }
+      else {
+        const cityId = this.state.game.generals[gid]?.cityId;
+        if (cityId && this.state.cityHex[cityId]) this.pickCity(cityId);
+        this.openTacGen(gid);
+      }
+      return;
+    }
     const techButton = el.closest<HTMLButtonElement>('[data-tech]');
     if (techButton && !techButton.disabled) { this.research(techButton.dataset.tech as TechId); return; }
     const armyButton = el.closest<HTMLElement>('[data-select-army]');

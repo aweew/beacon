@@ -2,6 +2,7 @@ import './styles.css';
 import { GameController } from './ui/game';
 import { TacticalController } from './ui/tactical/game';
 import './ui/tactical/styles.css';
+import './ui/tactical/realm.css';
 import './ui/highlights.css';
 import './ui/action-dialog.css';
 import './ui/art/tokens.css';
