@@ -26,7 +26,6 @@ import { cityScene } from '../art/atlas';
 import { renderGensPanel, type GensView, type RosterView } from '../panels/roster';
 import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
-import { renderArmyPanel } from '../panels/army';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
 import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
 import { playAct, planAct } from './act';
@@ -44,8 +43,8 @@ const DECK_CATS: [DeckCat, string, 'city' | 'search' | 'attack' | 'people' | 'pa
   ['func', '功能', 'panel'],
 ];
 
-/** 右栏页签：沿用旧版六签结构 */
-type TacTab = 'city' | 'gens' | 'intel' | 'treasures' | 'army' | 'deeds';
+/** 右栏页签：军情统一收进情报中心 */
+type TacTab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
 
 /** 战术模式控制器：命令提交后保存与绘图，界面不结算伤亡；
  *  右栏与底栏沿用旧版舆图的页签侧栏、军令台与军情实录设计 */
@@ -327,7 +326,7 @@ export class TacticalController {
     this.render();
   }
 
-  /** 改选一支部队（地图、军情一览、下一队、出征后共用） */
+  /** 改选一支部队（地图、势力情报、下一队、出征后共用） */
   private selectArmy(id: string, focus = false): void {
     const a = this.state.armies[id];
     if (!a) return;
@@ -490,7 +489,7 @@ export class TacticalController {
     this.prevTotals = now;
   }
 
-  // ---------- 右栏：旧版六签侧栏 ----------
+  // ---------- 右栏：城池、武将、情报、宝物与功业 ----------
 
   private renderSidebar(): void {
     this.root.querySelectorAll<HTMLElement>('.tabbar [data-tab]').forEach((b) => {
@@ -509,27 +508,25 @@ export class TacticalController {
         if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
       }, (gid) => this.openTacGen(gid), (cid) => this.pickCity(cid));
+      if (this.intelTab === 'army') this.appendArmySection();
     } else if (this.tab === 'treasures') {
       renderTreasuresPanel(this.tabbody, game, (defId) => this.equipPicker(defId), (msg) => { this.message = msg; this.render(); }, () => { this.state.revision++; this.save(); this.render(); });
-    } else if (this.tab === 'army') {
-      renderArmyPanel(this.tabbody, game, (cid) => this.pickCity(cid));
-      this.appendArmySection();
     } else {
       renderDeedsPanel(this.tabbody, game, this.unlockedAwards, this.meta);
     }
   }
 
-  /** 军情页签追加战术模式特有的「我军部队」一览 */
+  /** 势力情报追加战术模式特有的「我军部队」一览 */
   private appendArmySection(): void {
     const s = this.state, game = s.game;
     const myArmies = Object.values(s.armies).filter(a => a.faction === game.playerFaction);
-    this.tabbody.insertAdjacentHTML('beforeend', `<div class="section-title">我军部队（${myArmies.length} 支）</div>${
+    this.tabbody.querySelector<HTMLElement>('.intel-content')!.insertAdjacentHTML('beforeend', `<div class="section-title">我军部队（${myArmies.length} 支）</div>${
       myArmies.length
         ? myArmies.map(a => `<div class="mycity-row ${a.id === this.selection.army ? 'me' : ''}" data-select-army="${a.id}" title="点选指挥此队"><span class="mc-name">${a.ap ? '●' : '○'} ${escapeHtml(armyName(s, a))}</span><span class="mc-num">${WEAPONS[a.weapon].icon} ${a.troops.toLocaleString()}</span><span class="mc-morale ${a.morale < 40 ? 'warn-v' : ''}">气${a.morale}</span><span class="mc-food ${a.food < 300 ? 'warn-v' : ''}">粮${a.food}</span></div>`).join('')
         : '<div class="note">尚无在外部队，从己方城池快速出征。</div>'}`);
   }
 
-  /** 情报/军情点城：选中并聚焦该城 */
+  /** 情报点城：选中并聚焦该城 */
   private pickCity(cityId: string): void {
     this.selection.city = cityId; this.selection.army = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
@@ -545,7 +542,7 @@ export class TacticalController {
     const own = a ? a.faction === game.playerFaction : false;
     const cmd = commandArmy(s, this.selection);
     const active = !!cmd;
-    // 不再放「下一队」按钮：桌面用 Tab、手机用军情页签切换，底栏省下一整行
+    // 不再放「下一队」按钮：桌面用 Tab、手机用情报中心的势力情报切换，底栏省下一整行
     const sideBtns = `${a && own ? `<button data-ui="auto-army" ${active ? '' : 'disabled'} title="共用 AI 军令委任一步">委任</button>` : ''}${s.phase === 'ai' ? `<button data-ui="pause">${this.paused ? '继续观看' : '暂停观看'}</button><button data-ui="speed">${this.quick ? '快速观看' : '正常速度'}</button>` : ''}`;
     const side = sideBtns ? `<div class="tac-deck-side">${sideBtns}</div>` : '';
 
@@ -566,7 +563,7 @@ export class TacticalController {
       // 身份句始终在：这队是谁、兵粮士气气力、本旬还能走几格、还能不能出击
       const xun = a.morale <= 0 ? '已溃退 · 只能移动、入驻或待命'
         : a.ap ? `本旬：还能走 ${a.mp} · ${w.attack && a.morale > 0 ? '还能出击' : '不能出击'}`
-          : '本旬已行动完 · Tab 或军情页签切换队伍';
+          : '本旬已行动完 · Tab 或情报中心的势力情报切换队伍';
       head = `<div class="command-city"><span class="command-seal">军</span><div><b>${escapeHtml(g.name)}队</b><small>${escapeHtml(game.factions[a.faction].name)} · ${w.name} · 兵 ${a.troops.toLocaleString()} · 士气 ${a.morale} · 气力 ${a.energy}</small><small class="command-xun">${xun}</small></div></div>`;
       if (!own) {
         controls = `<div class="command-mode tac-enemy">这是敌军。先点自己的部队，再点它。<small>主将 ${escapeHtml(g.name)} · 兵 ${a.troops.toLocaleString()} · 士气 ${a.morale}</small></div>`;
@@ -574,7 +571,7 @@ export class TacticalController {
         // 不再用页签选模式：走、打、入城是地图的默认点法，底栏只留待命与更多
         const row = pending || this.selection.more
           ? `<div class="command-groups">${preview}${moreStrip}${this.selection.more && cmd ? this.morePanel(cmd) : ''}</div>`
-          : `<div class="command-groups"><div class="tac-cmd-row">${active ? `<button data-ui="wait" class="cmd-card" title="气力 +12，本旬不能再走打">${icon('hourglass')}<span class="cmd-tx"><b>待命</b><small>回气力</small></span></button><button data-ui="more-toggle" class="cmd-card${this.moreOpen ? ' on' : ''}">${icon('legend')}<span class="cmd-tx"><b>更多</b><small>计略与工事</small></span></button>` : ''}${this.cityPeek && game.cities[this.cityPeek] ? `<button class="mini tac-peek" data-ui="peek-city">改看此城 · ${escapeHtml(game.cities[this.cityPeek].name)}</button>` : ''}<span class="tac-cmd-hint">${active ? '绿格是走 · 红圈是打 · 金圈是进城' : a.ap ? '' : 'Tab 或军情页签切换队伍，或结束本旬'}</span></div>${this.moreOpen && active && cmd ? this.morePanel(cmd) : ''}</div>`;
+          : `<div class="command-groups"><div class="tac-cmd-row">${active ? `<button data-ui="wait" class="cmd-card" title="气力 +12，本旬不能再走打">${icon('hourglass')}<span class="cmd-tx"><b>待命</b><small>回气力</small></span></button><button data-ui="more-toggle" class="cmd-card${this.moreOpen ? ' on' : ''}">${icon('legend')}<span class="cmd-tx"><b>更多</b><small>计略与工事</small></span></button>` : ''}${this.cityPeek && game.cities[this.cityPeek] ? `<button class="mini tac-peek" data-ui="peek-city">改看此城 · ${escapeHtml(game.cities[this.cityPeek].name)}</button>` : ''}<span class="tac-cmd-hint">${active ? '绿格是走 · 红圈是打 · 金圈是进城' : a.ap ? '' : 'Tab 或情报中心的势力情报切换队伍，或结束本旬'}</span></div>${this.moreOpen && active && cmd ? this.morePanel(cmd) : ''}</div>`;
         // 军令、侧按钮、结束本旬同处一行：右侧控件与卡片垂直居中对齐
         controls = `<div class="command-ops"><div class="command-row">${row}${side}</div></div>`;
       }

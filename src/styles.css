@@ -2285,6 +2285,9 @@ button.intel-entry { cursor: pointer; min-height: 44px; }
 .intel-entry span { font-size: 12px; }
 details.intel-entry { display: block; }
 .intel-entry summary { cursor: pointer; min-height: 44px; }
+.intel-entry .skill-owners-pending { display: inline-block; margin-left: 6px; }
+.intel-entry .skill-owners-pending summary { display: inline; cursor: pointer; color: var(--ink-2); }
+.intel-entry .skill-owners-pending p { margin: 4px 0 0; }
 .intel-content { min-width: 0; }
 
 

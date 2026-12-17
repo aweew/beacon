@@ -1,5 +1,5 @@
 import { skillBadge } from '../general-badges';
-/** 情报中心：旧版城市模式与战术模式共用的右栏页签（城池/武将录/宝物/技能/军团） */
+/** 情报中心：旧版城市模式与战术模式共用的右栏页签（城池/武将录/宝物/技能/势力情报） */
 import { GameState } from '../../core/types';
 import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../../core/skills';
 import { SKILLS, TREASURES } from '../../core/data';
@@ -9,10 +9,14 @@ import { TROOP_ORDER, TROOP_TYPES, TERRAINS } from '../../core/units';
 import { nodeLabel, RARITY } from '../labels';
 import { renderArmyPanel } from './army';
 import { renderRosterPanel, RosterView } from './roster';
+import { sfx } from '../audio';
 
 export type IntelTab = 'cities' | 'roster' | 'treasures' | 'skills' | 'army';
 
 export interface IntelPatch { tab?: IntelTab; roster?: Partial<RosterView> }
+
+/** 技能页签当前类别筛选（跨面板重绘保留；'' 表示全部） */
+let skillCategory = '';
 
 /** 情报中心页签：分类 chips + 对应内容；武将录子页复用共享名录组件 */
 export function renderIntelPanel(
@@ -24,7 +28,7 @@ export function renderIntelPanel(
   onOpenGen: (gid: string) => void,
   onPickCity: (cityId: string) => void,
 ): void {
-  const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '军团']];
+  const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '势力情报']];
   body.innerHTML = `<div class="section-title">情报中心</div><div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div class="intel-content"></div>`;
   body.querySelectorAll<HTMLButtonElement>('[data-intel]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -46,12 +50,31 @@ export function renderIntelPanel(
       return `<div class="intel-entry"><b>${tr.name} · ${RARITY[tr.rarity].label}</b><span>${tr.desc} · ${status}</span><span>${tr.lore}</span></div>`;
     }).join('');
   } else if (tab === 'skills') {
-    content.innerHTML = `<label>特技类别 <select id="skill-category"><option value="">全部（36项）</option>${SKILL_CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select></label><div id="skill-list"></div>`;
+    if (skillCategory && !SKILL_CATEGORIES.includes(skillCategory as (typeof SKILL_CATEGORIES)[number])) skillCategory = '';
+    const cats: string[] = ['', ...SKILL_CATEGORIES];
+    content.innerHTML = `<div class="filterbar skill-filter"><span class="filter-label">特技类别</span>${cats.map((c) => `<button class="chip-btn ${c === skillCategory ? 'on' : ''}" data-skill-cat="${c}">${c || `全部（${Object.keys(SKILLS).length}）`}</button>`).join('')}</div><div id="skill-list"></div>`;
     const renderSkills = (): void => {
-      const category = content.querySelector<HTMLSelectElement>('#skill-category')!.value;
-      content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS).filter((skill) => !category || skill.category === category).map((skill) => `<div class="intel-entry"><b>${skillBadge(skill.id)} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${Object.values(s.generals).filter((g) => g.skills.includes(skill.id)).map((g) => `${g.name}${g.debutYear > s.year ? '（未登场）' : ''}`).join('、') || '暂无'}</span></div>`).join('');
+      content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS)
+        .filter((skill) => !skillCategory || skill.category === skillCategory)
+        .map((skill) => {
+          const owners = Object.values(s.generals).filter((g) => g.skills.includes(skill.id));
+          const debut = owners.filter((g) => g.debutYear <= s.year).map((g) => g.name).join('、') || '暂无';
+          const pending = owners.filter((g) => g.debutYear > s.year);
+          const pendingHtml = pending.length
+            ? `<details class="skill-owners-pending"><summary>未登场 ${pending.length} 人</summary><p>${pending.map((g) => g.name).join('、')}</p></details>`
+            : '';
+          return `<div class="intel-entry"><b>${skillBadge(skill.id)} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${debut}${pendingHtml}</span></div>`;
+        })
+        .join('');
     };
-    content.querySelector('#skill-category')!.addEventListener('change', renderSkills);
+    content.querySelectorAll<HTMLButtonElement>('[data-skill-cat]').forEach((button) => {
+      button.addEventListener('click', () => {
+        sfx.click();
+        skillCategory = button.dataset.skillCat!;
+        content.querySelectorAll('[data-skill-cat]').forEach((x) => x.classList.toggle('on', x === button));
+        renderSkills();
+      });
+    });
     renderSkills();
   } else {
     renderArmyPanel(content, s, onPickCity);

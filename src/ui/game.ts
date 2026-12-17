@@ -60,14 +60,13 @@ import { mountShell, setWideMap, ShellEls } from './shell';
 import { CommandProgress, DeckCat, renderCommandDeck } from './command-deck';
 import { renderCityBrief, renderCityDetail } from './city-inspect';
 import { renderTreasuresPanel } from './panels/treasures';
-import { renderArmyPanel } from './panels/army';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from './panels/deeds';
 import { renderGensPanel, type GensView, type RosterView } from './panels/roster';
 import { renderIntelPanel, type IntelTab } from './panels/intel';
 import { showEndgame as mountEndgame, showEventModal as mountEventModal } from './overlays';
 
 type Mode = 'normal' | 'attack' | 'move';
-type Tab = 'city' | 'gens' | 'intel' | 'treasures' | 'army' | 'deeds';
+type Tab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
 
 /** 跨局留名堂（localStorage） */
 const AWARDS_KEY = 'fhzl_awards_v1';
@@ -651,7 +650,6 @@ export class GameController {
     else if (this.tab === 'gens') this.renderGensTab(body);
     else if (this.tab === 'intel') this.renderIntelTab(body);
     else if (this.tab === 'treasures') this.renderTreasuresTab(body);
-    else if (this.tab === 'army') this.renderArmyTab(body);
     else this.renderDeedsTab(body);
   }
 
@@ -711,16 +709,6 @@ export class GameController {
       (msg) => this.toast(msg),
       () => this.renderSidebar(),
     );
-  }
-
-  private renderArmyTab(body: HTMLElement): void {
-    renderArmyPanel(body, this.s, (cityId) => {
-      this.selected = cityId;
-      this.openBooks('city');
-      this.renderMapNow();
-      this.renderBrief();
-      this.renderCommands();
-    });
   }
 
   private renderDeedsTab(body: HTMLElement): void {

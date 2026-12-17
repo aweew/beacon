@@ -321,13 +321,11 @@ assert(app.querySelector('.intel-content')!.textContent!.includes('传国玉玺'
 click(app.querySelector('[data-intel="skills"]'));
 assert(app.querySelector('.intel-content')!.textContent!.includes('无双'), '技能图鉴显示技能说明');
 assert(app.querySelectorAll('#skill-list .intel-entry').length === 48, '技能图鉴列出48项特技');
-const categorySelect = app.querySelector<HTMLSelectElement>('#skill-category')!;
-categorySelect.value = '谋略反制';
-categorySelect.dispatchEvent(new w.Event('change', { bubbles: true }));
+click(app.querySelector('[data-skill-cat="谋略反制"]'));
 assert(app.querySelectorAll('#skill-list .intel-entry').length === 10, '技能分类筛选出10项谋略');
 
 click(app.querySelector('[data-intel="army"]'));
-assert(app.querySelector('.army-table') !== null && app.querySelector('details.intel-entry') !== null, '军团汇总包含势力与驻将');
+assert(app.querySelector('.army-table') !== null && app.querySelector('details.intel-entry') !== null, '势力情报包含势力与驻将');
 click(app.querySelector('[data-intel="cities"]'));
 assert(app.querySelectorAll('[data-city]').length === nodeCount, '城池情报覆盖所有据点');
 click(app.querySelector('[data-city="xuchang"]'));
@@ -350,9 +348,14 @@ assert((rsvg.match(/<tspan/g) ?? []).length === 10, '五轴标签各含名与值
 click(app.querySelector('button[data-tab="treasures"]'));
 assert(app.querySelector('.sidebar')!.innerHTML.includes('府库'), '宝物页签渲染府库');
 
-click(app.querySelector('button[data-tab="army"]'));
-assert(app.querySelector('.army-table') !== null, '军情页签渲染势力表');
-assert(app.querySelectorAll('.mycity-row').length >= 2, '军情列出我方城池');
+click(app.querySelector('button[data-tab="intel"]'));
+click(app.querySelector('[data-intel="army"]'));
+assert(app.querySelector('.tabbar [data-tab="army"]') === null, '侧栏不再显示独立军情入口');
+assert(app.querySelector('[data-intel="army"]')!.textContent === '势力情报', '情报中心显示势力情报分类');
+assert(app.querySelector('.army-table') !== null, '势力情报渲染势力表');
+assert(app.querySelectorAll('.mycity-row').length >= 2, '势力情报列出我方城池');
+click(app.querySelector('.intel-content .mycity-row'));
+assert(app.querySelector('button[data-tab="city"].active') !== null, '势力情报点城仍可进入城池页');
 
 click(app.querySelector('button[data-tab="deeds"]'));
 assert(app.querySelector('.sidebar')!.innerHTML.includes('功业谱'), '功业页签渲染功业谱');

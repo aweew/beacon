@@ -168,8 +168,8 @@
 .tac-status { font-size:8.5px; }
 /* 右栏沿用旧版 .sidebar/.tabbar/.tabbody，仅收窄与圆角适配 */
 .tac-side { min-width:0; }
-/* 六签收进窄栏：网格均分保证签签可见，字距与图标收窄 */
-.tac-side .tabbar { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:2px; padding:6px 6px 0; }
+/* 五签收进窄栏：网格均分保证签签可见，字距与图标收窄 */
+.tac-side .tabbar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; padding:6px 6px 0; }
 .tac-side .tabbar button { min-width:0; padding:8px 0 6px; font-size:13px; letter-spacing:1px; }
 .tac-side .tabbar .ui-icon { width:14px; height:14px; }
 

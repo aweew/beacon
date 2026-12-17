@@ -90,7 +90,6 @@ export function mountShell(root: HTMLElement, scenario: ScenarioId = 'classic'):
           <button data-tab="gens">${icon('people')}<span>武将</span></button>
           <button data-tab="intel">${icon('book')}<span>情报</span></button>
           <button data-tab="treasures">${icon('treasure')}<span>宝物</span></button>
-          <button data-tab="army">${icon('flag')}<span>军情</span></button>
           <button data-tab="deeds">${icon('award')}<span>功业</span></button>
         </div>
         <div class="tabbody" id="tabbody"></div>

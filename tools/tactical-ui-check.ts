@@ -51,8 +51,18 @@ const emptyKey = [...app.querySelectorAll('[data-hex].tac-hex')].map(el => el.ge
 })!;
 click(`[data-hex="${emptyKey}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city'), '浏览态点空地不丢城池选择');
-click('[data-tab="army"]');
-assert.ok(app.querySelector(`[data-select-army="${army.id}"]`), '军情页签列出我军部队');
+click('[data-tab="intel"]');
+click('[data-intel="army"]');
+assert.equal(app.querySelector('.tabbar [data-tab="army"]'), null, '独立军情入口已收进情报中心');
+assert.equal(app.querySelector('[data-intel="army"]')?.textContent, '势力情报');
+assert.ok(app.querySelector('.intel-content .army-table'), '势力情报保留天下势力表');
+assert.ok(app.querySelector('.intel-content details.intel-entry'), '势力情报保留军师与驻将名册');
+assert.ok(app.querySelector(`.intel-content [data-select-army="${army.id}"]`), '势力情报列出我军部队');
+click('[data-intel="cities"]');
+assert.equal(app.querySelector('[data-select-army]'), null, '切换情报分类后不残留部队列表');
+click('[data-intel="army"]');
+click('.intel-content .mycity-row[data-cid="xuchang"]');
+assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.includes('许昌'), '势力情报仍可选择己方城池');
 click(`[data-select-army="${army.id}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '选中部队后军令台显示部队横档');
 // 金圈与入驻判定一致：相邻己城可入驻时标金圈
@@ -131,9 +141,10 @@ click('[data-ui="save"]'); click('[data-slot="1"]');
 assert.ok(loadGame(dom.window.localStorage, '1'));
 controller.destroy();
 const restored = new TacticalController(app);
-click('[data-tab="army"]');
-assert.ok(app.textContent?.includes('我军部队'), '军情页签保留我军部队一览');
-assert.ok(app.querySelector('.tabbar [data-tab="city"]'), '右栏沿用旧版六签页签');
+click('[data-tab="intel"]');
+click('[data-intel="army"]');
+assert.ok(app.textContent?.includes('我军部队'), '势力情报保留我军部队一览');
+assert.ok(app.querySelector('.tabbar [data-tab="city"]'), '右栏保留城池页签');
 assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
 // 快速出征：默认选中许昌，点开军事分类后一键按核心建议出征
 const preQuick = loadGame(dom.window.localStorage)!;
