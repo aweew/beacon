@@ -41,6 +41,12 @@ assert.deepEqual(captureHighlights(s), after, '揭晓不修改归属');
 showHighlights(root, items.slice(2));
 root.querySelector<HTMLButtonElement>('.hl-next')!.click();
 assert.equal(root.children.length, 0, '末项确认关闭');
+const dismissed = showHighlights(root, items);
+root.querySelector('dialog')!.dispatchEvent(new dom.window.MouseEvent('click', { clientX: -1, clientY: -1, bubbles: true }));
+await dismissed;
+assert.equal(root.children.length, 0, '遮罩关闭整组演出并完成等待');
+assert.equal(document.activeElement, origin, '遮罩关闭恢复焦点');
+assert.deepEqual(captureHighlights(s), after, '遮罩关闭不修改成果归属');
 console.log('highlights-check: 成果识别、俘虏边界、去重、关闭、焦点与只读验证通过');
 
 const { sfx } = await import('../src/ui/audio');

@@ -2,6 +2,7 @@ import { EventDef, applyEventChoice } from '../core/events';
 import { GameState, TreasureDef } from '../core/types';
 import { KIND_LABEL, RARITY } from './labels';
 import { sfx } from './audio';
+import { bindBackdropDismiss } from './dialog-focus';
 
 /** 出土宝物演出 */
 export function showTreasureFound(overlayRoot: HTMLElement, def: TreasureDef): void {
@@ -20,6 +21,7 @@ export function showTreasureFound(overlayRoot: HTMLElement, def: TreasureDef): v
     </div>`;
   overlayRoot.appendChild(overlay);
   overlay.querySelector('#btn-treasure-ok')!.addEventListener('click', () => overlay.remove());
+  bindBackdropDismiss(overlay, () => overlay.remove());
 }
 
 /** 月度事件弹窗 */

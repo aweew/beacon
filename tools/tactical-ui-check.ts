@@ -18,6 +18,25 @@ const esc = (): void => dom.window.dispatchEvent(new dom.window.KeyboardEvent('k
 assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
 click('[data-ui="deploy"]');
+const deployDialog = app.querySelector<HTMLDialogElement>('.tac-dialog')!;
+deployDialog.getBoundingClientRect = () => ({ x: 20, y: 20, left: 20, top: 20, right: 500, bottom: 500, width: 480, height: 480, toJSON() {} });
+const beforeDismiss = JSON.stringify(loadGame(dom.window.localStorage));
+let cancelCount = 0;
+deployDialog.addEventListener('cancel', () => { cancelCount++; });
+click('.tac-dialog h1');
+deployDialog.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 30, clientY: 30, bubbles: true }));
+assert.ok(deployDialog.open, '点击弹窗内容与内部留白保持打开');
+deployDialog.querySelector('h1')!.dispatchEvent(new dom.window.MouseEvent('pointerdown', { bubbles: true }));
+deployDialog.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 1, clientY: 1, bubbles: true }));
+assert.ok(deployDialog.open, '从弹窗内部拖到遮罩不关闭');
+for (let i = 0; i < 2; i++) {
+  deployDialog.dispatchEvent(new dom.window.MouseEvent('pointerdown', { clientX: 1, clientY: 1, bubbles: true }));
+  deployDialog.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 1, clientY: 1, bubbles: true }));
+  assert.equal(deployDialog.open, false, '出征表单点击外部关闭');
+  assert.equal(JSON.stringify(loadGame(dom.window.localStorage)), beforeDismiss, '关闭表单不提交出征');
+  assert.equal(cancelCount, i + 1, '重复打开不重复绑定取消处理');
+  click('[data-ui="deploy"]');
+}
 const form = app.querySelector<HTMLFormElement>('form')!;
 (form.elements.namedItem('troops') as HTMLInputElement).value = '1000';
 (form.elements.namedItem('food') as HTMLInputElement).value = '60';

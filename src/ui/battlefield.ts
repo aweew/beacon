@@ -3,7 +3,7 @@ import { BATTLE_PLANS } from '../core/siege';
 import { fmtNum } from '../core/format';
 import type { GameState } from '../core/types';
 import { escapeHtml } from './labels';
-import { focusDialog } from './dialog-focus';
+import { bindBackdropDismiss, focusDialog } from './dialog-focus';
 
 /** 以军阵、箭线、城垣和旗帜呈现当前真实战斗快照 */
 const fieldSVG = (attacking: number, defending: number, wall: number, breached: boolean): string => {
@@ -86,6 +86,7 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
   /** 关闭回放并恢复原焦点 */
   const finish = (): void => { clearTimeout(timer); overlay.remove(); oldFocus?.focus(); resolve(); };
   overlay.querySelector<HTMLButtonElement>('#battle-finish')!.onclick = finish;
+  bindBackdropDismiss(overlay, finish);
   overlay.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(); }
     if (e.key === 'Tab') {

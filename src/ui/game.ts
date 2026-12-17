@@ -2,6 +2,7 @@ import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
 import { showBattlefield } from './battlefield';
+import { bindBackdropDismiss } from './dialog-focus';
 import { armySkillNotes, availableOfficers, formationError, formationMembers, selectFormation, type Formation } from '../core/skill-battle';
 import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../core/skills';
 import { icon } from './icons';
@@ -823,6 +824,7 @@ export class GameController {
     this.els.overlayRoot.appendChild(overlay);
 
     const close = (): void => overlay.remove();
+    bindBackdropDismiss(overlay, close);
     overlay.querySelector('#btn-close-gen')!.addEventListener('click', close);
     overlay.querySelector('#btn-close-gen2')!.addEventListener('click', close);
     const un = overlay.querySelector('#btn-unequip-gm');
@@ -901,6 +903,7 @@ export class GameController {
       </div>`;
     this.els.overlayRoot.appendChild(overlay);
     overlay.querySelector('#btn-pick-cancel')!.addEventListener('click', () => overlay.remove());
+    bindBackdropDismiss(overlay, () => overlay.remove());
     overlay.querySelectorAll<HTMLElement>('.pick-row').forEach((row) => {
       row.addEventListener('click', () => {
         const r = actEquip(s, row.dataset.gid!, defId);
@@ -940,6 +943,7 @@ export class GameController {
       </div>`;
     this.els.overlayRoot.appendChild(overlay);
     overlay.querySelector('#btn-pick-cancel')!.addEventListener('click', () => overlay.remove());
+    bindBackdropDismiss(overlay, () => overlay.remove());
     overlay.querySelectorAll<HTMLElement>('.pick-row').forEach((row) => {
       row.addEventListener('click', () => {
         const r = actEquip(s, gid, row.dataset.def!);
@@ -1075,6 +1079,7 @@ export class GameController {
       </div>`;
     this.els.overlayRoot.appendChild(overlay);
     overlay.querySelector('#btn-train-cancel')!.addEventListener('click', () => overlay.remove());
+    bindBackdropDismiss(overlay, () => overlay.remove());
     overlay.querySelectorAll<HTMLElement>('.troop-pick').forEach((row) => {
       row.addEventListener('click', () => {
         if (row.classList.contains('disabled')) return;
@@ -1483,6 +1488,7 @@ export class GameController {
     });
 
     overlay.querySelector('#btn-cancel')!.addEventListener('click', () => overlay.remove());
+    bindBackdropDismiss(overlay, () => overlay.remove());
 
     goBtn.addEventListener('click', () => {
       const forces = currentForces();
@@ -1667,6 +1673,7 @@ export class GameController {
           overlay.remove();
           resolve();
         });
+        bindBackdropDismiss(overlay, () => ok.click());
       };
 
       const step = async (): Promise<void> => {
@@ -1722,6 +1729,7 @@ export class GameController {
         overlay.remove();
         resolve();
       });
+      bindBackdropDismiss(overlay, () => overlay.querySelector<HTMLButtonElement>('#btn-ok')!.click());
     });
   }
 

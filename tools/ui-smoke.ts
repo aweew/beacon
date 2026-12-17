@@ -267,8 +267,13 @@ assert(gm !== null && gm!.innerHTML.includes('统率'), '武将详情弹窗打�
 assert(gm!.innerHTML.includes('佩宝'), '武将详情含佩宝栏');
 assert(gm!.innerHTML.includes('官职') && gm!.innerHTML.includes('指挥') && gm!.innerHTML.includes('俸禄'), '武将详情含官职/指挥/俸禄栏');
 assert(gm!.innerHTML.includes('魅力'), '武将详情含魅力属性条');
-click(app.querySelector('#btn-close-gen2'));
-assert(app.querySelector('.overlay') === null, '武将详情可关闭');
+click(gm);
+assert(app.querySelector('.overlay') !== null, '点击弹窗内部留白不关闭');
+gm!.dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true }));
+click(app.querySelector('.overlay'));
+assert(app.querySelector('.overlay') !== null, '从内容拖到遮罩不关闭');
+click(app.querySelector('.overlay'));
+assert(app.querySelector('.overlay') === null, '武将详情点击遮罩关闭');
 
 // 页签：情报 / 武将录
 click(app.querySelector('button[data-tab="intel"]'));
@@ -400,12 +405,12 @@ assert(battleFinish !== null, '进攻后进入独立战场');
 assert(app.querySelector('.battlefield') !== null, '战场展示军阵与城垣');
 click(app.querySelector('[data-round="0"]'));
 assert(app.querySelector('.battle-status')!.textContent!.includes('第 1 轮'), '可查看真实首轮伤亡');
-click(battleFinish);
+click(app.querySelector('.battle-overlay'));
 const reportTitle = await waitFor(() => app.querySelector('.overlay .modal h2'));
-assert(reportTitle !== null, '战报弹窗出现');
+assert(reportTitle !== null, '遮罩关闭回放后战报弹窗正常出现');
 console.log('    战报：', reportTitle?.textContent?.trim());
-click(app.querySelector('#btn-ok'));
-assert(app.querySelector('.overlay') === null, '战报关闭，无残留弹窗');
+click(app.querySelector('.overlay'));
+assert(app.querySelector('.overlay') === null, '遮罩关闭战报，无残留弹窗');
 
 for (let i = 0; i < 5; i++) {
   click(app.querySelector('#btn-endturn'));

@@ -28,6 +28,10 @@ assert.ok(mobile.win.document.querySelector('dialog')?.textContent?.includes('�
 assert.equal(mobile.win.document.querySelector('details')!.open, false);
 mobile.win.document.querySelector<HTMLButtonElement>('dialog button')!.click();
 assert.equal(mobile.win.document.querySelector('dialog'), null);
+full.click();
+const helpDialog = mobile.win.document.querySelector<HTMLDialogElement>('dialog')!;
+helpDialog.dispatchEvent(new mobile.win.MouseEvent('click', { clientX: -1, clientY: -1, bubbles: true }));
+assert.equal(mobile.win.document.querySelector('dialog'), null, '遮罩关闭原生弹窗后执行 close 清理');
 const landscape = mobile.menu.querySelector<HTMLButtonElement>('[data-landscape]')!;
 landscape.click();
 assert.ok(mobile.win.document.querySelector('dialog')?.textContent?.includes('竖排方向锁定'));
