@@ -5,7 +5,7 @@ import { hexPixel, neighbors, hexKey } from '../src/core/tactical/grid';
 import { artDefinitions, cityScene } from '../src/ui/art/atlas';
 import { mountArtFallback } from '../src/ui/art/manifest';
 import { shorelineArt } from '../src/ui/art/terrain';
-import { renderTacticalMap, type MapSelection } from '../src/ui/tactical/map';
+import { renderTacticalMap, SCENERY_VIEW_WIDTH, type MapSelection } from '../src/ui/tactical/map';
 import type { TacticalState, Tile } from '../src/core/tactical/types';
 
 const state = createTacticalGame();
@@ -16,6 +16,14 @@ const viewport = { x: p.x - 350, y: p.y - 225, w: 700, h: 450 };
 const html = renderTacticalMap(state, selection, viewport);
 assert.equal(renderTacticalMap(state, selection, viewport), html, '同一状态的地形变体稳定');
 assert.equal(JSON.stringify(state), before, '美术渲染不得改变随机数、兵力、位置或其他状态');
+
+// 山林延后一档出现，但中景仍保留地形命中和城池
+const middle = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, w: SCENERY_VIEW_WIDTH + 1 })}</svg>`).window.document;
+assert.equal(middle.querySelectorAll('.art-scenery use').length, 0);
+assert.ok(middle.querySelector('.tac-hex'));
+assert.ok(middle.querySelector('.art-city'));
+const closeView = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, w: SCENERY_VIEW_WIDTH })}</svg>`).window.document;
+assert.ok(closeView.querySelectorAll('.art-scenery use').length > 0);
 
 const dom = new JSDOM(`<main><svg>${html}</svg>${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-inspect')}${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-victory')}</main>`);
 const document = dom.window.document;

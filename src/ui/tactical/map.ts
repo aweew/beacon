@@ -116,6 +116,8 @@ const GROUND_COLORS = MAP_PALETTE;
 /** 远观阈值：视野宽超过该值进入简绘层——地形按类合并为单条路径、城池与部队改为简记号，
  *  同屏节点从数万降到数百，缩放平移不掉帧；近观仍逐格装饰与交互 */
 export const FAR_VIEW_WIDTH = 2200;
+/** 再放大一档才显示山林草木，地表与水岸继续提供通行信息 */
+export const SCENERY_VIEW_WIDTH = FAR_VIEW_WIDTH * .8;
 
 /** 远观纹理淡出区间：视野宽越过 START 后单格纹理渐次淡出，至 FULL 只剩区域底色；
  *  纹理格缩到十余像素以下即沦为满屏噪点，底色仍保有州域地理轮廓与水系 */
@@ -285,14 +287,14 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   for (const tile of visible) {
     const key = hexKey(tile), p = hexPixel(tile), occupant = occupants.get(key), f = facilities.get(key);
     // 近景用地物轮廓表达陆地类型，统一绢底避免每棵树背后一块六角贴纸
-    const surface = tile.ground === 'water' ? colors.water : colors.plain;
+    const surface = view.w > SCENERY_VIEW_WIDTH ? colors[tile.ground] : tile.ground === 'water' ? colors.water : colors.plain;
     const moving = range.has(key) && range.get(key)?.path.length && !occupant && !approachSet.has(key);
     const attacking = !!cmd && !selection.more && !approachSet.has(key) && canAttack(s, cmd, tile, false);
     const gold = !!cmd && !selection.more && !!tile.cityId && enterHint(s, cmd, tile).ok;
     const threat = selection.threat && enemies.some(e => distance(e, tile) <= WEAPONS[e.weapon].max);
     result += `<g data-hex="${key}" class="tac-hex" tabindex="0" role="button" aria-label="${GROUND_NAMES[tile.ground]} ${tile.q},${tile.r}${tile.cityId ? ` ${escapeHtml(s.game.cities[tile.cityId].name)}` : ''}${occupant ? ` ${escapeHtml(armyName(s, occupant))} ${occupant.troops}人` : ''}"><polygon points="${polygon(tile)}" fill="${surface}" class="tac-ground" stroke="${selected ? '#78846a' : surface}" stroke-opacity="${selected ? .24 : 1}" stroke-width="1"/>`;
     result += '</g>';
-    scenery += terrainArt(tile);
+    if (view.w <= SCENERY_VIEW_WIDTH) scenery += terrainArt(tile);
     shores += shorelineArt(s, tile);
     if (moving) markings += `<polygon class="tac-move" points="${polygon(tile)}" fill="#477a66" fill-opacity=".2" stroke="#386a58" stroke-opacity=".7" stroke-dasharray="3 3"/><text x="${p.x}" y="${p.y + 4}" class="tac-cost">${range.get(key)!.cost}</text>`;
     if (approachSet.has(key)) markings += `<polygon class="tac-approach" points="${polygon(tile)}" fill="#3a7f8c" fill-opacity=".2" stroke="#2d6470" stroke-opacity=".85" stroke-dasharray="4 3"/>`;
