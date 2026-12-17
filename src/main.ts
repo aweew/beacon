@@ -6,6 +6,7 @@ import './ui/tactical/realm.css';
 import './ui/highlights.css';
 import './ui/action-dialog.css';
 import './ui/art/tokens.css';
+import './ui/tactical/navigation.css';
 import { mountArtFallback } from './ui/art/manifest';
 import { mountFullscreen } from './ui/fullscreen';
 import type { ScenarioId } from './core/types';

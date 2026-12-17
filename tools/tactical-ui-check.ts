@@ -17,6 +17,41 @@ const click = (selector: string): void => {
 const esc = (): void => dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+// 底部四类互斥且可收起，右侧入口不改动战局或丢失选中对象
+assert.equal(app.querySelectorAll('.command-tabs [data-cat]').length, 4);
+click('.command-tabs [data-cat="city"]');
+assert.equal(app.querySelector('#tac-cat-city')?.getAttribute('aria-expanded'), 'true');
+click('.command-tabs [data-cat="search"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true);
+assert.equal(app.querySelector<HTMLElement>('#tac-group-search')!.hidden, false);
+click('.command-tabs [data-cat="search"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-group-search')!.hidden, true, '再次点击分类收起');
+click('.command-tabs [data-cat="personnel"]');
+esc();
+assert.equal(dom.window.document.activeElement?.id, 'tac-cat-personnel', 'Esc 归还分类焦点');
+assert.ok(app.querySelector('.command-city b')?.textContent?.includes('许昌'), '关闭菜单保留选城');
+click('.command-tabs [data-cat="city"]');
+click('[data-hex="115,78"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true, '点地图关闭二级菜单');
+click('.command-tabs [data-cat="military"]');
+click('[data-ui="intel-toggle"]');
+assert.ok(app.classList.contains('tac-panel-open'));
+assert.equal(app.querySelector<HTMLElement>('#tac-group-military')!.hidden, true);
+assert.ok(app.querySelector('.tabbar [data-tab="intel"]')?.classList.contains('active'));
+esc();
+assert.ok(!app.classList.contains('tac-panel-open'));
+assert.equal(dom.window.document.activeElement?.getAttribute('data-ui'), 'intel-toggle');
+click('[data-ui="tab-treasures"]');
+assert.ok(app.classList.contains('tac-panel-open'), '功能入口同时展开详情');
+assert.ok(app.querySelector('.tabbar [data-tab="treasures"]')?.classList.contains('active'));
+click('[data-ui="panel-close"]');
+click('#tac-functions > summary');
+assert.ok(app.querySelector<HTMLDetailsElement>('#tac-functions')!.open);
+click('#tac-top-more > summary');
+assert.ok(!app.querySelector<HTMLDetailsElement>('#tac-functions')!.open, '功能与设置互斥');
+esc();
+assert.ok(!app.querySelector<HTMLDetailsElement>('#tac-top-more')!.open);
+click('.command-tabs [data-cat="military"]');
 click('[data-ui="deploy"]');
 const deployDialog = app.querySelector<HTMLDialogElement>('.tac-dialog')!;
 deployDialog.getBoundingClientRect = () => ({ x: 20, y: 20, left: 20, top: 20, right: 500, bottom: 500, width: 480, height: 480, toJSON() {} });
@@ -58,7 +93,7 @@ assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes
 // 浏览态点城进入经营；点空地不丢选择（放下只走 Esc / 右键 / 「放下」）
 click(`[data-hex="${hexKey(saved.cityHex.xuchang)}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city'), '选中城池后军令台显示城池横档');
-assert.ok(app.querySelector('.command-tabs [data-cat].active') === null, '城池军令六类页签默认无一展开');
+assert.ok(app.querySelector('.command-tabs [data-cat].active') === null, '城池四类军令默认无一展开');
 assert.ok(
   [...app.querySelectorAll<HTMLElement>('.command-group')].every(g => g.hidden),
   '默认不展开城市/搜索等任何内政军令分组',

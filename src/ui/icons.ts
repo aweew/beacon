@@ -1,6 +1,7 @@
 /** 统一的军令与导航线描图标，仅作文字标签的视觉辅助 */
 const paths = {
   grain: '<path d="M12 22V7m0 0C9 5 10 3 12 2c2 1 3 3 0 5Zm0 5C8 12 5 10 5 6c4 0 7 2 7 6Zm0 0c4 0 7-2 7-6-4 0-7 2-7 6Zm0 6c-4 0-7-2-7-6 4 0 7 2 7 6Zm0 0c4 0 7-2 7-6-4 0-7 2-7 6Z"/>',
+  settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--art-paper-raised)"/><circle cx="15" cy="17" r="3" fill="var(--art-paper-raised)"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   coin: '<circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/>',
   city: '<path d="M3 21V8h4V4h3v4h4V4h3v4h4v13H3Zm7 0v-6h4v6M6 11h1m10 0h1"/>',
