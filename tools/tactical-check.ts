@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { geographicGround, tileGeo } from '../src/core/tactical/geography';
 import { CITY_MIN_SEP, createTacticalGame, deployTiles } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
 import { commandError } from '../src/core/tactical/commands';
 import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView, strategyTargets } from '../src/core/tactical/hints';
 import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
-import { deserialize, serialize } from '../src/core/tactical/state';
-import { armyAt, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable } from '../src/core/tactical/grid';
+import { deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
+import { armyAt, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
 import { armyMp, attackPreview, canAttack, damage, strategyChance } from '../src/core/tactical/combat';
 import { factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
@@ -91,11 +93,11 @@ check('交互提示与规则一致：移动、攻击、入驻、待确认、更�
 });
 
 check('世界城市无重叠、所有道路落点有效', () => {
-  assert.equal(base.width, 224); assert.equal(base.height, 168);
-  assert.equal(Object.keys(base.tiles).length, 224 * 168);
+  assert.equal(base.width, 256); assert.equal(base.height, 192);
+  assert.equal(Object.keys(base.tiles).length, 256 * 192);
   assert.equal(new Set(Object.values(base.cityHex).map(hexKey)).size, Object.keys(base.game.cities).length);
   for (const c of Object.values(base.game.cities)) assert.equal(base.tiles[hexKey(base.cityHex[c.id])].cityId, c.id);
-  // 城间距下限六格：城池字形约 90px 宽，三格间距下中原城群挤作一团
+  // 十格距离约 360px，城群之间保留集结与绕行空间
   const placed = Object.values(base.cityHex);
   for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(distance(placed[i], placed[j]) >= CITY_MIN_SEP, `城池间距不足${CITY_MIN_SEP}格`);
 });
@@ -175,8 +177,8 @@ check('旧档迁移：v1 密集布局读档即重铺，进度保留、部队设�
   const legacy = JSON.parse(serialize(s)) as TacticalState & { version: number };
   legacy.version = 1;
   const migrated = deserialize(JSON.stringify(legacy));
-  assert.equal(migrated.version, 4);
-  assert.equal(migrated.width, 224); assert.equal(migrated.height, 168);
+  assert.equal(migrated.version, 5);
+  assert.equal(migrated.width, 256); assert.equal(migrated.height, 192);
   assert.equal(migrated.game.year, s.game.year);
   assert.equal(migrated.game.cities.xuchang.mix.inf, s.game.cities.xuchang.mix.inf);
   const placed = Object.values(migrated.cityHex);
@@ -189,23 +191,86 @@ check('旧档迁移：v1 密集布局读档即重铺，进度保留、部队设�
   assert.equal(new Set(Object.values(migrated.armies).map(hexKey)).size, Object.keys(migrated.armies).length);
   assert.ok(migrated.messages.at(-1)?.includes('旧档迁移'));
 });
-check('地形跟随剧本配表：城址取选址地形，道路走廊取路线地形，野外依近城取纹理', () => {
+check('城址保留剧本选址，道路经过区域地貌、跨水成桥', () => {
   const s = createTacticalGame(42);
   assert.equal(s.tiles[hexKey(s.cityHex.lingling)].ground, 'mountain', '零陵为山城');
   assert.equal(s.tiles[hexKey(s.cityHex.guiyang)].ground, 'forest', '桂阳为林城');
   assert.equal(s.tiles[hexKey(s.cityHex.changsha)].ground, 'plain', '长沙为平原城');
-  assert.equal(s.tiles[hexKey(s.cityHex.jingxing)].ground, 'mountain', '井陉关为山关');
-  // 长沙—零陵道路配表为森林（南林深阻），走廊应基本成林；城址本身不被道路覆盖
-  const a = hexPixel(s.cityHex.changsha), b = hexPixel(s.cityHex.lingling);
-  let forest = 0, land = 0;
-  for (let i = 0; i <= 40; i++) {
-    const t = s.tiles[hexKey(pixelToHex(a.x + (b.x - a.x) * i / 40, a.y + (b.y - a.y) * i / 40))];
-    if (!t || t.cityId || t.ground === 'water') continue;
-    land++;
-    if (t.ground === 'forest') forest++;
+  assert.equal(s.tiles[hexKey(s.cityHex.jingxing)].ground, 'mountain', '虎牢关为山关');
+  for (const [from, to] of [['chengdu', 'jiange'], ['chengdu', 'jiangzhou'], ['xuchang', 'chenliu']]) {
+    const a = hexPixel(s.cityHex[from]), b = hexPixel(s.cityHex[to]);
+    let road = 0;
+    for (let i = 0; i <= 100; i++) {
+      const t = s.tiles[hexKey(pixelToHex(a.x + (b.x - a.x) * i / 100, a.y + (b.y - a.y) * i / 100))];
+      if (!t || t.cityId) continue;
+      assert.ok(t.road, `${from}—${to} 道路连续`);
+      if (t.ground === 'water') assert.ok(t.bridge, '道路跨河形成桥');
+      else if (t.base === 'plain') assert.ok(t.ground === 'plain' || t.ground === 'forest', '平原道路不长出山墙');
+      road++;
+    }
+    assert.ok(road > 10);
   }
-  assert.ok(land > 8 && forest / land > .6, `长沙—零陵道路走廊应以森林为主（实际 ${forest}/${land}）`);
-  assert.equal(s.tiles[hexKey(s.cityHex.lingling)].ground, 'mountain', '道路走廊不得覆盖城址地形');
+});
+check('中国地貌：东部平原连续、四川盆地低平且四周有山', () => {
+  for (const point of [[116, 37], [117, 33.5], [119.8, 32.3], [120.5, 31.3], [104.07, 30.67], [112.2, 30.2]] as const) {
+    assert.equal(geographicGround(point), 'plain', `平原采样 ${point}`);
+  }
+  assert.equal(geographicGround([106.5, 30.5]), 'hill', '川东盆地保留低丘');
+  for (const point of [[102.5, 30.7], [106, 33.6], [108.5, 31], [112.8, 38]] as const) {
+    assert.equal(geographicGround(point), 'mountain', `盆缘与北方山脉 ${point}`);
+  }
+  assert.equal(geographicGround([118.5, 27]), 'hill', '福建保留丘陵');
+  assert.equal(geographicGround([123, 30]), 'water', '东海为水域');
+  for (const [name, bounds] of [['黄淮', [114, 116.5, 33.5, 36]], ['苏北', [118, 120, 32.5, 34.5]], ['长江下游', [119, 121, 30.5, 32]], ['成都', [103.8, 104.8, 30, 31.2]]] as const) {
+    const tiles = Object.values(base.tiles).filter(t => {
+      const [lon, lat] = tileGeo(t, base.width, base.height);
+      return !t.cityId && !t.road && t.ground !== 'water' && lon >= bounds[0] && lon <= bounds[1] && lat >= bounds[2] && lat <= bounds[3];
+    });
+    const plains = tiles.filter(t => t.ground === 'plain').length;
+    assert.ok(tiles.length > 20 && plains / tiles.length > .85, `${name}平原占比 ${plains}/${tiles.length}`);
+  }
+  const aroundChengdu = Object.values(base.tiles).filter(t => distance(t, base.cityHex.chengdu) <= 4 && !t.cityId && !t.road && t.ground !== 'water');
+  assert.ok(aroundChengdu.filter(t => t.ground === 'plain').length / aroundChengdu.length > .85, '实际成都城周围以平原为主');
+  const again = createTacticalGame(42, 'heroes');
+  assert.deepEqual(again.cityHex, base.cityHex, '两个剧本共用稳定城址');
+  assert.deepEqual(again.tiles, base.tiles, '两个剧本共用地貌，不受人物与势力影响');
+});
+check('v4 扩图迁移：城边部队与设施保持相对位置、随机与资源不变', () => {
+  const s = deploy(copy());
+  const a = Object.values(s.armies)[0];
+  const original = serialize(s);
+  const old = JSON.parse(original) as TacticalState;
+  old.version = 4; old.width = 224; old.height = 168;
+  // 模拟旧城整体在更小地图上的位置，部队和设施均靠城部署
+  for (const city of Object.values(old.cityHex)) { city.q -= 12; city.r -= 8; }
+  old.armies[a.id].q -= 12; old.armies[a.id].r -= 8;
+  const site = neighbors(s.cityHex.xuchang).find(h => !armyAt(s, h) && s.tiles[hexKey(h)]?.ground !== 'water')!;
+  old.facilities.camp = { ...site, q: site.q - 12, r: site.r - 8, id: 'camp', faction: a.faction, kind: 'camp', hp: 100, progress: 0, food: 30 };
+  const migrated = deserialize(JSON.stringify(old));
+  assert.deepEqual(migrated.cityHex, base.cityHex);
+  assert.equal(hexKey(migrated.armies[a.id]), hexKey(a), '仍在原城相同方向的出征格');
+  assert.equal(hexKey(migrated.facilities.camp), hexKey(site), '设施仍在原城旁');
+  assert.ok(Number.isFinite(terrainCost(migrated.tiles[hexKey(migrated.armies[a.id])], migrated.armies[a.id])));
+  assert.deepEqual(migrated.game.cities, s.game.cities);
+  assert.equal(migrated.game.rng.snapshot(), s.game.rng.snapshot());
+  assert.equal(migrated.armies[a.id].troops, a.troops);
+  assert.equal(serialize(s), original, '迁移不修改源战局');
+  assert.equal(serialize(deserialize(serialize(migrated))), serialize(migrated), 'v5 再读档不重复迁移');
+});
+check('扩图后自动档与三个手动档可同时保存，地格标记完整还原', () => {
+  const dom = new JSDOM('', { url: 'http://localhost/', storageQuota: 5_000_000 });
+  const s = deploy(copy());
+  for (const slot of ['auto', '1', '2', '3']) saveGame(s, dom.window.localStorage, slot);
+  for (const slot of ['auto', '1', '2', '3']) {
+    const restored = loadGame(dom.window.localStorage, slot)!;
+    assert.deepEqual(restored.tiles, s.tiles);
+    assert.deepEqual(restored.armies, s.armies);
+    assert.equal(restored.game.rng.snapshot(), s.game.rng.snapshot());
+  }
+  const raw = JSON.parse(dom.window.localStorage.getItem('fhzl_tactical_v1_auto')!);
+  raw.tiles[0][2] = 99;
+  assert.throws(() => deserialize(JSON.stringify(raw)), /地图地格编码无效/);
+  dom.window.close();
 });
 check('未知版本存档被拒绝', () => {
   const raw = JSON.parse(serialize(base)); raw.version = 0;

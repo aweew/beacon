@@ -1,19 +1,62 @@
 import { Rng } from '../rng';
-import { FACILITIES, WEAPONS, type TacticalState } from './types';
+import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
 import { migrateLegacyLayout } from './world';
 import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
+const GROUNDS: Ground[] = ['plain', 'forest', 'hill', 'mountain', 'water'];
+type PackedTile = [number, number, number, number, number, string?];
+
+/** 仅存储时压缩重复地格字段；内存事务与导出仍使用完整状态
+ * @param s 当前战局
+ * @returns 保留每格实际地形、底色、道路与桥标记的紧凑存档
+ */
+const storageSnapshot = (s: TacticalState): string => {
+  const tiles: PackedTile[] = Object.values(s.tiles).map(t => {
+    const flags = (t.road === undefined ? 0 : t.road ? 1 : 2) | (t.bridge === undefined ? 0 : t.bridge ? 4 : 8);
+    const row: PackedTile = [t.q, t.r, GROUNDS.indexOf(t.ground), t.base === undefined ? -1 : GROUNDS.indexOf(t.base), flags];
+    if (t.cityId !== undefined) row.push(t.cityId);
+    return row;
+  });
+  return JSON.stringify({ ...s, tiles, tileEncoding: 'tuples-v1', game: { ...s.game, rng: s.game.rng.snapshot() } });
+};
+
+/** 读取紧凑地格并检查编码边界，之后仍执行完整战局校验
+ * @param rows 外部存档中的地格序列
+ */
+const restoreTiles = (rows: unknown): TacticalState['tiles'] => {
+  if (!Array.isArray(rows) || rows.length > 256 * 256) throw new Error('地图地格编码无效');
+  const tiles: TacticalState['tiles'] = {};
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 5 || row.length > 6) throw new Error('地图地格编码无效');
+    const [q, r, ground, base, flags, cityId] = row;
+    if (![q, r, ground, base, flags].every(Number.isSafeInteger) || ground < 0 || ground >= GROUNDS.length || base < -1 || base >= GROUNDS.length || flags < 0 || flags > 15 || (flags & 3) === 3 || (flags & 12) === 12 || cityId !== undefined && typeof cityId !== 'string') throw new Error('地图地格编码无效');
+    const tile: Tile = { q, r, ground: GROUNDS[ground] };
+    if (base >= 0) tile.base = GROUNDS[base];
+    if (flags & 3) tile.road = !!(flags & 1);
+    if (flags & 12) tile.bridge = !!(flags & 4);
+    if (cityId !== undefined) tile.cityId = cityId;
+    const key = hexKey(tile);
+    if (tiles[key]) throw new Error('地图地格重复');
+    tiles[key] = tile;
+  }
+  return tiles;
+};
 /** 序列化当前随机位置，不能仅保存初始种子 */
 export const serialize = (s: TacticalState): string => JSON.stringify({ ...s, game: { ...s.game, rng: s.game.rng.snapshot() } });
 /** 校验存档的结构与核心守恒条件，损坏档不会进入规则核心 */
 export const deserialize = (raw: string): TacticalState => {
   if (raw.length > 12_000_000) throw new Error('存档过大');
-  const parsed = JSON.parse(raw) as TacticalState;
-  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
-  // v1/v2 旧档（密集布局、折线路网）、v3 旧档（随机地形）：先按现行规则重铺世界，再走统一校验
-  const s = parsed.version < 4 ? migrateLegacyLayout(parsed) : parsed;
+  const parsed = JSON.parse(raw) as TacticalState & { tileEncoding?: string };
+  if (parsed?.tileEncoding !== undefined) {
+    if (parsed.tileEncoding !== 'tuples-v1') throw new Error('地图地格编码无效');
+    parsed.tiles = restoreTiles(parsed.tiles);
+    delete parsed.tileEncoding;
+  }
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
+  // v1–v4 旧档先迁移为地理区域地形与十格城距，再走统一校验
+  const s = parsed.version < 5 ? migrateLegacyLayout(parsed) : parsed;
   if (s.game.scenario !== 'heroes') s.game.scenario = 'classic';
   const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
   if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 256) || !integer(s.height, 256) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
@@ -62,7 +105,7 @@ export const cloneState = (s: TacticalState): TacticalState => {
   return next;
 };
 /** 保存失败由界面明确提示，可手动导出 */
-export const saveGame = (s: TacticalState, storage: Storage, slot = 'auto'): void => storage.setItem(`${SAVE_KEY}_${slot}`, serialize(s));
+export const saveGame = (s: TacticalState, storage: Storage, slot = 'auto'): void => storage.setItem(`${SAVE_KEY}_${slot}`, storageSnapshot(s));
 /** 读档失败向调用方报告，不覆盖原始档案 */
 export const loadGame = (storage: Storage, slot = 'auto'): TacticalState | null => {
   const raw = storage.getItem(`${SAVE_KEY}_${slot}`);

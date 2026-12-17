@@ -3,7 +3,7 @@ import type { TechId } from './tech';
 
 export interface Hex { q: number; r: number }
 export type Ground = 'plain' | 'forest' | 'hill' | 'mountain' | 'water';
-/** ground 为实际可通行地形；base 为区域底色（所属据点的剧本地形，不含单格纹理），供远观底图简化；旧档可缺省，视同 ground */
+/** ground 为实际可通行地形；base 为区域底色（地理区域地貌，不含单格纹理），供远观底图简化；旧档可缺省，视同 ground */
 export interface Tile extends Hex { ground: Ground; base?: Ground; road?: boolean; bridge?: boolean; cityId?: string }
 export type Weapon = 'spear' | 'halberd' | 'bow' | 'horse' | 'ram' | 'catapult' | 'ship' | 'supply';
 export interface Army extends Hex {
@@ -30,8 +30,8 @@ export type FacilityKind = 'barrier' | 'tower' | 'camp' | 'depot';
 export interface Facility extends Hex { id: string; faction: string; kind: FacilityKind; hp: number; progress: number; food: number }
 export interface Fire extends Hex { expires: number }
 export interface TacticalState {
-  /** 2 = 六格城距新布局；1 = 旧密集布局存档，读取时自动迁移为 2 */
-  version: 1 | 2 | 3 | 4;
+  /** 5 = 地理地貌与十格城距；1–4 读取时迁移至现行布局 */
+  version: 1 | 2 | 3 | 4 | 5;
   revision: number;
   game: GameState;
   width: number;
