@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+import { createTacticalGame } from '../src/core/tactical/world';
+import { loadGame, saveGame } from '../src/core/tactical/state';
+
+const dom = new JSDOM('<main></main>', { url: 'http://localhost/', pretendToBeVisual: true });
+for (const name of ['window', 'document', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'HTMLInputElement']) {
+  (globalThis as Record<string, unknown>)[name] = (dom.window as unknown as Record<string, unknown>)[name];
+}
+const { TacticalController } = await import('../src/ui/tactical/game');
+const storage = dom.window.localStorage;
+const base = createTacticalGame(42);
+saveGame(base, storage);
+saveGame(base, storage, '1');
+const originalAuto = storage.getItem('fhzl_tactical_v1_auto');
+const originalManual = storage.getItem('fhzl_tactical_v1_1');
+const root = document.querySelector('main')!;
+const controller = new TacticalController(root);
+const prototype = dom.window.Storage.prototype;
+const originalSet = prototype.setItem;
+prototype.setItem = () => { throw new dom.window.DOMException('空间不足', 'QuotaExceededError'); };
+root.querySelector<HTMLButtonElement>('[data-ui="end"]')!.click();
+assert.match(root.querySelector('.tac-save-status')!.textContent!, /尚未保存.*请导出/);
+assert.ok(root.querySelector('.tac-save-status.is-warning'));
+assert.equal(storage.getItem('fhzl_tactical_v1_auto'), originalAuto, '自动保存失败保留旧档');
+root.querySelector<HTMLButtonElement>('[data-ui="save"]')!.click();
+root.querySelector<HTMLButtonElement>('[data-slot="1"]')!.click();
+assert.match(root.querySelector('.tac-save-status')!.textContent!, /尚未保存/);
+assert.equal(storage.getItem('fhzl_tactical_v1_1'), originalManual, '手动保存失败保留槽内旧档');
+prototype.setItem = originalSet;
+root.querySelector<HTMLButtonElement>('[data-ui="save"]')!.click();
+root.querySelector<HTMLButtonElement>('[data-slot="1"]')!.click();
+assert.match(root.querySelector('.tac-save-status')!.textContent!, /已保存到手动槽 1/);
+assert.equal(root.querySelector('.tac-save-status.is-warning'), null);
+const recovered = loadGame(storage, '1')!;
+assert.equal(recovered.phase, 'ai', '恢复存储后可保存内存中已执行的军令');
+assert.equal(recovered.revision, base.revision + 1);
+controller.destroy();
+
+const descriptor = Object.getOwnPropertyDescriptor(dom.window, 'localStorage')!;
+Object.defineProperty(dom.window, 'localStorage', { configurable: true, get: () => { throw new dom.window.DOMException('禁止存储', 'SecurityError'); } });
+const unavailable = new TacticalController(root);
+assert.match(root.querySelector('.tac-save-status')!.textContent!, /未读取自动档/);
+root.querySelector<HTMLButtonElement>('[data-ui="save"]')!.click();
+root.querySelector<HTMLButtonElement>('[data-slot="1"]')!.click();
+assert.match(root.querySelector('.tac-save-status')!.textContent!, /尚未保存/);
+unavailable.destroy();
+Object.defineProperty(dom.window, 'localStorage', descriptor);
+dom.window.close();
+console.log('storage-check: 配额不足、旧档保护、内存进度保留、存储恢复重试及访问被禁通过');
