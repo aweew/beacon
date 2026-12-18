@@ -557,7 +557,7 @@ export class TacticalController {
     const cmd = commandArmy(s, this.selection);
     const active = !!cmd;
     // 不再放「下一队」按钮：桌面用 Tab、手机用情报中心的势力情报切换，底栏省下一整行
-    const sideBtns = `${a && own ? `<button data-ui="auto-army" ${active ? '' : 'disabled'} title="共用 AI 军令委任一步">委任</button>` : ''}${s.phase === 'ai' ? `<button data-ui="pause">${this.paused ? '继续观看' : '暂停观看'}</button><button data-ui="speed">${this.quick ? '快速观看' : '正常速度'}</button>` : ''}`;
+    const sideBtns = a && own ? `<button data-ui="auto-army" ${active ? '' : 'disabled'} title="共用 AI 军令委任一步">委任</button>` : '';
     const side = sideBtns ? `<div class="tac-deck-side">${sideBtns}</div>` : '';
 
     // 待确认预览：与目标旁浮层共用 pendingView 的同一句文案与按钮
