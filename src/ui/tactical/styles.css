@@ -463,3 +463,11 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-fx-runner { stroke:#fff9e9; stroke-width:1.5; }
 .tac-fx-label { font:13px var(--font-brush); fill:#8a3b28; stroke:#f5efd9; stroke-width:3px; paint-order:stroke; }
 @media (prefers-reduced-motion:reduce) { .tac-act span { animation:none; } }
+
+/* 部队资料独立于军令台，窄屏保持两列且在弹窗内滚动 */
+.tac-army-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; margin:20px 0; }
+.tac-army-stats dt,.tac-army-officers dt { font-size:12px; color:var(--art-muted); }
+.tac-army-stats dd { margin:4px 0 0; font-size:20px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.tac-army-officers { margin:0; padding-top:12px; border-top:1px solid var(--art-line); }
+.tac-army-officers > div { display:flex; align-items:baseline; gap:16px; padding:6px 0; }
+.tac-army-officers dd { margin:0; overflow-wrap:anywhere; }

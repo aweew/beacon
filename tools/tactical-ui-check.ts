@@ -53,6 +53,18 @@ esc();
 assert.ok(!app.querySelector<HTMLDetailsElement>('#tac-top-more')!.open);
 click('.command-tabs [data-cat="military"]');
 click('[data-ui="deploy"]');
+assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 180 金/);
+assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 250 金/);
+click('[data-ui="close-dialog"]');
+const pricingState = (controller as unknown as { state: import('../src/core/tactical/types').TacticalState }).state;
+const originalTechs = [...pricingState.realm.techs];
+pricingState.realm.techs = ['qiangnu', 'jinglian', 'pili'];
+click('[data-ui="deploy"]');
+assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 90 金/, '霹雳车研发后显示冲车实际费用');
+assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 125 金/, '霹雳车研发后显示投石车实际费用');
+click('[data-ui="close-dialog"]');
+pricingState.realm.techs = originalTechs;
+click('[data-ui="deploy"]');
 const deployDialog = app.querySelector<HTMLDialogElement>('.tac-dialog')!;
 deployDialog.getBoundingClientRect = () => ({ x: 20, y: 20, left: 20, top: 20, right: 500, bottom: 500, width: 480, height: 480, toJSON() {} });
 const beforeDismiss = JSON.stringify(loadGame(dom.window.localStorage));
@@ -101,6 +113,11 @@ click(`#realm-army-list [data-select-army="${army.id}"]`);
 assert.ok(app.querySelector('#realm-army-list .active'), '部队列表可定位并指挥出征队伍');
 click('[data-realm-view="cities"]');
 // 出征后直接进入指挥态：不再选模式，绿格、棋子状态、待命/更多同时就位
+click('[data-ui="army-detail"]');
+assert.ok(app.querySelector('.tac-army-dialog[open]'), '己方详情使用弹窗');
+assert.ok(app.querySelector('.tac-army-stats')?.textContent?.includes('携粮'));
+assert.ok(!app.querySelector('.tac-deck')?.textContent?.includes('士气'), '底栏不再展示部队详细数值');
+click('[data-ui="close-dialog"]');
 assert.ok(app.querySelector('[data-ui="wait"]'), '部队底栏提供待命');
 assert.ok(app.querySelector('[data-ui="more-toggle"]'), '部队底栏提供「更多」');
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
@@ -112,6 +129,19 @@ assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '
 assert.ok(app.querySelector(`[data-army="${army.id}"] .portrait-svg`), '放下后武将仍在地图');
 // 浏览态底栏：只记四句话的入口指引
 assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes('点一支己方部队'), '浏览态底栏指引点部队或城');
+// 默认开局没有野外敌军，临时将已出征队伍作为敌方情报样本
+const liveState = (controller as unknown as { state: typeof saved }).state;
+const enemy = liveState.armies[army.id];
+const originalFaction = enemy.faction;
+enemy.faction = Object.keys(saved.game.factions).find(id => id !== saved.game.playerFaction)!;
+click(`[data-hex="${hexKey(enemy)}"]`);
+assert.ok(app.querySelector('.tac-army-dialog[open]'), '浏览态点敌军直接弹出详情');
+assert.ok(app.querySelector('.tac-army-dialog')?.textContent?.includes('敌方'));
+assert.ok(!app.querySelector('.tac-deck .command-city'), '敌军资料不出现在底栏');
+assert.ok(!app.textContent?.includes('先点自己的部队，再点它'), '移除敌军教学提示');
+enemy.faction = originalFaction;
+click('[data-ui="close-dialog"]');
+esc();
 // 浏览态点城进入经营；点空地不丢选择（放下只走 Esc / 右键 / 「放下」）
 click(`[data-hex="${hexKey(saved.cityHex.xuchang)}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city'), '选中城池后军令台显示城池横档');
@@ -202,6 +232,16 @@ assert.ok([...app.querySelectorAll('.tac-more-row.off em')].some(em => em.textCo
 click('[data-more="build"]');
 assert.ok(app.querySelector('.tac-deck')?.textContent?.includes('正在选修筑的目标'), '选中修筑后提示选目标');
 assert.ok(app.querySelector('.tac-more-fac'), '修筑展开设施选择');
+assert.match(app.querySelector('[data-fac="tower"]')!.textContent!, /400金/);
+const buildingState = (controller as unknown as { state: typeof saved }).state;
+const buildingTechs = [...buildingState.realm.techs];
+buildingState.realm.techs = ['chihou', 'bingfa', 'yingzhai'];
+click('[data-fac="tower"]');
+assert.match(app.querySelector('[data-fac="tower"]')!.textContent!, /240金/, '营寨后的箭楼总价按两次折扣费用显示');
+assert.match(app.querySelector('[data-fac="barrier"]')!.textContent!, /60金/);
+assert.match(app.querySelector('[data-fac="camp"]')!.textContent!, /180金/);
+assert.match(app.querySelector('[data-fac="depot"]')!.textContent!, /180金/);
+buildingState.realm.techs = buildingTechs;
 click('[data-ui="more-cancel"]');
 assert.ok(!app.querySelector('.tac-deck .command-preview'), '取消更多后无待确认军令');
 // 待命：没有地图目标，底栏直接预览确认

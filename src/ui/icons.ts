@@ -1,5 +1,9 @@
 /** 统一的军令与导航线描图标，仅作文字标签的视觉辅助 */
 const paths = {
+  save: '<path d="M4 3h13l4 4v14H3V3h1Zm3 0v7h10V3M7 21v-7h10v7M14 5v3"/>',
+  archive: '<path d="M3 4h18v4H3zM5 8v13h14V8M9 12h6"/>',
+  download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+  chronicle: '<path d="M6 3h14v18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Zm0 0v15h14M9 7h7M9 11h7M9 15h4"/>',
   grain: '<path d="M12 22V7m0 0C9 5 10 3 12 2c2 1 3 3 0 5Zm0 5C8 12 5 10 5 6c4 0 7 2 7 6Zm0 0c4 0 7-2 7-6-4 0-7 2-7 6Zm0 6c-4 0-7-2-7-6 4 0 7 2 7 6Zm0 0c4 0 7-2 7-6-4 0-7 2-7 6Z"/>',
   settings: '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="var(--art-paper-raised)"/><circle cx="15" cy="17" r="3" fill="var(--art-paper-raised)"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',

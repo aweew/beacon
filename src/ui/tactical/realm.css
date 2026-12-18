@@ -1,12 +1,17 @@
-/* 左上调度、左下事件各占独立区域，列表在浮层内滚动 */
+/* 左上调度、左下事件各占独立区域，调度仅由外层滚动且不显示滚动条 */
 .tac-map-stage { --realm-width: 152px; --events-height: 108px; }
 .tac-realm {
   position: absolute; z-index: 6; top: 12px; left: 12px; width: var(--realm-width);
   max-height: calc(100% - var(--events-height) - 36px); overflow: auto;
   border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised);
   box-shadow: 0 3px 12px #293c3214; color: var(--art-ink); font-size: 12px;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
 }
+.tac-realm::-webkit-scrollbar { display: none; }
+/* 末行可滚入完整可读区域，底部留白承接渐隐 */
+.tac-realm-body { padding-bottom: 16px; }
 .realm-section > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   min-height: 26px; padding: 3px 6px; list-style: none; cursor: pointer;
@@ -24,7 +29,7 @@
 }
 .tactical-app .realm-switch button[aria-pressed=true] { background: var(--art-paper-muted); color: var(--art-ink); }
 .tactical-app .realm-switch button:focus-visible { outline: 2px solid var(--art-pine); outline-offset: -2px; }
-.realm-list { max-height: min(264px, 32dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.realm-list { max-height: none; }
 .tactical-app .realm-row {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px;
   width: 100%; min-height: 26px; padding: 3px 6px; margin: 0; text-align: left; line-height: 18px;
@@ -32,6 +37,11 @@
   background: transparent; color: var(--art-ink); font-size: 12px;
 }
 .realm-row b { font-weight: 500; overflow-wrap: anywhere; }
+.realm-city-name, .realm-general-name { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.realm-city-icon { width: 18px; height: 18px; flex: none; }
+.realm-general-name > span { display: flex; flex: none; }
+.tactical-app .realm-general-name .avatar { padding: 0; border: 0; box-shadow: none; }
+.realm-city-name b, .realm-general-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .realm-row small { color: var(--art-muted); font-size: 10px; }
 .realm-row small:last-child { text-align: right; }
 .tactical-app .realm-row.is-unavailable { background: var(--art-paper); color: var(--art-muted); }
@@ -56,7 +66,6 @@
 @media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
   .tac-map-stage { --realm-width: min(152px, calc(100% - 128px)); --events-height: 96px; }
   .tac-realm { top: 8px; left: 8px; max-height: calc(100% - var(--events-height) - 24px); }
-  .realm-list { max-height: 264px; }
   .tactical-app .realm-row { gap: 3px 4px; }
   .tac-events { left: 8px; bottom: 8px; width: calc(100% - 128px); }
   .tac-events > summary { min-height: 44px; }
