@@ -1228,12 +1228,7 @@ export class TacticalController {
       case 'quick-deploy': this.quickDeploy(); break;
       case 'army-detail': if (this.selection.army) this.openArmyDetail(this.selection.army); break;
       case 'close-dialog': this.closeDialog(); break;
-      case 'end': {
-        const count = Object.values(this.state.armies).filter(a => a.faction === this.state.game.playerFaction && a.ap).length;
-        if (count) { const d = this.dialog(`<h1>结束本旬？</h1><p>还有 ${count} 支部队可以行动。结束后敌军将移动、攻击，随后结算粮草。</p><button id="tac-end-confirm" class="tac-primary">仍然结束本旬</button>`); d.querySelector('#tac-end-confirm')!.addEventListener('click', () => { this.closeDialog(); this.commit({ type: 'end' }); }); }
-        else this.commit({ type: 'end' });
-        break;
-      }
+      case 'end': this.commit({ type: 'end' }); break;
       case 'next': this.nextArmy(); break;
       case 'pause': this.paused = !this.paused; this.render(); this.scheduleAi(); break;
       case 'speed': this.quick = !this.quick; this.render(); break;
