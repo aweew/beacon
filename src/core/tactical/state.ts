@@ -1,4 +1,5 @@
 import { Rng } from '../rng';
+import { AWARDS } from '../awards';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
 import { migrateLegacyLayout } from './world';
@@ -72,6 +73,8 @@ export const deserialize = (raw: string): TacticalState => {
     if (f.advisorId && !s.game.generals[f.advisorId]) throw new Error('军师数据无效');
   }
   if (s.messages.some(m => typeof m !== 'string') || s.aiArmyIds.some(id => typeof id !== 'string')) throw new Error('军情或AI队列无效');
+  if (s.claimedAwards === undefined) s.claimedAwards = [];
+  if (!Array.isArray(s.claimedAwards) || s.claimedAwards.some(id => !AWARDS.some(award => award.id === id)) || new Set(s.claimedAwards).size !== s.claimedAwards.length) throw new Error('功业记录无效');
   for (const [key, t] of Object.entries(s.tiles)) {
     if (!Number.isInteger(t.q) || !Number.isInteger(t.r) || hexKey(t) !== key || !['plain', 'forest', 'hill', 'mountain', 'water'].includes(t.ground)) throw new Error('地图地格无效');
     if (t.cityId && !s.game.cities[t.cityId]) throw new Error('地图城市引用无效');

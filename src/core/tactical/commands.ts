@@ -2,6 +2,8 @@ import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInter
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, hasSkill, hurt, record, resolveAttack, strategyChance } from './combat';
 import { cloneState } from './state';
+import { settleAwards } from './awards';
+import { addPrestige } from '../awards';
 import { SKILLS } from '../skills';
 import { deployOfficers, deployTiles } from './world';
 import { TECHS, buildCost, researchError, weaponCost } from './tech';
@@ -138,8 +140,10 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
         if (next.fires[hexKey(h)] && !a.burned?.includes(hexKey(h))) { a.burned = [...(a.burned ?? []), hexKey(h)]; hurt(next, a, Math.ceil(a.troops * .03 * (hasSkill(next, a, 'huobei', 'advisor') ? .5 : 1))); if (!next.armies[a.id]) break; }
       }
       record(next, `${armyName(next, a)}移动 ${route.path.length} 格，余 ${a.mp} 移动力`);
-    } else if (command.action === 'attack' || command.action === 'tactic') resolveAttack(next, a, at, command.action === 'tactic');
-    else if (command.action === 'enter') {
+    } else if (command.action === 'attack' || command.action === 'tactic') {
+      resolveAttack(next, a, at, command.action === 'tactic');
+      if (actor === next.game.playerFaction) next.game.stats.battles++;
+    } else if (command.action === 'enter') {
       const c = next.game.cities[next.tiles[hexKey(at)].cityId!];
       const captured = c.owner !== actor;
       if (captured) {
@@ -149,7 +153,11 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
           for (const treasure of Object.values(next.game.treasures)) if (treasure.holder.type === 'held' && treasure.holder.generalId === g.id) treasure.holder = { type: 'stash', factionId: actor };
         }
         c.owner = actor; c.morale = 50;
-        if (actor === next.game.playerFaction) { next.game.stats.captures++; next.game.prestige += 30; }
+        if (actor === next.game.playerFaction) {
+          next.game.stats.captures++;
+          next.game.stats.maxCities = Math.max(next.game.stats.maxCities, Object.values(next.game.cities).filter(city => city.kind === 'city' && city.owner === actor).length);
+          addPrestige(next.game, 30);
+        }
         for (const gid of a.officers) addMerit(next.game, next.game.generals[gid], 5);
       }
       addGarrisonMix(c, a.troops, { inf: 0, cav: 0, arc: 0, nav: 0, [WEAPONS[a.weapon].source]: a.troops });
@@ -210,6 +218,8 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
     }
   }
   if (needsAp) next.realm.ap--;
+  const message = next.messages.at(-1) ?? '军令已执行';
+  const awards = settleAwards(next);
   next.revision++;
-  return { ok: true, state: next, message: next.messages.at(-1) ?? '军令已执行' };
+  return { ok: true, state: next, message: message + (awards.length ? ` · 功业达成：${awards.map(award => award.name).join('、')}` : '') };
 };

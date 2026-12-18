@@ -5,6 +5,7 @@ import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record } from './c
 import { apMax, hasTech, skillIncome } from './tech';
 import { applyCommand, commandError } from './commands';
 import { cloneState } from './state';
+import { settleAwards } from './awards';
 import { suggestDeployment } from './world';
 import { FACILITIES, WEAPONS, type Army, type Command, type Hex, type TacticalState } from './types';
 
@@ -125,6 +126,7 @@ const finishTurn = (s: TacticalState): void => {
   if (cities.every(c => c.owner === s.game.playerFaction) && Object.values(s.armies).every(a => a.faction === s.game.playerFaction)) s.game.winner = s.game.playerFaction;
   s.game.stats.maxCities = Math.max(s.game.stats.maxCities, own.length);
   record(s, s.game.winner ? s.game.winner === s.game.playerFaction ? '天下归一，战役胜利' : '已失去立足之地，战役结束' : '我军行动开始');
+  settleAwards(s);
 };
 /** 每支 AI 部队从可达终点与合法攻击中选行动，不使用旧自动战斗 */
 export const chooseArmyCommand = (s: TacticalState, a: Army): Command => {

@@ -6,7 +6,6 @@ import { mountDeploymentChoices } from './deployment-choices';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
-import { newAwards } from '../../core/awards';
 import { RANKS, SKILLS, TREASURES } from '../../core/data';
 import { SKILL_SEAT_LABELS } from '../../core/skills';
 import { advanceAi, chooseArmyCommand } from '../../core/tactical/turn';
@@ -85,7 +84,6 @@ export class TacticalController {
   private prevTotals: Record<string, number> | null = null;
   private actCleanup: (() => void) | null = null;
   private actFx: SVGGElement | null = null;
-  private unlockedAwards = new Set<string>();
   private meta: MetaRecord = loadMeta();
   private logDom: string[] = [];
   private svg!: SVGSVGElement;
@@ -256,8 +254,6 @@ export class TacticalController {
         else if (acted && !acted.ap && Object.values(this.state.armies).some(x => x.faction === this.state.game.playerFaction && x.ap)) this.message += '。Tab 可指挥下一队';
       }
       const game = this.state.game;
-      const got = newAwards(game, this.unlockedAwards);
-      if (got.length) this.message += ` · 功业达成：${got.map(a => a.name).join('、')}`;
       this.meta.bestCities = Math.max(this.meta.bestCities, Object.values(game.cities).filter(c => c.owner === game.playerFaction).length);
       this.meta.bestPrestige = Math.max(this.meta.bestPrestige, game.prestige);
       saveMeta(this.meta);
@@ -523,7 +519,7 @@ export class TacticalController {
     } else if (this.tab === 'treasures') {
       renderTreasuresPanel(this.tabbody, game, (defId) => this.equipPicker(defId), (msg) => { this.message = msg; this.render(); }, () => { this.state.revision++; this.save(); this.render(); });
     } else {
-      renderDeedsPanel(this.tabbody, game, this.unlockedAwards, this.meta);
+      renderDeedsPanel(this.tabbody, game, new Set(this.state.claimedAwards), this.meta);
     }
   }
 

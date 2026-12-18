@@ -48,6 +48,8 @@ export interface TacticalState {
   aiPrepared: boolean;
   nextId: number;
   messages: string[];
+  /** 本局已领取奖励的功业，随读档恢复且新局清空 */
+  claimedAwards: string[];
   landless: number;
   /** 玩家政令：行动力每旬回满，内政与出征各耗 1；技巧值月入，用于研发科技 */
   realm: { ap: number; skill: number; techs: TechId[] };

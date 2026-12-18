@@ -122,7 +122,7 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
 /** 从现有剧本建立独立战术存档；舆图是抽象网格，城市人物仍采用原剧本 */
 export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic'): TacticalState => {
   const game = createNewGame(seed, scenario);
-  const s: TacticalState = { version: 5, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
+  const s: TacticalState = { version: 5, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
     ? '英雄集结：三国群英不拘年份，皆可在城池访贤登用。选城编队出征。'

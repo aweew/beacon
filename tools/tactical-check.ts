@@ -141,6 +141,7 @@ check('推击遇阻不会重叠，普攻有反击且反击最多一次', () => {
   const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'tactic', at: b });
   assert.equal(r.state.armies.enemy.q, 4); assert.equal(r.state.armies.enemy.counter, false);
   assert.ok(r.state.armies[a.id].troops < a.troops);
+  assert.equal(r.state.game.stats.battles, s.game.stats.battles + 1, '含敌方反击的军令只计一次主动进攻');
 });
 check('弩兵射程、贴身弱攻、山地阻挡', () => {
   const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
