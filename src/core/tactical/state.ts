@@ -1,5 +1,6 @@
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
+import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
 import { migrateLegacyLayout } from './world';
@@ -7,6 +8,7 @@ import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
 const GROUNDS: Ground[] = ['plain', 'forest', 'hill', 'mountain', 'water'];
+const RUN_STAT_KEYS = ['battles', 'captures', 'duels', 'duelWins', 'duelKills', 'recruits', 'surrenders', 'treasures', 'legendTreasures', 'events', 'maxCities'] as const satisfies readonly (keyof RunStats)[];
 type PackedTile = [number, number, number, number, number, string?];
 
 /** 仅存储时压缩重复地格字段；内存事务与导出仍使用完整状态
@@ -62,6 +64,8 @@ export const deserialize = (raw: string): TacticalState => {
   const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
   if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 256) || !integer(s.height, 256) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
   if (!s.game.cities || !s.game.generals || !s.game.factions || !s.game.factions[s.game.playerFaction] || !s.game.treasures || !s.game.stats || !Array.isArray(s.game.log) || !integer(s.game.year) || !integer(s.game.month, 12) || s.game.month < 1) throw new Error('剧本状态无效');
+  if (!integer(s.game.prestige) || !integer(s.game.turnCount) || RUN_STAT_KEYS.some(key => !integer(s.game.stats[key]))) throw new Error('威望、回合或战绩统计无效');
+  if (s.game.winner !== null && s.game.winner !== 'none' && (typeof s.game.winner !== 'string' || !Object.hasOwn(s.game.factions, s.game.winner))) throw new Error('胜负状态无效');
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
   }
@@ -73,13 +77,22 @@ export const deserialize = (raw: string): TacticalState => {
     if (f.advisorId && !s.game.generals[f.advisorId]) throw new Error('军师数据无效');
   }
   if (s.messages.some(m => typeof m !== 'string') || s.aiArmyIds.some(id => typeof id !== 'string')) throw new Error('军情或AI队列无效');
+  if (s.aiIndex > s.aiArmyIds.length || s.aiArmyIds.some(id => !id) || new Set(s.aiArmyIds).size !== s.aiArmyIds.length) throw new Error('AI队列进度或部队编号无效');
   if (s.claimedAwards === undefined) s.claimedAwards = [];
   if (!Array.isArray(s.claimedAwards) || s.claimedAwards.some(id => !AWARDS.some(award => award.id === id)) || new Set(s.claimedAwards).size !== s.claimedAwards.length) throw new Error('功业记录无效');
+  // 地图键会把字符串坐标转成相同文本，必须先验证原始坐标才能安全参与位移运算
+  for (const collection of [s.cityHex, s.armies, s.facilities, s.fires]) {
+    for (const position of Object.values(collection)) {
+      if (!position || !Number.isSafeInteger(position.q) || !Number.isSafeInteger(position.r)) throw new Error('对象坐标无效');
+    }
+  }
   for (const [key, t] of Object.entries(s.tiles)) {
-    if (!Number.isInteger(t.q) || !Number.isInteger(t.r) || hexKey(t) !== key || !['plain', 'forest', 'hill', 'mountain', 'water'].includes(t.ground)) throw new Error('地图地格无效');
-    if (t.cityId && !s.game.cities[t.cityId]) throw new Error('地图城市引用无效');
+    if (!t || !Number.isSafeInteger(t.q) || !integer(t.r, s.height - 1) || !integer(t.q + Math.floor(t.r / 2), s.width - 1) || hexKey(t) !== key || !GROUNDS.includes(t.ground)) throw new Error('地图地格无效');
+    if (t.base !== undefined && !GROUNDS.includes(t.base) || t.road !== undefined && typeof t.road !== 'boolean' || t.bridge !== undefined && typeof t.bridge !== 'boolean') throw new Error('地图地格无效');
+    if (t.cityId !== undefined && (typeof t.cityId !== 'string' || !Object.hasOwn(s.game.cities, t.cityId) || !s.cityHex[t.cityId] || hexKey(s.cityHex[t.cityId]) !== key)) throw new Error('地图城市引用无效');
   }
   for (const [id, c] of Object.entries(s.game.cities)) {
+    if (!integer(c.commerce) || !integer(c.agriculture) || !integer(c.population) || !integer(c.morale, 100)) throw new Error('城池经济或士气无效');
     if (!s.cityHex[id] || s.tiles[hexKey(s.cityHex[id])]?.cityId !== id || c.id !== id || !c.mix || !['inf', 'cav', 'arc', 'nav'].every(t => integer(c.mix[t as keyof typeof c.mix])) || Object.values(c.mix).reduce((a, b) => a + b, 0) !== c.garrison || !integer(c.garrison) || !integer(c.reserve) || !integer(c.food) || !integer(c.gold) || !integer(c.defense) || c.owner !== null && !s.game.factions[c.owner]) throw new Error('城池兵源或资源无效');
   }
   const positions = new Set<string>(), officers = new Set<string>();
@@ -94,20 +107,37 @@ export const deserialize = (raw: string): TacticalState => {
       officers.add(gid);
     }
   }
+  const facilityPositions = new Set<string>();
   for (const [id, f] of Object.entries(s.facilities)) {
     if (f.id !== id || !Object.hasOwn(FACILITIES, f.kind) || !s.game.factions[f.faction] || !s.tiles[hexKey(f)] || !integer(f.hp, FACILITIES[f.kind].hp) || !integer(f.progress, FACILITIES[f.kind].steps) || !integer(f.food)) throw new Error('设施无效');
+    if (facilityPositions.has(hexKey(f))) throw new Error('设施位置重复');
+    facilityPositions.add(hexKey(f));
+  }
+  // 部队与设施共用递增序号；回退的计数器会在后续命令中覆盖已有对象
+  if (s.nextId >= Number.MAX_SAFE_INTEGER) throw new Error('存档对象编号无效');
+  for (const [prefix, objects] of [['army', s.armies], ['facility', s.facilities]] as const) {
+    const generatedId = new RegExp(`^${prefix}-(0|[1-9]\\d*)$`);
+    for (const id of Object.keys(objects)) {
+      const match = id.match(generatedId);
+      if (match && (!Number.isSafeInteger(Number(match[1])) || Number(match[1]) >= s.nextId)) throw new Error('存档对象编号冲突');
+    }
   }
   // 早于政令系统的存档补齐行动力与技巧值，按当前疆域回满
-  if (s.realm === undefined) s.realm = { ap: 0, skill: 0, techs: [] };
+  const needsRealm = s.realm === undefined;
+  if (needsRealm) s.realm = { ap: 0, skill: 0, techs: [] };
   if (!s.realm || !integer(s.realm.ap, 12) || !integer(s.realm.skill) || !Array.isArray(s.realm.techs) || s.realm.techs.some(id => !Object.hasOwn(TECHS, id)) || new Set(s.realm.techs).size !== s.realm.techs.length) throw new Error('政令数据无效');
   for (const [key, f] of Object.entries(s.fires)) if (hexKey(f) !== key || !s.tiles[key] || !integer(f.expires)) throw new Error('火势无效');
   s.game.rng = Rng.restore(s.game.rng as unknown as number);
-  if (!parsed.realm) s.realm.ap = apMax(s);
+  if (needsRealm) s.realm.ap = apMax(s);
   return s;
 };
 /** 克隆命令事务，校验失败时原局面保持不变 */
 export const cloneState = (s: TacticalState): TacticalState => {
-  const next = JSON.parse(serialize(s)) as TacticalState;
+  // 地格只含标量，逐格复制可避免每次军令编解码整张地图；其余可变数据仍深拷贝
+  const { tiles, ...rest } = s;
+  const next = JSON.parse(JSON.stringify({ ...rest, game: { ...s.game, rng: s.game.rng.snapshot() } })) as TacticalState;
+  next.tiles = {};
+  for (const key of Object.keys(tiles)) next.tiles[key] = { ...tiles[key] };
   next.game.rng = Rng.restore(next.game.rng as unknown as number);
   return next;
 };
