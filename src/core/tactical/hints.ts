@@ -134,10 +134,10 @@ export const tacticBlock = (s: TacticalState, a: Army): string | null => {
   return null;
 };
 
-/** 待命整队收益：军营相邻 +5 气力，鼓励特技 +5 士气（与 commands.ts 结算一致） */
+/** 待命实际收益：两格内完工友军营加成与鼓励特技均受 100 上限约束 */
 export const waitGain = (s: TacticalState, a: Army): { energy: number; morale: number; camp: boolean } => {
   const camp = Object.values(s.facilities).some(f => f.faction === a.faction && f.kind === 'camp' && f.progress === 2 && distance(a, f) <= 2);
-  return { energy: 12 + (camp ? 5 : 0), morale: hasSkill(s, a, 'guli', 'all') ? 5 : 0, camp };
+  return { energy: Math.min(100 - a.energy, 12 + (camp ? 5 : 0)), morale: hasSkill(s, a, 'guli', 'all') ? Math.min(100 - a.morale, 5) : 0, camp };
 };
 
 /** 「更多」选中一项后地图上只高亮这条命令的合法格；逐格以 commandError 为准 */
@@ -185,7 +185,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
   if (!at) {
     if (cmd.action === 'wait') {
       const gain = waitGain(s, a);
-      return { title: `待命整队 · 气力 +${gain.energy}`, notes: ['本旬结束，不能再走', gain.camp ? '相邻军营，气力多回 5' : '', gain.morale ? '鼓励特技，士气 +5' : ''].filter(Boolean), confirmLabel: '待命', tactic: null, error: null };
+      return { title: `待命整队 · 气力 +${gain.energy}`, notes: ['本旬结束，不能再走', gain.camp ? '两格内有友军营，恢复量已计入加成与上限' : '', gain.morale ? `鼓励特技，士气 +${gain.morale}` : ''].filter(Boolean), confirmLabel: '待命', tactic: null, error: null };
     }
     return { ...empty, error: '这条军令没有目标' };
   }
@@ -207,7 +207,8 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     }
     case 'fire': {
       const b = armyAt(s, at);
-      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧两旬` : '点燃此处，火焰燃烧两旬');
+      const duration = hasSkill(s, a, 'liaoyuan', 'advisor') ? '三' : '两';
+      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧${duration}旬` : `点燃此处，火焰燃烧${duration}旬`);
       return { title: `火计 · ${b ? armyName(s, b) : '点燃地格'}`, notes, confirmLabel: '纵火', tactic: null, error: null };
     }
     case 'discord': {

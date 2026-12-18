@@ -39,8 +39,8 @@ export const skillIncome = (s: TacticalState): number => {
 
 /** 研发校验；返回失败原因 */
 export const researchError = (s: TacticalState, id: TechId): string | null => {
+  if (!Object.hasOwn(TECHS, id)) return '未知科技';
   const t = TECHS[id];
-  if (!t) return '未知科技';
   if (s.realm.techs.includes(id)) return '已研发';
   if (t.requires && !s.realm.techs.includes(t.requires)) return `须先研发「${TECHS[t.requires].name}」`;
   if (s.realm.skill < t.cost) return `技巧值不足（需 ${t.cost}）`;

@@ -7,7 +7,18 @@ import { addPrestige } from '../awards';
 import { SKILLS } from '../skills';
 import { deployOfficers, deployTiles } from './world';
 import { TECHS, buildCost, researchError, weaponCost } from './tech';
-import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type TacticalState } from './types';
+import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
+
+/**
+ * 按实际接粮对象的剩余容量计算交接量，供校验与结算共用
+ * @param sender 送粮部队
+ * @param target 接粮部队或粮站
+ * @returns 可交接的非负粮数
+ */
+const transferAmount = (sender: Army, target: Army | Facility): number => {
+  const capacity = 'troops' in target ? Math.floor(target.troops * (target.weapon === 'supply' ? 2 : .2)) : 10000;
+  return Math.min(sender.food, Math.max(0, capacity - target.food));
+};
 
 /** 出征人数、武将、资源和格子校验；返回失败原因 */
 export const commandError = (s: TacticalState, command: Command, actor = s.game.playerFaction): string | null => {
@@ -42,7 +53,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (command.food < Math.ceil(command.troops / 100) * 3) return '至少携带三旬基础口粮';
     const cost = weaponCost(s, actor, weapon.cost);
     if (c.gold < cost) return `制造器械需要 ${cost} 金`;
-    if (!command.at || !deployTiles(s, c.id, command.weapon).some(h => hexKey(h) === hexKey(command.at))) return '出城格被占用或无法通行';
+    if (!command.at || !Number.isInteger(command.at.q) || !Number.isInteger(command.at.r) || !deployTiles(s, c.id, command.weapon).some(h => hexKey(h) === hexKey(command.at))) return '出城格被占用或无法通行';
     return null;
   }
   const a = s.armies[command.armyId];
@@ -81,8 +92,10 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     return null;
   }
   if (command.action === 'transfer') {
-    const b = armyAt(s, at), f = facilityAt(s, at);
-    if (distance(a, at) !== 1 || !a.food || !(b && b.faction === actor && b.id !== a.id || f && f.faction === actor && f.kind === 'depot')) return '需要相邻友军或粮站，并携有粮草';
+    // 与结算一致：格上有部队时交给部队，不透过敌军向其脚下的粮站交粮
+    const target = armyAt(s, at) ?? facilityAt(s, at);
+    if (distance(a, at) !== 1 || !a.food || !target || target.faction !== actor || ('troops' in target ? target.id === a.id : target.kind !== 'depot')) return '需要相邻友军或粮站，并携有粮草';
+    if (transferAmount(a, target) === 0) return '目标粮草容量已满，无需交粮';
     return null;
   }
   if (!a.officers[2] || a.energy < (command.action === 'extinguish' ? 0 : command.action === 'disrupt' ? 25 : 20) || a.morale < 20 || a.disrupted > 0) return '计略需要军师、气力与士气，且未受扰乱';
@@ -181,8 +194,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
         record(next, `${armyName(next, a)}修筑${def.name} ${f.progress}/${def.steps}`);
       } else if (command.action === 'transfer') {
         const target = armyAt(next, at) ?? facilityAt(next, at)!;
-        const capacity = 'troops' in target ? Math.floor(target.troops * (target.weapon === 'supply' ? 2 : .2)) : 10000;
-        const amount = Math.min(a.food, Math.max(0, capacity - target.food));
+        const amount = transferAmount(a, target);
         a.food -= amount; target.food += amount;
         if ('ap' in target) { target.ap = false; target.mp = 0; }
         record(next, `交接粮草 ${amount}`);
@@ -208,7 +220,12 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
         a.energy -= 25;
         const target = armyAt(next, at)!;
         const success = next.game.rng.chance(strategyChance(next, a, target));
-        if (success) { target.disrupted = 1; target.immunity = 2; target.mp = Math.floor(target.mp / 2); }
+        if (success) {
+          // 玩家下次行动位于旬末之后；已经行动的敌军也须跨旬保留效果
+          target.disrupted = target.faction === next.game.playerFaction || !target.ap ? 2 : 1;
+          target.immunity = target.disrupted + 1;
+          target.mp = Math.floor(target.mp / 2);
+        }
         record(next, `${armyName(next, a)}扰乱${success ? '成功，敌军下次行动移动减半、禁用战法' : '失败'}`);
       } else if (command.action === 'rally') {
         a.energy -= 20;

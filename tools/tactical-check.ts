@@ -143,11 +143,61 @@ check('推击遇阻不会重叠，普攻有反击且反击最多一次', () => {
   assert.ok(r.state.armies[a.id].troops < a.troops);
   assert.equal(r.state.game.stats.battles, s.game.stats.battles + 1, '含敌方反击的军令只计一次主动进攻');
 });
+check('被推入火格时火备按军师席位减半，普通火伤保持不变', () => {
+  for (const protectedByAdvisor of [false, true]) {
+    const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
+    const helpers = Object.values(s.game.generals).filter(g => g.faction === b.faction && g.id !== b.officers[0] && !g.dead && !g.captive).slice(0, 2);
+    assert.equal(helpers.length, 2);
+    b.officers.push(...helpers.map(g => g.id));
+    for (const id of b.officers) { s.game.generals[id].cityId = null; s.game.generals[id].skills = []; }
+    s.game.generals[b.officers[protectedByAdvisor ? 2 : 0]].skills = ['huobei'];
+    const command: Command = { type: 'army', armyId: a.id, action: 'tactic', at: b };
+    const plain = applyCommand(s, command);
+    assert.ok(plain.ok);
+    const afterHit = plain.state.armies.enemy.troops;
+    s.fires['5,4'] = { q: 5, r: 4, expires: s.turn + 2 };
+    const burning = applyCommand(s, command);
+    assert.ok(burning.ok);
+    assert.equal(burning.state.armies.enemy.q, 5);
+    assert.equal(afterHit - burning.state.armies.enemy.troops, Math.ceil(afterHit * .03 * (protectedByAdvisor ? .5 : 1)));
+  }
+});
 check('弩兵射程、贴身弱攻、山地阻挡', () => {
   const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
   a.weapon = 'bow'; b.q = 6;
   assert.equal(canAttack(s, a, b), true); s.tiles['5,4'].ground = 'mountain'; assert.equal(canAttack(s, a, b), false);
   b.q = 4; assert.equal(canAttack(s, a, b, true), false); assert.equal(canAttack(s, a, b), true);
+});
+check('部队与设施同格时按实际受击者判敌我，禁止借敌方设施攻击友军', () => {
+  const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
+  const enemyFaction = b.faction;
+  b.faction = a.faction;
+  s.game.generals[b.officers[0]].faction = a.faction;
+  s.facilities.target = { id: 'target', faction: enemyFaction, kind: 'depot', q: b.q, r: b.r, hp: 600, progress: 2, food: 0 };
+  const before = serialize(s);
+  for (const action of ['attack', 'tactic'] as const) {
+    assert.equal(canAttack(s, a, b, action === 'tactic'), false, '友军脚下有敌方设施也不能攻击友军');
+    const command: Command = { type: 'army', armyId: a.id, action, at: { q: b.q, r: b.r } };
+    assert.ok(pendingView(s, command).error, '攻击确认卡应拒绝友军目标');
+    const result = applyCommand(s, command);
+    assert.equal(result.ok, false);
+    assert.equal(result.state, s);
+    assert.equal(serialize(s), before, '拒绝攻击不消耗行动、气力或随机流');
+  }
+  // 敌军占据己方设施仍是合法目标，只伤害部队，不伤害脚下设施
+  b.faction = enemyFaction;
+  s.game.generals[b.officers[0]].faction = enemyFaction;
+  s.facilities.target.faction = a.faction;
+  assert.equal(canAttack(s, a, b), true);
+  const result = applyCommand(s, { type: 'army', armyId: a.id, action: 'attack', at: b });
+  assert.ok(result.ok, result.message);
+  assert.ok(result.state.armies[b.id].troops < b.troops);
+  assert.deepEqual(result.state.facilities, s.facilities);
+  // 无部队遮挡时继续按设施阵营判断
+  delete s.armies[b.id];
+  assert.equal(canAttack(s, a, b), false);
+  s.facilities.target.faction = enemyFaction;
+  assert.equal(canAttack(s, a, b), true);
 });
 check('入驻兵粮回城，无武将复制', () => {
   const s = deploy(copy()), a = Object.values(s.armies)[0], before = total(s);
@@ -392,5 +442,35 @@ check('新增特技进入六角规则：疾行、丛战、猛烈、坚壁、神�
   const normal = fireSetup([]); const inspired = fireSetup(['shenji', 'liaoyuan']);
   assert.ok(inspired.chance > normal.chance);
   assert.equal(inspired.expires, normal.expires + 1);
+});
+check('出征拒绝字符串坐标且不消耗兵粮政令', () => {
+  const s = copy(), city = s.game.cities.xuchang;
+  const officer = Object.values(s.game.generals).find(g => g.cityId === city.id && !g.acted && g.faction === city.owner)!;
+  const at = deployTiles(s, city.id, 'spear')[0];
+  const before = serialize(s);
+  for (const axis of ['q', 'r'] as const) {
+    const malformed = { ...at, [axis]: String(at[axis]) } as unknown as typeof at;
+    const result = applyCommand(s, { type: 'deploy', cityId: city.id, officers: [officer.id], troops: 1000, food: 60, weapon: 'spear', at: malformed });
+    assert.equal(result.ok, false, `${axis} 字符串不能通过格子键比较后写入部队`);
+    assert.equal(result.state, s);
+    assert.equal(serialize(s), before);
+  }
+});
+check('训兵拒绝原型属性兵种且保持兵源资源不变', () => {
+  const s = copy(), before = serialize(s);
+  for (const troop of ['unknown', 'toString', 'constructor', '__proto__']) {
+    const command = { type: 'internal', cityId: 'xuchang', action: 'train', troop } as Command;
+    const result = applyCommand(s, command);
+    assert.equal(result.ok, false, `${troop} 不是兵种`);
+    assert.equal(result.state, s);
+    assert.equal(serialize(s), before);
+  }
+  const result = applyCommand(s, { type: 'internal', cityId: 'xuchang', action: 'train', troop: 'cav' });
+  assert.ok(result.ok, result.message);
+  const city = result.state.game.cities.xuchang;
+  assert.ok(city.mix.cav > s.game.cities.xuchang.mix.cav);
+  assert.equal(Object.values(city.mix).reduce((sum, amount) => sum + amount, 0), city.garrison);
+  assert.equal(city.gold, s.game.cities.xuchang.gold - 100);
+  assert.equal(city.food, s.game.cities.xuchang.food - 100);
 });
 console.log(`\n${checks} tactical checks passed`);

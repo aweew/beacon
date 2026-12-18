@@ -419,7 +419,7 @@ export function actReserve(s: GameState, cityId: string, generalId?: string): Ac
 /** 训兵：耗钱粮将驻军改练为目标兵种（整训/训良可提至六成），水兵唯江河之城可练 */
 export function actTrain(s: GameState, cityId: string, troop: TroopTypeId, generalId?: string): ActionResult {
   const c = s.cities[cityId];
-  if (!TROOP_TYPES[troop]) return fail('未知兵种');
+  if (!Object.hasOwn(TROOP_TYPES, troop)) return fail('未知兵种');
   if (!c || c.owner === null) return fail('此城不可训兵');
   if (c.kind !== 'city') return fail('副城关隘港口非训兵之地，唯城池可也');
   if (troop === 'nav' && !canTrainNaval(c)) return fail('此城非江河之滨，不可练水兵');

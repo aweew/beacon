@@ -11,6 +11,9 @@ import { FACILITIES, WEAPONS, type Army, type Command, type Hex, type TacticalSt
 
 /** 补给路径限定六步，不穿越敌控制区、水面和敌城 */
 export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6): boolean => {
+  // 起点也属于粮道，敌占或敌控制区封锁不能通过向安全地格扩展来绕过
+  const occupant = armyAt(s, start);
+  if (!s.tiles[hexKey(start)] || occupant && occupant.faction !== a.faction || inEnemyZone(s, a, start)) return false;
   const seen = new Set([hexKey(start)]), queue = [{ h: start, n: 0 }];
   while (queue.length) {
     const { h, n } = queue.shift()!;

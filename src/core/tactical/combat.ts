@@ -26,7 +26,10 @@ export const canAttack = (s: TacticalState, a: Army, at: Hex, tactic = false): b
   if (d < def.min && !(a.weapon === 'bow' && d === 1 && !tactic)) return false;
   if (d > def.max || d < 1 || !lineOfSight(s, a, at)) return false;
   const enemy = armyAt(s, at), facility = facilityAt(s, at), cityId = s.tiles[hexKey(at)]?.cityId;
-  return !!(enemy && enemy.faction !== a.faction || facility && facility.faction !== a.faction || cityId && s.game.cities[cityId].owner !== a.faction);
+  // 结算优先命中部队，再命中设施；不能借下层敌对目标绕过上层友军保护
+  if (enemy) return enemy.faction !== a.faction;
+  if (facility) return facility.faction !== a.faction;
+  return !!cityId && s.game.cities[cityId].owner !== a.faction;
 };
 /** 确定性平均伤害，随机浮动仅由提交命令追加 */
 export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): number => {
@@ -68,13 +71,22 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
   if (!canAttack(s, a, at, tactic)) return '目标不在合法射程内，或射线被山地遮挡';
   const b = armyAt(s, at);
   if (!b) {
+    const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
+    const facility = facilityAt(s, at);
+    if (facility) return `破坏耐久约 ${Math.min(facility.hp, Math.max(100, wallDamage * 3))}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
     const cityId = s.tiles[hexKey(at)]?.cityId;
-    if (cityId && s.game.cities[cityId].defense <= 0) return `城防已破，压制守军约 ${Math.round(500 * Math.sqrt(a.troops / 3000))} 人；清空后需邻接部队入驻`;
-    return `破坏耐久约 ${Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)))}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
+    const city = cityId ? s.game.cities[cityId] : undefined;
+    if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人；清空后需邻接部队入驻`;
+    return `破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
   }
   const n = damage(s, a, b, tactic);
   const push = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && pushDestination(s, a, b);
-  const counter = distance(a, b) === 1 && b.counter && b.troops > Math.ceil(n * 1.05) && !push;
+  // “可能反击”按最低伤害后的存活与士气判断，不能拿最高伤害的击溃结果作保证
+  const minLoss = Math.min(b.troops, Math.round(n * .95));
+  const remaining = b.troops - minLoss;
+  const morale = b.morale - Math.round(minLoss / b.troops * 40);
+  const collision = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && !push ? Math.min(remaining, Math.ceil(minLoss * .1)) : 0;
+  const counter = distance(a, b) === 1 && b.counter && !push && remaining > collision && morale - Math.round(collision / Math.max(1, remaining) * 40) > 0;
   return `预计伤亡 ${Math.min(b.troops, Math.round(n * .95))}～${Math.min(b.troops, Math.round(n * 1.05))}${isFlanked(s, a, b) ? ' · 夹击 +15%' : ''}${push ? ' · 推离一格，无近战反击' : counter ? ' · 对方可能反击' : ' · 无反击'}${tactic ? ' · 气力 −20' : ''}`;
 };
 /** 追加有界军情 */
@@ -118,7 +130,7 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
       if (h) {
         b.q = h.q; b.r = h.r;
         record(s, `${armyName(s, b)}被推离阵位`);
-        if (s.fires[hexKey(h)]) hurt(s, b, Math.ceil(b.troops * .03), a.faction);
+        if (s.fires[hexKey(h)]) hurt(s, b, Math.ceil(b.troops * .03 * (hasSkill(s, b, 'huobei', 'advisor') ? .5 : 1)), a.faction);
       } else hurt(s, b, Math.ceil(loss * .1), a.faction);
     }
     for (const other of extraTargets) hurt(s, other, damage(s, a, other) * .5, a.faction);
