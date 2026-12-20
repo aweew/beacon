@@ -1,7 +1,7 @@
 import { garrisonCap } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyName, attackPreview, canAttack, hasSkill, strategyChance } from './combat';
-import { commandError } from './commands';
+import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
 
@@ -197,7 +197,10 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     case 'attack':
     case 'tactic': {
       const b = armyAt(s, at);
-      const title = cmd.action === 'tactic' && b ? `${WEAPONS[a.weapon].tactic} · ${armyName(s, b)}` : `普攻 ${b ? armyName(s, b) : '目标'}`;
+      const facility = facilityAt(s, at);
+      const cityId = s.tiles[hexKey(at)]?.cityId;
+      const targetName = b ? armyName(s, b) : facility ? FACILITIES[facility.kind].name : cityId ? s.game.cities[cityId].name : '目标';
+      const title = cmd.action === 'tactic' ? `${WEAPONS[a.weapon].tactic} · ${targetName}` : `普攻 ${targetName}`;
       notes.unshift(attackPreview(s, a, at, cmd.action === 'tactic'));
       return { title, notes, confirmLabel: '出兵', tactic: tacticOf(), error: null };
     }
@@ -237,9 +240,11 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     }
     case 'transfer': {
       const b = armyAt(s, at);
-      const f = facilityAt(s, at);
-      notes.push(`本队携粮 ${a.food.toLocaleString()} · 交给${b ? armyName(s, b) : '粮站'}`);
-      return { title: '交粮', notes, confirmLabel: '交粮', tactic: null, error: null };
+      const target = b ?? facilityAt(s, at)!;
+      const amount = transferAmount(a, target);
+      notes.push(`本队余粮 ${(a.food - amount).toLocaleString()} · 交给${b ? armyName(s, b) : '粮站'}`);
+      notes.push(b ? '双方本旬行动结束，剩余移动力清零' : '本队本旬行动结束，剩余移动力清零');
+      return { title: `交粮 ${amount.toLocaleString()}`, notes, confirmLabel: '交粮', tactic: null, error: null };
     }
     default:
       return { ...empty, error: '未知军令' };

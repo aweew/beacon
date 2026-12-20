@@ -10,12 +10,12 @@ import { TECHS, buildCost, researchError, weaponCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
 
 /**
- * 按实际接粮对象的剩余容量计算交接量，供校验与结算共用
+ * 按实际接粮对象的剩余容量计算交接量，供校验、预览与结算共用
  * @param sender 送粮部队
  * @param target 接粮部队或粮站
  * @returns 可交接的非负粮数
  */
-const transferAmount = (sender: Army, target: Army | Facility): number => {
+export const transferAmount = (sender: Army, target: Army | Facility): number => {
   const capacity = 'troops' in target ? Math.floor(target.troops * (target.weapon === 'supply' ? 2 : .2)) : 10000;
   return Math.min(sender.food, Math.max(0, capacity - target.food));
 };
@@ -27,7 +27,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   if (command.type === 'end') return s.phase === 'player' ? null : '敌军正在行动';
   // 玩家内政与出征消耗行动力；AI 势力不受政令约束
   const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
-  if (needsAp && s.realm.ap < 1) return '行动力已用尽，结束本旬后回满';
+  if (needsAp && s.realm.ap < 1) return '行动力已用尽，结束回合后回满';
   if (command.type === 'research') return actor !== s.game.playerFaction ? '唯有主公可研发' : researchError(s, command.tech);
   if (command.type === 'internal') {
     if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';

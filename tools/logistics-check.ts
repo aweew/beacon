@@ -55,8 +55,10 @@ const empty = cloneState(base);
 empty.armies[senderId].food = 0;
 checkRejected(empty, /携有粮草/);
 
-for (const receiver of ['army', 'supply', 'depot'] as const) {
+for (const receiver of ['army', 'supply', 'depot'] as const) for (const senderFood of [5, 100]) {
   const state = cloneState(base);
+  state.armies[senderId].food = senderFood;
+  const amount = Math.min(10, senderFood);
   if (receiver === 'depot') {
     delete state.armies[receiverId];
     state.facilities.depot = { ...depot.facilities.depot, food: 9990 };
@@ -65,15 +67,20 @@ for (const receiver of ['army', 'supply', 'depot'] as const) {
     state.armies[receiverId].food = receiver === 'supply' ? 1990 : 190;
   }
   const before = serialize(state);
+  const preview = pendingView(state, command);
+  assert.equal(preview.title, `交粮 ${amount}`, '确认卡显示实际可交接数量，而非仅显示携粮');
+  assert.ok(preview.notes.some(note => note.includes(receiver === 'depot' ? '本队本旬行动结束' : '双方本旬行动结束')), '提前告知接收部队也会结束行动');
+  assert.ok(preview.notes.some(note => note.includes(`本队余粮 ${senderFood - amount}`)));
+  assert.equal(serialize(state), before, '交粮预览不得修改原局');
   const result = applyCommand(state, command);
   assert.ok(result.ok, result.message);
   assert.equal(serialize(state), before, '成功事务也不得修改原局');
-  assert.equal(result.state.armies[senderId].food, 90, '只交接实际剩余容量');
+  assert.equal(result.state.armies[senderId].food, senderFood - amount, '只交接实际剩余容量');
   assert.equal(result.state.armies[senderId].ap, false);
   assert.equal(result.state.armies[senderId].mp, 0);
-  if (receiver === 'depot') assert.equal(result.state.facilities.depot.food, 10000);
+  if (receiver === 'depot') assert.equal(result.state.facilities.depot.food, 9990 + amount);
   else {
-    assert.equal(result.state.armies[receiverId].food, receiver === 'supply' ? 2000 : 200);
+    assert.equal(result.state.armies[receiverId].food, (receiver === 'supply' ? 1990 : 190) + amount);
     assert.equal(result.state.armies[receiverId].ap, false);
     assert.equal(result.state.armies[receiverId].mp, 0);
   }

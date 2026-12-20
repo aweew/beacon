@@ -5,7 +5,7 @@ import { cloneState, serialize } from '../src/core/tactical/state';
 import { pendingView, waitGain } from '../src/core/tactical/hints';
 import { attackPreview, damage } from '../src/core/tactical/combat';
 import { Rng } from '../src/core/rng';
-import type { Command } from '../src/core/tactical/types';
+import { WEAPONS, type Command } from '../src/core/tactical/types';
 
 const initial = createTacticalGame(42);
 const suggestion = suggestDeployment(initial, 'xuchang')!;
@@ -56,6 +56,8 @@ for (const weapon of ['spear', 'ram'] as const) for (const tactic of [false, tru
   state.facilities.target = { id: 'target', faction, kind: 'depot', q: 1, r: 0, progress: 2, hp, food: 0 };
   const command: Command = { type: 'army', armyId, action: tactic ? 'tactic' : 'attack', at: { q: 1, r: 0 } };
   const before = serialize(state), preview = attackPreview(state, army, command.at!, tactic);
+  const view = pendingView(state, command);
+  assert.equal(view.title, tactic ? `${WEAPONS[weapon].tactic} · 粮站` : '普攻 粮站', '设施目标也必须显示实际战法与目标名');
   assert.equal(serialize(state), before);
   const result = applyCommand(state, command);
   assert.ok(result.ok, result.message);
@@ -72,7 +74,11 @@ for (const defense of [0, 5, 500]) for (const tactic of [false, true]) {
   city.mix = { inf: 50, cav: 0, arc: 0, nav: 0 };
   const command: Command = { type: 'army', armyId, action: tactic ? 'tactic' : 'attack', at: { q: 1, r: 0 } };
   const preview = attackPreview(state, army, command.at!, tactic);
+  const view = pendingView(state, command);
+  assert.equal(view.title, tactic ? `${WEAPONS[army.weapon].tactic} · ${city.name}` : `普攻 ${city.name}`, '攻城确认卡不能把战法标为普攻');
+  assert.ok(view.notes.join().includes(tactic ? '20 气力' : '消耗本旬行动'), '破城后压制守军仍须预告行动和气力成本');
   const result = applyCommand(state, command);
+  assert.equal(result.state.armies[armyId].energy, army.energy - (tactic ? 20 : 0));
   assert.ok(result.ok, result.message);
   const after = result.state.game.cities[city.id];
   if (defense) assert.ok(preview.includes(`耐久约 ${defense - after.defense}`));
@@ -108,4 +114,49 @@ assert.match(attackPreview(counterState, attacker, defender), /无反击/, '已�
 defender.counter = true;
 defender.troops = Math.round(damage(counterState, attacker, defender) * .95);
 assert.match(attackPreview(counterState, attacker, defender), /无反击/, '最低伤害也能击溃时不反击');
-console.log('preview-check: 待命、火期、设施/城市伤害、随机伤害下反击风险及预览只读通过');
+
+// 推击受阻和推入火格都会立即追加伤亡，预览区间须涵盖同一军令的全部目标损失
+for (const weapon of ['spear', 'horse', 'ship'] as const) for (const outcome of ['open', 'blocked', 'fire'] as const) for (const troops of [1, 500, 5000]) for (const fireProtection of [false, true]) {
+  const scenario = cloneState(base), a = scenario.armies[armyId];
+  a.weapon = weapon;
+  a.troops = 3000;
+  const opposing = Object.values(scenario.game.generals).find(g => g.faction && g.faction !== a.faction && !g.dead && !g.captive)!;
+  opposing.cityId = null;
+  opposing.skills = [];
+  scenario.armies.enemy = { ...a, id: 'enemy', q: 1, r: 0, faction: opposing.faction!, officers: [opposing.id], morale: 100, troops };
+  if (fireProtection) {
+    const helpers = Object.values(scenario.game.generals).filter(g => g.faction === opposing.faction && g.id !== opposing.id && !g.dead && !g.captive).slice(0, 2);
+    assert.equal(helpers.length, 2);
+    for (const g of helpers) { g.cityId = null; g.skills = []; }
+    helpers[1].skills = ['huobei'];
+    scenario.armies.enemy.officers.push(...helpers.map(g => g.id));
+  }
+  for (let q = 0; q <= 2; q++) scenario.tiles[`${q},0`] = { q, r: 0, ground: weapon === 'ship' ? 'water' : 'plain' };
+  if (outcome === 'blocked') scenario.facilities.barrier = { id: 'barrier', q: 2, r: 0, kind: 'barrier', faction: a.faction, hp: 500, progress: 1, food: 0 };
+  if (outcome === 'fire') scenario.fires['2,0'] = { q: 2, r: 0, expires: scenario.turn + 2 };
+  const before = serialize(scenario);
+  const preview = attackPreview(scenario, a, scenario.armies.enemy, true);
+  const interval = preview.match(/预计伤亡 (\d+)～(\d+)/)!;
+  assert.ok(interval);
+  assert.equal(serialize(scenario), before, '附加伤亡预览也不能抽随机或改状态');
+  for (const seed of [1, 7, 19, 42]) {
+    const state = cloneState(scenario);
+    state.game.rng = new Rng(seed);
+    const result = applyCommand(state, { type: 'army', armyId, action: 'tactic', at: { q: 1, r: 0 } });
+    assert.ok(result.ok, result.message);
+    const loss = troops - (result.state.armies.enemy?.troops ?? 0);
+    assert.ok(loss >= Number(interval[1]) && loss <= Number(interval[2]), `${weapon}/${outcome} 实际伤亡 ${loss} 须落在 ${preview} 内`);
+  }
+}
+
+const flankState = cloneState(counterState), ranged = flankState.armies[armyId], target = flankState.armies.enemy;
+ranged.weapon = 'bow';
+target.q = 2; target.r = 0; target.troops = 5000;
+flankState.tiles['2,0'] = { q: 2, r: 0, ground: 'plain' };
+const unassisted = damage(flankState, ranged, target);
+flankState.armies.ally = { ...ranged, id: 'ally', q: 3, r: 0 };
+assert.equal(damage(flankState, ranged, target), unassisted, '远程攻击不享受夹击加伤');
+assert.doesNotMatch(attackPreview(flankState, ranged, target), /夹击/, '远程预览不能显示未生效的夹击加成');
+ranged.q = 1; ranged.weapon = 'spear';
+assert.match(attackPreview(flankState, ranged, target), /夹击 \+15%/, '近战夹击提示继续保留');
+console.log('preview-check: 待命、火期、设施/城市伤害、随机伤害下反击风险、推击附加伤亡、远程夹击提示及预览只读通过');

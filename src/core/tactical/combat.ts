@@ -76,18 +76,28 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
     if (facility) return `破坏耐久约 ${Math.min(facility.hp, Math.max(100, wallDamage * 3))}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
     const cityId = s.tiles[hexKey(at)]?.cityId;
     const city = cityId ? s.game.cities[cityId] : undefined;
-    if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人；清空后需邻接部队入驻`;
+    if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人，消耗本旬行动${tactic ? '与 20 气力' : ''}；清空后需邻接部队入驻`;
     return `破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
   }
   const n = damage(s, a, b, tactic);
   const push = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && pushDestination(s, a, b);
+  const isPushTactic = tactic && ['spear', 'horse', 'ship'].includes(a.weapon);
+  const hitsFire = !!push && !!s.fires[hexKey(push)];
+  /** 同一军令的目标总伤亡包含主攻击后即时结算的冲撞或火伤 */
+  const totalLoss = (factor: number): number => {
+    const primary = Math.min(b.troops, Math.round(n * factor));
+    const remaining = b.troops - primary;
+    const extra = hitsFire ? Math.ceil(remaining * .03 * (hasSkill(s, b, 'huobei', 'advisor') ? .5 : 1))
+      : isPushTactic && !push ? Math.ceil(primary * .1) : 0;
+    return primary + Math.min(remaining, extra);
+  };
   // “可能反击”按最低伤害后的存活与士气判断，不能拿最高伤害的击溃结果作保证
   const minLoss = Math.min(b.troops, Math.round(n * .95));
   const remaining = b.troops - minLoss;
   const morale = b.morale - Math.round(minLoss / b.troops * 40);
   const collision = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && !push ? Math.min(remaining, Math.ceil(minLoss * .1)) : 0;
   const counter = distance(a, b) === 1 && b.counter && !push && remaining > collision && morale - Math.round(collision / Math.max(1, remaining) * 40) > 0;
-  return `预计伤亡 ${Math.min(b.troops, Math.round(n * .95))}～${Math.min(b.troops, Math.round(n * 1.05))}${isFlanked(s, a, b) ? ' · 夹击 +15%' : ''}${push ? ' · 推离一格，无近战反击' : counter ? ' · 对方可能反击' : ' · 无反击'}${tactic ? ' · 气力 −20' : ''}`;
+  return `预计伤亡 ${totalLoss(.95)}～${totalLoss(1.05)}${distance(a, b) === 1 && isFlanked(s, a, b) ? ' · 夹击 +15%' : ''}${hitsFire ? ' · 含推入火格伤亡' : isPushTactic && !push ? ' · 含受阻冲撞伤亡' : ''}${push ? ' · 推离一格，无近战反击' : counter ? ' · 对方可能反击' : ' · 无反击'}${tactic ? ' · 气力 −20' : ''}`;
 };
 /** 追加有界军情 */
 export const record = (s: TacticalState, text: string): void => {
