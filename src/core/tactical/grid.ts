@@ -49,11 +49,25 @@ export const terrainCost = (tile: Tile | undefined, a: Army): number => {
   if (tile.ground === 'forest' || tile.ground === 'hill') return a.weapon === 'horse' || ['ram', 'catapult', 'supply'].includes(a.weapon) ? 3 : 2;
   return 1;
 };
+/** 判断敌军是否具有近战控制能力，舟师的水域限制在目标格判断 */
+const controlsEnemyZone = (enemy: Army, army: Army): boolean => enemy.faction !== army.faction && enemy.morale > 0 && ['spear', 'halberd', 'horse', 'ship'].includes(enemy.weapon);
 /** 活跃近战部队施加控制区 */
-export const inEnemyZone = (s: TacticalState, a: Army, h: Hex): boolean => Object.values(s.armies).some(e => e.faction !== a.faction && e.morale > 0 && ['spear', 'halberd', 'horse', 'ship'].includes(e.weapon) && distance(e, h) === 1 && (e.weapon !== 'ship' || s.tiles[hexKey(h)]?.ground === 'water'));
+export const inEnemyZone = (s: TacticalState, a: Army, h: Hex): boolean => Object.values(s.armies).some(e => controlsEnemyZone(e, a) && distance(e, h) === 1 && (e.weapon !== 'ship' || s.tiles[hexKey(h)]?.ground === 'water'));
 export interface Reach { cost: number; path: Hex[] }
 /** Dijkstra：路径和预览共用，进入控制区耗尽移动力，友军可穿但不可停 */
 export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string, Reach> => {
+  // 索引只在本次查询内使用，移动、溃退和设施变化无需跨命令维护缓存
+  const occupied = new Map(Object.values(s.armies).map(army => [hexKey(army), army]));
+  const barriers = new Set(Object.values(s.facilities).filter(f => f.kind === 'barrier').map(hexKey));
+  const enemyZones = new Set<string>();
+  for (const enemy of occupied.values()) {
+    if (!controlsEnemyZone(enemy, a)) continue;
+    for (const h of neighbors(enemy)) {
+      const key = hexKey(h);
+      if (enemy.weapon !== 'ship' || s.tiles[key]?.ground === 'water') enemyZones.add(key);
+    }
+  }
+  const leaveCost = enemyZones.has(hexKey(a)) ? (s.game.generals[a.officers[0]]?.skills.includes('duanhou') ? 1 : 2) : 0;
   const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
   const queue: { h: Hex; cost: number }[] = [{ h: a, cost: 0 }];
   while (queue.length) {
@@ -61,16 +75,17 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
     const current = queue.shift()!;
     const entry = result.get(hexKey(current.h))!;
     if (current.cost !== entry.cost) continue;
-    if (entry.path.length && inEnemyZone(s, a, current.h)) continue;
+    if (entry.path.length && enemyZones.has(hexKey(current.h))) continue;
     for (const h of neighbors(current.h)) {
-      const tile = s.tiles[hexKey(h)];
-      if (!tile || tile.cityId || facilityAt(s, h)?.kind === 'barrier') continue;
-      const occupant = armyAt(s, h);
+      const key = hexKey(h);
+      const tile = s.tiles[key];
+      if (!tile || tile.cityId || barriers.has(key)) continue;
+      const occupant = occupied.get(key);
       if (occupant && occupant.faction !== a.faction) continue;
-      const leave = !entry.path.length && inEnemyZone(s, a, a) ? (s.game.generals[a.officers[0]]?.skills.includes('duanhou') ? 1 : 2) : 0;
+      const leave = entry.path.length ? 0 : leaveCost;
       let cost = current.cost + terrainCost(tile, a) + leave;
       if (cost > budget) continue;
-      if (inEnemyZone(s, a, h)) cost = budget;
+      if (enemyZones.has(key)) cost = budget;
       if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;
       result.set(hexKey(h), { cost, path: [...entry.path, h] });
       queue.push({ h, cost });
