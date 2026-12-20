@@ -112,6 +112,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     dialog.dataset.complete = 'true';
     dialog.setAttribute('aria-busy', 'false');
     hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
+    dialog.classList.toggle('has-recruit-choice', hasRecruitChoice);
     dialog.classList.toggle('has-rewards', result.highlights.length > 0);
     dialog.querySelector('.action-report')!.innerHTML = `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(result.message)}</p>
       ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div>${item.generalId && result.onEnlist ? `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId)}">登用</button>` : ''}</div></div>`).join('')}
