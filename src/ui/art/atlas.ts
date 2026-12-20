@@ -169,6 +169,16 @@ export const structureFlagLayout = (city: Pick<City, 'kind' | 'size'>): Structur
 export const unitArt = (weapon: Weapon, x: number, y: number, color: string): string =>
   `<use class="art-unit" href="#art-unit-${weapon}" x="${x - 27}" y="${y - 38}" width="54" height="54" style="color:${color}" pointer-events="none"/>`;
 
+/** 部队详情复用军阵母版，独立绘制以免依赖地图中的 SVG 定义
+ * @param weapon 实际兵种
+ * @param color 势力衣甲色
+ * @returns 自包含的军阵插图
+ */
+export const armyScene = (weapon: Weapon, color: string): string =>
+  `<svg class="tac-army-scene" viewBox="-42 -40 84 76" aria-hidden="true" focusable="false" style="color:${color}">
+    <ellipse cy="23" rx="35" ry="10" fill="#788c6a" opacity=".15"/>${units[weapon]}
+  </svg>`;
+
 /** 设施与完成状态分离，进度依旧由文字准确显示 */
 export const facilityArt = (kind: FacilityKind, x: number, y: number, color: string): string =>
   `<use href="#art-${kind}" x="${x - 28}" y="${y - 35}" width="56" height="56" style="color:${color}" pointer-events="none"/>`;

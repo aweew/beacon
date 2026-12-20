@@ -4,6 +4,7 @@ import { captureHighlights, collectHighlights, discoveryHighlight, showHighlight
 import { sfx } from '../audio';
 import { openDialog } from '../dialog-focus';
 import { mountDeploymentChoices } from './deployment-choices';
+import { renderArmyDetail } from './army-detail';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
@@ -91,6 +92,7 @@ export class TacticalController {
   private topinfo!: HTMLElement;
   private hint!: HTMLElement;
   private deck!: HTMLElement;
+  private deckHtml = '';
   private floatCard!: HTMLElement;
   private tabbody!: HTMLElement;
   private logBody!: HTMLElement;
@@ -550,6 +552,7 @@ export class TacticalController {
     this.render();
   }
 
+  /** 刷新军令台，仅在内容变化时更新，保留敌军推进期间的菜单与焦点 */
   private renderDeck(): void {
     const s = this.state, game = s.game;
     const a = this.selection.army ? s.armies[this.selection.army] : undefined;
@@ -573,7 +576,7 @@ export class TacticalController {
 
     let head: string, controls: string;
     if (a) {
-      head = own ? `<div class="command-city"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b></div><button class="mini" data-ui="army-detail">详情</button></div>` : '';
+      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `还能走 ${a.mp} · 可出击` : '本旬已行动'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">详情</button><button class="mini" data-ui="deselect">放下</button></div>` : '';
       if (!own) {
         controls = side;
       } else {
@@ -581,7 +584,7 @@ export class TacticalController {
         const row = pending || this.selection.more
           ? `<div class="command-groups">${preview}${moreStrip}${this.selection.more && cmd ? this.morePanel(cmd) : ''}</div>`
           : `<div class="command-groups"><div class="tac-cmd-row">${active ? `<button data-ui="wait" class="cmd-card" title="恢复气力（受军营加成与上限影响），本旬不能再走打">${icon('hourglass')}<span class="cmd-tx"><b>待命</b><small>回气力</small></span></button><button data-ui="more-toggle" class="cmd-card${this.moreOpen ? ' on' : ''}">${icon('legend')}<span class="cmd-tx"><b>更多</b><small>计略与工事</small></span></button>` : ''}${this.cityPeek && game.cities[this.cityPeek] ? `<button class="mini tac-peek" data-ui="peek-city">改看此城 · ${escapeHtml(game.cities[this.cityPeek].name)}</button>` : ''}<span class="tac-cmd-hint">${a.ap ? '' : '本旬已行动完'}</span></div>${this.moreOpen && active && cmd ? this.morePanel(cmd) : ''}</div>`;
-        // 军令、侧按钮、结束本旬同处一行：右侧控件与卡片垂直居中对齐
+        // 军令、侧按钮、结束回合同处一行：右侧控件与卡片垂直居中对齐
         controls = `<div class="command-ops"><div class="command-row">${row}${side}</div></div>`;
       }
     } else if (c) {
@@ -617,11 +620,18 @@ export class TacticalController {
       head = `<div class="command-empty"><span class="command-seal">令</span><div><b>点一支己方部队，或点一座城</b><small>绿格是走 · 红圈是打 · 金圈是进城</small></div><button class="mini" data-ui="goto">前往许昌</button></div>`;
       controls = `${preview}${side}`;
     }
-    // 结束本旬朱印作为底栏直接子元素：桌面在最右垂直居中，竖屏移到城名行右侧
-    const endturn = `<button class="endturn" data-ui="end" title="结束本旬" aria-label="结束本旬" ${s.phase === 'player' && !game.winner ? '' : 'disabled'}>${icon('stamp')}<span>结束本旬</span></button>`;
+    // 结束回合朱印作为底栏直接子元素：桌面在最右垂直居中，竖屏移到城名行右侧
+    const endturn = `<button class="endturn" data-ui="end" title="结束回合" aria-label="结束回合" ${s.phase === 'player' && !game.winner ? '' : 'disabled'}>${icon('stamp')}<span>结束回合</span></button>`;
     this.deck.classList.toggle('has-pending', !!pending);
     this.deck.classList.toggle('has-city-nav', !a && !!c && c.owner === game.playerFaction && c.kind === 'city');
-    this.deck.innerHTML = `${head}${endturn}${controls}`;
+    const html = `${head}${endturn}${controls}`;
+    if (html === this.deckHtml) return;
+    const openSheetId = this.deck.querySelector('.tac-command-sheet:not([hidden])')?.id;
+    this.deck.innerHTML = html;
+    this.deckHtml = html;
+    // 数据刷新不能重播入场动画，只有实际展开或切换分类时才播放
+    const openSheet = this.deck.querySelector('.tac-command-sheet:not([hidden])');
+    if (openSheet && openSheet.id !== openSheetId) openSheet.classList.add('is-entering');
   }
 
   /** 「更多」：计略与工事逐项一行，花费与不能用时的灰字原因直接写在行上，不放进 title */
@@ -687,7 +697,7 @@ export class TacticalController {
     this.realmBody.querySelector<HTMLElement>('#realm-gen-panel')!.hidden = this.realmView !== 'generals';
     this.realmBody.querySelector('#realm-city-list')!.innerHTML = cities.length ? cities.map(({ city, ready, total, status, isReady }) => {
       const marker = settlementMarker(city);
-      return `<button class="realm-row${isReady ? '' : ' is-unavailable'}${city.id === this.selection.city ? ' active' : ''}" data-realm-city="${city.id}" aria-pressed="${city.id === this.selection.city}" aria-label="${escapeHtml(city.name)}，${marker.label}，${status}，兵 ${fmtTroops(city.garrison)}" title="${marker.label} · ${status} · 待命 ${ready}/${total} 将${city.kind !== 'city' ? ' · 仅出征' : ''}；点击定位城池"><span class="realm-city-name"><svg class="realm-city-icon" viewBox="-18 -18 36 36" aria-hidden="true" focusable="false">${settlementMarkerArt(marker, 'currentColor', 'none')}</svg><b>${escapeHtml(city.name)}</b></span><small>兵 ${fmtTroops(city.garrison)}</small></button>`;
+      return `<button class="realm-row${isReady ? '' : ' is-unavailable'}${city.id === this.selection.city ? ' active' : ''}" data-realm-city="${city.id}" aria-pressed="${city.id === this.selection.city}" aria-label="${escapeHtml(city.name)}，${marker.label}，${status}，待命 ${ready}/${total} 将，兵 ${fmtTroops(city.garrison)}" title="${marker.label} · ${status} · 待命 ${ready}/${total} 将${city.kind !== 'city' ? ' · 仅出征' : ''}；点击定位城池"><span class="realm-city-name"><svg class="realm-city-icon" viewBox="-18 -18 36 36" aria-hidden="true" focusable="false">${settlementMarkerArt(marker, 'currentColor', 'none')}</svg><b>${escapeHtml(city.name)}</b><small class="realm-city-count">(${ready}/${total})</small></span><small>兵 ${fmtTroops(city.garrison)}</small></button>`;
     }).join('')
       : '<p class="realm-empty">暂无城池，可指挥部队夺城。</p>';
     this.realmBody.querySelector('#realm-gen-list')!.innerHTML = generals.length ? generals.map(({ general, armyId, isReady, status, location }) =>
@@ -746,14 +756,14 @@ export class TacticalController {
     }).join('');
 
     this.dialog(`<header class="tech-header">
-      <div class="tech-heading"><span class="tech-eyebrow">治学 · 传承</span><h1>${icon('book')}科技树</h1><p class="tac-muted">每月入 ${skillIncome(s)} 点：每座己城 3 点，军师智力每 20 再加 1。每支须由浅入深依次研发。</p></div>
+      <div class="tech-heading"><h1>${icon('book')}科技树</h1><p class="tac-muted" title="每座己城 3 点，军师智力每 20 再加 1">每月技巧 +${skillIncome(s)}</p></div>
       <div class="tech-skill-badge"><small>可用技巧</small><b>${s.realm.skill}</b><em>已研 ${s.realm.techs.length}/${total}</em></div>
     </header>
     <div class="tech-board"><div class="tech-tree">
-      <div class="tech-root"><span class="tech-root-seal">技</span><b>技巧根本</b><small>由根生枝</small></div>
+      <div class="tech-root"><span class="tech-root-seal">技</span><b>技巧根本</b></div>
       ${branches}
     </div>
-    <footer class="tech-legend"><span><i class="tech-line done"></i>已研发</span><span><i class="tech-line ready"></i>可研发</span><span><i class="tech-line locked"></i>未解锁</span><em>由根生枝，逐级而进</em></footer></div>`, 'tech-dialog');
+    <footer class="tech-legend"><span><i class="tech-line done"></i>已研发</span><span><i class="tech-line ready"></i>可研发</span><span><i class="tech-line locked"></i>未解锁</span></footer></div>`, 'tech-dialog');
   }
 
   /** 提交研发命令后原地刷新科技树 */
@@ -856,19 +866,7 @@ export class TacticalController {
   private openArmyDetail(id: string): void {
     const a = this.state.armies[id];
     if (!a) return;
-    const game = this.state.game;
-    const weapon = WEAPONS[a.weapon];
-    const status = a.morale <= 0 ? '溃退' : a.ap ? '可行动' : '已行动';
-    const rows: [string, string][] = [
-      ['兵力', a.troops.toLocaleString()], ['携粮', a.food.toLocaleString()],
-      ['士气', String(a.morale)], ['气力', String(a.energy)],
-      ['剩余移动力', String(a.mp)], ['行动状态', status],
-    ];
-    const officers = a.officers.map((id, index) => `<div><dt>${['主将', '副将', '军师'][index]}</dt><dd>${escapeHtml(game.generals[id]?.name ?? '未配置')}</dd></div>`).join('');
-    this.dialog(`<h1>${escapeHtml(armyName(this.state, a))}</h1>
-      <p>${a.faction === game.playerFaction ? '己方' : '敌方'} · ${escapeHtml(game.factions[a.faction].name)} · ${weapon.name}</p>
-      <dl class="tac-army-stats">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>
-      <dl class="tac-army-officers">${officers}</dl>`, 'tac-army-dialog');
+    this.dialog(renderArmyDetail(this.state, a), 'tac-army-dialog');
   }
 
   /** 可访问模态框，浏览器原生对话框负责焦点约束 */
@@ -1100,7 +1098,7 @@ export class TacticalController {
   /** 轮选未行动部队并定位 */
   private nextArmy(): void {
     const list = Object.values(this.state.armies).filter(a => a.faction === this.state.game.playerFaction && a.ap);
-    if (!list.length) { this.message = '没有待行动的在外部队，可结束本旬'; this.render(); return; }
+    if (!list.length) { this.message = '没有待行动的在外部队，可结束回合'; this.render(); return; }
     const index = list.findIndex(a => a.id === this.selection.army);
     const a = list[(index + 1) % list.length];
     this.setPanelOpen(false); this.selectArmy(a.id, true); this.render();
@@ -1260,7 +1258,7 @@ export class TacticalController {
         const d = this.dialog('<h1>开启新战役？</h1><p>当前自动存档将被替换。需要保留时先保存到手动槽或导出。</p><button id="tac-new-confirm" class="tac-primary">开启新战役</button>');
         d.querySelector('#tac-new-confirm')!.addEventListener('click', () => { if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; } this.importRequest++; this.meta.runs += 1; saveMeta(this.meta); this.state = createTacticalGame(undefined, this.state.game.scenario); this.resetBattleView(); this.paused = false; this.message = '新战役已开启'; this.save(); this.closeDialog(); this.render(); }); break;
       }
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。棋子下写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点红圈敌军预览伤亡——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>火计、离间、扰乱、鼓舞、灭火、修筑、交粮收进「更多」：选中一项，地图只亮这条命令的合法格。</li><li>待命回气力；主动攻击或计略后本旬不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。三旬一月；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，按钮至少 44px；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。无城超过六旬将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点红圈敌军预览伤亡——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>火计、离间、扰乱、鼓舞、灭火、修筑、交粮收进「更多」：选中一项，地图只亮这条命令的合法格。</li><li>待命回气力；主动攻击或计略后本旬不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。三旬一月；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，按钮至少 44px；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。无城超过六旬将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
     }
   };
 

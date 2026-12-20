@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { loadGame } from '../src/core/tactical/state';
-import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, reachable } from '../src/core/tactical/grid';
+import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, neighbors, reachable } from '../src/core/tactical/grid';
 import { enterHint, moveHint } from '../src/core/tactical/hints';
 import { suggestDeployment } from '../src/core/tactical/world';
 const dom = new JSDOM('<!doctype html><html><body><div id="app"></div></body></html>', { pretendToBeVisual: true, url: 'http://localhost/' });
@@ -116,17 +116,26 @@ click('[data-realm-view="cities"]');
 click('[data-ui="army-detail"]');
 assert.ok(app.querySelector('.tac-army-dialog[open]'), '己方详情使用弹窗');
 assert.ok(app.querySelector('.tac-army-stats')?.textContent?.includes('携粮'));
-assert.ok(!app.querySelector('.tac-deck')?.textContent?.includes('士气'), '底栏不再展示部队详细数值');
+assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('士气'), '选中后的指挥栏承接地图移出的士气状态');
 click('[data-ui="close-dialog"]');
 assert.ok(app.querySelector('[data-ui="wait"]'), '部队底栏提供待命');
 assert.ok(app.querySelector('[data-ui="more-toggle"]'), '部队底栏提供「更多」');
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
-assert.ok(app.querySelector('.tac-army .tac-status')?.textContent?.includes('还能走'), '棋子写出剩余移动力与能否出击');
-assert.ok(app.querySelector(`[data-army="${army.id}"] .portrait-svg`), '出城后地图显示主将肖像');
+assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('还能走'), '指挥栏写出剩余移动力与能否出击');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '出城后地图显示紧凑部队棋子');
+assert.ok(app.querySelector('[data-ui="deselect"]'), '放下按钮移入指挥栏后仍可操作');
+const token = app.querySelector<SVGRectElement>(`[data-army="${army.id}"] .tac-army-token`)!;
+const tokenWidth = Number(token.getAttribute('width')) + Number(token.getAttribute('stroke-width'));
+const tokenHeight = Number(token.getAttribute('height')) + Number(token.getAttribute('stroke-width'));
+const armyPoint = hexPixel(army);
+for (const neighbor of neighbors(army)) {
+  const point = hexPixel(neighbor);
+  assert.ok(Math.abs(point.x - armyPoint.x) > tokenWidth || Math.abs(point.y - armyPoint.y) > tokenHeight, '含选中描边的棋子与六个相邻格棋子均不重叠');
+}
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '0.24');
 esc();
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
-assert.ok(app.querySelector(`[data-army="${army.id}"] .portrait-svg`), '放下后武将仍在地图');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '放下后武将仍在地图');
 // 浏览态底栏：只记四句话的入口指引
 assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes('点一支己方部队'), '浏览态底栏指引点部队或城');
 // 默认开局没有野外敌军，临时将已出征队伍作为敌方情报样本
@@ -222,7 +231,7 @@ click(`[data-hex="${destination[0]}"]`);
 saved = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(saved.armies[army.id]), destination[0]);
 assert.equal(saved.armies[army.id].ap, true, '单纯移动不消耗本旬行动');
-assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .portrait-svg`), '肖像随部队移动');
+assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .tac-army-token`), '紧凑棋子随部队移动');
 assert.ok(app.querySelector('.tac-act b')?.textContent?.includes('行军'), '军令落定后给出分步演出');
 assert.ok(app.querySelector('.tac-fx-runner'), '行军演出沿路线跑一支部队');
 // 「更多」：计略与工事逐项一行，没有军师时灰字原因写在行上而非 title

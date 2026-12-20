@@ -53,7 +53,7 @@ export function planAct(before: TacticalState, command: Command, message: string
   const color = game.factions[game.playerFaction].color;
   const label = message.length > 22 ? `${message.slice(0, 21)}…` : message;
   if (command.type === 'end') {
-    return { actor: '军帐', title: '结束本旬', beats: ['收令归营', '诸军点卯', '旬序更替'], at: null, label, route: null, color, kind: 'turn' };
+    return { actor: '军帐', title: '结束回合', beats: ['收令归营', '诸军点卯', '旬序更替'], at: null, label, route: null, color, kind: 'turn' };
   }
   if (command.type === 'internal') {
     const play = CIVIC[command.action] ?? { title: '军令', beats: ['领令', '奉行', '回报'] };

@@ -415,7 +415,7 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
   .tactical-app .realm-chip { padding:1px 5px; }
   .tactical-app .topbtns .icon-btn, .tactical-app .top-more > summary { width:32px; height:32px; }
 }
-/* 竖屏军令台：城名与结束本旬同处首行，页签与军令卡各占整行；底栏尽量收紧，给地图让高。
+/* 竖屏军令台：城名与结束回合同处首行，页签与军令卡各占整行；底栏尽量收紧，给地图让高。
  * 结束键是军令台直接子节点，网格才能把它固定到城名行右端，不再悬在卡片下方。 */
 @media (max-width:640px) and (orientation:portrait) {
   .tac-deck { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 8px; padding:5px 10px calc(5px + env(safe-area-inset-bottom)); max-height:40dvh; overflow-y:auto; align-content:start; }
@@ -464,10 +464,50 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-fx-label { font:13px var(--font-brush); fill:#8a3b28; stroke:#f5efd9; stroke-width:3px; paint-order:stroke; }
 @media (prefers-reduced-motion:reduce) { .tac-act span { animation:none; } }
 
-/* 部队资料独立于军令台，窄屏保持两列且在弹窗内滚动 */
-.tac-army-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; margin:20px 0; }
-.tac-army-stats dt,.tac-army-officers dt { font-size:12px; color:var(--art-muted); }
-.tac-army-stats dd { margin:4px 0 0; font-size:20px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.tac-army-officers { margin:0; padding-top:12px; border-top:1px solid var(--art-line); }
-.tac-army-officers > div { display:flex; align-items:baseline; gap:16px; padding:6px 0; }
-.tac-army-officers dd { margin:0; overflow-wrap:anywhere; }
+/* 部队情报：军阵识别、兵粮、战备与武将分层，保持纸面舆图风格 */
+.tac-dialog.tac-army-dialog { width:min(560px,calc(100vw - 32px)); }
+.tac-army-heading { display:flex; align-items:center; gap:16px; padding:8px 24px 18px 0; border-bottom:1px solid var(--art-line-soft); }
+.tac-army-identity { flex:1; min-width:0; }
+.tac-army-affiliation { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px; font-size:12px; color:var(--art-muted); }
+.tac-army-affiliation > span { display:inline-flex; align-items:center; gap:5px; }
+.tac-army-side { padding:3px 7px; border-radius:3px; color:var(--art-cinnabar); background:var(--art-cinnabar-soft); }
+.tac-army-side.is-friendly { color:var(--art-pine); background:var(--art-pine-soft); }
+.tac-army-dialog .ui-icon { width:16px; height:16px; flex:none; }
+.tac-army-dialog .tac-army-heading h1 { margin:0; font-size:28px; overflow-wrap:anywhere; }
+.tac-army-heading p { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 0; }
+.tac-army-scene { flex:none; width:132px; height:120px; }
+.tac-army-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; margin:20px 0; }
+.tac-army-stats > div + div { padding-left:24px; border-left:1px solid var(--art-line-soft); }
+.tac-army-stats dt { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--art-muted); }
+.tac-army-stats dd { margin:6px 0 0; font-size:30px; font-weight:500; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; line-height:1.2; }
+.tac-army-stats small { margin-left:6px; font-size:12px; font-weight:400; color:var(--art-muted); }
+.tac-army-meters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+.tac-army-meter > div { display:flex; justify-content:space-between; gap:8px; align-items:baseline; font-size:12px; }
+.tac-army-meter strong { font-size:16px; font-weight:500; font-variant-numeric:tabular-nums; }
+.tac-army-meter small { font-size:11px; font-weight:400; color:var(--art-muted); }
+.tac-army-meter meter { display:block; appearance:none; width:100%; height:6px; margin-top:8px; border:0; border-radius:3px; overflow:hidden; background:var(--art-paper-muted); --meter-color:var(--art-pine); }
+.tac-army-meter:nth-child(2) meter { --meter-color:var(--art-water); }
+.tac-army-meter.is-routed meter { --meter-color:var(--art-cinnabar); }
+.tac-army-meter meter::-webkit-meter-bar { background:var(--art-paper-muted); border:0; border-radius:3px; }
+.tac-army-meter meter::-webkit-meter-optimum-value { background:var(--meter-color); border-radius:3px; }
+.tac-army-meter meter::-moz-meter-bar { background:var(--meter-color); border-radius:3px; }
+.tac-army-readiness { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; margin:20px 0; padding:12px; background:var(--art-paper); border-radius:4px; font-size:12px; color:var(--art-muted); }
+.tac-army-readiness > span { display:flex; align-items:center; gap:6px; }
+.tac-army-readiness strong { color:var(--art-ink); font-size:16px; }
+.tac-army-action { color:var(--art-ink); }
+.tac-army-action.is-routed { color:var(--art-cinnabar); }
+.tac-army-officers { padding-top:16px; border-top:1px solid var(--art-line-soft); }
+.tac-army-officers h2 { margin:0 0 12px; font-size:12px; font-weight:500; color:var(--art-muted); }
+.tac-army-officer-list { display:flex; flex-wrap:wrap; gap:16px 24px; }
+.tac-army-officer { display:flex; align-items:center; gap:10px; min-width:112px; }
+.tac-army-officer .avatar { flex:none; }
+.tac-army-officer > div { display:flex; flex-direction:column; gap:4px; }
+.tac-army-officer span:not(.avatar) { font-size:11px; color:var(--art-muted); }
+.tac-army-officer strong { font-size:15px; font-weight:500; }
+@media (max-width:400px) {
+  .tac-army-heading { gap:8px; padding-right:12px; }
+  .tac-army-scene { width:96px; height:96px; }
+  .tac-army-dialog .tac-army-heading h1 { font-size:24px; }
+  .tac-army-stats,.tac-army-meters { gap:16px; }
+  .tac-army-stats > div + div { padding-left:16px; }
+}
