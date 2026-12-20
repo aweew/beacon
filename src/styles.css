@@ -2634,3 +2634,20 @@ details.intel-entry { display: block; }
 /* 触控不保留浏览器的点击高亮，键盘导航仍使用 focus-visible */
 button, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 html, body { overscroll-behavior: none; }
+
+/* 武将资料：表字与兵种适性 */
+.general-courtesy { font: 400 14px var(--font-ui); color: var(--ink-2); letter-spacing: .08em; white-space: nowrap; }
+.gm-name .general-courtesy { margin-left: 12px; }
+.general-aptitudes { grid-column: 1 / -1; padding-block: 16px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
+.general-aptitudes ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
+.aptitude-chip { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 3px; font-size: 13px; white-space: nowrap; }
+.aptitude-chip svg { width: 20px; height: 20px; flex: none; }
+.aptitude-chip b { margin-left: auto; font-size: 18px; font-weight: 600; line-height: 1; }
+.aptitude-s { color: var(--seal); background: color-mix(in srgb, var(--seal) 8%, transparent); }
+.aptitude-a { color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }
+.aptitude-b { color: var(--indigo); background: color-mix(in srgb, var(--indigo) 8%, transparent); }
+.aptitude-c { color: var(--ink-3); background: var(--paper-2); }
+@media (max-width: 600px) {
+  .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .general-aptitudes { padding-block: 12px; }
+}

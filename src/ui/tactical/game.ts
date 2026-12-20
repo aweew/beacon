@@ -1,3 +1,4 @@
+import { aptitudeHTML, courtesyNameHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
@@ -910,7 +911,7 @@ export class TacticalController {
     const isAdvisor = !!g.faction && factionAdvisor(game, g.faction)?.id === g.id;
     const isLord = isFactionLord(game, g);
     const serving = !g.dead && !g.captive && !pending && !!g.faction;
-    const status = g.dead ? '阵亡' : g.captive ? '被俘' : pending ? '尚未登场' : !fac ? '在野' : g.acted ? '本月已行动' : '本月未行动';
+    const status = g.dead ? '' : g.captive ? '被俘' : pending || !fac ? '' : g.acted ? '本月已行动' : '本月未行动';
     const skills = g.skills.map(id => SKILLS[id]).filter(Boolean).map(sk => `<article class="art-general-skill">
       <div>${skillBadge(sk.id)}<span class="art-general-skill-seat">${escapeHtml(SKILL_SEAT_LABELS[sk.seat])}</span></div>
       <p>${escapeHtml(sk.desc)}</p></article>`).join('') || '<p class="tac-muted">暂无本命特技</p>';
@@ -923,8 +924,8 @@ export class TacticalController {
     ];
     const hasBonus = axes.some(ax => ax.value > ax.base);
     this.dialog(`<header class="art-general-heading">${avatarHTML(g, fac?.color ?? null, 104)}<div class="art-general-identity">
-      <div class="art-general-name-row"><h1>${escapeHtml(g.name)}</h1><span class="art-general-kicker">${pending ? '尚未登场' : fac ? escapeHtml(fac.name) : '在野'}</span></div>
-      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span>主公</span>' : isAdvisor ? '<span>军师</span>' : ''}<span class="art-general-location">${escapeHtml(loc)}</span><span class="art-general-status">${status}</span></div>
+      <div class="art-general-name-row"><h1>${escapeHtml(g.name)}</h1>${courtesyNameHTML(g)}<span class="art-general-kicker">${pending ? '尚未登场' : fac ? escapeHtml(fac.name) : '在野'}</span></div>
+      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span>主公</span>' : isAdvisor ? '<span>军师</span>' : ''}<span class="art-general-location">${escapeHtml(loc)}</span>${status ? `<span class="art-general-status">${status}</span>` : ''}</div>
     </div>
     <dl class="art-general-facts">
       <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}<small></small></dd></div>
@@ -932,8 +933,9 @@ export class TacticalController {
       <div><dt>指挥上限</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
       <div><dt>官职月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
     </dl></header>
+    ${aptitudeHTML(g)}
     <section class="art-general-ability" aria-labelledby="general-ability-title">
-      <div class="art-general-section-title"><h2 id="general-ability-title">五维能力</h2><span>${hasBonus ? '已计入宝物加成' : '属性基准 100'}</span></div>
+      <div class="art-general-section-title"><h2 id="general-ability-title">能力</h2></div>
       <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
       <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
     </section>
