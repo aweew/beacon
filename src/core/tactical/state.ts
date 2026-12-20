@@ -1,5 +1,6 @@
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
+import { TREASURES } from '../data';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
@@ -72,6 +73,20 @@ export const deserialize = (raw: string): TacticalState => {
   for (const g of Object.values(s.game.generals)) {
     const d = g.discovery;
     if (d !== undefined && (!d || !s.game.factions[d.factionId] || !s.game.cities[d.cityId] || !integer(d.loyalty, 100))) throw new Error('访贤记录无效');
+  }
+  // 属性、府库与寻宝共用此归属；在进入规则核心前保证引用有效且单将只佩一宝
+  const equippedGenerals = new Set<string>();
+  for (const [id, treasure] of Object.entries(s.game.treasures)) {
+    if (!treasure || treasure.defId !== id || !Object.hasOwn(TREASURES, id) || !treasure.holder) throw new Error('宝物数据无效');
+    const holder = treasure.holder;
+    if (holder.type === 'hidden') {
+      if (typeof holder.cityId !== 'string' || !Object.hasOwn(s.game.cities, holder.cityId)) throw new Error('宝物藏地无效');
+    } else if (holder.type === 'stash') {
+      if (typeof holder.factionId !== 'string' || !Object.hasOwn(s.game.factions, holder.factionId)) throw new Error('宝物府库无效');
+    } else if (holder.type === 'held') {
+      if (typeof holder.generalId !== 'string' || !Object.hasOwn(s.game.generals, holder.generalId) || equippedGenerals.has(holder.generalId)) throw new Error('宝物佩戴无效');
+      equippedGenerals.add(holder.generalId);
+    } else throw new Error('宝物归属无效');
   }
   for (const f of Object.values(s.game.factions)) {
     if (f.advisorId && !s.game.generals[f.advisorId]) throw new Error('军师数据无效');

@@ -6,6 +6,39 @@ import { apMax } from '../src/core/tactical/tech';
 
 const base = createTacticalGame(42);
 
+const treasureBase = JSON.parse(serialize(base));
+const treasureId = Object.keys(treasureBase.game.treasures)[0];
+for (const treasure of [
+  null,
+  { defId: treasureId, holder: null },
+  { defId: 'missing-treasure', holder: { type: 'hidden', cityId: 'xuchang' } },
+  { defId: 'toString', holder: { type: 'hidden', cityId: 'xuchang' } },
+  { defId: treasureId, holder: { type: 'unknown' } },
+  { defId: treasureId, holder: { type: 'hidden', cityId: 'missing-city' } },
+  { defId: treasureId, holder: { type: 'stash', factionId: 'missing-faction' } },
+  { defId: treasureId, holder: { type: 'held', generalId: 'missing-general' } },
+  ...['hidden', 'stash', 'held'].map(type => ({ defId: treasureId, holder: { type } })),
+  ...['toString', '__proto__', ['xuchang']].map(cityId => ({ defId: treasureId, holder: { type: 'hidden', cityId } })),
+]) {
+  treasureBase.game.treasures[treasureId] = treasure;
+  assert.throws(() => deserialize(JSON.stringify(treasureBase)), /宝物/, '非法宝物及归属必须在读档时拒绝，避免打开情报或计算属性时崩溃');
+}
+for (const holder of [
+  { type: 'hidden', cityId: 'xuchang' },
+  { type: 'stash', factionId: base.game.playerFaction },
+  { type: 'held', generalId: 'caocao' },
+]) {
+  treasureBase.game.treasures[treasureId] = { defId: treasureId, holder };
+  assert.deepEqual(deserialize(JSON.stringify(treasureBase)).game.treasures[treasureId].holder, holder, '三种合法宝物归属正常往返');
+}
+const renamedTreasure = JSON.parse(serialize(base));
+renamedTreasure.game.treasures.alias = renamedTreasure.game.treasures[treasureId];
+delete renamedTreasure.game.treasures[treasureId];
+assert.throws(() => deserialize(JSON.stringify(renamedTreasure)), /宝物/, '宝物字典键必须与配表编号一致');
+const duplicateEquipment = JSON.parse(serialize(base));
+for (const id of Object.keys(duplicateEquipment.game.treasures).slice(0, 2)) duplicateEquipment.game.treasures[id].holder = { type: 'held', generalId: 'caocao' };
+assert.throws(() => deserialize(JSON.stringify(duplicateEquipment)), /宝物/, '一名武将不能同时佩戴两件宝物');
+
 for (const field of ['commerce', 'agriculture', 'population', 'morale']) {
   for (const value of [null, '50', -1, .5, undefined]) {
     const corrupt = JSON.parse(serialize(base));

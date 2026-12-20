@@ -62,6 +62,14 @@ assert.match(root.querySelector('#tac-hint')!.textContent!, /导入失败.*统�
 assert.equal(root.querySelector('.tac-dialog[open] #tac-import-confirm'), null);
 assert.equal(dom.window.localStorage.getItem('fhzl_tactical_v1_auto'), savedBefore, '非法战绩导入失败不能覆盖当前档');
 
+const invalidTreasure = JSON.parse(newer);
+invalidTreasure.game.treasures[Object.keys(invalidTreasure.game.treasures)[0]] = null;
+selectFile(Promise.resolve(JSON.stringify(invalidTreasure)));
+await flush();
+assert.match(root.querySelector('#tac-hint')!.textContent!, /导入失败.*宝物/);
+assert.equal(root.querySelector('.tac-dialog[open] #tac-import-confirm'), null);
+assert.equal(dom.window.localStorage.getItem('fhzl_tactical_v1_auto'), savedBefore, '损坏宝物导入不能覆盖当前档');
+
 for (const scenario of ['heroes', 'classic'] as const) {
   const imported = createTacticalGame(42, scenario);
   selectFile(Promise.resolve(serialize(imported)));
