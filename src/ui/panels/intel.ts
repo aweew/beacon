@@ -3,10 +3,9 @@ import { skillBadge } from '../general-badges';
 import { GameState } from '../../core/types';
 import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../../core/skills';
 import { SKILLS, TREASURES } from '../../core/data';
-import { cityGenerals, factionAdvisor, factionGenerals } from '../../core/engine';
-import { fmtTroops } from '../../core/battle';
-import { TROOP_ORDER, TROOP_TYPES, TERRAINS } from '../../core/units';
-import { nodeLabel, RARITY } from '../labels';
+import { factionAdvisor, factionGenerals } from '../../core/engine';
+import { RARITY } from '../labels';
+import { renderCityIntel, type CityIntelView } from './city-intel';
 import { renderArmyPanel } from './army';
 import { renderRosterPanel, RosterView } from './roster';
 import { sfx } from '../audio';
@@ -17,6 +16,9 @@ export interface IntelPatch { tab?: IntelTab; roster?: Partial<RosterView> }
 
 /** 技能页签当前类别筛选（跨面板重绘保留；'' 表示全部） */
 let skillCategory = '';
+
+/** 按宿主面板保留检索条件，避免分类切换重建内容时丢失，也避免多实例互相串扰 */
+const cityViews = new WeakMap<HTMLElement, CityIntelView>();
 
 /** 情报中心页签：分类 chips + 对应内容；武将录子页复用共享名录组件 */
 export function renderIntelPanel(
@@ -29,20 +31,45 @@ export function renderIntelPanel(
   onPickCity: (cityId: string) => void,
 ): void {
   const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '势力情报']];
-  body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button role="tab" aria-selected="${id === tab}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div class="intel-content"></div>`;
-  body.querySelectorAll<HTMLButtonElement>('[data-intel]').forEach((button) => {
+  body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button id="intel-tab-${id}" role="tab" aria-controls="intel-panel" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><select class="intel-compact-select" aria-label="情报分类">${tabs.map(([id, label]) => `<option value="${id}" ${id === tab ? 'selected' : ''}>${label}</option>`).join('')}</select><div id="intel-panel" class="intel-content" role="tabpanel" aria-labelledby="intel-tab-${tab}" tabindex="0"></div>`;
+  body.querySelector<HTMLSelectElement>('.intel-compact-select')!.addEventListener('change', (event) => {
+    onPatch({ tab: (event.currentTarget as HTMLSelectElement).value as IntelTab });
+    body.querySelector<HTMLSelectElement>('.intel-compact-select')?.focus({ preventScroll: true });
+  });
+  const tabButtons = [...body.querySelectorAll<HTMLButtonElement>('[data-intel]')];
+  tabButtons.forEach((button, index) => {
     button.addEventListener('click', () => {
+      const hadFocus = body.ownerDocument.activeElement === button;
       onPatch({ tab: button.dataset.intel as IntelTab });
+      if (hadFocus) body.querySelector<HTMLButtonElement>(`[data-intel="${button.dataset.intel}"]`)?.focus({ preventScroll: true });
+    });
+    button.addEventListener('keydown', (event) => {
+      const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+        : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      tabButtons.forEach((item, i) => { item.tabIndex = i === next ? 0 : -1; });
+      tabButtons[next].focus();
     });
   });
   const content = body.querySelector<HTMLElement>('.intel-content')!;
   if (tab === 'roster') {
-    renderRosterPanel(content, s, roster, (patch) => onPatch({ roster: patch }), onOpenGen);
+    renderRosterPanel(content, s, roster, (patch) => {
+      // 宿主会连同 intel-content 一起重建，在仍存在的外层恢复键盘焦点
+      const active = body.ownerDocument.activeElement;
+      const attribute = patch.sortKey ? 'data-rk' : 'data-rf';
+      const value = content.contains(active) ? active?.getAttribute(attribute) : null;
+      onPatch({ roster: patch });
+      if (value) body.querySelector<HTMLButtonElement>(`[${attribute}="${value}"]`)?.focus({ preventScroll: true });
+    }, onOpenGen);
   } else if (tab === 'cities') {
-    content.innerHTML = Object.values(s.cities).map((c) => `<button class="intel-entry" data-city="${c.id}"><b>${c.name} · ${nodeLabel(c)} · ${TERRAINS[c.terrain].name}</b><span>${c.owner ? s.factions[c.owner].name : '无主'} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 士气 ${c.morale}</span><span>钱 ${fmtTroops(c.gold)} · 粮 ${fmtTroops(c.food)} · 守将 ${cityGenerals(s, c.id).map((g) => g.name).join('、') || '无'} · ${TROOP_ORDER.map((t) => `${TROOP_TYPES[t].name}${fmtTroops(c.mix[t])}`).join(' ')}</span></button>`).join('');
-    content.querySelectorAll<HTMLButtonElement>('[data-city]').forEach((button) => {
-      button.addEventListener('click', () => onPickCity(button.dataset.city!));
-    });
+    let view = cityViews.get(body);
+    if (!view) {
+      view = { query: '', filter: 'all' };
+      cityViews.set(body, view);
+    }
+    renderCityIntel(content, s, onPickCity, view);
   } else if (tab === 'treasures') {
     content.innerHTML = Object.values(TREASURES).map((tr) => {
       const holder = s.treasures[tr.id].holder;
@@ -52,7 +79,7 @@ export function renderIntelPanel(
   } else if (tab === 'skills') {
     if (skillCategory && !SKILL_CATEGORIES.includes(skillCategory as (typeof SKILL_CATEGORIES)[number])) skillCategory = '';
     const cats: string[] = ['', ...SKILL_CATEGORIES];
-    content.innerHTML = `<div class="filterbar skill-filter"><span class="filter-label">特技类别</span>${cats.map((c) => `<button class="chip-btn ${c === skillCategory ? 'on' : ''}" data-skill-cat="${c}">${c || `全部（${Object.keys(SKILLS).length}）`}</button>`).join('')}</div><div id="skill-list"></div>`;
+    content.innerHTML = `<div class="filterbar skill-filter"><span class="filter-label">特技类别</span>${cats.map((c) => `<button class="chip-btn ${c === skillCategory ? 'on' : ''}" aria-pressed="${c === skillCategory}" data-skill-cat="${c}">${c || `全部（${Object.keys(SKILLS).length}）`}</button>`).join('')}</div><div id="skill-list"></div>`;
     const renderSkills = (): void => {
       content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS)
         .filter((skill) => !skillCategory || skill.category === skillCategory)
@@ -71,7 +98,10 @@ export function renderIntelPanel(
       button.addEventListener('click', () => {
         sfx.click();
         skillCategory = button.dataset.skillCat!;
-        content.querySelectorAll('[data-skill-cat]').forEach((x) => x.classList.toggle('on', x === button));
+        content.querySelectorAll('[data-skill-cat]').forEach((x) => {
+          x.classList.toggle('on', x === button);
+          x.setAttribute('aria-pressed', String(x === button));
+        });
         renderSkills();
       });
     });

@@ -1,7 +1,7 @@
 import { GameState } from '../../core/types';
 import { actUnequip, equippedTreasure, factionGenerals, stashTreasuresOf } from '../../core/engine';
 import { TREASURES } from '../../core/data';
-import { KIND_LABEL, RARITY } from '../labels';
+import { escapeHtml, KIND_LABEL, RARITY } from '../labels';
 
 export function renderTreasuresPanel(
   body: HTMLElement,
@@ -30,7 +30,7 @@ export function renderTreasuresPanel(
         </div>
         <div class="tc-desc">${tr.desc}</div>
         <div class="tc-lore">${tr.lore}</div>
-        <button class="mini btn-equip" data-def="${tr.id}">佩给武将</button>
+        <button class="mini btn-equip" data-def="${tr.id}" aria-label="将${escapeHtml(tr.name)}佩给武将">佩给武将</button>
       </div>`;
   }
 
@@ -43,7 +43,7 @@ export function renderTreasuresPanel(
         <span class="held-gen">${g.name}</span>
         <span class="held-tr">${tr!.name}</span>
         <span class="held-desc">${tr!.desc}</span>
-        <button class="mini btn-unequip" data-gid="${g.id}">卸下</button>
+        <button class="mini btn-unequip" data-gid="${g.id}" aria-label="为${escapeHtml(g.name)}卸下${escapeHtml(tr!.name)}">卸下</button>
       </div>`;
   }
   html += `<div class="note">天下宝物 ${total} 件，已出土 ${found} 件。</div>`;
@@ -54,9 +54,15 @@ export function renderTreasuresPanel(
   });
   body.querySelectorAll<HTMLButtonElement>('button.btn-unequip').forEach((b) => {
     b.addEventListener('click', () => {
+      const hadFocus = body.ownerDocument.activeElement === b;
+      const treasure = equippedTreasure(s, s.generals[b.dataset.gid!]);
       const r = actUnequip(s, b.dataset.gid!);
       onToast(r.msg);
       onRefresh();
+      if (hadFocus) {
+        const selector = r.ok && treasure ? `[data-def="${treasure.id}"]` : `[data-gid="${b.dataset.gid}"]`;
+        body.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true });
+      }
     });
   });
 }

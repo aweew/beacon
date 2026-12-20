@@ -52,18 +52,19 @@ export function renderDeedsPanel(
   body.innerHTML = `
     <div class="deeds-head">
       <div class="deeds-title">主公 · <b>${title}</b></div>
-      <div class="deeds-prestige">威望 ${s.prestige}${next ? ` · 晋「${next.name}」需 ${next.at}` : ' · 位极人臣'}</div>
-      <div class="deeds-bar"><span style="width:${Math.min(100, pct)}%"></span></div>
+      <div class="deeds-prestige">威望 ${fmtNum(s.prestige)}${next ? ` · 距「${next.name}」还差 ${fmtNum(next.at - s.prestige)}` : ' · 已达最高称号'}</div>
+      <div class="deeds-bar" role="progressbar" aria-label="称号晋升进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, pct))}" aria-valuetext="${next ? `当前${title}，距${next.name}还差${fmtNum(next.at - s.prestige)}威望` : `当前${title}，已达最高称号`}"><span style="width:${Math.max(0, Math.min(100, pct))}%"></span></div>
     </div>
     <div class="section-title">功业谱（${unlocked.size}/${AWARDS.length}）</div>
     <div class="award-grid">
       ${AWARDS.map((a) => {
         const on = unlocked.has(a.id);
         const pr = on ? null : a.progress?.(s);
-        return `<div class="award ${on ? 'on' : ''}" title="${a.desc}">
-          <span class="aw-seal">${a.icon}</span>
-          <span class="aw-name">${a.name}</span>
-          ${pr ? `<span class="aw-prog">${fmtNum(pr.cur)}/${fmtNum(pr.max)}</span>` : ''}
+        return `<div class="award ${on ? 'on' : ''}">
+          <span class="aw-seal" aria-hidden="true">${a.icon}</span>
+          <span class="aw-heading"><span class="aw-name">${a.name}</span><span class="aw-status">${on ? '已达成' : '进行中'}</span></span>
+          <span class="aw-desc">${a.desc}</span>
+          <span class="aw-reward">${on ? '已获' : '奖励'}威望 +${a.rewardPrestige}${pr ? `<span class="aw-prog">进度 ${fmtNum(pr.cur)} / ${fmtNum(pr.max)}</span>` : ''}</span>
         </div>`;
       }).join('')}
     </div>

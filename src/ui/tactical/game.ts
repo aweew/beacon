@@ -1362,7 +1362,7 @@ export class TacticalController {
       else this.clearSelection();
       return;
     }
-    if (event.target instanceof Element && event.target.closest('button, summary, a')) return;
+    if (event.target instanceof Element && event.target.closest('button, summary, a, .tac-side')) return;
     if (event.key === 'Enter') {
       if (this.selection.pending) { event.preventDefault(); this.commit(this.selection.pending, this.pendingRevision); }
       else if (event.target instanceof Element && event.target.hasAttribute('data-hex')) { event.preventDefault(); const [q, r] = event.target.getAttribute('data-hex')!.split(',').map(Number); this.selectHex({ q, r }); }

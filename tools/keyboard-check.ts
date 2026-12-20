@@ -34,6 +34,16 @@ const input = document.createElement('input'); root.appendChild(input);
 input.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
 assert.equal(loadGame(dom.window.localStorage)!.revision, revision, '输入框确认不能提交军令');
 input.remove();
+root.querySelector<HTMLButtonElement>('[data-ui="intel-toggle"]')!.click();
+const panel = root.querySelector<HTMLElement>('[role="tabpanel"]')!;
+panel.focus();
+for (const key of ['Enter', ' ']) {
+  const event = new dom.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  panel.dispatchEvent(event);
+  assert.equal(event.defaultPrevented, false, '情报面板保留原生键盘行为');
+  assert.equal(loadGame(dom.window.localStorage)!.revision, revision, '面板内 Enter 不提交背景军令');
+}
+root.querySelector<HTMLButtonElement>('[data-ui="panel-close"]')!.click();
 press('Enter');
 assert.equal(loadGame(dom.window.localStorage)!.revision, revision + 1, '普通 Enter 仍提交军令');
 controller.destroy();

@@ -51,8 +51,8 @@ export function renderGensPanel(
   ];
   body.innerHTML = `
     <div class="filterbar">
-      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-gf="${f}">${label}</button>`).join('')}
-      <input class="gen-search" type="text" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
+      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-gf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}
+      <input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
     </div>
     <div class="gen-count" id="gen-count"></div>
     <div id="genlist"></div>
@@ -60,7 +60,9 @@ export function renderGensPanel(
   body.querySelectorAll<HTMLButtonElement>('button[data-gf]').forEach((b) => {
     b.addEventListener('click', () => {
       sfx.click();
+      const hadFocus = body.ownerDocument.activeElement === b;
       onPatch({ filter: b.dataset.gf as GenFilter });
+      if (hadFocus) body.querySelector<HTMLButtonElement>(`[data-gf="${b.dataset.gf}"]`)?.focus({ preventScroll: true });
     });
   });
   const input = body.querySelector<HTMLInputElement>('.gen-search')!;
@@ -86,7 +88,7 @@ function renderGensList(body: HTMLElement, s: GameState, view: GensView): void {
   const wrap = body.querySelector<HTMLElement>('[id="genlist"]');
   if (!wrap) return;
   if (!list.length) {
-    wrap.innerHTML = '<div class="note">无名将符合此筛选。</div>';
+    wrap.innerHTML = '<div class="note">暂无符合条件的武将，尝试其他姓名或切换筛选。</div>';
     return;
   }
   wrap.innerHTML = list
@@ -104,15 +106,14 @@ function renderGensList(body: HTMLElement, s: GameState, view: GensView): void {
       const rankTag = g.faction
         ? rankBadge(g.rank)
         : '';
-      return `<div class="gen-row" data-gid="${g.id}">
+      return `<button type="button" class="gen-row" data-gid="${g.id}">
         ${avatarHTML(g, fac ? fac.color : null, 32)}
-        <span class="gr-name">${g.name}</span>
-        ${rankTag}
-        <span class="gr-loc">${loc}</span>
-        <span class="gr-stats">统${e.lead} 武${e.war} 智${e.int} 政${e.pol}</span>
-        ${tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : ''}
-        ${isFactionLord(s, g) ? '' : `<span class="gr-loy">忠${Math.max(0, g.loyalty)}</span>`}
-      </div>`;
+        <span class="gr-content">
+          <span class="gr-identity"><span class="gr-name">${g.name}</span>${rankTag}<span class="gr-loc">${loc}</span></span>
+          <span class="gr-details"><span class="gr-stats">统${e.lead} 武${e.war} 智${e.int} 政${e.pol}</span>${isFactionLord(s, g) ? '' : `<span class="gr-loy">忠${Math.max(0, g.loyalty)}</span>`}</span>
+          ${tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : ''}
+        </span>
+      </button>`;
     })
     .join('');
   wrap.querySelectorAll<HTMLElement>('.gen-row').forEach((row) => {
@@ -152,31 +153,32 @@ export function renderRosterPanel(
   ];
   body.innerHTML = `
     <div class="filterbar">
-      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}">${label}</button>`).join('')}
-      <input class="gen-search" type="text" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
+      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}
+      <input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
     </div>
     <div class="roster-table" tabindex="0" role="region" aria-label="武将排行，可滚动查看">
       <div class="roster-thead" id="roster-thead"></div>
       <div id="roster-list"></div>
     </div>
-    <div class="note">点栏头排序；未登场仅可查阅，到年入在野池。</div>
   `;
   body.querySelectorAll<HTMLButtonElement>('button[data-rf]').forEach((b) => {
     b.addEventListener('click', () => {
       sfx.click();
+      const hadFocus = body.ownerDocument.activeElement === b;
       onPatch({ filter: b.dataset.rf as RosterFilter });
+      if (hadFocus) body.querySelector<HTMLButtonElement>(`[data-rf="${b.dataset.rf}"]`)?.focus({ preventScroll: true });
     });
   });
   const input = body.querySelector<HTMLInputElement>('.gen-search')!;
   input.addEventListener('input', () => {
     view.query = input.value;
-    renderRosterList(body, s, view);
+    renderRosterList(body, s, view, onPatch);
   });
   renderRosterList(body, s, view, onPatch);
   genOpeners.set(body, onOpenGen);
 }
 
-function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onPatch?: (patch: Partial<RosterView>) => void): void {
+function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onPatch: (patch: Partial<RosterView>) => void): void {
   const list = rosterList(s, view);
   const head = body.querySelector<HTMLElement>('[id="roster-thead"]');
   if (head) {
@@ -188,14 +190,16 @@ function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onP
           ? { sortKey: key, sortDir: (view.sortDir === 'desc' ? 'asc' : 'desc') as RosterSortDir }
           : { sortKey: key, sortDir: 'desc' as RosterSortDir };
         sfx.click();
-        onPatch?.(patch);
+        const hadFocus = body.ownerDocument.activeElement === b;
+        onPatch(patch);
+        if (hadFocus) body.querySelector<HTMLButtonElement>(`[data-rk="${key}"]`)?.focus({ preventScroll: true });
       });
     });
   }
   const wrap = body.querySelector<HTMLElement>('[id="roster-list"]');
   if (!wrap) return;
   if (!list.length) {
-    wrap.innerHTML = '<div class="note">无名将符合此筛选。</div>';
+    wrap.innerHTML = '<div class="note">暂无符合条件的武将，尝试其他姓名或切换筛选。</div>';
     return;
   }
   wrap.innerHTML = list.map((g, i) => rosterRowHtml(s, g, i)).join('');
@@ -229,10 +233,10 @@ function rosterRowHtml(s: GameState, g: General, i: number): string {
     `<span class="rr-stat ${v >= 90 ? 'hi' : ''}" data-stat="${key}">${v}</span>`;
   const dot = fac && !g.captive ? `<span class="rr-dot" style="background:${fac.color}" title="${fac.name}"></span>` : '';
   const tag = g.debutYear > s.year ? `<i class="rr-tag">${g.debutYear}年</i>` : g.captive ? '<i class="rr-tag cap">被俘</i>' : g.faction === null ? '<i class="rr-tag free">在野</i>' : '';
-  return `<div class="roster-row ${mine ? 'me' : ''} ${g.captive ? 'is-captive' : ''}" data-gid="${g.id}" title="${g.name} · ${fac ? fac.name : '在野'} · ${loc}">
+  return `<button type="button" class="roster-row ${mine ? 'me' : ''} ${g.captive ? 'is-captive' : ''}" data-gid="${g.id}" title="${g.name} · ${fac ? fac.name : '在野'} · ${loc}">
     <span class="rr-rank ${i < 3 ? `top${i + 1}` : ''}">${i + 1}</span>
     <span class="rr-name">${avatarHTML(g, fac ? fac.color : null, 24)}${dot}<span class="rr-identity"><b>${g.name}</b>${tag}</span></span>
     <span class="rr-power" data-stat="power">${generalPower(s, g)}</span>
     ${stat('lead', e.lead)}${stat('war', e.war)}${stat('int', e.int)}${stat('pol', e.pol)}${stat('charm', g.charm)}
-  </div>`;
+  </button>`;
 }
