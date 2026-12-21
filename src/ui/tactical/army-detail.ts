@@ -17,7 +17,7 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
   const ours = army.faction === game.playerFaction;
   const routed = army.morale <= 0;
   const status = routed ? '溃退' : army.ap ? '可行动' : '已行动';
-  const meters = [['士气', army.morale], ['气力', army.energy]] as const;
+  const meters = [['士气', army.morale, 'flag'], ['气力', army.energy, 'energy']] as const;
   const officers = army.officers.map((id, index) => {
     const general = game.generals[id];
     return `<div class="tac-army-officer">${general ? avatarHTML(general, faction.color, 48) : ''}<div><span>${['主将', '副将', '军师'][index] ?? '随军武将'}</span><strong>${escapeHtml(general?.name ?? '未配置')}</strong></div></div>`;
@@ -28,10 +28,10 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
     </div>${armyScene(army.weapon, faction.color)}
   </header>
   <dl class="tac-army-stats">
-    <div><dt>${icon('people')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
+    <div><dt>${icon('helmet')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
     <div><dt>${icon('grain')}携粮</dt><dd>${army.food.toLocaleString()}</dd></div>
   </dl>
-  <div class="tac-army-meters">${meters.map(([label, value]) => `<div class="tac-army-meter${label === '士气' && routed ? ' is-routed' : ''}"><div><span>${label}</span><strong>${value}<small> / 100</small></strong></div><meter min="0" max="100" value="${Math.max(0, Math.min(100, value))}" aria-label="${label}">${value} / 100</meter></div>`).join('')}</div>
+  <div class="tac-army-meters">${meters.map(([label, value, symbol]) => `<div class="tac-army-meter${label === '士气' && routed ? ' is-routed' : ''}"><div><span>${icon(symbol)}${label}</span><strong>${value}<small> / 100</small></strong></div><meter min="0" max="100" value="${Math.max(0, Math.min(100, value))}" aria-label="${label}">${value} / 100</meter></div>`).join('')}</div>
   <div class="tac-army-readiness"><span>${icon('route')}剩余移动力 <strong>${army.mp}</strong></span><span class="tac-army-action${routed ? ' is-routed' : ''}">${icon(routed ? 'flag' : army.ap ? 'attack' : 'hourglass')}${status}</span></div>
   <section class="tac-army-officers" aria-label="随军武将"><h2>随军武将</h2><div class="tac-army-officer-list">${officers || '<p>未配置武将</p>'}</div></section>`;
 };
