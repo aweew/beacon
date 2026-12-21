@@ -5,6 +5,7 @@ import { sfx } from '../audio';
 import { openDialog } from '../dialog-focus';
 import { mountDeploymentChoices } from './deployment-choices';
 import { renderArmyDetail } from './army-detail';
+import { visibleEvents } from './event-log';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
 import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
@@ -669,16 +670,15 @@ export class TacticalController {
     this.preview(next);
   }
 
-  /** 军情实录：旧版底栏木色日志条，战术军情逐条滑入 */
+  /** 事件栏仅展示精简后的有效军情 */
   private renderLog(): void {
-    const msgs = this.state.messages.slice(-120);
+    const msgs = visibleEvents(this.state.messages.slice(-120));
     this.root.querySelector('#tac-events-sum')!.textContent = msgs.at(-1) ?? '';
-    if (this.logDom.length && this.logDom.length === msgs.length && this.logDom[this.logDom.length - 1] === msgs[msgs.length - 1]) return;
-    const start = msgs.length - this.logDom.length;
-    const continuous = start >= 0 && this.logDom.every((m, i) => msgs[start + i] === m);
+    if (this.logDom.length === msgs.length && this.logDom.every((m, i) => msgs[i] === m)) return;
+    const continuous = msgs.length >= this.logDom.length && this.logDom.every((m, i) => msgs[i] === m);
     if (this.logDom.length && continuous) {
-      for (const m of msgs.slice(start + this.logDom.length)) this.logBody.insertAdjacentHTML('beforeend', `<div class="entry log-in">${escapeHtml(m)}</div>`);
-      this.logDom = msgs.slice(start);
+      for (const m of msgs.slice(this.logDom.length)) this.logBody.insertAdjacentHTML('beforeend', `<div class="entry log-in">${escapeHtml(m)}</div>`);
+      this.logDom = msgs;
       this.logBody.scrollTop = this.logBody.scrollHeight;
       return;
     }

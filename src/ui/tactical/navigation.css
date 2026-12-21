@@ -342,7 +342,7 @@
 .tactical-app .realm-switch button { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 28px; }
 .realm-switch .ui-icon { width: 13px; height: 13px; flex: none; }
 .tactical-app .realm-row.active { box-shadow: inset 2px 0 var(--art-pine); background: var(--art-pine-soft); }
-.tac-events > summary { gap: 6px; padding: 6px 8px; }
+.tac-events > summary { gap: 6px; padding: 3px 8px; }
 .tac-events > summary > .ui-icon { width: 16px; height: 16px; flex: none; color: var(--art-ochre); }
 .tac-rail-button > .ui-icon { color: var(--art-water); }
 .tac-rail-menu > summary > .ui-icon { color: var(--art-pine); }
