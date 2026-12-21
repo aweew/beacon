@@ -6,6 +6,7 @@ import { ROSTER_COLUMNS, RosterSortDir, RosterSortKey, generalPower, sortRoster 
 import { avatarHTML } from '../portrait';
 import { escapeHtml } from '../labels';
 import { sfx } from '../audio';
+import { icon } from '../icons';
 
 export type GenFilter = 'mine' | 'free' | 'captive' | 'all';
 export type RosterFilter = GenFilter | 'pending';
@@ -35,14 +36,14 @@ export function gensList(s: GameState, view: GensView): General[] {
   return list;
 }
 
-/** 武将页签：筛选 chips + 搜索 + 名录行 */
-export function renderGensPanel(
+/** 渲染武将筛选与搜索，保留宿主视图态及详情入口 */
+export const renderGensPanel = (
   body: HTMLElement,
   s: GameState,
   view: GensView,
   onPatch: (patch: Partial<GensView>) => void,
   onOpenGen: (gid: string) => void,
-): void {
+): void => {
   const chips: [GenFilter, string][] = [
     ['mine', '我方'],
     ['free', '在野'],
@@ -50,12 +51,20 @@ export function renderGensPanel(
     ['all', '全部'],
   ];
   body.innerHTML = `
-    <div class="filterbar">
-      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-gf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}
-      <input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
+    <div class="gens-toolbar">
+      <div class="gens-searchbar">
+        <div class="gens-search-field">
+          ${icon('search')}
+          <input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将姓名" value="${escapeHtml(view.query)}" />
+          <button type="button" class="gens-clear" aria-label="清空搜索" ${view.query ? '' : 'hidden'}>${icon('close')}</button>
+        </div>
+      </div>
+      <div class="gens-filters" role="group" aria-label="武将归属">
+        ${chips.map(([f, label]) => `<button type="button" class="chip-btn ${view.filter === f ? 'on' : ''}" data-gf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}
+      </div>
+      <span class="gen-count" id="gen-count" role="status" aria-live="polite" aria-atomic="true"></span>
     </div>
-    <div class="gen-count" id="gen-count"></div>
-    <div id="genlist"></div>
+    <div id="genlist" aria-label="武将名册"></div>
   `;
   body.querySelectorAll<HTMLButtonElement>('button[data-gf]').forEach((b) => {
     b.addEventListener('click', () => {
@@ -66,13 +75,21 @@ export function renderGensPanel(
     });
   });
   const input = body.querySelector<HTMLInputElement>('.gen-search')!;
+  const clear = body.querySelector<HTMLButtonElement>('.gens-clear')!;
   input.addEventListener('input', () => {
     view.query = input.value;
+    clear.hidden = !input.value;
     renderGensList(body, s, view);
+  });
+  clear.addEventListener('click', () => {
+    input.value = view.query = '';
+    clear.hidden = true;
+    renderGensList(body, s, view);
+    input.focus({ preventScroll: true });
   });
   genOpeners.set(body, onOpenGen);
   renderGensList(body, s, view);
-}
+};
 
 /** 名录/排行行点击回调：宿主注册在 body 上，避免闭包层层传递 */
 const genOpeners = new WeakMap<HTMLElement, (gid: string) => void>();
@@ -81,45 +98,53 @@ function openGenFrom(body: HTMLElement, gid: string): void {
 }
 
 /** 仅重绘名录列表，搜索输入不重建筛选条以免丢焦点 */
-function renderGensList(body: HTMLElement, s: GameState, view: GensView): void {
+const renderGensList = (body: HTMLElement, s: GameState, view: GensView): void => {
   const list = gensList(s, view);
   const countEl = body.querySelector<HTMLElement>('[id="gen-count"]');
-  if (countEl) countEl.textContent = `共 ${list.length} 员`;
+  if (countEl) countEl.textContent = `${list.length} 名`;
   const wrap = body.querySelector<HTMLElement>('[id="genlist"]');
   if (!wrap) return;
+  wrap.scrollTop = 0;
   if (!list.length) {
-    wrap.innerHTML = '<div class="note">暂无符合条件的武将，尝试其他姓名或切换筛选。</div>';
+    wrap.innerHTML = `<div class="gens-empty"><strong>${view.query.trim() ? '未找到匹配武将' : '暂无此类武将'}</strong><p>${view.query.trim() ? '试试其他姓名，或清空搜索重新查找。' : '切换归属，查看其他武将。'}</p><button type="button" class="gens-reset">${view.query ? '清空搜索' : '查看全部武将'}</button></div>`;
+    wrap.querySelector<HTMLButtonElement>('.gens-reset')!.addEventListener('click', () => {
+      body.querySelector<HTMLButtonElement>(view.query ? '.gens-clear' : '[data-gf="all"]')?.click();
+    });
     return;
   }
   wrap.innerHTML = list
     .map((g) => {
       const e = effStats(s, g);
       const fac = g.faction ? s.factions[g.faction] : null;
-      const loc = g.debutYear > s.year ? `${g.debutYear}年登场` : g.captive
-        ? `囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
+      const loc = g.captive
+        ? `囚于${g.cityId ? s.cities[g.cityId]?.name ?? '未知驻地' : '未知驻地'}`
         : g.faction === null
           ? '江湖在野'
           : g.cityId
-            ? s.cities[g.cityId].name
+            ? s.cities[g.cityId]?.name ?? '无驻地'
             : '无驻地';
       const tr = equippedTreasure(s, g);
       const rankTag = g.faction
         ? rankBadge(g.rank)
         : '';
-      return `<button type="button" class="gen-row" data-gid="${g.id}">
+      const stats = [['统', '统率', e.lead], ['武', '武力', e.war], ['智', '智力', e.int], ['政', '政治', e.pol], ['魅', '魅力', g.charm]] as const;
+      return `<button type="button" class="gen-row" data-gid="${escapeHtml(g.id)}" aria-label="查看${escapeHtml(g.name)}详情">
         ${avatarHTML(g, fac ? fac.color : null, 32)}
         <span class="gr-content">
-          <span class="gr-identity"><span class="gr-name">${g.name}</span>${rankTag}<span class="gr-loc">${loc}</span></span>
-          <span class="gr-details"><span class="gr-stats">统${e.lead} 武${e.war} 智${e.int} 政${e.pol}</span>${isFactionLord(s, g) ? '' : `<span class="gr-loy">忠${Math.max(0, g.loyalty)}</span>`}</span>
-          ${tr ? `<i class="skill treasure-tag" title="${tr.name}：${tr.desc}">${tr.name}</i>` : ''}
+          <span class="gr-head">
+            <span class="gr-identity"><span class="gr-name">${escapeHtml(g.name)}</span>${rankTag}${tr ? `<i class="skill treasure-tag" title="${escapeHtml(`${tr.name}：${tr.desc}`)}">${escapeHtml(tr.name)}</i>` : ''}</span>
+            <span class="gr-details"><span class="gr-loc">${escapeHtml(loc)}</span>${fac && view.filter !== 'mine' ? `<span class="gr-fac">${escapeHtml(fac.name)}</span>` : ''}${isFactionLord(s, g) ? '<span class="gr-loy">主公</span>' : `<span class="gr-loy">忠诚 ${Math.max(0, g.loyalty)}</span>`}</span>
+          </span>
+          <span class="gr-stats">${stats.map(([label, name, value]) => `<span aria-label="${name} ${value}"><span>${label}</span><b>${value}</b></span>`).join('')}</span>
         </span>
+        <span class="gr-chevron" aria-hidden="true">›</span>
       </button>`;
     })
     .join('');
   wrap.querySelectorAll<HTMLElement>('.gen-row').forEach((row) => {
     row.addEventListener('click', () => openGenFrom(body, row.dataset.gid!));
   });
-}
+};
 
 /** 当前筛选与排序下的全员名录（阵亡不录） */
 export function rosterList(s: GameState, view: RosterView): General[] {
@@ -152,9 +177,9 @@ export function renderRosterPanel(
     ['captive', '俘虏'],
   ];
   body.innerHTML = `
-    <div class="filterbar">
-      ${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}
-      <input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将…" value="${escapeHtml(view.query)}" />
+    <div class="filterbar roster-toolbar">
+      <div class="roster-search">${icon('search')}<input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将" value="${escapeHtml(view.query)}" /><button type="button" class="roster-clear" aria-label="清空搜索" ${view.query ? '' : 'hidden'}>${icon('close')}</button></div>
+      <div class="roster-filters" role="group" aria-label="武将归属">${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}</div>
     </div>
     <div class="roster-table" tabindex="0" role="region" aria-label="武将排行，可滚动查看">
       <div class="roster-thead" id="roster-thead"></div>
@@ -170,9 +195,20 @@ export function renderRosterPanel(
     });
   });
   const input = body.querySelector<HTMLInputElement>('.gen-search')!;
+  const clear = body.querySelector<HTMLButtonElement>('.roster-clear')!;
+  /** 按当前搜索词显示或隐藏清空按钮 */
+  const syncClear = (): void => { clear.hidden = !input.value; };
   input.addEventListener('input', () => {
     view.query = input.value;
+    syncClear();
     renderRosterList(body, s, view, onPatch);
+  });
+  clear.addEventListener('click', () => {
+    input.value = '';
+    view.query = '';
+    syncClear();
+    renderRosterList(body, s, view, onPatch);
+    input.focus();
   });
   renderRosterList(body, s, view, onPatch);
   genOpeners.set(body, onOpenGen);

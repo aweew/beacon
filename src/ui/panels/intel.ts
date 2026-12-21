@@ -31,11 +31,7 @@ export function renderIntelPanel(
   onPickCity: (cityId: string) => void,
 ): void {
   const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '势力情报']];
-  body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button id="intel-tab-${id}" role="tab" aria-controls="intel-panel" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><select class="intel-compact-select" aria-label="情报分类">${tabs.map(([id, label]) => `<option value="${id}" ${id === tab ? 'selected' : ''}>${label}</option>`).join('')}</select><div id="intel-panel" class="intel-content" role="tabpanel" aria-labelledby="intel-tab-${tab}" tabindex="0"></div>`;
-  body.querySelector<HTMLSelectElement>('.intel-compact-select')!.addEventListener('change', (event) => {
-    onPatch({ tab: (event.currentTarget as HTMLSelectElement).value as IntelTab });
-    body.querySelector<HTMLSelectElement>('.intel-compact-select')?.focus({ preventScroll: true });
-  });
+  body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button id="intel-tab-${id}" role="tab" aria-controls="intel-panel" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div id="intel-panel" class="intel-content" role="tabpanel" aria-labelledby="intel-tab-${tab}" tabindex="0"></div>`;
   const tabButtons = [...body.querySelectorAll<HTMLButtonElement>('[data-intel]')];
   tabButtons.forEach((button, index) => {
     button.addEventListener('click', () => {

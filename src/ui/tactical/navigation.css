@@ -14,7 +14,9 @@
 .tactical-app .tac-side .roster-thead { padding: 2px; }
 .tactical-app .tac-side .rr-sort { min-height: 24px; padding: 0; line-height: 20px; white-space: nowrap; }
 .tactical-app .tac-side .roster-thead,
-.tactical-app .tac-side .roster-row { grid-template-columns: 24px minmax(124px, 1fr) 40px repeat(5, 26px); }
+.tactical-app .tac-side .roster-row { grid-template-columns: 22px minmax(0, 1fr) 34px repeat(5, 24px); min-width: 0; }
+.tactical-app .tac-side .rr-name b { font-size: 12px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
+.tactical-app .tac-side .rr-identity { overflow: hidden; }
 .tactical-app .tac-side .tabbody { flex: 1; min-height: 0; overflow: auto; }
 .tactical-app .tac-side .tabbar button { min-height: 32px; flex-direction: row; padding: 4px 0; gap: 4px; letter-spacing: 0; }
 
@@ -37,51 +39,52 @@
 
 /* 名录占满剩余高度，只滚动数据，避免多层工具栏挤占阅读区。 */
 .tactical-app .tac-side .tabbody:has(.roster-table) { display: flex; flex-direction: column; overflow: hidden; padding: 4px 8px; }
-.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs { flex: none; flex-wrap: nowrap; gap: 0; margin: 0 0 4px; padding-bottom: 0; border-bottom: 1px solid var(--line-soft); }
-.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button { flex: 1; min-width: 0; height: 32px; min-height: 32px; padding: 0 4px; line-height: 1.2; white-space: nowrap; border: 0; border-radius: 0; background: transparent; }
-.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button.on { box-shadow: inset 0 -2px var(--seal); }
+.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs { flex: none; flex-wrap: nowrap; gap: 0; margin: 0 0 4px; padding-bottom: 0; border-bottom: 0; }
+.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button { flex: 1; min-width: 0; height: 28px; min-height: 28px; padding: 0 4px; line-height: 1.2; white-space: nowrap; border: 0; border-radius: 4px; background: transparent; }
 .tactical-app .tac-side .intel-content:has(.roster-table) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.tactical-app .tac-side .intel-content:has(.roster-table) .filterbar { flex: none; flex-wrap: nowrap; gap: 2px; margin-bottom: 4px; }
-.tactical-app .tac-side .intel-content:has(.roster-table) .filterbar .chip-btn { min-width: 0; padding-inline: 6px; }
-.tactical-app .tac-side .intel-content:has(.roster-table) .filterbar :is(.chip-btn, .gen-search) { height: 32px; min-height: 32px; line-height: 1.2; }
-.tactical-app .tac-side .intel-content:has(.roster-table) .filterbar .gen-search { min-width: 0; width: 0; padding-inline: 6px; font-size: 12px; }
-.tactical-app .tac-side .roster-table { flex: 1; min-height: 0; max-height: none; overscroll-behavior: contain; }
+.tactical-app .tac-side .intel-content:has(.roster-table) .filterbar { flex: none; flex-wrap: nowrap; gap: 6px; margin-bottom: 6px; }
+.tactical-app .tac-side .intel-content:has(.roster-table) .roster-filters .chip-btn { min-width: 0; height: 24px; min-height: 24px; padding-inline: 6px; font-size: 12px; }
+.tactical-app .tac-side .intel-content:has(.roster-table) .roster-search { height: 28px; }
+.tactical-app .tac-side .intel-content:has(.roster-table) .roster-search .gen-search { min-width: 0; width: 0; font-size: 12px; }
+.tactical-app .tac-side .roster-table { flex: 1; min-width: 0; min-height: 0; max-height: none; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .tactical-app .tac-side .roster-table + .note { flex: none; margin: 2px 0 0; font-size: 10px; line-height: 1.4; }
 @media (pointer: coarse) {
-  .tactical-app .tac-side .tabbar button { min-height: 44px; }
+  .tactical-app .tac-side .tabbar button { min-height: 32px; }
 }
-/* 竖屏触控保留较大点击区；横屏优先给武将数据留出高度。 */
+/* 竖屏名录检索允许换行，分类页签沿用紧凑高度。 */
 @media (pointer: coarse) and (orientation: portrait) {
-  .tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button,
-  .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar :is(.chip-btn, .gen-search) { height: 44px; min-height: 44px; }
   .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar { flex-wrap: wrap; }
-  .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar .gen-search { flex-basis: 100%; font-size: 16px; }
+  .tactical-app .tac-side .intel-content:has(.roster-table) .roster-search { flex: 1 1 100%; }
+  .tactical-app .tac-side .intel-content:has(.roster-table) .roster-search .gen-search { font-size: 12px; }
 }
 
 /* 武将页与武将录共用紧凑工具条，列表独立占满剩余空间。 */
-.intel-compact-select { display: none; }
 .tactical-app .tac-side .tabbody:has(> #genlist) { display: flex; flex-direction: column; overflow: hidden; padding: 4px 8px; }
-.tactical-app .tac-side .tabbody:has(> #genlist) > .filterbar { flex: none; flex-wrap: nowrap; gap: 2px; margin-bottom: 4px; }
-.tactical-app .tac-side .tabbody:has(> #genlist) > .filterbar :is(button, input) { height: 32px; min-height: 32px; min-width: 0; padding-inline: 6px; font-size: 12px; }
-.tactical-app .tac-side .tabbody:has(> #genlist) .gen-search { width: 0; }
-.tactical-app .tac-side .gen-count { flex: none; margin-bottom: 2px; line-height: 16px; }
 .tactical-app .tac-side #genlist { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.tactical-app .tac-side .gens-toolbar { flex-wrap: nowrap; gap: 6px; margin: 0 0 6px; padding: 0; }
+.tactical-app .tac-side .gens-filters .chip-btn { min-width: 0; height: 24px; min-height: 24px; padding-inline: 6px; font-size: 12px; }
+.tactical-app .tac-side .gens-search-field { height: 28px; }
+.tactical-app .tac-side .gens-search-field .gen-search { font-size: 12px; }
+.tactical-app .tac-side .gen-row { min-height: 44px; padding-block: 5px; }
+@media (pointer: coarse) and (orientation: portrait) {
+  .tactical-app .tac-side .gens-toolbar { flex-wrap: wrap; }
+  .tactical-app .tac-side .gens-searchbar { flex: 1 1 100%; }
+  .tactical-app .tac-side .gr-fac { display: none; }
+}
 
-/* 矮屏将情报分类与检索合并为一行，避免四层导航占满面板。 */
+/* 矮屏压缩情报分类与检索，列表继续占满剩余高度。 */
 @media (max-height: 500px) and (orientation: landscape) {
   .tactical-app .tac-side .tabbar button { height: 28px; min-height: 28px; padding-block: 2px; }
-  .tactical-app .tac-side .tabbody:has(.roster-table) { display: grid; grid-template-columns: 74px minmax(0, 1fr); grid-template-rows: 28px minmax(0, 1fr); gap: 4px; }
-  .tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs { display: none; }
-  .tactical-app .tac-side .tabbody:has(.roster-table) .intel-compact-select { display: block; width: 100%; min-width: 0; height: 28px; padding: 0 2px; border: 1px solid var(--art-line); border-radius: 4px; background: var(--art-paper-raised); color: var(--seal); font: inherit; font-size: 12px; }
-  .tactical-app .tac-side .intel-content:has(.roster-table) { display: contents; }
-  .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar { margin: 0; gap: 2px; }
-  .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar :is(.chip-btn, .gen-search),
-  .tactical-app .tac-side .tabbody:has(> #genlist) > .filterbar :is(button, input) { height: 28px; min-height: 28px; padding-inline: 4px; font-size: 11px; }
-  .tactical-app .tac-side .roster-table { grid-column: 1 / -1; }
+  .tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button { height: 28px; min-height: 28px; font-size: 11px; }
+  .tactical-app .tac-side .intel-content:has(.roster-table) .filterbar { margin: 0 0 4px; gap: 4px; }
+  .tactical-app .tac-side .intel-content:has(.roster-table) .roster-filters .chip-btn { height: 24px; min-height: 24px; padding-inline: 5px; font-size: 11px; }
+  .tactical-app .tac-side .intel-content:has(.roster-table) .roster-search .gen-search { font-size: 12px; }
+  .tactical-app .tac-side .gens-toolbar { margin: 0 0 4px; gap: 4px; }
+  .tactical-app .tac-side .gens-filters .chip-btn { height: 24px; min-height: 24px; padding-inline: 5px; font-size: 11px; }
+  .tactical-app .tac-side .gens-search-field .gen-search { font-size: 12px; }
   .tactical-app .tac-side .rr-sort { min-height: 24px; height: 24px; }
   .tactical-app .tac-side .roster-row { min-height: 32px; padding-block: 3px; }
-  .tactical-app .tac-side .gen-row { min-height: 40px; padding-block: 3px; }
-  .tactical-app .tac-side .intel-compact-select:focus-visible { outline: 2px solid var(--art-pine); outline-offset: -2px; }
+  .tactical-app .tac-side .gen-row { min-height: 40px; padding-block: 4px; }
 }
 
 /* 底部横档不随菜单展开改变高度，安全区只在此处计算一次。 */
@@ -520,3 +523,45 @@
 /* 部队状态从地图移入指挥栏，窄屏仍需显示移动力与士气 */
 .tactical-app .tac-deck .command-city.command-army { flex-basis: 300px; }
 .tactical-app .tac-deck .command-city .tac-army-status { display: block; font-size: 11px; white-space: normal; }
+
+/* 情报分类用紧凑页签，检索与归属筛选共用一行，剩余空间交给列表 */
+.tactical-app .tac-side .tabbody:has(> .intel-tabs) {
+  display: flex; flex-direction: column; overflow: hidden; padding: 4px 8px;
+}
+.tactical-app .tac-side .tabbody:has(> .intel-tabs) > .intel-tabs {
+  flex: none; margin: 0 0 6px; padding: 2px; border: 0; border-radius: 6px; background: var(--paper-2);
+}
+.tactical-app .tac-side .tabbody:has(> .intel-tabs) > .intel-tabs button,
+.tactical-app .tac-side .tabbody:has(.roster-table) .intel-tabs button {
+  height: 26px; min-height: 26px; padding: 0 2px; border-radius: 4px; font-size: 12px; box-shadow: none;
+}
+.tactical-app .tac-side .intel-tabs button[aria-selected=true],
+.tactical-app .tac-side .intel-tabs button.on {
+  color: var(--seal); background: var(--wood-2); box-shadow: 0 0 0 1px var(--line-soft); font-weight: 600;
+}
+.tactical-app .tac-side .intel-content { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.tactical-app .tac-side .intel-content:has(.intel-city-list) {
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.tactical-app .tac-side .intel-city-tools { flex: none; gap: 6px; margin: 0 0 6px; }
+.tactical-app .tac-side .intel-city-search { height: 28px; }
+.tactical-app .tac-side .intel-city-search .gen-search,
+.tactical-app .tac-side .intel-city-filters .chip-btn { font-size: 12px; }
+.tactical-app .tac-side .intel-result-count { align-self: center; font-size: 11px; }
+.tactical-app .tac-side .intel-city-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.tactical-app .tac-side .intel-city-entry { padding: 6px 4px; }
+.tactical-app .tac-side .intel-city-heading > b,
+.tactical-app .tac-side .intel-city-owner,
+.tactical-app .tac-side .intel-city-numbers strong { font-size: 12px; }
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+  .tactical-app .tac-side > .tabbar { padding: 0 28px 0 2px; }
+  .tactical-app .tac-side .tabbar button {
+    position: relative; height: 28px; min-height: 28px; padding: 0 2px; gap: 2px; font-size: 11px;
+  }
+  .tactical-app .tac-side .tabbar button::after { content: ""; position: absolute; inset: -8px 0; }
+  .tactical-app .tac-side .tabbar .ui-icon { width: 12px; height: 12px; }
+  .tactical-app .tac-panel-close { width: 28px; height: 28px; min-height: 28px; }
+}
+@media (pointer: coarse) {
+  .tactical-app .tac-side .intel-city-search .gen-search { font-size: 12px; }
+}
