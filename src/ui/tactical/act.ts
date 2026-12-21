@@ -3,6 +3,7 @@ import { armyName } from '../../core/tactical/combat';
 import { TECHS } from '../../core/tactical/tech';
 import { FACILITIES, WEAPONS, type ArmyAction, type Command, type Hex, type TacticalState } from '../../core/tactical/types';
 import { escapeHtml } from '../labels';
+import { pickActor } from '../../core/engine';
 
 /** 军令演出的种类：行军、交锋、作业、内政、回合 */
 type ActKind = 'move' | 'clash' | 'work' | 'civic' | 'turn';
@@ -57,8 +58,9 @@ export function planAct(before: TacticalState, command: Command, message: string
   }
   if (command.type === 'internal') {
     const play = CIVIC[command.action] ?? { title: '军令', beats: ['领令', '奉行', '回报'] };
+    const visitor = command.action === 'search' ? pickActor(game, command.cityId, 'int', 'search') : null;
     return {
-      actor: game.cities[command.cityId]?.name ?? '城池',
+      actor: `${game.cities[command.cityId]?.name ?? '城池'}${visitor ? ` · ${visitor.name}奉命` : ''}`,
       title: play.title, beats: play.beats,
       at: before.cityHex[command.cityId] ?? null,
       label, route: null, color, kind: 'civic',

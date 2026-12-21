@@ -501,7 +501,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
     if (deferEnlist) {
       found.discovery = { factionId: c.owner as FactionId, cityId, loyalty: Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100)) };
       addMerit(s, g, 1);
-      const msg = `${g.name} 访得 ${found.name}，可登用入仕，也可稍后再请。`;
+      const msg = `${g.name} 访得 ${found.name}`;
       logLine(s, 'event', msg);
       return { ok: true, msg };
     }
@@ -517,7 +517,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
     logLine(s, 'event', msg);
     return { ok: true, msg };
   }
-  const msg = `${g.name} 访贤无果，再作打算。`;
+  const msg = `${g.name} 访贤无果`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }

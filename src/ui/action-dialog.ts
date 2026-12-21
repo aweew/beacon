@@ -24,7 +24,7 @@ interface ActionScene {
 const actionIcons: Record<string, IconName> = {
   commerce: 'commerce', agriculture: 'agriculture', defense: 'city',
   settle: 'people', conscript: 'flag', reserve: 'flag', train: 'attack',
-  search: 'search', treasure: 'treasure', seektreasure: 'treasure', recruit: 'people', research: 'book',
+  search: 'talent', treasure: 'treasure', seektreasure: 'treasure', recruit: 'people', research: 'book',
 };
 
 /** 保留正负号并着色，先转义原文以免插入不可信标记
@@ -44,12 +44,12 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   dialog.setAttribute('aria-busy', 'true');
   const isJourney = ['search', 'treasure', 'seektreasure', 'recruit'].includes(scene.action);
   dialog.innerHTML = `<section class="action-content">
-    <header><span>${escapeHtml(scene.actor)} · 奉令行事</span><h1>${escapeHtml(scene.title)}</h1></header>
+    <header><span>${escapeHtml(scene.actor)}</span><h1>${escapeHtml(scene.title)}</h1></header>
     <div class="action-scene ${isJourney ? 'action-journey' : 'action-work'}" aria-hidden="true">
       <div class="action-scenery">${scene.art}</div>
       <div class="action-route"></div>
       <div class="action-worker">${icon(isJourney ? 'people' : actionIcons[scene.action] ?? 'book')}</div>
-      <div class="action-milestones">${scene.beats.map(() => `<span>${icon(actionIcons[scene.action] ?? 'book')}</span>`).join('')}</div>
+      <div class="action-milestones">${scene.beats.map(() => '<span></span>').join('')}</div>
     </div>
     <ol class="action-steps">${scene.beats.map(beat => `<li>${escapeHtml(beat)}</li>`).join('')}</ol>
     <div class="action-report" role="status" aria-live="polite"><p class="action-beat"></p></div>
@@ -114,9 +114,16 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
     dialog.classList.toggle('has-recruit-choice', hasRecruitChoice);
     dialog.classList.toggle('has-rewards', result.highlights.length > 0);
-    dialog.querySelector('.action-report')!.innerHTML = `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(result.message)}</p>
-      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div>${item.generalId && result.onEnlist ? `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId)}">登用</button>` : ''}</div></div>`).join('')}
-      ${hasRecruitChoice ? '<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button><small>可从搜索菜单的「已访贤才」再次登用</small></div>' : ''}`;
+    dialog.querySelector('header')!.hidden = hasRecruitChoice;
+    const report = result.message.replace(/^第\s*\d+\s*旬\s*·\s*/, '');
+    dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
+      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2><p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
+      ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
+    if (hasRecruitChoice) {
+      const heading = dialog.querySelector<HTMLElement>('.action-reward h2')!;
+      heading.tabIndex = -1;
+      heading.focus();
+    }
     dialog.querySelectorAll<HTMLButtonElement>('[data-enlist]').forEach(button => {
       button.addEventListener('click', event => {
         event.stopPropagation();

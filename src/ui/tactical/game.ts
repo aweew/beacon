@@ -602,7 +602,7 @@ export class TacticalController {
         };
         const groups: Record<DeckCat, string> = {
           city: [internal('commerce', '兴商', '商业+', 'commerce'), internal('agriculture', '屯田', '农业+', 'agriculture'), internal('defense', '修城', '城防+', 'defense'), internal('settle', '安民', '粮200', 'people')].join(''),
-          search: [internal('search', '访贤', '钱100', 'search'), internal('treasure', '寻宝', '钱150', 'treasure'), `<button data-ui="discoveries" class="cmd-card" title="查看已发现、尚未登用的武将">${icon('people')}<span class="cmd-tx"><b>已访贤才</b><small>待登用</small></span></button>`].join(''),
+          search: [internal('search', '访贤', '钱100', 'talent'), internal('treasure', '寻宝', '钱150', 'treasure'), `<button data-ui="discoveries" class="cmd-card" title="查看已发现、尚未登用的武将">${icon('people')}<span class="cmd-tx"><b>登用</b><small>待登用</small></span></button>`].join(''),
           military: [
             internal('conscript', '募兵', '钱200·粮150', 'flag'),
             `<button data-ui="train" ${canAct ? '' : 'disabled'} class="cmd-card" title="钱100·粮100 · 改练兵种">${icon('defense')}<span class="cmd-tx"><b>训兵</b><small>改练兵种</small></span></button>`,
@@ -883,7 +883,7 @@ export class TacticalController {
   private openDiscoveries = (): void => {
     const game = this.state.game;
     const candidates = Object.values(game.generals).filter(g => !g.dead && !g.captive && g.faction === null && g.debutYear <= game.year && g.discovery?.factionId === game.playerFaction && game.cities[g.discovery.cityId]?.owner === game.playerFaction);
-    const dialog = this.dialog(`<h1>已访贤才</h1><div class="discovery-list">${candidates.map(g => {
+    const dialog = this.dialog(`<h1>登用</h1><div class="discovery-list">${candidates.map(g => {
       const item = discoveryHighlight(g);
       return `<article class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(g.name)}</h2><p>${escapeHtml(game.cities[g.discovery!.cityId].name)} · ${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div><button class="action-enlist" data-enlist="${escapeHtml(g.id)}" ${this.state.phase === 'player' && !game.winner ? '' : 'disabled'}>登用</button></div></article>`;
     }).join('') || '<p>暂无待登用的贤才，可先访贤。</p>'}</div>`, 'discovery-dialog');

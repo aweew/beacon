@@ -44,7 +44,7 @@ let enlistedId = '';
 const choice = createActionDialog(root, { actor: '许昌', title: '访贤', action: 'search', beats: ['访贤'], art: '' }, () => {});
 choice.reveal({ ok: true, message: '访得贤才', highlights: [{ generalId: 'candidate', kind: 'general', title: '访得贤才', name: '贤才', detail: '特技', stats: ['统 80'], art: '' }], onEnlist: id => { enlistedId = id; } });
 assert.equal(root.querySelector('.action-result-title'), null, '成功结果移除行事回报标题');
-root.querySelector<HTMLElement>('.action-result')!.click();
+root.querySelector<HTMLElement>('.action-reward h2')!.click();
 assert.ok(root.querySelector('.action-dialog'), '有登用选择时点击正文不关闭');
 root.querySelector('.action-dialog')!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 assert.equal(enlistedId, '', '标题上的 Enter 不自动登用');
