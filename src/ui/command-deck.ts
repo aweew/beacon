@@ -8,7 +8,7 @@ import { escapeHtml, nodeLabel } from './labels';
 
 const commandIcons: Record<string, IconName> = {
   commerce: 'commerce', agriculture: 'agriculture', defense: 'defense', settle: 'people',
-  conscript: 'flag', reserve: 'people', train: 'defense', search: 'search', seektreasure: 'treasure',
+  conscript: 'flag', reserve: 'people', train: 'defense', search: 'talent', seektreasure: 'treasure',
   recruit: 'flag', attack: 'attack', manage: 'route', deeds: 'award', books: 'book', ref: 'legend',
 };
 
@@ -19,7 +19,7 @@ export type DeckCat = 'city' | 'search' | 'military' | 'personnel' | 'lord' | 'f
 
 const catMeta: ReadonlyArray<[DeckCat, string, IconName]> = [
   ['city', '城市', 'city'],
-  ['search', '搜索', 'search'],
+  ['search', '搜索', 'talent'],
   ['military', '军事', 'attack'],
   ['personnel', '人事', 'people'],
   ['lord', '君主', 'award'],

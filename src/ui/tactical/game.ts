@@ -38,9 +38,9 @@ import { countUp, deltaBadge } from '../fx';
 
 /** 底部军令分类，通用功能独立放在地图右侧 */
 type DeckCat = 'city' | 'search' | 'military' | 'personnel';
-const DECK_CATS: [DeckCat, string, 'city' | 'search' | 'attack' | 'people'][] = [
+const DECK_CATS: [DeckCat, string, 'city' | 'talent' | 'attack' | 'people'][] = [
   ['city', '城市', 'city'],
-  ['search', '搜索', 'search'],
+  ['search', '搜索', 'talent'],
   ['military', '军事', 'attack'],
   ['personnel', '人事', 'people'],
 ];
@@ -156,15 +156,15 @@ export class TacticalController {
           <summary title="设置与存档" aria-label="设置">${icon('settings')}<span>设置</span></summary>
           <div class="top-menu">
             <div class="title">烽火逐鹿</div>
-            <button data-ui="sound" aria-pressed="${!sfx.isMuted}">${sfx.isMuted ? '开启声音' : '关闭声音'}</button><button data-ui="save">${icon('save')}保存</button>
-            <button data-ui="load">${icon('archive')}读档</button>
-            <button data-ui="export">${icon('download')}导出存档</button>
-            <label class="tac-import">导入存档<input type="file" id="tac-import" accept="application/json,.json"/></label>
-            <button data-ui="help">${icon('book')}操作说明</button>
-            <button data-ui="new">${icon('flag')}新战役</button>
-            <a data-scenario-switch href="?${this.state.game.scenario === 'heroes' ? '' : 'scenario=heroes'}">${this.state.game.scenario === 'heroes' ? '史实剧本' : '英雄集结'}</a>
+            <button data-ui="sound" aria-pressed="${!sfx.isMuted}">${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span></button><button data-ui="save">${icon('save')}<span>保存</span></button>
+            <button data-ui="load">${icon('archive')}<span>读档</span></button>
+            <button data-ui="export">${icon('download')}<span>导出存档</span></button>
+            <label class="tac-import">${icon('upload')}<span>导入存档</span><input type="file" id="tac-import" accept="application/json,.json"/></label>
+            <button data-ui="help">${icon('book')}<span>操作说明</span></button>
+            <button data-ui="new">${icon('flag')}<span>新战役</span></button>
+            <a data-scenario-switch href="?${this.state.game.scenario === 'heroes' ? '' : 'scenario=heroes'}">${icon('refresh')}<span>${this.state.game.scenario === 'heroes' ? '史实剧本' : '英雄集结'}</span></a>
           </div>
-        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close" aria-label="关闭详情">${icon('close')}</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('people')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
+        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><button class="tac-panel-close" data-ui="panel-close" aria-label="关闭详情">${icon('close')}</button><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
     this.svg = this.root.querySelector('.tac-map')!;
     this.topinfo = this.root.querySelector('#tac-topinfo')!;
@@ -448,7 +448,7 @@ export class TacticalController {
     const heroes = game.scenario === 'heroes';
     const scenarioSwitch = this.root.querySelector('[data-scenario-switch]')!;
     scenarioSwitch.setAttribute('href', heroes ? '?' : '?scenario=heroes');
-    scenarioSwitch.textContent = heroes ? '史实剧本' : '英雄集结';
+    scenarioSwitch.innerHTML = `${icon('refresh')}<span>${heroes ? '史实剧本' : '英雄集结'}</span>`;
     if (this.selection.army && !s.armies[this.selection.army]) this.selection.army = null;
     this.renderTopinfo();
     this.hint.innerHTML = `<span class="tac-feedback">${escapeHtml(this.message)}</span><small class="tac-save-status${this.saveMessage.startsWith('未读取') || this.saveMessage.startsWith('尚未保存') ? ' is-warning' : ''}">${escapeHtml(this.saveMessage)}</small>`;
@@ -481,12 +481,12 @@ export class TacticalController {
       <div class="realm-resources" aria-label="我方资源总览">
         <div class="resource-group" role="group" aria-label="疆域与军力">
           <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b>${mine.length}/${Object.values(game.cities).filter((x) => x.kind === 'city').length}</b></span>
-          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('attack')}</i><b data-res="troops">${fmtTroops(sum((c) => c.garrison))}</b></span>
+          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops">${fmtTroops(sum((c) => c.garrison))}</b></span>
         </div>
         <div class="resource-group" role="group" aria-label="钱粮与人口">
           <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold">${fmtTroops(sum((c) => c.gold))}</b></span>
           <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food">${fmtTroops(sum((c) => c.food))}</b></span>
-          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('people')}</i><b data-res="pop">${fmtPop(sum((c) => c.population))}</b></span>
+          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop">${fmtPop(sum((c) => c.population))}</b></span>
         </div>
       </div>`;
     // 数字滚动 + 增减徽记：军令结算后的变化不再只是跳一个数
@@ -1197,7 +1197,7 @@ export class TacticalController {
   private handleUiButton(button: HTMLElement): void {
     if ((button as HTMLButtonElement).disabled) return;
     switch (button.dataset.ui) {
-      case 'sound': sfx.toggleMute(); button.textContent = sfx.isMuted ? '开启声音' : '关闭声音'; button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
+      case 'sound': sfx.toggleMute(); button.innerHTML = `${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span>`; button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
       case 'panel-toggle': this.tab = 'city'; this.setPanelOpen(true); this.renderSidebar(); break;
       case 'panel-close': this.setPanelOpen(false); this.root.querySelector<HTMLButtonElement>('[data-ui="intel-toggle"]')?.focus(); break;
       case 'intel-toggle': {

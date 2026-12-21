@@ -1,4 +1,5 @@
 import { openDialog } from './dialog-focus';
+import { icon, type IconName } from './icons';
 
 type FullscreenDocument = Document & {
   webkitFullscreenEnabled?: boolean;
@@ -63,10 +64,15 @@ export const mountFullscreen = (menu: HTMLElement): void => {
   /** 读取浏览器实际全屏状态，兼容 Esc 或系统手势退出 */
   const isFullscreen = (): boolean => Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
 
+  /** 菜单按钮保留图标，只替换可见文案 */
+  const setMenuLabel = (target: HTMLButtonElement, name: IconName, label: string): void => {
+    target.innerHTML = `${icon(name)}<span>${label}</span>`;
+  };
+
   /** 同步按钮文案、可用性与无障碍状态 */
   const syncButton = (): void => {
     const isActive = isFullscreen();
-    button.textContent = canFullscreen ? (isActive ? '退出全屏' : '进入全屏') : '全屏使用方法';
+    setMenuLabel(button, 'expand', canFullscreen ? (isActive ? '退出全屏' : '进入全屏') : '全屏使用方法');
     button.setAttribute('aria-pressed', String(isActive));
     button.disabled = isPending || isLandscapePending;
     button.title = canFullscreen ? (isActive ? '退出全屏显示' : '全屏显示游戏') : '查看手机全屏使用方法';
@@ -79,7 +85,7 @@ export const mountFullscreen = (menu: HTMLElement): void => {
   /** 根据窗口实际方向更新横屏入口 */
   const syncLandscapeButton = (): void => {
     const isLandscape = win.innerWidth > win.innerHeight;
-    landscapeButton.textContent = hasOrientationLock ? '取消横屏锁定' : (isLandscape ? '横屏使用中' : '横屏');
+    setMenuLabel(landscapeButton, 'landscape', hasOrientationLock ? '取消横屏锁定' : (isLandscape ? '横屏使用中' : '横屏'));
     landscapeButton.setAttribute('aria-pressed', String(isLandscape));
     landscapeButton.disabled = isLandscapePending || isPending;
   };

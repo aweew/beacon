@@ -3,6 +3,7 @@ import { SKILLS, TREASURES } from '../core/data';
 import { portraitSVG } from './portrait';
 import { escapeHtml } from './labels';
 import { sfx } from './audio';
+import { icon } from './icons';
 import { focusDialog, openDialog } from './dialog-focus';
 import { cityScene } from './art/atlas';
 
@@ -87,7 +88,7 @@ export const showHighlights = (root: HTMLElement, items: Highlight[]): Promise<v
         (event.currentTarget as HTMLElement).textContent = sfx.isMuted ? '开启声音' : '静音';
         const soundButton = document.querySelector<HTMLElement>('[data-ui="sound"]');
         if (soundButton) {
-          soundButton.textContent = sfx.isMuted ? '开启声音' : '关闭声音';
+          soundButton.innerHTML = `${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span>`;
           soundButton.setAttribute('aria-pressed', String(!sfx.isMuted));
         }
         if (!sfx.isMuted) sfx.celebrate(item.kind);

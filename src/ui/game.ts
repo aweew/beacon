@@ -402,12 +402,12 @@ export class GameController {
       <div class="realm-resources" aria-label="我方资源总览">
         <div class="resource-group" role="group" aria-label="疆域与军力">
           <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b data-res="city">${mine.length}/${Object.values(s.cities).filter((x) => x.kind === 'city').length}</b></span>
-          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('attack')}</i><b data-res="troops">${fmtTroops(now.troops)}</b></span>
+          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops">${fmtTroops(now.troops)}</b></span>
         </div>
         <div class="resource-group" role="group" aria-label="钱粮与人口">
           <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold">${fmtTroops(now.gold)}</b></span>
           <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food">${fmtTroops(now.food)}</b></span>
-          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('people')}</i><b data-res="pop">${fmtPop(now.pop)}</b></span>
+          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop">${fmtPop(now.pop)}</b></span>
         </div>
       </div>
     `;

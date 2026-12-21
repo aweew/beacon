@@ -155,12 +155,13 @@
 .tac-rail-button[aria-expanded=true], .tac-rail-menu[open] > summary { color: var(--art-pine); background: var(--art-paper-muted); border-color: var(--art-pine); }
 .tac-rail-menu { position: static; }
 .tac-function-sheet, .tac-rail .top-menu {
-  position: absolute; inset: 0 58px auto auto; width: min(320px, calc(100vw - 88px)); max-height: calc(100dvh - 208px); overflow: auto; overscroll-behavior: contain;
+  position: absolute; inset: 0 58px auto auto; max-height: calc(100dvh - 208px); overflow: auto; overscroll-behavior: contain;
   padding: 0; border: 1px solid var(--art-line); border-radius: 8px; background: var(--art-paper-raised); color: var(--art-ink); box-shadow: 0 8px 28px #293c3224;
 }
-.tac-rail .top-menu { padding: 8px; }
+.tac-function-sheet { width: min(320px, calc(100vw - 88px)); }
+.tac-rail .top-menu { width: max-content; min-width: 168px; max-width: min(220px, calc(100vw - 88px)); padding: 8px; }
 .tac-rail .top-menu .title { padding: 8px; color: var(--art-muted); font: 14px var(--font-brush); }
-.tac-rail .top-menu button, .tac-rail .top-menu a { width: 100%; min-height: 44px; padding: 10px; text-align: left; border: 0; background: transparent; color: var(--art-ink); cursor: pointer; font-size: 13px; }
+.tac-rail .top-menu button, .tac-rail .top-menu a, .tac-rail .top-menu .tac-import { width: 100%; min-height: 44px; padding: 10px; text-align: left; border: 0; background: transparent; color: var(--art-ink); cursor: pointer; font-size: 13px; }
 .tac-function-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 8px; }
 .tac-function-links button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px; border: 0; background: var(--art-paper); border-radius: 4px; color: var(--art-ink); font-size: 12px; cursor: pointer; }
 .tactical-app .tac-function-sheet .tac-map-tools { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; max-width: none; gap: 4px; padding: 8px; border: 0; border-top: 1px solid var(--art-line-soft); border-radius: 0; box-shadow: none; }
@@ -346,8 +347,8 @@
 .tac-function-links button { background: transparent; }
 .tac-function-links .ui-icon { box-sizing: content-box; padding: 5px; border-radius: 5px; color: var(--art-pine); background: var(--art-pine-soft); }
 .tac-function-links :is([data-ui=resources], [data-ui=tab-treasures], [data-ui=tab-deeds]) .ui-icon { color: var(--art-ochre); background: var(--art-ochre-soft); }
-.tac-rail .top-menu button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
-.tac-rail .top-menu button .ui-icon { width: 17px; height: 17px; color: var(--art-water); }
+.tac-rail .top-menu button, .tac-rail .top-menu a, .tac-rail .top-menu .tac-import { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+.tac-rail .top-menu :is(button, a, .tac-import) .ui-icon { width: 17px; height: 17px; flex: none; color: var(--art-water); }
 .tactical-app .tac-deck .command-tabs button { gap: 6px; padding-inline: 8px; color: var(--art-ink); }
 .tactical-app .command-tabs [data-cat=city] .ui-icon { color: var(--art-pine); }
 .tactical-app .command-tabs [data-cat=search] .ui-icon { color: var(--art-ochre); }
