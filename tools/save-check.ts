@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createTacticalGame, suggestDeployment } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
 import { cloneState, deserialize, serialize } from '../src/core/tactical/state';
+import { birthCityOf } from '../src/core/general-origins';
 import { apMax } from '../src/core/tactical/tech';
 
 const base = createTacticalGame(42);
@@ -188,4 +189,13 @@ for (const objectType of ['army', 'facility', 'fire', 'city'] as const) for (con
   assert.throws(() => deserialize(JSON.stringify(invalid)), /无效/, `${objectType} 的 ${axis} 字符串不能通过地图键匹配进入战局`);
 }
 
-console.log('save-check: 旧档兼容、进度保留、地图校验、事务隔离及对象编号冲突校验通过');
+const legacyOrigin = JSON.parse(serialize(base));
+const legacyGeneralId = Object.keys(legacyOrigin.game.generals)[0];
+delete legacyOrigin.game.generals[legacyGeneralId].birthCityId;
+const restoredOrigin = deserialize(JSON.stringify(legacyOrigin));
+assert.equal(restoredOrigin.game.generals[legacyGeneralId].birthCityId, birthCityOf(legacyGeneralId, restoredOrigin.game.scenario), '旧档缺少籍贯时按剧本补齐');
+const invalidOrigin = JSON.parse(serialize(base));
+invalidOrigin.game.generals[legacyGeneralId].birthCityId = 'missing-city';
+assert.throws(() => deserialize(JSON.stringify(invalidOrigin)), /武将数据无效/, '籍贯引用无效不能读档');
+
+console.log('save-check: 旧档兼容、籍贯迁移、进度保留、地图校验、事务隔离及对象编号冲突校验通过');

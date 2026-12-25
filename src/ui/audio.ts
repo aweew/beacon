@@ -120,7 +120,7 @@ class Sfx {
     this.tone({ f: 780, t: 'triangle', dur: 0.12, gain: 0.05, at: 0.07 });
   }
 
-  /** 喜成：访贤／出土等 */
+  /** 喜成：搜索／出土等 */
   success(): void {
     [523, 659, 784].forEach((f, i) => this.tone({ f, t: 'triangle', dur: 0.16, gain: 0.055, at: i * 0.08 }));
   }

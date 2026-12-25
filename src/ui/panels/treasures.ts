@@ -17,7 +17,7 @@ export function renderTreasuresPanel(
   const total = Object.keys(TREASURES).length;
   const found = Object.values(s.treasures).filter((t) => t.holder.type !== 'hidden').length;
 
-  let html = `<div class="section-title">府库（${stash.length}）</div>`;
+  let html = `<div class="treasures-panel"><div class="section-title">府库（${stash.length}）</div>`;
   if (!stash.length) html += '<div class="note">府库尚空。己城寻宝或俘将可得。</div>';
   for (const tr of stash) {
     const r = RARITY[tr.rarity];
@@ -46,7 +46,7 @@ export function renderTreasuresPanel(
         <button class="mini btn-unequip" data-gid="${g.id}" aria-label="为${escapeHtml(g.name)}卸下${escapeHtml(tr!.name)}">卸下</button>
       </div>`;
   }
-  html += `<div class="note">天下宝物 ${total} 件，已出土 ${found} 件。</div>`;
+  html += `<div class="note treasures-summary">天下宝物 ${total} 件，已出土 ${found} 件。</div></div>`;
 
   body.innerHTML = html;
   body.querySelectorAll<HTMLButtonElement>('button.btn-equip').forEach((b) => {

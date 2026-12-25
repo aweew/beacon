@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createNewGame } from '../src/core/engine';
 import { aptitudesOf, courtesyNameOf } from '../src/core/general-profile';
-import { aptitudeHTML, courtesyNameHTML } from '../src/ui/general-profile';
+import { GENERAL_BIOS, bioOf } from '../src/core/general-bios';
+import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../src/ui/general-profile';
 
 const game = createNewGame(42);
 const guanyu = game.generals.guanyu;
@@ -26,13 +27,25 @@ assert.equal(aptitudesOf({ id: 'unknown', lead: 79, war: 79 }).spear, 'C');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 80, war: 0 }).spear, 'B');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 0, war: 80 }).horse, 'B');
 assert.deepEqual(aptitudesOf({ ...guanyu, faction: null }), aptitudesOf(guanyu));
+assert.match(bioOf(guanyu), /斩颜良/);
+assert.match(bioOf(game.generals['zhugeliang']), /隆中对/);
+assert.ok(!Object.values(GENERAL_BIOS).some(b => /演义|游戏|正史|虚构|适性/.test(b)), '生平只叙述人物事迹，不标注来源或实力档位');
+for (const id of ['unknown', 'toString', '__proto__']) assert.equal(bioOf({ id }), '', '未收录生平返回空串');
 for (const g of Object.values(game.generals)) {
-  const doc = new JSDOM(aptitudeHTML(g) + courtesyNameHTML(g)).window.document;
+  const bio = bioOf(g);
+  assert.ok(bio.length >= 10, `生平过短或缺失：${g.id}`);
+  assert.ok(Object.hasOwn(GENERAL_BIOS, g.id), `生平必须按真实武将 ID 收录：${g.id}`);
+  const doc = new JSDOM(aptitudeHTML(g) + courtesyNameHTML(g) + bioHTML(g)).window.document;
   assert.equal(doc.querySelectorAll('.aptitude-chip').length, 6);
   assert.equal(doc.querySelectorAll('.aptitude-chip svg[aria-hidden="true"]').length, 6);
   assert.ok([...doc.querySelectorAll('.aptitude-chip b')].every(el => /^[SABC]$/.test(el.textContent!)));
   assert.equal(doc.querySelectorAll('.general-courtesy').length, courtesyNameOf(g) ? 1 : 0);
+  assert.equal(doc.querySelectorAll('.general-bio').length, 1, `每名武将展示一段生平：${g.id}`);
+  assert.equal(doc.querySelector('.general-bio p')?.textContent, bio, '生平文本原样呈现且经转义');
+  assert.ok(!doc.body.innerHTML.includes('<script'), '生平不得注入脚本');
 }
+assert.ok(Object.keys(GENERAL_BIOS).every(id => Object.hasOwn(game.generals, id)), '生平表不得出现不存在的武将 ID');
+assert.equal(bioHTML({ ...guanyu, id: 'toString' }), '', '资料缺失不渲染生平空栏');
 assert.equal(JSON.stringify(game), before, '资料展示不得修改游戏状态或旧档数据');
 const recorded = Object.values(game.generals).filter(g => courtesyNameOf(g)).length;
-console.log(`general profile passed: ${recorded}/${Object.keys(game.generals).length} 人表字、缺失隐藏、全员六类适性、基础档边界、展示不修改状态`);
+console.log(`general profile passed: ${recorded}/${Object.keys(game.generals).length} 人表字、全员六类适性与生平、缺失隐藏、基础档边界、展示不修改状态`);

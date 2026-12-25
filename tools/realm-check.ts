@@ -85,6 +85,11 @@ assert.match(actedRow.getAttribute('aria-label')!, /已行动/, '读屏保留行
 assert.ok(!actedRow.textContent!.includes('已行动'), '行动状态不占用列表空间');
 click(`[data-realm-gen="${actedGeneral.general.id}"]`);
 assert.ok(root.querySelector('.art-general-dialog[open]'), '已行动武将仍可打开详情');
+const profile = root.querySelector('.art-general-dialog[open]')!;
+assert.ok(profile.querySelector('.art-general-treasure'), '详情展示佩戴宝物');
+for (const sel of ['.art-general-columns', '.general-aptitudes', '.general-bio', '.art-general-ability', '.art-general-skills']) {
+  assert.equal(profile.querySelector(sel), null, `详情不含 ${sel}`);
+}
 assert.equal(root.querySelector('[data-realm-city="xuchang"]')!.getAttribute('aria-pressed'), 'true');
 controller.destroy(); mock.timers.reset(); dom.window.close();
 console.log('realm-check: 己方归属、城池余量、排序、月/旬行动、零政令、空城、未登场、只读、分类切换、紧凑列表、行动后置灰与详情查看通过');

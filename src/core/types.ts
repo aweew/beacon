@@ -67,18 +67,19 @@ export interface General {
   war: number; // 武力
   int: number; // 智力
   pol: number; // 政治
-  charm: number; // 魅力：访贤/劝降/征兵与忠诚增长
-  discovery?: { factionId: FactionId; cityId: string; loyalty: number }; // 已访得、尚未登用
+  charm: number; // 魅力：搜索/劝降/征兵与忠诚增长
+  discovery?: { factionId: FactionId; cityId: string; loyalty: number; enlistAttemptMonth?: number }; // 已访得、尚未登用
   female?: boolean; // 女将：头像用女式造型（发髻步摇、无胡须），见 ui/portrait.ts
   skills: string[];
   faction: FactionId | null; // null = 在野
   cityId: string | null;
+  birthCityId: string; // 出生城市：按剧本配置，限定在野武将的搜索城市
   captive: boolean;
   loyalty: number;
   acted: boolean; // 当月已行动
   dead: boolean;
   rank: RankId; // 官职：决定指挥上限与月俸
-  merit: number; // 功勋：战功/单挑/访贤劝降积功，月度结算迁转
+  merit: number; // 功勋：战功/单挑/搜索劝降积功，月度结算迁转
 }
 
 /** 官职 id（阶梯见 data.ts RANK_LADDER） */
@@ -158,7 +159,7 @@ export interface RunStats {
   duels: number; // 阵前单挑
   duelWins: number; // 单挑取胜
   duelKills: number; // 单挑阵斩
-  recruits: number; // 访贤登用
+  recruits: number; // 搜索登用
   surrenders: number; // 劝降得逞
   treasures: number; // 寻宝出土
   legendTreasures: number; // 出土绝世宝物

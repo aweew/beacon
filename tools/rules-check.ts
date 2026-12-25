@@ -26,6 +26,7 @@ import {
   commandCapOf,
 } from '../src/core/engine';
 import { CITY_TIERS, RANKS, createGame, initialRankFor, routeTerrain, tierOfCity } from '../src/core/data';
+import { GENERAL_ORIGINS } from '../src/core/general-origins';
 import { TERRAIN_MATRIX, TROOP_ORDER, TROOP_TYPES, apportionMix, effectiveTroops, emptyMix, mixTotal, recruitBias, terrainFactor } from '../src/core/units';
 import { GameState, TroopMix } from '../src/core/types';
 import { generalPower, rosterStatOf, sortRoster, RosterSortKey } from '../src/core/roster';
@@ -310,7 +311,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(!actAppointAdvisor(s, 'xunyu').ok, '未登场武将不可任军师');
   assert(!actDismissAdvisor(s).ok, '未曾另任军师时免职被拒');
 
-  // 建议：访贤、寻宝成功率按军师智力提升（智力/2000）
+  // 建议：搜索、寻宝成功率按军师智力提升（智力/2000）
   const s2 = createNewGame(42);
   assert(Math.abs(advisorFavor(s2, 'cao') - 64 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（曹仁智64）');
   actAppointAdvisor(s2, 'xiahoudun');
@@ -422,18 +423,29 @@ const assert = (cond: boolean, msg: string): void => {
   assert(outward[0] === jingkou && outward[outward.length - 1] === sanjiangkou, '水程精确衔接两端港口');
 }
 
-// 分年登场：未登场者不参与开局驻守、访贤；跨年一次开放
+// 分年登场与出生城市：未登场者不参与开局驻守、搜索；跨年一次开放
 {
   const s = createNewGame(123);
   const all = Object.values(s.generals);
   assert(all.length >= 440, '扩展名录覆盖至少440名人物');
   assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
+  assert(all.every((g) => s.cities[g.birthCityId]?.kind === 'city'), '每名武将都有合法的出生城市');
+  assert(all.every((g) => GENERAL_ORIGINS[g.id] && GENERAL_ORIGINS[g.id][0] !== GENERAL_ORIGINS[g.id][1]), '三国与史诗出生城市不同');
+  assert(all.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][0]), '三国剧本使用三国出生城市');
   const heroes = createGame(123, 'heroes');
-  assert(heroes.scenario === 'heroes' && Object.values(heroes.generals).every((g) => g.debutYear === 184), '英雄集结全员开局登场');
-  assert(Object.values(heroes.generals).filter((g) => g.faction === null).length > 380, '英雄集结将后世人物放入在野人才池');
+  const heroGens = Object.values(heroes.generals);
+  assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
+  assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
+  assert(all.filter((g) => g.faction === null).every((g) => g.debutYear !== heroGens.find((h) => h.id === g.id)!.debutYear), '两套剧本的在野登场年逐人不同');
+  assert(heroGens.filter((g) => g.faction === null).length > 350, '史诗剧本将后世人物放入在野人才池');
+  assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
+  assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
+  assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');
   assert(all.filter((g) => g.debutYear > s.year).every((g) => g.faction === null && g.cityId === null && g.rank === 'common'), '未登场武将没有驻地、势力与官职');
   assert(!freeGenerals(s).some((g) => ['zhugeliang', 'jiangwei', 'sunce'].includes(g.id)), '开局不能招募后期武将');
+  const locals = freeGenerals(s, 'xuchang');
+  assert(locals.length > 0 && locals.every((g) => g.birthCityId === 'xuchang'), '在野人才可按出生城市限定搜索池');
   s.year = 206;
   s.month = 12;
   s.generals.zhugeliang.dead = false;
@@ -448,9 +460,11 @@ const assert = (cond: boolean, msg: string): void => {
     if (g.faction === null && g.debutYear <= t.year) g.dead = true;
   }
   const gold = t.cities.xuchang.gold;
-  assert(!actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold, '只剩未登场人才时访贤不扣钱');
+  t.rng.int = () => 99; // 固定空手而归事件，验证搜索费
+  assert(actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold - 100, '只剩未登场人才时仍可搜索事件并扣费');
   t.year = 228;
   assert(freeGenerals(t).some((g) => g.id === 'jiangwei'), '姜维在228年进入人才池');
+  assert(t.generals.jiangwei.birthCityId !== 'xuchang' && !freeGenerals(t, 'xuchang').some((g) => g.id === 'jiangwei'), '姜维只在出生城市进入搜索池');
   assert(!freeGenerals(t).some((g) => g.id === 'lukang'), '未来人才仍不进入人才池');
 }
 

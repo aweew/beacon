@@ -93,3 +93,10 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
   }
   return result;
 };
+
+/** 城池一格以内有存活敌军时，内政开发与征兵收益减半 */
+export const isCityBesieged = (s: TacticalState, cityId: string): boolean => {
+  const city = s.game.cities[cityId], at = s.cityHex[cityId];
+  return !!city && city.owner !== null && !!at && Object.values(s.armies).some(a =>
+    a.troops > 0 && a.faction !== city.owner && distance(a, at) <= 1);
+};

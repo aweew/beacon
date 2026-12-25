@@ -1,3 +1,5 @@
+import { aptitudeHTML, courtesyNameHTML } from './general-profile';
+import { effStats, enlistActor, enlistChance } from '../core/engine';
 import type { GameState, General, TreasureDef } from '../core/types';
 import { SKILLS, TREASURES } from '../core/data';
 import { portraitSVG } from './portrait';
@@ -7,7 +9,7 @@ import { icon } from './icons';
 import { focusDialog, openDialog } from './dialog-focus';
 import { cityScene } from './art/atlas';
 
-export type Highlight = { generalId?: string; kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
+export type Highlight = { profile?: string; generalId?: string; kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
 
 /** 仅记录已归属玩家的成果；不消费游戏随机数 */
 export const captureHighlights = (s: GameState) => ({
@@ -29,12 +31,19 @@ export const treasureHighlight = (def: TreasureDef): Highlight => ({
   art: '<div class="hl-treasure" aria-hidden="true">宝</div>', stats: [def.desc],
 });
 
-/** 访贤结果使用真实人物数据，发现不等于入仕
+/** 展示实际出面者与概率，预览不推进随机流 */
+const enlistDetail = (s: GameState, g: General): string => {
+  const actor = enlistActor(s, g.discovery!.cityId);
+  return actor ? ` · ${actor.name}出面（魅${actor.charm}、智${effStats(s, actor).int}），登用成功率 ${(enlistChance(s, actor) * 100).toFixed(1)}% · 每人每月可尝试一次` : ' · 本城暂无武将可出面登用';
+};
+
+/** 搜索结果使用真实人物数据，发现不等于入仕
  * @param g 已发现的在野武将
  */
-export const discoveryHighlight = (g: General): Highlight => ({
-  generalId: g.id, kind: 'general', title: '访得贤才', name: g.name,
-  detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · '), art: portraitSVG(g),
+export const discoveryHighlight = (g: General, s?: GameState): Highlight => ({
+  generalId: g.id, kind: 'general', title: '搜索发现 · 贤才在野', name: g.name,
+  profile: `${courtesyNameHTML(g)}${aptitudeHTML(g)}`,
+  detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · ') + (s && g.discovery ? enlistDetail(s, g) : ''), art: portraitSVG(g),
   stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`],
 });
 
@@ -47,7 +56,7 @@ export const collectHighlights = (before: ReturnType<typeof captureHighlights>, 
     if (before.generals.has(id)) continue;
     const g = s.generals[id];
     const peak = Math.max(g.lead, g.war, g.int, g.pol, g.charm);
-    items.push({ kind: 'general', title: peak >= 90 ? '名将来投 · 如虎添翼' : '求贤得士 · 共赴大业', name: g.name,
+    items.push({ profile: `${courtesyNameHTML(g)}${aptitudeHTML(g)}`, kind: 'general', title: peak >= 90 ? '名将来投 · 如虎添翼' : '求贤得士 · 共赴大业', name: g.name,
       detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · '), art: portraitSVG(g),
       stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`] });
   }
@@ -78,7 +87,7 @@ export const showHighlights = (root: HTMLElement, items: Highlight[]): Promise<v
       dialog.innerHTML = `<section class="highlight hl-${item.kind}">
         <div class="hl-top"><span>捷报 · ${index + 1} / ${items.length}</span><button class="hl-sound" aria-label="切换庆功音效">${sfx.isMuted ? '开启声音' : '静音'}</button></div>
         <p class="hl-kicker">${escapeHtml(item.title)}</p><div class="hl-art">${item.art}</div>
-        <h1>${escapeHtml(item.name)}</h1><p class="hl-detail">${escapeHtml(item.detail)}</p>
+        <h1>${escapeHtml(item.name)}</h1>${item.profile ?? ''}<p class="hl-detail">${escapeHtml(item.detail)}</p>
         <div class="hl-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div>
         <button class="hl-next primary">${index < items.length - 1 ? '下一项战果' : '壮哉！继续征途'}</button><small>Enter 继续 · Esc 跳过演出</small>
       </section>`;

@@ -60,7 +60,7 @@ let tab: IntelTab = 'cities';
 const render = (): void => renderIntelPanel(body, state, tab, { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' }, patch => {
   tab = patch.tab ?? tab;
   render();
-}, () => {}, () => {});
+}, id => { picked = id; }, () => {});
 render();
 const savedSearch = body.querySelector<HTMLInputElement>('#intel-city-search')!;
 savedSearch.value = '许昌';
@@ -93,10 +93,23 @@ assert.equal(body.querySelector('.intel-compact-select'), null, '情报分类不
 assert.equal(body.querySelector('select'), null, '城池情报筛选不再使用下拉菜单');
 tab = 'skills';
 render();
+assert.equal(body.querySelector('.skill-value.is-increase')?.textContent, '+12%');
+assert.equal(body.querySelector('.skill-value.is-limit')?.textContent, '50%');
+assert.ok([...body.querySelectorAll('.skill-value.is-decrease')].some(el => el.textContent === '-15个百分点'));
 const skill = body.querySelectorAll<HTMLButtonElement>('[data-skill-cat]')[1];
 skill.click();
+const armorBreak = [...body.querySelectorAll('.skill-entry')].find(entry => entry.textContent?.includes('破阵'))!;
+assert.equal(armorBreak.querySelector('.is-limit')?.textContent, '50%');
+assert.equal(armorBreak.querySelector('.is-decrease')?.textContent, '20%');
 assert.equal(skill.getAttribute('aria-pressed'), 'true');
 assert.equal(body.querySelectorAll('[data-skill-cat][aria-pressed="true"]').length, 1);
+for (const selector of ['.skill-owners > span .skill-owner', '.skill-owners-pending .skill-owner']) {
+  const owner = body.querySelector<HTMLButtonElement>(selector)!;
+  owner.click();
+  assert.equal(state.generals[picked].name, owner.textContent);
+  assert.equal(state.generals[picked].debutYear > state.year, !!owner.closest('details'));
+}
+assert.equal(JSON.stringify(state), before);
 renderArmyPanel(body, state, id => { picked = id; });
 assert.equal(body.querySelectorAll('thead th[scope="col"]').length, 5);
 assert.ok(body.querySelector('tbody th[scope="row"]'));

@@ -1,6 +1,7 @@
 import { skillsForGeneral } from './skill-roster';
 import { EXTRA_GENERALS } from './general-catalog';
 import { HERO_GENERALS } from './hero-catalog';
+import { birthCityOf, debutYearOf } from './general-origins';
 import { CITY_LOCATIONS, projectGeo } from './geography';
 import { apportionMix, mixTotal, recruitBias } from './units';
 import { City, CityTierDef, CityTierId, Faction, FactionId, General, GameState, NodeKind, RankDef, RankId, ScenarioId, TerrainId, TreasureDef, TreasureState } from './types';
@@ -723,12 +724,13 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
   const byFaction: Record<string, string[]> = {};
   for (const g of GEN_SEEDS) {
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
-    const debutYear = scenario === 'heroes' ? 184 : (g.debutYear ?? 184);
+    const debutYear = debutYearOf(g.id, scenario, g.debutYear ?? 184);
     const faction = debutYear <= 184 ? g.faction : null;
     generals[g.id] = {
       id: g.id,
       name: g.name,
       debutYear,
+      birthCityId: birthCityOf(g.id, scenario),
       lead: g.lead,
       war: g.war,
       int: g.int,
@@ -792,7 +794,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
     { year: 184, month: 7, kind: 'event', text: '你奉命起于曹操军，据陈留、许昌两城。当此乱世，何以图之？' },
   );
   if (scenario === 'heroes') {
-    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：天下群英不拘年份，皆于此时在野待聘。访贤可得三国名将与后世英豪。' });
+    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：天下群英不拘年份，皆于此时在野待聘。搜索可得三国名将与后世英豪。' });
   }
   return state;
 }

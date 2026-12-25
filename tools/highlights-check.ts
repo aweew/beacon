@@ -3,7 +3,7 @@ import { JSDOM } from 'jsdom';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { captureHighlights, collectHighlights, showHighlights } from '../src/ui/highlights';
 
-const dom = new JSDOM('<button id="origin">访贤</button><main></main>', { url: 'http://localhost/' });
+const dom = new JSDOM('<button id="origin">搜索</button><main></main>', { url: 'http://localhost/' });
 for (const name of ['window', 'document', 'HTMLElement', 'localStorage']) {
   (globalThis as Record<string, unknown>)[name] = (dom.window as unknown as Record<string, unknown>)[name];
 }

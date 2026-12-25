@@ -27,7 +27,7 @@ const CIVIC: Record<string, { title: string; beats: string[] }> = {
   conscript: { title: '募兵', beats: ['张榜募兵', '点验壮丁', '编入部曲'] },
   reserve: { title: '藏兵', beats: ['挑选勇壮', '团练于郊', '隐卒藏籍'] },
   train: { title: '训兵', beats: ['校阅部曲', '更易器械', '部阵成军'] },
-  search: { title: '访贤', beats: ['遍访乡里', '以礼相请', '回报府中'] },
+  search: { title: '搜索', beats: ['巡访乡野', '探访人才与民情', '回城呈报见闻'] },
   treasure: { title: '寻宝', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
   enlist: { title: '登用', beats: ['以礼相请', '授予官职', '入仕效力'] },
   recruit: { title: '劝降', beats: ['开谕俘虏', '晓以利害', '听其去就'] },
@@ -122,7 +122,7 @@ const marks = (step: number, total: number): string =>
  */
 export function playAct(host: HTMLElement, svg: SVGSVGElement, plan: ActPlan): () => void {
   const card = document.createElement('div');
-  card.className = 'tac-act';
+  card.className = plan.kind === 'turn' ? 'tac-act tac-act-turn' : 'tac-act';
   card.innerHTML = `<b>${escapeHtml(plan.actor)} · ${escapeHtml(plan.title)}</b><span></span><i>${marks(0, plan.beats.length)}</i>`;
   host.appendChild(card);
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');

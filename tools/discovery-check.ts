@@ -1,5 +1,8 @@
+import { discoveryHighlight } from '../src/ui/highlights';
+import { courtesyNameOf } from '../src/core/general-profile';
 import assert from 'node:assert/strict';
-import { actEnlist, actSearch, freeGenerals } from '../src/core/engine';
+import { actEnlist, actSearch, enlistChance, freeGenerals, garrisonCap, popCap, advisorFavor, effStats } from '../src/core/engine';
+import { tierOfCity } from '../src/core/data';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
 import { deserialize, serialize } from '../src/core/tactical/state';
@@ -8,7 +11,9 @@ const s = createTacticalGame(42, 'heroes');
 const city = s.game.cities.xuchang;
 const actor = Object.values(s.game.generals).find(g => g.cityId === city.id && g.faction === city.owner && !g.dead && !g.captive)!;
 actor.acted = false;
-const target = freeGenerals(s.game)[0];
+const target = freeGenerals(s.game, city.id)[0];
+assert.ok(target, '许昌开局有本籍在野人才');
+assert.equal(target.birthCityId, city.id, '搜索目标出生在搜索城市');
 s.game.rng.chance = () => true;
 s.game.rng.pick = <T>(items: T[]): T => items[0];
 const recruits = s.game.stats.recruits, gold = city.gold;
@@ -16,7 +21,7 @@ assert.equal(actSearch(s.game, city.id, actor.id, true).ok, true);
 assert.equal(target.faction, null, '发现不改变归属');
 assert.equal(target.discovery?.cityId, city.id);
 assert.equal(s.game.stats.recruits, recruits, '发现不计入招募功业');
-assert.equal(city.gold, gold - 100, '访贤扣款一次');
+assert.equal(city.gold, gold - 100, '搜索扣款一次');
 const saved = deserialize(serialize(s));
 assert.deepEqual(saved.game.generals[target.id].discovery, target.discovery, '暂缓登用跨读档保留');
 saved.realm.ap = 0;
@@ -40,5 +45,72 @@ dead.game.generals[target.id].dead = true;
 assert.equal(actEnlist(dead.game, city.id, target.id).ok, false, '阵亡者不可登用');
 const corrupt = JSON.parse(serialize(s));
 corrupt.game.generals[target.id].discovery.loyalty = 101;
-assert.throws(() => deserialize(JSON.stringify(corrupt)), /访贤记录无效/);
+assert.throws(() => deserialize(JSON.stringify(corrupt)), /搜索记录无效/);
 console.log('discovery-check: 发现与登用分离、存档保留、资源与功业、重复登用、城池失守、未发现、阵亡及存档校验通过');
+
+// 交涉失败也提交状态，人才保留；跨读档禁止当月无限重试
+const refused = deserialize(serialize(s));
+refused.game.rng.chance = () => false;
+assert.equal(actEnlist(refused.game, city.id, target.id).ok, true);
+assert.equal(refused.game.generals[target.id].faction, null);
+assert.equal(refused.game.stats.recruits, recruits);
+const retry = deserialize(serialize(refused));
+assert.equal(actEnlist(retry.game, city.id, target.id).ok, false);
+retry.game.month += 1;
+retry.game.rng.chance = () => true;
+assert.equal(actEnlist(retry.game, city.id, target.id).ok, true);
+assert.equal(retry.game.generals[target.id].faction, retry.game.playerFaction);
+const low = { ...actor, charm: 30, int: 30 };
+assert.ok(enlistChance(s.game, { ...low, charm: 90 }) > enlistChance(s.game, low));
+assert.ok(enlistChance(s.game, { ...low, int: 90 }) > enlistChance(s.game, low));
+assert.ok(enlistChance(s.game, { ...low, charm: 1000, int: 1000 }) <= .95);
+const profile = discoveryHighlight(target, s.game);
+assert.match(profile.profile!, /兵种适性/);
+const courtesy = courtesyNameOf(target);
+if (courtesy) assert.ok(profile.profile!.includes(courtesy));
+assert.match(profile.detail, /登用成功率/);
+// 穷举全部事件权重，同时检查正常奖励和各项容量边界
+for (const full of [false, true]) {
+  for (let event = 0; event < 100; event++) {
+    const state = deserialize(serialize(s));
+    const c = state.game.cities[city.id];
+    const g = state.game.generals[actor.id]; g.acted = false;
+    for (const free of freeGenerals(state.game, city.id)) { free.faction = c.owner; delete free.discovery; }
+    c.gold = full ? 100 : 1000;
+    c.commerce = c.agriculture = full ? 999 : 100;
+    c.population = full ? popCap(c) + 1 : 1000;
+    c.defense = full ? tierOfCity(c).defenseCap : 0;
+    c.garrison = full ? garrisonCap(c) : 1000;
+    c.mix = { inf: c.garrison, cav: 0, arc: 0, nav: 0 };
+    const before = { ...c };
+    state.game.rng.int = (min, max) => min === 0 && max === 99 ? event : min;
+    const result = actSearch(state.game, c.id, g.id, true);
+    assert.equal(result.ok, true, result.msg);
+    assert.ok(g.acted);
+    assert.equal(state.game.stats.recruits, recruits);
+    const goldGain = event < 14 ? 120 : event >= 42 && event < 52 ? 100 : event >= 92 && event < 97 && !full ? -20 : 0;
+    assert.equal(c.gold, before.gold - 100 + goldGain);
+    assert.equal(c.food, before.food + (event >= 14 && event < 28 ? 200 : 0));
+    assert.equal(c.population, before.population + (!full && event >= 28 && event < 42 ? 300 : 0));
+    assert.equal(c.garrison, before.garrison + (!full && event >= 52 && event < 66 ? 100 : 0));
+    assert.equal(Object.values(c.mix).reduce((sum, count) => sum + count, 0), c.garrison);
+    assert.equal(c.commerce, before.commerce + (!full && event >= 66 && event < 76 ? 4 : 0));
+    assert.equal(c.agriculture, before.agriculture + (!full && event >= 76 && event < 86 ? 4 : 0));
+    assert.equal(c.defense, before.defense + (!full && event >= 86 && event < 92 ? 3 : 0));
+  }
+}
+// 本城人才的发现加成保留 95% 上限，交涉概率不变
+for (const high of [false, true]) {
+  const state = createTacticalGame(42, 'heroes').game;
+  const g = state.generals[actor.id];
+  g.acted = false; g.int = g.charm = high ? 1000 : 0; g.skills = [];
+  const expected = Math.min(.95, .28 + effStats(state, g).int / 250 + g.charm / 500 + advisorFavor(state, city.owner!));
+  let chance = 0;
+  state.rng.chance = p => { chance = p; return true; };
+  assert.equal(actSearch(state, city.id, g.id, true).ok, true);
+  assert.ok(Math.abs(chance - expected) < 1e-9, `发现概率 ${chance}`);
+}
+const invalidAttempt = JSON.parse(serialize(s));
+invalidAttempt.game.generals[target.id].discovery.enlistAttemptMonth = -1;
+assert.throws(() => deserialize(JSON.stringify(invalidAttempt)), /搜索记录无效/);
+console.log('搜索事件、概率属性、失败重试限制、资料展示与存档边界检查通过');

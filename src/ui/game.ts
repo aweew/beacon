@@ -1,11 +1,10 @@
-import { aptitudeHTML, courtesyNameHTML } from './general-profile';
+import { aptitudeHTML, bioHTML, courtesyNameHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
 import { showBattlefield } from './battlefield';
 import { bindBackdropDismiss } from './dialog-focus';
 import { armySkillNotes, availableOfficers, formationError, formationMembers, selectFormation, type Formation } from '../core/skill-battle';
-import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../core/skills';
 import { icon } from './icons';
 import { MAP_WIDTH, MAP_HEIGHT } from '../core/geography';
 import { layoutMapCities } from './map-layout';
@@ -39,7 +38,6 @@ import {
   stashTreasuresOf,
   cityCommandCap,
   isFactionLord,
-  freeGenerals,
   hiddenTreasuresIn,
   pickActor,
   commandCapOf,
@@ -83,7 +81,7 @@ const ACTION_PLAY: Record<string, { title: string; pref: 'pol' | 'int'; beats: r
   conscript: { title: '募兵', pref: 'pol', beats: ['张榜募兵', '点验壮丁', '编入部曲'] },
   reserve: { title: '团练', pref: 'pol', beats: ['挑选勇壮', '团练于郊', '隐卒藏籍'] },
   train: { title: '训兵', pref: 'pol', beats: ['挑选勇壮', '更易器械旗识', '部阵成军'] },
-  search: { title: '访贤', pref: 'int', beats: ['遍访乡里', '以礼相请', '回报府中'] },
+  search: { title: '搜索', pref: 'int', beats: ['巡访乡野', '探访人才与民情', '回城呈报见闻'] },
   seektreasure: { title: '寻宝', pref: 'int', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
   recruit: { title: '劝降', pref: 'pol', beats: ['开谕俘虏', '晓以利害', '听其去就'] },
 };
@@ -728,12 +726,12 @@ export class GameController {
     const fac = g.faction ? s.factions[g.faction] : null;
     const isAdvisorOf = !!g.faction && factionAdvisor(s, g.faction)?.id === g.id;
     const tr = equippedTreasure(s, g);
-    const loc = g.debutYear > s.year ? `尚未登场 · ${g.debutYear}年起可访贤登用` : g.dead
+    const loc = g.debutYear > s.year ? `尚未登场 · ${g.debutYear}年起可搜索登用` : g.dead
       ? '已阵亡'
       : g.captive
         ? `被俘，囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
         : g.faction === null
-          ? '江湖在野（可于附近城池访贤登用）'
+          ? '江湖在野（可于本城搜索登用）'
           : g.cityId
             ? `驻于${s.cities[g.cityId].name}`
             : '无驻地';
@@ -749,7 +747,7 @@ export class GameController {
       ? g.skills
           .map((id) => SKILLS[id])
           .filter(Boolean)
-          .map((sk) => `<div class="gm-skill"><b>${skillBadge(sk.id)} · 本命</b>　${sk.desc}<small>（${sk.category} · ${SKILL_SEAT_LABELS[sk.seat]}）</small></div>`)
+          .map((sk) => `<div class="gm-skill">${skillBadge(sk.id)}<span class="gm-skill-desc">${escapeHtml(sk.desc)}</span></div>`)
           .join('')
       : '<div class="note">未习特技。</div>';
 
@@ -781,6 +779,7 @@ export class GameController {
           <button class="mini gm-close" id="btn-close-gen">×</button>
         </div>
         ${aptitudeHTML(g)}
+        ${bioHTML(g)}
         <div class="gm-body">
           <div class="stats gm-info">
             ${infoRow('官职', g.faction ? rankBadge(g.rank) : '白身（未仕）')}
@@ -1091,10 +1090,9 @@ export class GameController {
     });
   }
 
-  /** 寻宝无藏、访贤无人时不空演 */
+  /** 寻宝无藏时不空演，搜索始终可遇到乡野事件 */
   private canStageAction(act: string, cityId: string): boolean {
     if (act === 'seektreasure' && hiddenTreasuresIn(this.s, cityId).length === 0) return false;
-    if (act === 'search' && freeGenerals(this.s).length === 0) return false;
     return true;
   }
 
@@ -1241,7 +1239,7 @@ export class GameController {
       return { ok: r.ok, message: r.msg, highlights: collectHighlights(beforeHighlights, s) };
     }
     if (r.ok) {
-      if (r.msg.includes('访贤得') || r.msg.includes('归降')) sfx.success();
+      if (r.msg.includes('搜索得') || r.msg.includes('归降')) sfx.success();
       else sfx.confirm();
       const fx = this.fxText(act, r);
       if (fx.text) this.floatOnMap(cid, fx.text, fx.cls);
@@ -1298,7 +1296,7 @@ export class GameController {
         break;
       }
       case 'search': {
-        const m = r.msg.match(/访贤得 (\S+?)！/);
+        const m = r.msg.match(/搜索得 (\S+?)！/);
         if (m) {
           text = `得 ${m[1]}！`;
           cls = 'good';

@@ -21,17 +21,19 @@ export interface RadarOpts {
   width?: number;
   /** svg 附加类名 */
   cls?: string;
+  /** 读屏说明，默认「五维雷达图」 */
+  ariaLabel?: string;
 }
 
-/** 绢本配色（与 styles.css 主题变量同值；SVG 内用字面色，独立查看也不失真的保证） */
+/** 绢本配色（与 styles.css 主题变量同值；通过 var 允许局部主题覆盖，独立查看也不失真） */
 const C = {
-  grid: '#b6a683',
-  gridOuter: '#8a7a5c',
-  seal: '#a83a26',
-  sealFill: 'rgba(168, 58, 38, 0.20)',
-  base: '#7c6f56',
-  label: '#524734',
-  dotEdge: '#e9dfc0',
+  grid: 'var(--radar-grid, #b6a683)',
+  gridOuter: 'var(--radar-grid-outer, #8a7a5c)',
+  seal: 'var(--radar-seal, #a83a26)',
+  sealFill: 'var(--radar-seal-fill, rgba(168, 58, 38, 0.20))',
+  base: 'var(--radar-base, #7c6f56)',
+  label: 'var(--radar-label, #524734)',
+  dotEdge: 'var(--radar-dot-edge, #e9dfc0)',
 };
 
 /** 第 i 根轴（共 n 根，自正上方顺时针）上半径 r 处的点 */
@@ -52,13 +54,13 @@ function pts(points: { x: number; y: number }[]): string {
 }
 
 export function radarSVG(opts: RadarOpts): string {
-  const { axes, max = 100, width = 260, cls = '' } = opts;
+  const { axes, max = 100, width = 260, cls = '', ariaLabel = '五维雷达图' } = opts;
   const n = axes.length;
   if (n < 3) throw new Error('雷达图至少需要 3 根轴');
   const height = Math.round(width * 0.92);
   const cx = width / 2;
   const cy = height / 2;
-  const R = Math.min(width, height) / 2 - 40; // 预留轴标签位
+  const R = Math.min(width * 0.34, height / 2 - 26); // 预留轴标签位，窄画布下仍不裁切
 
   let grid = '';
   for (const f of [0.25, 0.5, 0.75, 1]) {
@@ -103,5 +105,5 @@ export function radarSVG(opts: RadarOpts): string {
     })
     .join('');
 
-  return `<svg class="radar-svg ${cls}" viewBox="0 0 ${width} ${height}" role="img" aria-label="五维雷达图">${grid}${spokes}${basePoly}${effPoly}${dots}${labels}</svg>`;
+  return `<svg class="radar-svg ${cls}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${ariaLabel}">${grid}${spokes}${basePoly}${effPoly}${dots}${labels}</svg>`;
 }

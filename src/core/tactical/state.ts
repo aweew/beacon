@@ -1,6 +1,7 @@
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
 import { TREASURES } from '../data';
+import { birthCityOf } from '../general-origins';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
@@ -71,8 +72,11 @@ export const deserialize = (raw: string): TacticalState => {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
   }
   for (const g of Object.values(s.game.generals)) {
+    // 旧档补齐出生城市后再校验引用，避免新规则让进行中的战局无法搜索
+    if (g.birthCityId === undefined) g.birthCityId = birthCityOf(g.id, s.game.scenario);
+    if (typeof g.birthCityId !== 'string' || !s.game.cities[g.birthCityId]) throw new Error('武将数据无效');
     const d = g.discovery;
-    if (d !== undefined && (!d || !s.game.factions[d.factionId] || !s.game.cities[d.cityId] || !integer(d.loyalty, 100))) throw new Error('访贤记录无效');
+    if (d !== undefined && (!d || !s.game.factions[d.factionId] || !s.game.cities[d.cityId] || !integer(d.loyalty, 100) || d.enlistAttemptMonth !== undefined && (!integer(d.enlistAttemptMonth) || d.enlistAttemptMonth > s.game.year * 12 + s.game.month))) throw new Error('搜索记录无效');
   }
   // 属性、府库与寻宝共用此归属；在进入规则核心前保证引用有效且单将只佩一宝
   const equippedGenerals = new Set<string>();

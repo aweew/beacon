@@ -6,8 +6,8 @@ import { applyCommand } from '../src/core/tactical/commands';
 import { commandError } from '../src/core/tactical/commands';
 import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView, strategyTargets } from '../src/core/tactical/hints';
 import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
-import { deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
-import { armyAt, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
+import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
+import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
 import { armyMp, attackPreview, canAttack, damage, strategyChance } from '../src/core/tactical/combat';
 import { factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
@@ -36,6 +36,39 @@ const arena = (): TacticalState => {
   s.armies[b.id] = b;
   return s;
 };
+check('兵临城下：开发与征兵减半，友军、远敌和溃军不影响', () => {
+  for (const action of ['commerce', 'agriculture', 'defense', 'conscript'] as const) {
+    for (const limited of [false, true]) {
+      const safe = arena();
+      const city = safe.game.cities.xuchang;
+      const at = safe.cityHex[city.id];
+      city.gold = 10000; city.food = 10000; city.garrison = 0; city.mix = { inf: 0, cav: 0, arc: 0, nav: 0 };
+      city.commerce = limited ? 996 : 100;
+      city.agriculture = limited ? 996 : 100;
+      city.defense = 0;
+      safe.armies.enemy.q = at.q + 2; safe.armies.enemy.r = at.r;
+      assert.equal(isCityBesieged(safe, city.id), false);
+      const siege = cloneState(safe);
+      siege.armies.enemy.q = at.q + 1;
+      assert.equal(isCityBesieged(siege, city.id), true);
+      const command: Command = { type: 'internal', cityId: city.id, action };
+      const normal = applyCommand(safe, command), reduced = applyCommand(siege, command);
+      assert.ok(normal.ok, normal.message); assert.ok(reduced.ok, reduced.message);
+      const key = action === 'conscript' ? 'garrison' : action;
+      const gain = normal.state.game.cities[city.id][key] - city[key];
+      const half = reduced.state.game.cities[city.id][key] - city[key];
+      assert.equal(half, Math.floor(gain / 2));
+      assert.match(reduced.message, /兵临城下/);
+      assert.equal(reduced.state.game.cities[city.id].gold, normal.state.game.cities[city.id].gold);
+      assert.equal(reduced.state.game.cities[city.id].food, normal.state.game.cities[city.id].food);
+      if (action === 'conscript') assert.equal(city.population - reduced.state.game.cities[city.id].population, half);
+      siege.armies.enemy.troops = 0;
+      assert.equal(isCityBesieged(siege, city.id), false);
+      siege.armies.enemy.troops = 1000; siege.armies.enemy.faction = city.owner!;
+      assert.equal(isCityBesieged(siege, city.id), false);
+    }
+  }
+});
 check('交互提示与规则一致：移动、攻击、入驻、待确认、更多', () => {
   const s = arena();
   const a = Object.values(s.armies)[0];

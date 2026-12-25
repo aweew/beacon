@@ -1,10 +1,10 @@
 import { skillBadge } from '../general-badges';
 /** 情报中心：旧版城市模式与战术模式共用的右栏页签（城池/武将录/宝物/技能/势力情报） */
-import { GameState } from '../../core/types';
-import { SKILL_CATEGORIES, SKILL_SEAT_LABELS } from '../../core/skills';
+import type { GameState, General } from '../../core/types';
+import { SKILL_CATEGORIES } from '../../core/skills';
 import { SKILLS, TREASURES } from '../../core/data';
 import { factionAdvisor, factionGenerals } from '../../core/engine';
-import { RARITY } from '../labels';
+import { escapeHtml, RARITY } from '../labels';
 import { renderCityIntel, type CityIntelView } from './city-intel';
 import { renderArmyPanel } from './army';
 import { renderRosterPanel, RosterView } from './roster';
@@ -13,6 +13,18 @@ import { sfx } from '../audio';
 export type IntelTab = 'cities' | 'roster' | 'treasures' | 'skills' | 'army';
 
 export interface IntelPatch { tab?: IntelTab; roster?: Partial<RosterView> }
+
+/** 按变化方向突出数值，保留百分比与百分点的区别。 */
+const formatSkillEffect = (description: string): string =>
+  escapeHtml(description).replace(/[+-]?\d+(?:\.\d+)?(?:%|个百分点)?|减半/g, (value: string, offset: number, text: string) => {
+    const decreases = value.startsWith('-') || value === '减半' || text.endsWith('降低', offset);
+    const tone = value.startsWith('+') ? 'increase' : decreases ? 'decrease' : 'limit';
+    return `<strong class="skill-value is-${tone}">${value}</strong>`;
+  });
+
+/** 通过姓名打开持有该技能的武将详情。 */
+const skillOwnerLink = (general: General): string =>
+  `<button type="button" class="skill-owner" data-skill-owner="${escapeHtml(general.id)}">${escapeHtml(general.name)}</button>`;
 
 /** 技能页签当前类别筛选（跨面板重绘保留；'' 表示全部） */
 let skillCategory = '';
@@ -75,18 +87,26 @@ export function renderIntelPanel(
   } else if (tab === 'skills') {
     if (skillCategory && !SKILL_CATEGORIES.includes(skillCategory as (typeof SKILL_CATEGORIES)[number])) skillCategory = '';
     const cats: string[] = ['', ...SKILL_CATEGORIES];
-    content.innerHTML = `<div class="filterbar skill-filter"><span class="filter-label">特技类别</span>${cats.map((c) => `<button class="chip-btn ${c === skillCategory ? 'on' : ''}" aria-pressed="${c === skillCategory}" data-skill-cat="${c}">${c || `全部（${Object.keys(SKILLS).length}）`}</button>`).join('')}</div><div id="skill-list"></div>`;
+    content.classList.add('intel-skills');
+    content.innerHTML = `<div class="filterbar skill-filter" role="group" aria-label="技能分类">${cats.map((c) => `<button class="chip-btn ${c === skillCategory ? 'on' : ''}" aria-pressed="${c === skillCategory}" data-skill-cat="${c}">${c || `全部（${Object.keys(SKILLS).length}）`}</button>`).join('')}</div><div id="skill-list" class="skill-list"></div>`;
+    const skillList = content.querySelector<HTMLElement>('#skill-list')!;
+    skillList.addEventListener('click', (event) => {
+      const id = (event.target as Element).closest<HTMLElement>('[data-skill-owner]')?.dataset.skillOwner;
+      if (id) onOpenGen(id);
+    });
+    /** 按当前类别展示技能效果与持有武将 */
     const renderSkills = (): void => {
-      content.querySelector('#skill-list')!.innerHTML = Object.values(SKILLS)
+      skillList.scrollTop = 0;
+      skillList.innerHTML = Object.values(SKILLS)
         .filter((skill) => !skillCategory || skill.category === skillCategory)
         .map((skill) => {
           const owners = Object.values(s.generals).filter((g) => g.skills.includes(skill.id));
-          const debut = owners.filter((g) => g.debutYear <= s.year).map((g) => g.name).join('、') || '暂无';
+          const debut = owners.filter((g) => g.debutYear <= s.year).map(skillOwnerLink).join('、') || '暂无';
           const pending = owners.filter((g) => g.debutYear > s.year);
           const pendingHtml = pending.length
-            ? `<details class="skill-owners-pending"><summary>未登场 ${pending.length} 人</summary><p>${pending.map((g) => g.name).join('、')}</p></details>`
+            ? `<details class="skill-owners-pending"><summary>未登场 <b>${pending.length}</b> 人</summary><p>${pending.map(skillOwnerLink).join('、')}</p></details>`
             : '';
-          return `<div class="intel-entry"><b>${skillBadge(skill.id)} · ${skill.category}</b><span>生效位置：${SKILL_SEAT_LABELS[skill.seat]}</span><span>${skill.desc}</span><span>本命武将：${debut}${pendingHtml}</span></div>`;
+          return `<article class="intel-entry skill-entry"><div class="skill-entry-heading">${skillBadge(skill.id)}<span class="skill-description">${formatSkillEffect(skill.desc)}</span></div><div class="skill-owners"><span><span class="skill-meta-label">关联武将</span>${debut}</span>${pendingHtml}</div></article>`;
         })
         .join('');
     };

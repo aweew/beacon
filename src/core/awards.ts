@@ -108,7 +108,7 @@ export const AWARDS: AwardDef[] = [
   },
   {
     id: 'recruit_one', name: '求贤', icon: '賢', rewardPrestige: 25,
-    desc: '访贤登用第一位贤才',
+    desc: '搜索登用第一位贤才',
     check: (s) => s.stats.recruits >= 1,
   },
   {

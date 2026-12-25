@@ -6,7 +6,7 @@ import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type Fac
 import type { City } from '../../core/types';
 import { escapeHtml } from '../labels';
 import { fmtNum } from '../../core/format';
-import { weaponIconPaths } from '../general-profile';
+import { troopIconAttrs, weaponIconPaths } from '../general-profile';
 import { cityFlag } from '../art/city-flag';
 import { artDefinitions, facilityArt, structureFlagLayout, structureKey, unitArt } from '../art/atlas';
 import { MAP_PALETTE } from '../art/manifest';
@@ -329,7 +329,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
           <text x="0" y="8" font-size="5.5" fill="${isSel ? '#173e30' : '#27382e'}">${escapeHtml(general.name)}</text>
           <text class="tac-army-troops" x="-7" y="14" text-anchor="start" font-size="5" font-weight="500" fill="#27382e">${fmtNum(occupant.troops)}</text>
         </g>
-        <svg class="tac-army-weapon" x="-14" y="9" width="5.5" height="5.5" viewBox="0 0 24 24" fill="currentColor" color="#53614d" role="img" aria-label="${WEAPONS[occupant.weapon].name}">${weaponIconPaths(occupant.weapon)}</svg>
+        <svg class="tac-army-weapon" x="-14" y="9" width="5.5" height="5.5" viewBox="0 0 24 24" ${troopIconAttrs(occupant.weapon)} color="#53614d" role="img" aria-label="${WEAPONS[occupant.weapon].name}">${weaponIconPaths(occupant.weapon)}</svg>
         <g class="tac-army-morale" role="meter" aria-label="士气" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, occupant.morale))}">
           <rect x="-14" y="16" width="28" height="1" rx=".5" fill="#b8c7bd"/>
           <rect x="-14" y="16" width="${28 * Math.max(0, Math.min(100, occupant.morale)) / 100}" height="1" rx=".5" fill="${occupant.morale < 30 ? '#a34835' : '#638265'}"/>

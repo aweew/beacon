@@ -2,7 +2,6 @@ import type { General, SkillDef } from './types';
 
 export const SKILL_CATEGORIES = ['兵种地形', '勇战统御', '谋略反制', '守御军备', '经营后勤', '人才探索'] as const;
 export type SkillSeat = 'warrior' | 'strategist' | 'any' | 'action' | 'city';
-export const SKILL_SEAT_LABELS: Record<SkillSeat, string> = { warrior: '主将/副将', strategist: '军师', any: '任一战斗席位', action: '执行行动', city: '驻城月结' };
 
 /** 定义技能的作用域与数值，表现层直接读取同一份规则说明 */
 const define = (id: string, name: string, category: number, seat: SkillSeat, value: number, desc: string): SkillDef =>
@@ -41,10 +40,10 @@ export const SKILLS: Record<string, SkillDef> = Object.fromEntries([
   define('fumin', '抚民', 4, 'action', .20, '安民人口增长量 +20%，费用不变'),
   define('jieliang', '节粮', 4, 'city', .10, '本城驻军与藏兵月耗粮 -10%，同名不叠加'),
   define('fuzhong', '抚众', 4, 'city', 1, '正常发俸且非末城衰减时，本城武将月忠诚增长额外 +1'),
-  define('jianxian', '荐贤', 5, 'action', .10, '访贤成功率 +10个百分点，最高95%'),
+  define('jianxian', '荐贤', 5, 'action', .10, '搜索成功率 +10个百分点，最高95%'),
   define('shanbian', '善辩', 5, 'action', .20, '劝降削减俘虏忠诚的数值 +20%'),
   define('chabao', '察宝', 5, 'action', .15, '寻宝成功率 +15个百分点，最高90%'),
-  define('nashi', '纳士', 5, 'action', 10, '本人访贤或劝降成功，新归附武将初始忠诚 +10，最高100'),
+  define('nashi', '纳士', 5, 'action', 10, '本人搜索或劝降成功，新归附武将初始忠诚 +10，最高100'),
   define('jixing', '疾行', 0, 'any', .05, '六角战移动力 +1；城市战平原/草地进攻本路战力 +5%'),
   define('congzhan', '丛战', 0, 'warrior', .12, '森林/丘陵步、弓有效兵力 +12%；六角战该地形攻击伤害 +12%'),
   define('jiezhi', '节制', 1, 'warrior', .15, '本人指挥上限 +15%，城市出兵与六角出征皆适用'),
@@ -56,7 +55,7 @@ export const SKILLS: Record<string, SkillDef> = Object.fromEntries([
   define('xunliang', '训良', 4, 'action', .10, '执行训兵时转换比例额外 +10%，连同整训最多60%'),
   define('jizhen', '赈济', 4, 'city', .50, '驻城时粮尽逃兵 -50%'),
   define('youlian', '游说', 5, 'action', .10, '执行劝降时成功判定 +10个百分点，最高90%'),
-  define('qingyu', '清誉', 5, 'action', .05, '访贤成功率 +5个百分点，归附者忠诚 +5'),
+  define('qingyu', '清誉', 5, 'action', .05, '搜索成功率 +5个百分点，归附者忠诚 +5'),
 ].map((skill) => [skill.id, skill]));
 
 /** 读取本人技能数值，不持有时返回零 */

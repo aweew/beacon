@@ -1,5 +1,5 @@
 import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, commandCapOf, garrisonCap } from '../engine';
-import { armyAt, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
+import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, hasSkill, hurt, record, resolveAttack, strategyChance } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
@@ -120,9 +120,10 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
     record(next, '我军结束行动，敌军开始调动');
   } else if (command.type === 'internal') {
     const game = next.game;
+    const besieged = isCityBesieged(next, command.cityId);
     // 旧内政 API 以 playerFaction 判断权限，AI 事务内临时设置后恢复
     const player = game.playerFaction; game.playerFaction = actor;
-    const result = command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action);
+    const result = command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId, undefined, besieged) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action, undefined, besieged);
     game.playerFaction = player;
     if (!result.ok) return { ok: false, state: s, message: result.msg };
     record(next, result.msg);

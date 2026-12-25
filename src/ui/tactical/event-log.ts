@@ -6,7 +6,7 @@ export const visibleEvents = (messages: readonly string[]): string[] => messages
   const text = message.replace(/^第 \d+ 旬 · /, '');
   return !/移动 \d+ 格，余 \d+ 移动力$|待命整队，气力 \d+$/.test(text)
     && !/^(我军结束行动，敌军开始调动|我军行动开始)$/.test(text)
-    && !/访贤无果(?:，再作打算。)?$/.test(text);
+    && !/搜索无果(?:，再作打算。)?$/.test(text);
 }).map(message => message
   .replace(/，可登用入仕，也可稍后再请。$/, '')
   .replace(/，兵粮归入城中$/, '')

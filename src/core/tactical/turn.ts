@@ -1,6 +1,6 @@
 import { actConscript, actInternal, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
-import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
+import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record } from './combat';
 import { apMax, hasTech, skillIncome } from './tech';
 import { applyCommand, commandError } from './commands';
@@ -8,6 +8,9 @@ import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { suggestDeployment } from './world';
 import { FACILITIES, WEAPONS, type Army, type Command, type Hex, type TacticalState } from './types';
+
+/** 开局六个月休整，每月三旬；按已完成旬数计算，读档后不重新计时 */
+const AI_DEPLOYMENT_START_TURN = 6 * 3;
 
 /** 补给路径限定六步，不穿越敌控制区、水面和敌城 */
 export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6): boolean => {
@@ -176,7 +179,7 @@ export const advanceAi = (state: TacticalState): TacticalState => {
       for (const c of cities) {
         const nearbyEnemy = Object.values(s.game.cities).some(e => e.owner !== faction && distance(s.cityHex[c.id], s.cityHex[e.id]) <= 28);
         const count = Object.values(s.armies).filter(a => a.faction === faction).length;
-        const suggestion = nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id) : null;
+        const suggestion = s.turn >= AI_DEPLOYMENT_START_TURN && nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id) : null;
         if (suggestion && suggestion.troops >= 1000 && deployGuard(s, c.id)) {
           const food = Math.min(c.food, Math.ceil(suggestion.troops / 100) * 6);
           const result = applyCommand(s, { type: 'deploy', cityId: c.id, officers: [suggestion.officer.id], weapon: suggestion.weapon, troops: suggestion.troops, food, at: suggestion.at }, s.revision, faction);
@@ -185,8 +188,9 @@ export const advanceAi = (state: TacticalState): TacticalState => {
         if (s.turn % 3 === 0 && c.kind === 'city') {
           const id = c.id, player = s.game.playerFaction;
           s.game.playerFaction = faction;
-          if (s.game.cities[id].garrison < 3000) actConscript(s.game, id);
-          else actInternal(s.game, id, s.game.cities[id].food < 500 ? 'agriculture' : 'commerce');
+          const besieged = isCityBesieged(s, id);
+          if (s.game.cities[id].garrison < 3000) actConscript(s.game, id, undefined, besieged);
+          else actInternal(s.game, id, s.game.cities[id].food < 500 ? 'agriculture' : 'commerce', undefined, besieged);
           s.game.playerFaction = player;
         }
       }

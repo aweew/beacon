@@ -11,6 +11,9 @@ import { icon } from '../icons';
 export type GenFilter = 'mine' | 'free' | 'captive' | 'all';
 export type RosterFilter = GenFilter | 'pending';
 
+/** 武将出生城市名，用于在野与原籍展示 */
+const birthplaceNameOf = (s: GameState, g: General): string => s.cities[g.birthCityId]?.name ?? '未知';
+
 /** 武将页签视图态（筛选 + 搜索），由宿主控制器持有 */
 export interface GensView { filter: GenFilter; query: string }
 /** 武将录视图态（筛选 + 搜索 + 排序） */
@@ -119,7 +122,7 @@ const renderGensList = (body: HTMLElement, s: GameState, view: GensView): void =
       const loc = g.captive
         ? `囚于${g.cityId ? s.cities[g.cityId]?.name ?? '未知驻地' : '未知驻地'}`
         : g.faction === null
-          ? '江湖在野'
+          ? `在野 · 籍贯${birthplaceNameOf(s, g)}`
           : g.cityId
             ? s.cities[g.cityId]?.name ?? '无驻地'
             : '无驻地';
@@ -258,10 +261,10 @@ function rosterRowHtml(s: GameState, g: General, i: number): string {
   const e = effStats(s, g);
   const fac = g.faction ? s.factions[g.faction] : null;
   const mine = g.faction === s.playerFaction && !g.captive;
-  const loc = g.debutYear > s.year ? `${g.debutYear}年登场` : g.captive
+  const loc = g.debutYear > s.year ? `${g.debutYear}年登场 · 籍贯${birthplaceNameOf(s, g)}` : g.captive
     ? `囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
     : g.faction === null
-      ? '在野'
+      ? `在野 · 籍贯${birthplaceNameOf(s, g)}`
       : g.cityId
         ? `驻${s.cities[g.cityId].name}`
         : '无驻地';
