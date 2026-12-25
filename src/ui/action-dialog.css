@@ -7,9 +7,9 @@
 }
 .action-dialog::backdrop { background: #172a2c66; backdrop-filter: blur(3px); }
 .action-content { padding: 26px 30px; }
-.action-content header > span { display: block; color: var(--art-muted); line-height: 1.5; font-weight: 400; }
-.action-content h1 { margin: 6px 0 20px; line-height: 1.25; }
-.action-scene { position: relative; height: 178px; overflow: hidden; background: var(--art-paper); border-radius: 4px; }
+/* 画面撑满内容宽度并按 16:9 定高，场景画接近整幅可见；
+ * 宽度写死是为了让高度上限只裁上下、不把画面收窄；矮视口按视口高度收，弹窗仍在一屏内 */
+.action-scene { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: min(300px, 46vh); overflow: hidden; background: var(--art-paper); border-radius: 4px; }
 .action-scenery { position: absolute; inset: 4px 8% 22px; opacity: .75; }
 .action-scenery > svg { width: 100%; height: 100%; }
 .action-route { position: absolute; left: 9%; right: 9%; bottom: 24px; border-bottom: 2px dashed var(--art-line); }
@@ -30,7 +30,7 @@
 .action-scene-art .action-milestones { display: none; }
 .action-scene-art .action-art-img {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-  object-fit: cover; object-position: 50% 42%;
+  object-fit: cover; object-position: 50% 45%;
   animation: action-art-in .6s ease-out;
 }
 @keyframes action-art-in { from { opacity: 0; } to { opacity: 1; } }
@@ -38,7 +38,9 @@
 .action-steps li { flex: 1; border-top: 2px solid var(--art-line-soft); padding-top: 8px; color: var(--art-muted); }
 .action-steps li.current { border-color: var(--art-cinnabar); color: var(--art-cinnabar); font-weight: 600; }
 .action-steps li.done { border-color: var(--art-pine); color: var(--art-pine); }
-.action-report { min-height: 64px; line-height: 1.7; overflow-wrap: anywhere; }
+/* 过程期为可能两行的回报预留高度，结果只有一行时不再撑出空档 */
+.action-report { min-height: 40px; line-height: 1.7; overflow-wrap: anywhere; }
+.action-dialog[data-complete]:not(.has-rewards) .action-report { min-height: 0; }
 .action-beat { margin: 0; line-height: 1.7; font-weight: 400; }
 .action-result-title { color: var(--art-muted); margin: 0 0 4px; }
 .action-result { margin: 0; }
@@ -57,8 +59,6 @@
 @keyframes action-reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (max-width: 480px), (max-height: 500px) {
   .action-content { padding: 18px; }
-  .action-scene { height: 130px; }
-  .action-content h1 { margin-bottom: 10px; }
   .action-steps { gap: 8px; margin: 12px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -91,7 +91,6 @@
 /* 登用结果按身份、能力、操作分区，五维不再挤在头像旁 */
 .action-dialog.has-recruit-choice { width: min(520px, calc(100vw - 32px)); }
 .has-recruit-choice .action-content { padding: 24px; }
-.has-recruit-choice .action-content h1 { margin: 6px 0 12px; }
 .has-recruit-choice .action-result { line-height: 1.7; color: var(--art-muted); }
 .has-recruit-choice .action-reward {
   grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto;
@@ -122,7 +121,6 @@
 }
 @media (max-height: 500px) {
   .action-dialog[data-complete].has-rewards .action-content { padding: 12px 18px; }
-  .action-dialog[data-complete].has-rewards h1 { margin: 4px 0 8px; }
   .action-reward { padding-top: 10px; }
   .action-result-actions { margin-top: 0; }
 }

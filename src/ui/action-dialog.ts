@@ -43,11 +43,11 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   const art = actionArt(scene.action);
   const dialog = document.createElement('dialog');
   dialog.className = 'action-dialog';
+  // 城名与军令名不再在弹窗左上角重复占位，读屏仍由 aria-label 交代谁在做哪条军令
   dialog.setAttribute('aria-label', `${scene.actor} · ${scene.title}`);
   dialog.setAttribute('aria-busy', 'true');
   const isJourney = ['search', 'treasure', 'seektreasure', 'recruit'].includes(scene.action);
   dialog.innerHTML = `<section class="action-content">
-    <header><span>${escapeHtml(scene.actor)}</span><h1>${escapeHtml(scene.title)}</h1></header>
     <div class="action-scene ${isJourney ? 'action-journey' : 'action-work'}${art ? ' action-scene-art' : ''}" aria-hidden="true">
       <div class="action-scenery">${scene.art}</div>
       <div class="action-route"></div>
@@ -118,7 +118,6 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
     dialog.classList.toggle('has-recruit-choice', hasRecruitChoice);
     dialog.classList.toggle('has-rewards', result.highlights.length > 0);
-    dialog.querySelector('header')!.hidden = hasRecruitChoice;
     const report = result.message.replace(/^第\s*\d+\s*旬\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
       ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}

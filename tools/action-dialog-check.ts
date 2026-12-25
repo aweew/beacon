@@ -21,7 +21,11 @@ let closed = 0;
 const scene = createActionDialog(root, { actor: '许昌', title: '搜索', action: 'search', beats: ['遍访乡里', '以礼相请', '回报府中'], art: '' }, () => { closed++; });
 const dialog = root.querySelector<HTMLDialogElement>('dialog')!;
 dialog.getBoundingClientRect = () => ({ x: 20, y: 20, left: 20, top: 20, right: 500, bottom: 500, width: 480, height: 480, toJSON() {} });
-dialog.querySelector<HTMLElement>('h1')!.click();
+// 城名与军令名不再在弹窗左上角重复占位，读屏信息留在 aria-label
+assert.equal(root.querySelector('.action-content header'), null, '弹窗不再重复展示城名与军令名');
+assert.equal(dialog.getAttribute('aria-label'), '许昌 · 搜索', '读屏标签仍交代谁在做哪条军令');
+const body = dialog.querySelector<HTMLElement>('.action-beat')!;
+body.click();
 dialog.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 1, clientY: 1, bubbles: true }));
 dialog.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }));
 assert.ok(dialog.isConnected, '过程点击、遮罩与 Esc 不会提前关闭');
@@ -33,7 +37,7 @@ scene.reveal({ ok: true, message: '搜索无果，再作打算。', highlights: 
 assert.match(root.querySelector('.action-result')!.textContent!, /搜索无果/);
 dialog.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 1, clientY: 1, bubbles: true }));
 assert.equal(dialog.isConnected, false, '结果出现后点击遮罩关闭');
-dialog.querySelector<HTMLElement>('h1')!.click();
+body.click();
 assert.equal(closed, 1, '关闭回调仅执行一次');
 assert.equal(document.activeElement, origin, '关闭恢复原焦点');
 assert.equal(stopped, 1, '关闭停止音效');

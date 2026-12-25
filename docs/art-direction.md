@@ -220,6 +220,7 @@ src/ui/art/tokens.css           统一语义色、字体、间距与状态
 - `images/action-art/gen.sh`：批量生成脚本，保留每幅的动作描述与统一风格尾（厚涂工笔重彩、低饱和绢本、左上侧光、汉末服饰器物、禁明清与西式日式元素、画面无文字印章水印 UI、不模仿现成游戏素材）。改风格只改风格尾，重跑单幅只需复制一条 `gen` 行。
 - `src/ui/art/action-art.ts`：动作键到成品的登记表 `ACTION_ART`，寻宝两个键（新旧模式）共用同一张。未登记的动作不出图。
 - `src/ui/action-dialog.ts` / `.css`：弹窗场景容器加 `.action-scene-art`，在矢量场景之上叠 `<img class="action-art-img">`，`object-fit: cover` 淡入；矢量城景、行程线、役夫与进度点在出图时隐藏，仍留在 DOM 下层作为回退底图。
+- 版式随画面收紧：去掉弹窗左上角重复交代城名与军令名的两行抬头（读屏仍由 `aria-label` 承载「谁 · 哪条军令」），场景框改为撑满内容宽度、按 16:9 定高并以 `min(300px, 46vh)` 封顶——桌面接近整幅不裁切，矮视口只裁上下不把画面收窄；结果只有一行时不再为长回报预留空档。
 - 回退：`mountActionArtFallback` 在捕获阶段接 `img[data-action-art]` 的加载失败，登记该图不可用并移除图片与出图标记，弹窗当次及后续都回到矢量过程场景。展示层失败不影响命令确认、结算与存档。
 
 ### 实际验证
@@ -229,7 +230,7 @@ src/ui/art/tokens.css           统一语义色、字体、间距与状态
 | 类型与构建 | `npx tsc --noEmit`、`pnpm build` 通过；`dist/art/actions/` 13 幅随 `public/` 复制到位 |
 | 弹窗专项 | `npx tsx tools/action-dialog-check.ts` 通过，新增三例：搜索弹窗出图且 `src` 为登记地址、派发 `error` 后回退矢量役夫、未登记动作（行军）不出图 |
 | 界面回归 | `pnpm test:ui`、`pnpm test:tactical-ui` 通过 |
-| 浏览器实拍 | 无头 Chromium 1280×760：屯田过程画面、屯田结果（+24 粮行）、搜索过程画面（曹仁奉命 · 访贤），役夫图标不再压在画上（`.shot/action-art-*.png`） |
+| 浏览器实拍 | 无头 Chromium 1280×760、970×447 与 390×844：屯田过程画面、屯田结果（+24 粮行）、搜索过程画面（曹仁奉命 · 访贤），役夫图标不再压在画上；抬头去掉后画面撑满弹窗宽度、底部无空档（`.shot/action-art-*.png`、`.shot/v2-*.png`） |
 | 目检 | 13 幅合成联系表逐张看过构图、色阶与画风一致性，无文字、印章、水印或界面元素（`.shot/action-sheet.png`）；这是人工目检，不是逐像素质量验收 |
 
 ### 边界
