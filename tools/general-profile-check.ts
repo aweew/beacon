@@ -3,12 +3,13 @@ import { JSDOM } from 'jsdom';
 import { createNewGame } from '../src/core/engine';
 import { aptitudesOf, courtesyNameOf } from '../src/core/general-profile';
 import { GENERAL_BIOS, bioOf } from '../src/core/general-bios';
-import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../src/ui/general-profile';
+import { aptitudeHTML, bioHTML, courtesyNameHTML, generalTitleHTML } from '../src/ui/general-profile';
 
 const game = createNewGame(42);
 const guanyu = game.generals.guanyu;
 const before = JSON.stringify(game);
 assert.equal(courtesyNameOf(guanyu), '云长');
+assert.equal(new JSDOM(generalTitleHTML(guanyu)).window.document.body.textContent, '关羽（云长）');
 assert.equal(courtesyNameOf({ id: 'xusheng' }), '文向');
 for (const [id, name] of Object.entries({
   xiahuiyuan: '妙才', caoxiu: '文烈', luzhi: '子干', huangfusong: '义真', zhujun: '公伟',
@@ -21,6 +22,7 @@ for (const [id, name] of Object.entries({
 for (const id of ['unknown', 'toString', '__proto__', 'dianwei', 'diaochan']) {
   assert.equal(courtesyNameOf({ id }), '');
   assert.equal(courtesyNameHTML({ ...guanyu, id }), '', '资料缺失不渲染表字占位');
+  assert.equal(generalTitleHTML({ ...guanyu, id }), guanyu.name);
 }
 assert.equal(aptitudesOf(guanyu).spear, 'S');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 79, war: 79 }).spear, 'C');

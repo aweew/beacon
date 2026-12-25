@@ -1,4 +1,4 @@
-import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../general-profile';
+import { aptitudeHTML, bioHTML, generalTitleHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
@@ -933,7 +933,7 @@ export class TacticalController {
     const isAdvisor = !!g.faction && factionAdvisor(game, g.faction)?.id === g.id;
     const isLord = isFactionLord(game, g);
     const serving = !g.dead && !g.captive && !pending && !!g.faction;
-    const status = g.dead ? '' : g.captive ? '被俘' : pending || !fac ? '' : g.acted ? '本月已行动' : '本月未行动';
+    const affiliation = !pending && fac ? `${fac.name}｜${loc}` : loc;
     const skills = g.skills.map(id => SKILLS[id]).filter(Boolean).map(sk => `<div class="art-general-skill">${skillBadge(sk.id)}<p>${escapeHtml(sk.desc)}</p></div>`).join('');
     const axes = [
       { label: '统率', value: e.lead, base: g.lead },
@@ -946,15 +946,19 @@ export class TacticalController {
     this.dialog(`<div class="art-general-profile">
     <aside class="art-general-portrait">
       <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120)}</div>
-      <div class="art-general-identity"><div class="art-general-name-row"><h1>${escapeHtml(g.name)}</h1>${courtesyNameHTML(g)}</div>
-      <div class="art-general-kicker">${pending ? '尚未登场' : fac ? escapeHtml(fac.name) : '在野'}</div>
-      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}<span class="art-general-place"><span class="art-general-location">${escapeHtml(loc)}</span>${status ? `<span class="art-general-status">${status}</span>` : ''}</span></div></div>
+      <div class="art-general-identity">
+        <div class="art-general-name-row">
+          <h1>${generalTitleHTML(g)}</h1>
+          <span class="art-general-kicker">${escapeHtml(affiliation)}</span>
+        </div>
+        <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}</div>
+      </div>
     </aside>
     <header class="art-general-heading"><dl class="art-general-facts">
-        <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}<small></small></dd></div>
-        <div><dt>功勋</dt><dd>${g.merit}<small></small></dd></div>
-        <div><dt>指挥上限</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
-        <div><dt>官职月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
+        <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}</dd></div>
+        <div><dt>功勋</dt><dd>${g.merit}</dd></div>
+        <div><dt title="指挥上限">指挥</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
+        <div><dt title="官职月俸">月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
       </dl></header>
     ${aptitudeHTML(g)}
     ${bioHTML(g)}

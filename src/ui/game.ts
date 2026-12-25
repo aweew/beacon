@@ -1,4 +1,4 @@
-import { aptitudeHTML, bioHTML, courtesyNameHTML } from './general-profile';
+import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
@@ -745,6 +745,7 @@ export class GameController {
     const fac = g.faction ? s.factions[g.faction] : null;
     const isAdvisorOf = !!g.faction && factionAdvisor(s, g.faction)?.id === g.id;
     const tr = equippedTreasure(s, g);
+    const showPosting = !!fac && !g.dead && !g.captive && g.debutYear <= s.year;
     const loc = g.debutYear > s.year ? `尚未登场 · ${g.debutYear}年起可搜索登用` : g.dead
       ? '已阵亡'
       : g.captive
@@ -752,7 +753,7 @@ export class GameController {
         : g.faction === null
           ? '江湖在野（可于本城搜索登用）'
           : g.cityId
-            ? `驻于${s.cities[g.cityId].name}`
+            ? `驻${s.cities[g.cityId].name}`
             : '无驻地';
 
     const statRow = (label: string, base: number, v: number): string =>
@@ -792,8 +793,8 @@ export class GameController {
         <div class="gm-head">
           <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g) })}</div>
           <div class="gm-id">
-            <div class="gm-name">${g.name}${courtesyNameHTML(g)}${g.debutYear > s.year ? '' : `<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${fac ? fac.name : '在野'}</span>`}${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
-            <div class="gm-loc">${loc}${!g.dead && !g.captive && g.faction && !isFactionLord(s, g) ? ` · 忠诚 ${Math.max(0, g.loyalty)}` : ''}${!g.dead && g.acted ? ' · 本月已行动' : ''}</div>
+            <div class="gm-name">${generalTitleHTML(g)}${g.debutYear > s.year ? '' : `<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${fac ? escapeHtml(fac.name) : '在野'}${showPosting ? `｜${escapeHtml(loc)}` : ''}</span>`}${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
+            <div class="gm-loc">${showPosting ? '' : escapeHtml(loc)}${showPosting && !isFactionLord(s, g) ? `忠诚 ${Math.max(0, g.loyalty)}` : ''}</div>
           </div>
           <button class="mini gm-close" id="btn-close-gen">×</button>
         </div>

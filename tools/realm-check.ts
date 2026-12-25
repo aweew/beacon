@@ -87,8 +87,10 @@ click(`[data-realm-gen="${actedGeneral.general.id}"]`);
 assert.ok(root.querySelector('.art-general-dialog[open]'), '已行动武将仍可打开详情');
 const profile = root.querySelector('.art-general-dialog[open]')!;
 assert.ok(profile.querySelector('.art-general-treasure'), '详情展示佩戴宝物');
-for (const sel of ['.art-general-columns', '.general-aptitudes', '.general-bio', '.art-general-ability', '.art-general-skills']) {
-  assert.equal(profile.querySelector(sel), null, `详情不含 ${sel}`);
+assert.doesNotMatch(profile.textContent!, /本月[已未]行动/, '详情不显示月度行动提示');
+assert.equal(profile.querySelector('.art-general-columns'), null, '详情不使用旧分栏');
+for (const sel of ['.general-aptitudes', '.general-bio', '.art-general-ability', '.art-general-skills']) {
+  assert.ok(profile.querySelector(sel), `详情保留 ${sel}`);
 }
 assert.equal(root.querySelector('[data-realm-city="xuchang"]')!.getAttribute('aria-pressed'), 'true');
 controller.destroy(); mock.timers.reset(); dom.window.close();

@@ -2758,7 +2758,6 @@ html, body { overscroll-behavior: none; }
 
 /* 武将资料：表字与兵种适性 */
 .general-courtesy { font-weight: 400; color: var(--ink-2); white-space: nowrap; }
-.gm-name .general-courtesy { margin-left: 12px; }
 .general-aptitudes { grid-column: 1 / -1; padding-block: 16px; border-bottom: 1px solid var(--line-soft); min-width: 0; }
 .general-aptitudes ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .aptitude-chip { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 3px; white-space: nowrap; }

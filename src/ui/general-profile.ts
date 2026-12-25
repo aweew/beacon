@@ -38,6 +38,14 @@ export const courtesyNameHTML = (g: General): string => {
   return courtesyName ? `<span class="general-courtesy">字 ${escapeHtml(courtesyName)}</span>` : '';
 };
 
+/** 武将详情标题，缺少表字时仅显示姓名
+ * @param g 当前武将
+ */
+export const generalTitleHTML = (g: General): string => {
+  const courtesy = courtesyNameOf(g);
+  return escapeHtml(g.name) + (courtesy ? `<span class="general-courtesy">（${escapeHtml(courtesy)}）</span>` : '');
+};
+
 /** 兵种图标、名称与适性等级共用展示，等级文字保证不只靠颜色辨认 */
 export const aptitudeHTML = (g: General): string => {
   const grades = aptitudesOf(g);
