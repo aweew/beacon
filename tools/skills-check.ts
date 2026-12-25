@@ -176,8 +176,12 @@ const lab = () => {
     const x = setup(); x.actor.skills = skills;
     for (const g of Object.values(x.state.generals)) g.cityId = null;
     Object.assign(x.actor, { cityId: x.city.id, faction: x.city.owner, acted: false });
-    let chance = 0; x.state.rng.chance = (v) => { chance = v; return true; };
+    // 先判定搜索，再判定登用，清誉只加成首次判定
+    const chances: number[] = [];
+    x.state.rng.chance = (v) => { chances.push(v); return true; };
     actSearch(x.state, x.city.id, x.actor.id);
+    assert.equal(chances.length, 2);
+    const [chance] = chances;
     const found = Object.values(x.state.generals).find((g) => g.id !== x.actor.id && g.cityId === x.city.id && g.faction === x.city.owner)!;
     return { chance, loyalty: found.loyalty };
   };
