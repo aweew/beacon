@@ -967,7 +967,7 @@ export class TacticalController {
       <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
     </section>
     <section class="art-general-skills" aria-label="本命特技">${skills || '<p class="tac-muted">暂无本命特技</p>'}</section>
-    <section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${tr ? escapeHtml(tr.name) : '暂无佩宝'}</b>${tr ? `<p>${escapeHtml(tr.desc)}</p>` : ''}</div></section>
+    ${tr ? `<section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${escapeHtml(tr.name)}</b><p>${escapeHtml(tr.desc)}</p></div></section>` : ''}
     </div>`, 'art-general-dialog');
   }
 

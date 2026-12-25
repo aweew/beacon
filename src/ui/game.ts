@@ -822,15 +822,10 @@ export class GameController {
           </div>
         </div>
         <div class="gm-skills">${skills}</div>
-        <div class="gm-treasure">
-          ${
-            tr
-              ? `<span class="gm-tr-label">佩宝</span><span class="gm-tr-name ${RARITY[tr.rarity].cls}">${tr.name}</span><span class="gm-tr-desc">${tr.desc}</span>${
-                  isMine ? '<button class="mini" id="btn-unequip-gm">卸下</button>' : ''
-                }`
-              : `<span class="gm-tr-label">佩宝</span><span class="note" style="margin:0">无${isMine ? '（可佩府库宝物）' : ''}</span>`
-          }
-        </div>
+        ${tr ? `<div class="gm-treasure">
+          <span class="gm-tr-label">佩宝</span><span class="gm-tr-name ${RARITY[tr.rarity].cls}">${tr.name}</span><span class="gm-tr-desc">${tr.desc}</span>
+          ${isMine ? '<button class="mini" id="btn-unequip-gm">卸下</button>' : ''}
+        </div>` : ''}
         ${
           isMine
             ? `<div class="btnrow">

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { TREASURES } from '../src/core/data';
 import { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createTacticalGame, suggestDeployment } from '../src/core/tactical/world';
@@ -86,12 +87,18 @@ assert.ok(!actedRow.textContent!.includes('已行动'), '行动状态不占用�
 click(`[data-realm-gen="${actedGeneral.general.id}"]`);
 assert.ok(root.querySelector('.art-general-dialog[open]'), '已行动武将仍可打开详情');
 const profile = root.querySelector('.art-general-dialog[open]')!;
-assert.ok(profile.querySelector('.art-general-treasure'), '详情展示佩戴宝物');
+assert.equal(profile.querySelector('.art-general-treasure'), null, '未佩宝时不渲染宝物栏');
 assert.doesNotMatch(profile.textContent!, /本月[已未]行动/, '详情不显示月度行动提示');
 assert.equal(profile.querySelector('.art-general-columns'), null, '详情不使用旧分栏');
 for (const sel of ['.general-aptitudes', '.general-bio', '.art-general-ability', '.art-general-skills']) {
   assert.ok(profile.querySelector(sel), `详情保留 ${sel}`);
 }
 assert.equal(root.querySelector('[data-realm-city="xuchang"]')!.getAttribute('aria-pressed'), 'true');
+click('.art-general-dialog .tac-dialog-close');
+const treasure = Object.values(controller['state'].game.treasures)[0]!;
+treasure.holder = { type: 'held', generalId: actedGeneral.general.id };
+click(`[data-realm-gen="${actedGeneral.general.id}"]`);
+assert.equal(root.querySelector('.art-general-treasure b')?.textContent, TREASURES[treasure.defId].name);
+assert.equal(root.querySelector('.art-general-treasure p')?.textContent, TREASURES[treasure.defId].desc);
 controller.destroy(); mock.timers.reset(); dom.window.close();
 console.log('realm-check: 己方归属、城池余量、排序、月/旬行动、零政令、空城、未登场、只读、分类切换、紧凑列表、行动后置灰与详情查看通过');

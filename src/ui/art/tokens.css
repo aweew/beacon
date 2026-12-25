@@ -207,6 +207,13 @@
     gap: 8px 10px;
     align-content: start;
   }
+  .art-general-profile:not(:has(.art-general-treasure)) {
+    grid-template-areas:
+      "portrait ability"
+      "facts    ability"
+      "apts     skills"
+      "bio      skills";
+  }
   .art-general-portrait { grid-area: portrait; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 70px !important; height: 70px !important; }
   .art-general-portrait .art-general-name-row { margin-bottom: 3px; }
