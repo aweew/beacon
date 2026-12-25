@@ -3,6 +3,7 @@ import { openDialog } from './dialog-focus';
 import { escapeHtml } from './labels';
 import { icon, type IconName } from './icons';
 import type { Highlight } from './highlights';
+import { actionArt } from './art/action-art';
 
 export const ACTION_BEAT_MS = 1100;
 
@@ -38,6 +39,8 @@ export const formatActionResult = (message: string): string => escapeHtml(messag
 /** 独立军令弹窗：步骤与结果共用同一画面，结果必须由玩家主动收起 */
 export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClose: () => void) => {
   const previous = document.activeElement;
+  // 已验收的场景画覆盖矢量过程场景；图片缺失或加载失败时由 mountActionArtFallback 回退
+  const art = actionArt(scene.action);
   const dialog = document.createElement('dialog');
   dialog.className = 'action-dialog';
   dialog.setAttribute('aria-label', `${scene.actor} · ${scene.title}`);
@@ -45,11 +48,12 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   const isJourney = ['search', 'treasure', 'seektreasure', 'recruit'].includes(scene.action);
   dialog.innerHTML = `<section class="action-content">
     <header><span>${escapeHtml(scene.actor)}</span><h1>${escapeHtml(scene.title)}</h1></header>
-    <div class="action-scene ${isJourney ? 'action-journey' : 'action-work'}" aria-hidden="true">
+    <div class="action-scene ${isJourney ? 'action-journey' : 'action-work'}${art ? ' action-scene-art' : ''}" aria-hidden="true">
       <div class="action-scenery">${scene.art}</div>
       <div class="action-route"></div>
       <div class="action-worker">${icon(isJourney ? 'people' : actionIcons[scene.action] ?? 'book')}</div>
       <div class="action-milestones">${scene.beats.map(() => '<span></span>').join('')}</div>
+      ${art ? `<img class="action-art-img" data-action-art src="${art}" alt="" />` : ''}
     </div>
     <ol class="action-steps">${scene.beats.map(beat => `<li>${escapeHtml(beat)}</li>`).join('')}</ol>
     <div class="action-report" role="status" aria-live="polite"><p class="action-beat"></p></div>

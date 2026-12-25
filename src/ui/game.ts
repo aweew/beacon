@@ -1720,7 +1720,7 @@ export class GameController {
                   `<div class="line-in ${l.includes('陷落') || l.includes('平定') ? 'cap' : ''}" style="animation-delay:${i * 160}ms">${escapeHtml(l)}</div>`,
               )
               .join('')}
-            <div style="margin-top:8px;color:var(--dim);font-size:13px">出兵：${fromNames} 共 ${fmtTroops(report.troops)} · ${report.captured ? '占领' : '撤离'}${toName}</div>
+            <div style="margin-top:8px;color:var(--dim)">出兵：${fromNames} 共 ${fmtTroops(report.troops)} · ${report.captured ? '占领' : '撤离'}${toName}</div>
           </div>
           <div class="btnrow"><button id="btn-ok" class="primary">确定</button></div>
         </div>`;

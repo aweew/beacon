@@ -7,12 +7,14 @@ import './ui/action-dialog.css';
 import './ui/art/tokens.css';
 import './ui/tactical/navigation.css';
 import { mountArtFallback } from './ui/art/manifest';
+import { mountActionArtFallback } from './ui/art/action-art';
 import { mountFullscreen } from './ui/fullscreen';
 import type { ScenarioId } from './core/types';
 
 const app = document.getElementById('app');
 if (app) {
   mountArtFallback(app);
+  mountActionArtFallback(app);
   const params = new URLSearchParams(window.location.search);
   const scenario: ScenarioId = params.get('scenario') === 'heroes' || params.get('heroes') === '1' ? 'heroes' : 'classic';
   new TacticalController(app, scenario);

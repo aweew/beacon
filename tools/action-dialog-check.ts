@@ -4,6 +4,7 @@ import { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createActionDialog, formatActionResult, ACTION_BEAT_MS } from '../src/ui/action-dialog';
 import { sfx } from '../src/ui/audio';
+import { mountActionArtFallback } from '../src/ui/art/action-art';
 
 const dom = new JSDOM('<button id="origin">搜索</button><main></main>', { url: 'http://localhost/', pretendToBeVisual: true });
 for (const name of ['window', 'document', 'Element', 'HTMLElement', 'SVGElement', 'Node', 'HTMLInputElement']) {
@@ -110,5 +111,18 @@ click('[data-cat="city"]'); click('[data-internal="commerce"]');
 replacement.destroy();
 mock.timers.tick(60_000);
 assert.equal(root.querySelector('.action-dialog'), null, '销毁清除弹窗及未完成计时器');
+// 军令场景画：登记动作以画景覆盖矢量过程，加载失败回退矢量场景；未登记动作不挂画
+mountActionArtFallback(root);
+const artScene = createActionDialog(root, { actor: '许昌', title: '搜索', action: 'search', beats: ['巡访乡野'], art: '' }, () => {});
+const artImg = root.querySelector<HTMLImageElement>('.action-scene-art .action-art-img')!;
+assert.ok(artImg, '有成品场景画时弹窗使用画景');
+assert.equal(artImg.getAttribute('src'), 'art/actions/search.jpg', '场景画取登记表路径');
+artImg.dispatchEvent(new dom.window.Event('error'));
+assert.equal(root.querySelector('.action-scene-art'), null, '场景画加载失败即撤下画景标记');
+assert.ok(root.querySelector('.action-worker'), '加载失败露出矢量过程场景');
+artScene.close();
+const plainScene = createActionDialog(root, { actor: '陈留', title: '调任', action: 'move', beats: ['领令'], art: '' }, () => {});
+assert.equal(root.querySelector('.action-art-img'), null, '未登记动作不挂场景画');
+plainScene.close();
 mock.restoreAll(); mock.timers.reset(); dom.window.close();
-console.log('action-dialog-check: 分步音效、误触保护、结果停留、手动关闭、焦点、真实内政/搜索、防重复提交及销毁清理通过');
+console.log('action-dialog-check: 分步音效、误触保护、结果停留、手动关闭、焦点、真实内政/搜索、场景画与回退、防重复提交及销毁清理通过');

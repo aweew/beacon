@@ -4,7 +4,7 @@
   position: absolute; z-index: 6; top: 12px; left: 12px; width: var(--realm-width);
   max-height: calc(100% - var(--events-height) - 36px); overflow: auto;
   border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised);
-  box-shadow: 0 3px 12px #293c3214; color: var(--art-ink); font-size: 12px;
+  box-shadow: 0 3px 12px #293c3214; color: var(--art-ink);
   overscroll-behavior: contain; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
@@ -25,7 +25,7 @@
 .tactical-app .realm-switch button {
   flex: none; width: auto; min-width: 0; min-height: 24px; padding: 2px 8px; margin: 0;
   border: 0; border-radius: 3px; box-shadow: none;
-  background: transparent; color: var(--art-muted); font-size: 12px; line-height: 20px; white-space: nowrap;
+  background: transparent; color: var(--art-muted); line-height: 20px; white-space: nowrap;
 }
 .tactical-app .realm-switch button[aria-pressed=true] { background: var(--art-paper-muted); color: var(--art-ink); }
 .tactical-app .realm-switch button:focus-visible { outline: 2px solid var(--art-pine); outline-offset: -2px; }
@@ -34,7 +34,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px;
   width: 100%; min-height: 26px; padding: 3px 6px; margin: 0; text-align: left; line-height: 18px;
   border: 0; border-bottom: 1px solid var(--art-line-soft); border-radius: 0; box-shadow: none;
-  background: transparent; color: var(--art-ink); font-size: 12px;
+  background: transparent; color: var(--art-ink);
 }
 .realm-row b { font-weight: 500; overflow-wrap: anywhere; }
 .realm-city-name, .realm-general-name { display: flex; align-items: center; gap: 3px; min-width: 0; }
@@ -43,25 +43,25 @@
 .realm-general-name > span { display: flex; flex: none; }
 .tactical-app .realm-general-name .avatar { padding: 0; border: 0; box-shadow: none; }
 .realm-city-name b, .realm-general-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.realm-row small { color: var(--art-muted); font-size: 10px; }
+.realm-row small { color: var(--art-muted); }
 .realm-row small:last-child { text-align: right; }
 .tactical-app .realm-row.is-unavailable { background: var(--art-paper); color: var(--art-muted); }
 .tactical-app .realm-row.active { box-shadow: inset 3px 0 var(--art-pine); background: var(--art-paper-muted); }
 .tactical-app .realm-row:hover { background: var(--art-paper-muted); }
 .tactical-app .realm-row:focus-visible { outline: 2px solid var(--art-pine); outline-offset: -2px; }
 .realm-empty { margin: 0; padding: 12px 10px; color: var(--art-muted); line-height: 1.6; }
-.realm-res { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 10px; font-size: 11px; }
+.realm-res { display: grid; grid-template-columns: auto 1fr; gap: 8px; margin: 10px; }
 .realm-res dt { color: var(--art-muted); }
 .realm-res dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .realm-tech-btn { width: calc(100% - 20px); margin: 0 10px 10px; min-height: 44px; }
 .tac-events { position: absolute; z-index: 6; bottom: 12px; left: 12px; width: min(360px, calc(100% - 136px)); color: var(--art-ink); }
-.tac-events > summary { min-height: var(--events-summary-height); display: flex; align-items: center; gap: 6px; padding: 3px 8px; line-height: 20px; border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised); cursor: pointer; list-style: none; font-size: 12px; }
+.tac-events > summary { min-height: var(--events-summary-height); display: flex; align-items: center; gap: 6px; padding: 3px 8px; line-height: 20px; border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised); cursor: pointer; list-style: none; }
 .tac-events > summary::-webkit-details-marker { display: none; }
-.tac-events > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; color: var(--art-muted); font-size: 11px; }
+.tac-events > summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; color: var(--art-muted); }
 .tac-events[open] { display: flex; flex-direction: column-reverse; }
 .tac-events[open] > summary { border-radius: 0 0 5px 5px; }
 .tac-events .log { height: auto; max-height: calc(var(--events-height) - var(--events-summary-height)); overflow-y: auto; padding: 3px 8px; border: 1px solid var(--art-line); border-bottom: 0; border-radius: 5px 5px 0 0; background: var(--art-paper-raised); overscroll-behavior: contain; }
-.tac-events .entry { padding: 1px 0; font-size: 11px; line-height: 18px; }
+.tac-events .entry { padding: 1px 0; line-height: 18px; }
 .tac-map-key { left: auto; right: 12px; bottom: 12px; }
 .tac-map-key[open] { z-index: 7; }
 @media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {

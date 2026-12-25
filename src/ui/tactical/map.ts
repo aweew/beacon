@@ -325,7 +325,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
         <path d="M9 1V-17" fill="none" stroke="#65735e" stroke-width=".6"/>
         <path d="M9-17H17L15.5-13L17-9H9Z" fill="${color}"/>
         <text x="12.5" y="-13" text-anchor="middle" dominant-baseline="central" font-size="${surname.length > 1 ? 3 : 5}" fill="#fff9e9">${escapeHtml(surname)}</text>
-        <g text-anchor="middle" font-family="system-ui,sans-serif" paint-order="stroke" stroke="#e1e8e1" stroke-width="1.5" stroke-linejoin="round">
+        <g text-anchor="middle" paint-order="stroke" stroke="#e1e8e1" stroke-width="1.5" stroke-linejoin="round">
           <text x="0" y="8" font-size="5.5" fill="${isSel ? '#173e30' : '#27382e'}">${escapeHtml(general.name)}</text>
           <text class="tac-army-troops" x="-7" y="14" text-anchor="start" font-size="5" font-weight="500" fill="#27382e">${fmtNum(occupant.troops)}</text>
         </g>

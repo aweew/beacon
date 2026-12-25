@@ -59,7 +59,6 @@
 .tactical-app .avatar { border-radius: 3px; background: var(--art-paper-muted); border-color: var(--art-line); box-shadow: none; }
 .tactical-app .avatar .portrait-svg { border-radius: 2px; }
 .tactical-app .city-head { padding-bottom: 6px; }
-.tactical-app .city-head h2 { letter-spacing: .12em; font-size: 26px; }
 .tactical-app .ibar i { background: var(--art-paper-muted); height: 4px; }
 .tactical-app .ibar i b { background: #6a8970; }
 .tactical-app .ibar.warn i b { background: var(--art-cinnabar); }
@@ -82,7 +81,7 @@
 .tactical-app .tac-road { stroke: #85918a; stroke-width: 1.2; opacity: .65; }
 .tactical-app .tac-bridge { stroke: #748679; }
 .tactical-app .tac-far-name { fill: var(--art-ink); stroke: var(--art-paper); }
-.tactical-app .art-city .city-name { font-family: var(--font-ui); font-weight: 600; letter-spacing: .5px; paint-order: normal; stroke: none; }
+.tactical-app .art-city .city-name { font-weight: 600; paint-order: normal; stroke: none; }
 .tactical-app .art-city.selected .city-name { fill: var(--art-pine); }
 .art-city-scene { width: 100%; height: auto; display: block; }
 .tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #eaf0eb; }
@@ -90,7 +89,7 @@
 /* 人物档案：身份区与佩戴宝物，沿用三国志武将情报版式 */
 .tactical-app .tac-dialog.art-general-dialog { width: min(880px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 16px 44px 16px 16px; border-radius: 8px; background: var(--art-paper-raised); box-shadow: 0 22px 70px #253a3138; }
 /* 关闭钮提权压过通用 44px 触控目标，右留 44px 内边距避让 */
-.tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { top: 8px; right: 8px; width: 32px; height: 32px; min-width: 32px; min-height: 32px; border: 0; border-radius: 4px; background: transparent; color: var(--art-muted); font-size: 20px; }
+.tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { top: 8px; right: 8px; width: 32px; height: 32px; min-width: 32px; min-height: 32px; border: 0; border-radius: 4px; background: transparent; color: var(--art-muted); }
 .tactical-app .art-general-dialog .tac-dialog-close:hover { background: var(--art-paper-muted); color: var(--art-ink); }
 .tactical-app .art-general-dialog .tac-dialog-close:focus-visible { outline: 2px solid var(--art-pine); outline-offset: 2px; }
 /* 首屏横向：身份区在左，四项指标卡居右铺满余宽；特技与佩宝在下整行横贯，不再预留空列 */
@@ -101,33 +100,31 @@
 .art-general-portrait .portrait-svg > .portrait-frame { display: none; }
 .art-general-identity { min-width: 0; }
 .art-general-portrait .art-general-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 6px; }
-.art-general-dialog .art-general-portrait h1 { font-family: var(--font-brush); font-size: 26px; font-weight: 500; letter-spacing: .06em; margin: 0; line-height: 1.15; color: var(--art-ink); overflow-wrap: anywhere; }
-.art-general-dialog .art-general-portrait .general-courtesy { font-size: 13px; }
-.art-general-kicker { font-size: 12px; color: var(--art-pine); }
-.art-general-tags { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: 12px; color: var(--art-muted); }
-.art-general-tags .rank-tag { background: var(--art-ochre-soft); border-left-color: var(--art-ochre); color: var(--art-ochre); padding: 3px 8px 3px 5px; font-size: 12px; }
+.art-general-dialog .art-general-portrait h1 { margin: 0; line-height: 1.15; color: var(--art-ink); overflow-wrap: anywhere; }
+.art-general-kicker { color: var(--art-pine); }
+.art-general-tags { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px 10px; color: var(--art-muted); }
+.art-general-tags .rank-tag { background: var(--art-ochre-soft); border-left-color: var(--art-ochre); color: var(--art-ochre); padding: 3px 8px 3px 5px; }
 .art-general-tags .rank-tag .ui-icon { width: 12px; height: 12px; }
 .art-general-status::before { content: "·"; margin-right: 6px; color: var(--art-line); }
 .art-general-place { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; min-width: 0; }
-.art-general-dialog .art-general-location { color: var(--art-muted); font-size: 12px; }
-.art-general-dialog .art-general-status { font-size: 12px; }
+.art-general-dialog .art-general-location { color: var(--art-muted); }
 /* 指标区：四卡均分右列全宽 */
 .art-general-dialog .art-general-heading { min-width: 0; align-self: center; padding: 0; border: 0; }
 .art-general-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; }
 .art-general-facts > div { display: grid; grid-template-columns: 1fr; gap: 3px; min-width: 0; padding: 6px 9px; background: var(--art-paper); border: 1px solid var(--art-line-soft); border-radius: 5px; }
-.art-general-facts dt { color: var(--art-muted); font-size: 11px; white-space: nowrap; }
-.art-general-facts dd { display: flex; align-items: baseline; gap: 2px; margin: 0; font-size: 16px; font-weight: 500; color: var(--art-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.art-general-facts small { color: var(--art-muted); font-size: 11px; font-weight: 400; }
+.art-general-facts dt { color: var(--art-muted); white-space: nowrap; }
+.art-general-facts dd { display: flex; align-items: baseline; gap: 2px; margin: 0; font-weight: 500; color: var(--art-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.art-general-facts small { color: var(--art-muted); font-weight: 400; }
 /* 五维能力：雷达居左，五维数值与进度条居右，整行横贯 */
 .art-general-ability { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--art-line-soft); padding-top: 12px; }
 .art-general-ability-body { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); align-items: center; gap: 12px 28px; }
 .art-general-radar { margin: 0; min-width: 0; }
 .art-general-radar svg { display: block; width: 100%; max-width: 200px; margin: auto; }
-.art-general-radar figcaption { display: flex; justify-content: center; gap: 16px; color: var(--art-muted); font-size: 11px; }
+.art-general-radar figcaption { display: flex; justify-content: center; gap: 16px; color: var(--art-muted); }
 .art-general-stats { display: grid; gap: 9px; min-width: 0; }
-.art-general-stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; color: var(--art-muted); font-size: 12px; align-items: baseline; }
-.art-general-stat b { color: var(--art-ink); font-size: 16px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
-.art-general-stat .bonus { font-size: 11px; margin-left: 5px; font-style: normal; color: var(--art-pine); }
+.art-general-stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; color: var(--art-muted); align-items: baseline; }
+.art-general-stat b { color: var(--art-ink); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.art-general-stat .bonus { margin-left: 5px; font-style: normal; color: var(--art-pine); }
 .art-general-stat-track { grid-column: 1 / -1; height: 4px; background: var(--art-paper-muted); overflow: hidden; border-radius: 2px; }
 .art-general-stat-track i { display: block; height: 100%; background: var(--art-pine); border-radius: inherit; }
 .art-general-stat:nth-child(2) .art-general-stat-track i { background: var(--art-cinnabar); }
@@ -136,25 +133,24 @@
 /* 人物资料：兵种适性与生平，与旧版城市模式共用同一份资料；适性语义色沿用 styles.css */
 .art-general-dialog .general-aptitudes { padding: 0; border-bottom: 0; }
 .art-general-dialog .general-aptitudes ul { gap: 6px; }
-.art-general-dialog .aptitude-chip { gap: 5px; padding: 5px 7px; font-size: 12px; }
+.art-general-dialog .aptitude-chip { gap: 5px; padding: 5px 7px; }
 .art-general-dialog .aptitude-chip svg { width: 16px; height: 16px; }
-.art-general-dialog .aptitude-chip b { font-size: 14px; }
 .art-general-dialog .general-bio { grid-column: 1 / -1; padding: 0; border-bottom: 0; }
-.art-general-dialog .general-bio h2 { margin: 0 0 4px; font-size: 12px; color: var(--art-cinnabar); }
-.art-general-dialog .general-bio p { font-size: 12px; line-height: 1.7; color: var(--art-ink); }
+.art-general-dialog .general-bio h2 { margin: 0 0 4px; color: var(--art-cinnabar); }
+.art-general-dialog .general-bio p { line-height: 1.7; color: var(--art-ink); }
 /* 本命特技：纹章居左，介绍直接跟在其右侧 */
 .art-general-skills { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .art-general-dialog .art-general-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 0; border-bottom: 1px solid var(--art-line-soft); }
 .art-general-dialog .art-general-skill:last-child { border-bottom: 0; padding-bottom: 0; }
 .art-general-dialog .art-general-skill .skill-badge { --skill-ink: var(--art-pine); --skill-paper: var(--art-pine-soft); border-color: var(--art-line-soft); }
-.art-general-dialog .art-general-skill p { margin: 0; flex: 1 1 220px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--art-muted); }
-.art-general-dialog .art-general-skills .tac-muted { margin: 0; font-size: 12px; color: var(--art-muted); }
+.art-general-dialog .art-general-skill p { margin: 0; flex: 1 1 220px; min-width: 0; line-height: 1.5; color: var(--art-muted); }
+.art-general-dialog .art-general-skills .tac-muted { margin: 0; color: var(--art-muted); }
 .art-general-treasure { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--art-line-soft); border-left: 3px solid var(--art-ochre); border-radius: 5px; background: var(--art-ochre-soft); }
 .art-general-treasure > .ui-icon { width: 15px; height: 15px; flex: none; color: var(--art-ochre); margin-top: 2px; }
 .art-general-treasure > div { min-width: 0; }
-.art-general-treasure span { display: inline; font-size: 11px; color: var(--art-muted); margin-right: 8px; }
-.art-general-treasure b { font-size: 12px; font-weight: 500; color: var(--art-ink); }
-.art-general-dialog .art-general-treasure p { margin: 4px 0 0; font-size: 11px; line-height: 1.5; color: var(--art-muted); }
+.art-general-treasure span { display: inline; color: var(--art-muted); margin-right: 8px; }
+.art-general-treasure b { font-weight: 500; color: var(--art-ink); }
+.art-general-dialog .art-general-treasure p { margin: 4px 0 0; line-height: 1.5; color: var(--art-muted); }
 
 .highlight-dialog { border-color: var(--art-line); color: var(--art-ink); background: var(--art-paper-raised); box-shadow: 0 20px 80px #253a314d; border-radius: 4px; }
 .highlight-dialog::backdrop { background: #253a31bb; }
@@ -165,7 +161,7 @@
 .hl-art::before { display: none; }
 .hl-art .portrait-svg { filter: none; border: 1px solid var(--art-line); }
 .hl-art .art-city-scene { width: 100%; height: 100%; }
-.highlight h1 { font-family: var(--font-brush); font-size: clamp(28px, 6vw, 42px); color: var(--art-ink); font-weight: 500; }
+.highlight h1 { color: var(--art-ink); }
 .hl-stats span { color: var(--art-ink); border-color: var(--art-line-soft); }
 .highlight .hl-next { background: var(--art-pine); color: #fcf8eb; border: 1px solid var(--art-pine); }
 .hl-next:focus-visible, .hl-sound:focus-visible { outline-color: var(--art-pine); }
@@ -179,7 +175,6 @@
   .art-general-profile { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .art-general-portrait { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 76px !important; height: 76px !important; }
-  .art-general-dialog .art-general-portrait h1 { font-size: 22px; }
   .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 /* 中等窗口：右列不足以横排四卡时改两列，避免数值溢出卡片 */
@@ -190,7 +185,6 @@
   .tactical-app .tac-dialog.art-general-dialog { max-height: calc(100dvh - 20px); overflow-y: auto; }
   .art-general-portrait { grid-template-columns: 64px minmax(0, 1fr); }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 64px !important; height: 64px !important; }
-  .art-general-dialog .art-general-portrait h1 { font-size: 23px; }
   .art-general-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .art-general-ability-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .art-general-radar svg { max-width: 170px; }
@@ -198,14 +192,13 @@
 @media (max-width: 560px) {
   .art-general-portrait { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 56px !important; height: 56px !important; }
-  .art-general-dialog .art-general-portrait h1 { font-size: 20px; }
 }
 /* 矮横屏（手机横持/矮窗口）：双栏档案——左栏身份、指标、适性、生平，右栏五维、特技、佩宝；
    不再整行拉伸，进度条与适性芯片收回合理宽度，弹窗收窄居中 */
 @media (max-height: 600px) and (min-width: 651px) {
   .tactical-app .tac-dialog.art-general-dialog { width: min(780px, calc(100vw - 24px)); max-height: calc(100dvh - 12px); overflow-y: auto; padding: 10px 46px 10px 12px; }
   /* navigation.css 的 44px 关闭钮选择器同权重且加载更晚，这里提权收小，避免压住右栏数值 */
-  .tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { top: 6px; right: 6px; width: 32px; height: 32px; font-size: 18px; }
+  .tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { top: 6px; right: 6px; width: 32px; height: 32px; }
   .art-general-profile {
     grid-template-columns: minmax(250px, 1fr) minmax(0, 1.15fr);
     grid-template-areas:
@@ -220,55 +213,38 @@
   .art-general-portrait { grid-area: portrait; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 70px !important; height: 70px !important; }
   .art-general-portrait .art-general-name-row { margin-bottom: 3px; }
-  .art-general-dialog .art-general-portrait h1 { font-size: 22px; }
-  .art-general-dialog .art-general-portrait .general-courtesy { font-size: 11px; }
-  .art-general-kicker, .art-general-dialog .art-general-location, .art-general-dialog .art-general-status, .art-general-tags { font-size: 10px; }
   .art-general-tags { gap: 3px 7px; }
   .art-general-place { gap: 7px; }
-  .art-general-dialog .art-general-tags .rank-tag { padding: 2px 6px 2px 4px; font-size: 10px; }
+  .art-general-dialog .art-general-tags .rank-tag { padding: 2px 6px 2px 4px; }
   .art-general-dialog .art-general-heading { grid-area: facts; align-self: start; }
   .art-general-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
   .art-general-facts > div { padding: 5px 8px; gap: 2px; }
-  .art-general-facts dt { font-size: 9px; }
-  .art-general-facts dd { font-size: 14px; }
-  .art-general-facts small { font-size: 9px; }
   .art-general-dialog .general-aptitudes { grid-area: apts; }
   .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .art-general-dialog .aptitude-chip { gap: 4px; padding: 2px 5px; font-size: 10px; }
+  .art-general-dialog .aptitude-chip { gap: 4px; padding: 2px 5px; }
   .art-general-dialog .aptitude-chip svg { width: 13px; height: 13px; }
-  .art-general-dialog .aptitude-chip b { font-size: 11px; }
   .art-general-dialog .general-bio { grid-area: bio; }
-  .art-general-dialog .general-bio h2 { margin-bottom: 2px; font-size: 10px; }
-  .art-general-dialog .general-bio p { font-size: 10px; line-height: 1.5; }
+  .art-general-dialog .general-bio h2 { margin-bottom: 2px; }
+  .art-general-dialog .general-bio p { line-height: 1.5; }
   .art-general-ability { grid-area: ability; align-self: center; border-top: 0; border-left: 1px solid var(--art-line-soft); padding: 0 0 0 14px; }
   .art-general-ability-body { grid-template-columns: minmax(0, 120px) minmax(0, 1fr); gap: 6px 14px; }
   .art-general-radar svg { max-width: 110px; }
   .art-general-radar figcaption { display: none; }
   .art-general-stats { gap: 4px; }
-  .art-general-stat { font-size: 10px; gap: 3px 8px; }
-  .art-general-stat b { font-size: 13px; }
-  .art-general-stat .bonus { font-size: 9px; }
+  .art-general-stat { gap: 3px 8px; }
   .art-general-stat-track { height: 3px; }
   .art-general-skills { grid-area: skills; }
   .art-general-dialog .art-general-skill { padding: 5px 0; }
-  .art-general-dialog .art-general-skill p { font-size: 11px; line-height: 1.4; }
+  .art-general-dialog .art-general-skill p { line-height: 1.4; }
   .art-general-treasure { grid-area: treasure; align-self: end; padding: 6px 8px; }
-  .art-general-treasure span, .art-general-dialog .art-general-treasure p { font-size: 9px; }
-  .art-general-treasure b { font-size: 10px; }
 }
-/* 极小窗口与矮横屏：小字号，仍保持一屏可见 */
+/* 极小窗口与矮横屏：缩小头像与图表，保留文字可读性 */
 @media (max-height: 430px) and (min-width: 651px), (max-width: 650px) and (max-height: 430px) {
   .tactical-app .tac-dialog.art-general-dialog { padding: 6px 42px 6px 10px; }
   .art-general-profile { gap: 6px 12px; }
   .art-general-portrait { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
   .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 56px !important; height: 56px !important; }
-  .art-general-dialog .art-general-portrait h1 { font-size: 16px; }
   .art-general-kicker { display: none; }
-  .art-general-facts dt, .art-general-facts dd { font-size: 9px; }
-  .art-general-facts dd small { font-size: 8px; }
-  .art-general-dialog .aptitude-chip { font-size: 9px; }
   .art-general-dialog .aptitude-chip svg { width: 11px; height: 11px; }
-  .art-general-dialog .general-bio p { font-size: 9px; }
   .art-general-radar svg { max-width: 92px; }
-  .art-general-stat b { font-size: 11px; }
 }
