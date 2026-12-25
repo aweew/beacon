@@ -60,7 +60,6 @@
 .tactical-app .tac-side .gens-toolbar { flex-wrap: nowrap; gap: 6px; margin: 0 0 6px; padding: 0; }
 .tactical-app .tac-side .gens-filters .chip-btn { min-width: 0; height: 24px; min-height: 24px; padding-inline: 6px; }
 .tactical-app .tac-side .gens-search-field { height: 28px; }
-.tactical-app .tac-side .gen-row { min-height: 44px; padding-block: 5px; }
 @media (pointer: coarse) and (orientation: portrait) {
   .tactical-app .tac-side .gens-toolbar { flex-wrap: wrap; }
   .tactical-app .tac-side .gens-searchbar { flex: 1 1 100%; }
@@ -77,7 +76,7 @@
   .tactical-app .tac-side .gens-filters .chip-btn { height: 24px; min-height: 24px; padding-inline: 5px; }
   .tactical-app .tac-side .rr-sort { min-height: 24px; height: 24px; }
   .tactical-app .tac-side .roster-row { min-height: 32px; padding-block: 3px; }
-  .tactical-app .tac-side .gen-row { min-height: 40px; padding-block: 4px; }
+  .tactical-app .tac-side .gen-row { padding-block: 4px; }
 }
 
 /* 底部横档不随菜单展开改变高度，安全区只在此处计算一次。 */

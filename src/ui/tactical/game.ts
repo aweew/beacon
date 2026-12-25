@@ -927,7 +927,7 @@ export class TacticalController {
       <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120)}</div>
       <div class="art-general-identity"><div class="art-general-name-row"><h1>${escapeHtml(g.name)}</h1>${courtesyNameHTML(g)}</div>
       <div class="art-general-kicker">${pending ? '尚未登场' : fac ? escapeHtml(fac.name) : '在野'}</div>
-      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span>主公</span>' : isAdvisor ? '<span>军师</span>' : ''}<span class="art-general-place"><span class="art-general-location">${escapeHtml(loc)}</span>${status ? `<span class="art-general-status">${status}</span>` : ''}</span></div></div>
+      <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}<span class="art-general-place"><span class="art-general-location">${escapeHtml(loc)}</span>${status ? `<span class="art-general-status">${status}</span>` : ''}</span></div></div>
     </aside>
     <header class="art-general-heading"><dl class="art-general-facts">
         <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}<small></small></dd></div>

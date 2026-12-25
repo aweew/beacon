@@ -132,15 +132,20 @@ const renderGensList = (body: HTMLElement, s: GameState, view: GensView): void =
         : '';
       const stats = [['统', '统率', e.lead], ['武', '武力', e.war], ['智', '智力', e.int], ['政', '政治', e.pol], ['魅', '魅力', g.charm]] as const;
       return `<button type="button" class="gen-row" data-gid="${escapeHtml(g.id)}" aria-label="查看${escapeHtml(g.name)}详情">
-        ${avatarHTML(g, fac ? fac.color : null, 32)}
+        ${avatarHTML(g, fac ? fac.color : null, 36)}
         <span class="gr-content">
           <span class="gr-head">
-            <span class="gr-identity"><span class="gr-name">${escapeHtml(g.name)}</span>${rankTag}${tr ? `<i class="skill treasure-tag" title="${escapeHtml(`${tr.name}：${tr.desc}`)}">${escapeHtml(tr.name)}</i>` : ''}</span>
-            <span class="gr-details"><span class="gr-loc">${escapeHtml(loc)}</span>${fac && view.filter !== 'mine' ? `<span class="gr-fac">${escapeHtml(fac.name)}</span>` : ''}${isFactionLord(s, g) ? '<span class="gr-loy">主公</span>' : `<span class="gr-loy">忠诚 ${Math.max(0, g.loyalty)}</span>`}</span>
+            <span class="gr-identity">
+              <span class="gr-name">${escapeHtml(g.name)}</span>
+              ${rankTag}
+              ${isFactionLord(s, g) ? '<span class="gr-loy gr-lord">主公</span>' : `<span class="gr-loy">忠诚 ${Math.max(0, g.loyalty)}</span>`}
+              ${tr ? `<i class="skill treasure-tag" title="${escapeHtml(`${tr.name}：${tr.desc}`)}">${escapeHtml(tr.name)}</i>` : ''}
+            </span>
+            <span class="gr-details"><span class="gr-loc">${escapeHtml(loc)}</span>${fac && view.filter !== 'mine' ? `<span class="gr-fac">${escapeHtml(fac.name)}</span>` : ''}</span>
           </span>
           <span class="gr-stats">${stats.map(([label, name, value]) => `<span aria-label="${name} ${value}"><span>${label}</span><b>${value}</b></span>`).join('')}</span>
         </span>
-        <span class="gr-chevron" aria-hidden="true">›</span>
+        <span class="gr-chevron" aria-hidden="true"></span>
       </button>`;
     })
     .join('');

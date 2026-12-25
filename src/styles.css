@@ -402,16 +402,53 @@ button.mini { padding: 1px 8px; }
 .sail { fill: #efe5c8; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
 .name-plate.small { stroke-width: 1; }
 .city-name.small { font-size: 12.5px; }
-.kind-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--ink-3);
+/* 横排题签：底色、字色与内沿成组使用，内描边不挤占窄栏宽度。 */
+.kind-tag, .rank-tag, .skill-badge, .treasure-tag, .rr-tag,
+.gr-lord, .art-general-role, .tech-state, .tech-tag, .aptitude-chip b {
+  background: linear-gradient(180deg, #ffffff0d, #0000000d), var(--tag-base, #495858);
+  color: var(--tag-text, #f5f6ed);
+  box-shadow: inset 0 0 0 1px #24170940, inset 0 0 0 2px #fff1ce36;
   border-radius: 3px;
-  color: var(--ink-2);
-  flex: none;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: nowrap;
+  text-align: center;
 }
-.kind-tag.k-fort { border-color: #8a7a5c; }
-.kind-tag.k-pass { border-color: #6b4a7a; color: #6b4a7a; }
-.kind-tag.k-port { border-color: #4c7284; color: #40606f; }
+.gr-lord, .art-general-role, .skill-valor, .rank-tag {
+  background: #fce9e4;
+  color: #a23e32;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+.rank-tag {
+  background: #fbf0d7;
+  color: #80591e;
+}
+.rr-tag.cap, .aptitude-s b {
+  --tag-base: #973a30;
+  --tag-text: #fff3e5;
+}
+.kind-tag.k-fort, .skill-talent {
+  --tag-base: #805129;
+  --tag-text: #fff0cb;
+}
+.kind-tag.k-port, .skill-terrain, .rr-tag.free, .aptitude-b b {
+  --tag-base: #245572;
+  --tag-text: #e3f6ff;
+}
+.kind-tag.k-pass, .skill-strategy, .treasure-tag {
+  --tag-base: #64496c;
+  --tag-text: #fff0ff;
+}
+.kind-tag.k-city, .skill-economy, .aptitude-a b, .tech-ready .tech-state, .tech-tag {
+  --tag-base: #305f50;
+  --tag-text: #eaffed;
+}
+.kind-tag, .gr-lord, .art-general-role {
+  flex: none;
+  padding: 1px 6px;
+}
+
 
 /* ============ 侧栏：案头纸本 ============ */
 
@@ -596,73 +633,36 @@ button.mini { padding: 1px 8px; }
 .avatar.mood-captive { filter: saturate(0.55); }
 .gen-av { align-self: center; }
 
-.skill {
-  font-style: normal;
-  background: linear-gradient(180deg, var(--paper-3), var(--paper-2));
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  padding: 0 5px;
-  border-radius: 2px;
-  cursor: help;
-}
-.treasure-tag {
-  background: linear-gradient(180deg, #e6dcec, #d9cde4);
-  border-color: var(--rar-epic);
-  color: #5d3f6e;
-}
-/* 官职绶带与特技纹章：身份和能力采用不同轮廓 */
+.skill { cursor: help; }
+.treasure-tag { padding: 1px 5px; }
 .rank-tag {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 8px 2px 5px;
-  border: 0;
-  border-left: 2px solid var(--bronze);
-  border-radius: 2px 8px 8px 2px;
-  background: #eee8da;
-  color: #6c5632;
-  font-style: normal;
-  line-height: 1.5;
-  white-space: nowrap;
   vertical-align: middle;
   cursor: help;
   flex: none;
 }
 .rank-tag .ui-icon { width: 14px; height: 14px; flex: none; }
 .skill-badge {
-  --skill-ink: #386778;
-  --skill-paper: #e8eff1;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 7px 2px 3px;
-  border: 1px solid color-mix(in srgb, var(--skill-ink) 22%, transparent);
-  border-radius: 5px;
-  background: var(--skill-paper);
-  color: var(--skill-ink);
-  font-weight: 500;
-  line-height: 1.5;
-  white-space: nowrap;
   vertical-align: middle;
   flex: none;
 }
 .skill-emblem { display: inline-flex; align-items: center; justify-content: center; width: 19px; height: 19px; }
 .skill-emblem .ui-icon { width: 17px; height: 17px; flex: none; }
-.skill-valor { --skill-ink: #963e32; --skill-paper: #f6eae4; }
-.skill-strategy { --skill-ink: #66527c; --skill-paper: #eeeaf2; }
-.skill-guard { --skill-ink: #4c626b; --skill-paper: #e8edef; }
-.skill-economy { --skill-ink: #376a4a; --skill-paper: #e8f0e5; }
-.skill-talent { --skill-ink: #7a5c2e; --skill-paper: #f3eddf; }
 /* 守将行保持文字标签的尺度，避免徽章抢占姓名和属性的层级 */
 .gen-officer .rank-tag {
   gap: 3px;
   padding: 0 4px;
-  border-left-width: 0;
-  border-radius: 3px;
   line-height: 18px;
 }
 .gen-officer .rank-tag .ui-icon { width: 11px; height: 11px; }
-.gen-officer .skill-badge { gap: 3px; padding: 1px 5px; border: 0; border-radius: 4px; line-height: 18px; }
+.gen-officer .skill-badge { gap: 3px; padding: 1px 5px; line-height: 18px; }
 .gen-officer .skill-emblem { width: 14px; height: 14px; }
 .gen-officer .skill-emblem .ui-icon { width: 13px; height: 13px; }
 
@@ -747,38 +747,58 @@ button.gen-row, button.roster-row {
   outline-offset: -2px;
 }
 
-.gen-row {
+button.gen-row {
+  position: relative;
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 12px;
+  grid-template-columns: 36px minmax(0, 1fr) 8px;
   align-items: center;
-  gap: 8px;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--line-soft);
+  gap: 10px;
+  padding: 8px;
+  border-bottom: 0;
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 0;
   transition: background 0.15s;
+}
+.gen-row + .gen-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 8px auto 54px;
+  height: 1px;
+  background: var(--line-soft);
 }
 .gen-row:hover { background: rgba(39, 129, 102, .05); }
 .gen-row:active { background: rgba(39, 129, 102, .1); }
 .gen-row .dot { width: 9px; height: 9px; border-radius: 2px; flex: none; }
-.gen-row .avatar { align-self: center; margin-top: 0; border-width: 1px; border-radius: 5px; box-shadow: none; }
-.gr-content { display: grid; gap: 2px; min-width: 0; }
+.gen-row .avatar { align-self: center; margin-top: 0; padding: 0; border-width: 0; box-shadow: none; }
+.gr-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
 .gr-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .gr-identity, .gr-details { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; min-width: 0; line-height: 1.3; }
-.gr-identity { flex: 1; }
+.gr-identity { flex: 1 1 auto; }
 .gr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.gen-row .rank-tag { flex: none; padding: 0 5px; border: 0; border-radius: 3px; background: var(--paper-2); color: var(--ink-2); line-height: 16px; }
+.gen-row .rank-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; padding: 1px 5px; flex: 0 1 auto; }
 .gen-row .rank-tag .ui-icon { display: none; }
-.gen-row .treasure-tag { flex: none; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gr-details { flex: none; max-width: 48%; color: var(--ink-3); }
+.gen-row .gr-name { flex: none; max-width: 100%; font-size: 14px; font-weight: 500; }
+.gen-row .treasure-tag { min-width: 0; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-details { flex: 0 1 auto; max-width: 48%; gap: 8px; color: var(--ink-3); }
 .gr-details > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gr-details > span + span { padding-left: 6px; border-left: 1px solid var(--line); }
-.gr-loc { color: var(--indigo); }
 .gr-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.gr-stats > span { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-.gr-stats b { color: var(--ink-2); font-weight: 500; }
-.gr-loy { white-space: nowrap; }
-.gr-chevron { color: var(--ink-3); line-height: 1; }
+.gen-row .gr-stats {
+  grid-template-columns: repeat(5, minmax(0, 3.4em));
+  justify-content: space-between;
+  line-height: 1.3;
+}
+.gr-stats > span { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.gr-stats b { color: var(--ink); font-weight: 400; }
+.gr-loy { flex: none; margin-left: 2px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gr-loy:not(.gr-lord) { color: var(--ink-3); }
+.gr-chevron {
+  width: 6px;
+  height: 6px;
+  border-top: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  transform: rotate(45deg);
+}
+#genlist { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
 /* 武将名册：归属、搜索与计数共用一行，控件不随列表滚走 */
 .gens-toolbar { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; padding: 0 0 6px; }
@@ -905,14 +925,7 @@ button.gen-row, button.roster-row {
 .rr-name .rr-tag { white-space: nowrap; }
 .rr-name b { font-weight: bold; color: var(--ink); white-space: nowrap; }
 .rr-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
-.rr-tag {
-  font-style: normal;
-  padding: 0 3px;
-  border-radius: 2px;
-  flex: none;
-}
-.rr-tag.free { color: var(--indigo); border: 1px solid rgba(62, 109, 150, 0.5); }
-.rr-tag.cap { color: var(--seal); border: 1px solid rgba(168, 58, 38, 0.5); }
+.rr-tag { padding: 1px 4px; flex: none; }
 .roster-row.is-captive .rr-name b { color: var(--seal); }
 
 .rr-power { text-align: center; font-weight: bold; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -2343,7 +2356,7 @@ details.intel-entry { display: block; }
 .intel-entry.skill-entry { gap: 3px; padding: 6px 0; border-bottom-color: var(--line-soft); line-height: 1.5; }
 .skill-entry:first-child { padding-top: 0; }
 .skill-entry-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px; }
-.skill-entry-heading .skill-badge { gap: 2px; padding: 0 5px 0 2px; border-radius: 4px; font-weight: 600; }
+.skill-entry-heading .skill-badge { gap: 2px; padding: 1px 5px 1px 3px; }
 .skill-entry-heading .skill-emblem { width: 16px; height: 18px; }
 .skill-entry-heading .skill-description { color: var(--ink-2); line-height: 20px; text-wrap: balance; }
 .skill-value { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2759,7 +2772,7 @@ html, body { overscroll-behavior: none; }
 .general-aptitudes ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; }
 .aptitude-chip { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 3px; white-space: nowrap; }
 .aptitude-chip svg { width: 20px; height: 20px; flex: none; }
-.aptitude-chip b { margin-left: auto; font-weight: 600; line-height: 1; }
+.aptitude-chip b { margin-left: auto; min-width: 1.55em; font-weight: 600; }
 .aptitude-s { color: var(--seal); background: color-mix(in srgb, var(--seal) 8%, transparent); }
 .aptitude-a { color: var(--green); background: color-mix(in srgb, var(--green) 8%, transparent); }
 .aptitude-b { color: var(--indigo); background: color-mix(in srgb, var(--indigo) 8%, transparent); }
