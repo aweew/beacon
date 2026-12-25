@@ -48,7 +48,7 @@ import { RANKS, routeTerrain, SKILLS, tierOfCity, TREASURES } from '../core/data
 import { ROSTER_COLUMNS, RosterSortDir, RosterSortKey, generalPower, sortRoster } from '../core/roster';
 import { AWARDS, PRESTIGE_TITLES, addPrestige, newAwards, nextPrestigeTitle } from '../core/awards';
 import { EventDef, rollEvent } from '../core/events';
-import { countUp, deltaBadge, floatAt, quake, retriggerAnim, sealToast, turnBanner } from './fx';
+import { countUp, DeltaBadgeLayer, floatAt, quake, retriggerAnim, sealToast, turnBanner } from './fx';
 import { sfx } from './audio';
 import { ACTION_BEAT_MS, createActionDialog, type ActionOutcome } from './action-dialog';
 import { cityScene } from './art/atlas';
@@ -139,6 +139,10 @@ export class GameController {
   // 舆图功业卡：默认收起为小徽记，点击展开
   private campaignOpen = loadCampaignOpen();
   private prevTotals: Record<string, number> | null = null;
+  /** 顶栏结构所属：换剧本或新开战局才重建 DOM，其余渲染原地改文本 */
+  private topinfoKey: string | null = null;
+  /** 在飞增量徽记：顶栏不再整体重绘，徽记跨渲染存续并合并淡入淡出 */
+  private deltas = new DeltaBadgeLayer();
   // 舆图视口：缩放/平移（参考大屏舆图观感）
   private view = { x: 0, y: 0, w: MAP_WIDTH, h: MAP_HEIGHT };
   private dragState: { sx: number; sy: number; vx: number; vy: number; moved: boolean } | null = null;
@@ -389,7 +393,10 @@ export class GameController {
     };
     const lordName = f.name.replace(/军$/, '');
     const lord = Object.values(s.generals).find((general) => general.name === lordName);
-    this.els.topinfo.innerHTML = `
+    const topKey = `${s.playerFaction}:${lordName}`;
+    if (this.topinfoKey !== topKey || !this.els.topinfo.querySelector('b[data-res="gold"]')) {
+      this.topinfoKey = topKey;
+      this.els.topinfo.innerHTML = `
       <div class="realm-identity">
         <span class="lord-portrait" role="img" aria-label="主公${escapeHtml(lordName)}" style="--lord-color:${f.color}">${lord ? avatarHTML(lord, f.color, 44) : escapeHtml(lordName.slice(0, 1))}</span>
         <div class="realm-heading">
@@ -409,7 +416,15 @@ export class GameController {
         </div>
       </div>
     `;
-    // 数字滚动 + 增量徽记：与上一次渲染相比的变化一目了然
+      this.deltas.clear();
+    }
+    const setText = (selector: string, text: string): void => {
+      const el = this.els.topinfo.querySelector(selector);
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    setText('.date-badge', `${s.year}年 · ${SEASON[s.month - 1]}${s.month}月`);
+    setText('b[data-res="city"]', `${mine.length}/${Object.values(s.cities).filter((x) => x.kind === 'city').length}`);
+    // 数字滚动 + 增量徽记：与上一次渲染相比的变化淡入淡出在原有徽记上，不被顶栏重绘抹掉
     const fmts: Record<string, (n: number) => string> = {
       city: (n) => `${n}`,
       troops: fmtTroops,
@@ -417,15 +432,19 @@ export class GameController {
       food: fmtTroops,
       pop: fmtPop,
     };
-    if (this.prevTotals) {
-      for (const k of Object.keys(now)) {
-        const prev = this.prevTotals[k];
-        if (prev === undefined || prev === now[k]) continue;
-        const b = this.els.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
-        const res = b?.closest<HTMLElement>('.res');
-        if (b && k !== 'city') countUp(b, prev, now[k], fmts[k]);
-        if (res) deltaBadge(res, `${now[k] - prev > 0 ? '+' : '-'}${fmts[k](Math.abs(now[k] - prev))}`, now[k] > prev);
+    for (const k of Object.keys(now)) {
+      const b = this.els.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
+      if (!b) continue;
+      const prev = this.prevTotals?.[k], cur = now[k];
+      if (k !== 'city') {
+        // 城池计数是「占有/天下」格式，只挂徽记不滚动数字
+        const text = fmts[k](cur);
+        if (b.textContent !== text) b.textContent = text;
+        if (prev !== undefined && prev !== cur) countUp(b, prev, cur, fmts[k]);
       }
+      if (prev === undefined || prev === cur) continue;
+      const res = b.closest<HTMLElement>('.res');
+      if (res) this.deltas.show(k, res, prev, cur, fmts[k]);
     }
     this.prevTotals = now;
   }
@@ -1845,6 +1864,7 @@ export class GameController {
     saveMeta(this.meta);
     this.unlockedAwards = new Set();
     this.prevTotals = null;
+    this.deltas.clear();
     this.mode = 'normal';
     this.tab = 'city';
     this.selected = null;

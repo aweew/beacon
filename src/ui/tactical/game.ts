@@ -34,7 +34,7 @@ import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTac
 import { playAct, planAct } from './act';
 import { settlementLegend, settlementMarker, settlementMarkerArt } from './markers';
 import { realmOverview } from './realm';
-import { countUp, deltaBadge } from '../fx';
+import { countUp, DeltaBadgeLayer } from '../fx';
 
 /** 底部军令分类，通用功能独立放在地图右侧 */
 type DeckCat = 'city' | 'search' | 'military' | 'personnel';
@@ -84,6 +84,10 @@ export class TacticalController {
   /** 非法点击的原因浮层：贴在目标格旁，与底栏同一句 */
   private toast: { at: Hex; text: string } | null = null;
   private prevTotals: Record<string, number> | null = null;
+  /** 在飞增量徽记：顶栏只建一次 DOM，徽记跨重绘存续并合并淡入淡出 */
+  private deltas = new DeltaBadgeLayer();
+  /** 顶栏结构所属势力：读档导入换势力时才重建 DOM，其余渲染原地改文本 */
+  private topinfoFaction: string | null = null;
   private actCleanup: (() => void) | null = null;
   private actFx: SVGGElement | null = null;
   private meta: MetaRecord = loadMeta();
@@ -460,7 +464,8 @@ export class TacticalController {
     this.renderRealm();
   }
 
-  /** 顶栏沿用旧版舆图中军帐横匾：主公身份、日期与己方钱粮人口一目了然 */
+  /** 顶栏沿用旧版舆图中军帐横匾：主公身份、日期与己方钱粮人口一目了然。
+   *  结构按势力只建一次，此后原地改文本：敌军行动每 180ms 一绘也不销毁增量徽记与数字滚动 */
   private renderTopinfo(): void {
     const s = this.state, game = s.game;
     const f = game.factions[game.playerFaction];
@@ -470,7 +475,10 @@ export class TacticalController {
     const lord = Object.values(game.generals).find((general) => general.name === lordName);
     const xun = ['上', '中', '下'][s.turn % 3];
     const phase = game.winner ? '战役结束' : s.phase === 'player' ? '我军行动' : `敌军行动 ${s.aiIndex}/${s.aiArmyIds.length}`;
-    this.topinfo.innerHTML = `
+    const cityTotal = Object.values(game.cities).filter((x) => x.kind === 'city').length;
+    if (this.topinfoFaction !== game.playerFaction || !this.topinfo.querySelector('b[data-res="gold"]')) {
+      this.topinfoFaction = game.playerFaction;
+      this.topinfo.innerHTML = `
       <div class="realm-identity">
         <span class="lord-portrait" role="img" aria-label="主公${escapeHtml(lordName)}" style="--lord-color:${f.color}">${lord ? avatarHTML(lord, f.color, 44) : escapeHtml(lordName.slice(0, 1))}</span>
         <div class="realm-heading">
@@ -480,7 +488,7 @@ export class TacticalController {
       </div>
       <div class="realm-resources" aria-label="我方资源总览">
         <div class="resource-group" role="group" aria-label="疆域与军力">
-          <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b>${mine.length}/${Object.values(game.cities).filter((x) => x.kind === 'city').length}</b></span>
+          <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b data-res="city">${mine.length}/${cityTotal}</b></span>
           <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops">${fmtTroops(sum((c) => c.garrison))}</b></span>
         </div>
         <div class="resource-group" role="group" aria-label="钱粮与人口">
@@ -489,18 +497,31 @@ export class TacticalController {
           <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop">${fmtPop(sum((c) => c.population))}</b></span>
         </div>
       </div>`;
-    // 数字滚动 + 增减徽记：军令结算后的变化不再只是跳一个数
+      this.deltas.clear();
+    }
+    const setText = (selector: string, text: string): void => {
+      const el = this.topinfo.querySelector(selector);
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    setText('.date-badge', `${game.year}年 · ${SEASON[game.month - 1]}${game.month}月 · ${xun}旬 · ${phase}`);
+    setText('.realm-chip[data-res="ap"] b', `${s.realm.ap}/${apMax(s)}`);
+    setText('button[data-ui="tech"] b', `${s.realm.skill}`);
+    setText('b[data-res="city"]', `${mine.length}/${cityTotal}`);
+    const techBtn = this.topinfo.querySelector<HTMLElement>('button[data-ui="tech"]');
+    if (techBtn) techBtn.title = `技巧值：每月入 ${skillIncome(s)}，点击研发科技`;
+    // 数字滚动 + 增减徽记：与上一次渲染相比的变化淡入淡出在原有徽记上，不被顶栏重绘抹掉
     const now = { troops: sum((c) => c.garrison), gold: sum((c) => c.gold), food: sum((c) => c.food), pop: sum((c) => c.population) };
     const fmts: Record<string, (n: number) => string> = { troops: fmtTroops, gold: fmtTroops, food: fmtTroops, pop: fmtPop };
-    if (this.prevTotals) {
-      for (const k of Object.keys(now)) {
-        const prev = this.prevTotals[k], cur = now[k as keyof typeof now];
-        if (prev === undefined || prev === cur) continue;
-        const b = this.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
-        const res = b?.closest<HTMLElement>('.res');
-        if (b) countUp(b, prev, cur, fmts[k]);
-        if (res) deltaBadge(res, `${cur > prev ? '+' : '-'}${fmts[k](Math.abs(cur - prev))}`, cur > prev);
-      }
+    for (const k of Object.keys(now) as (keyof typeof now)[]) {
+      const b = this.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
+      if (!b) continue;
+      const cur = now[k], prev = this.prevTotals?.[k];
+      const text = fmts[k](cur);
+      if (b.textContent !== text) b.textContent = text;
+      if (prev === undefined || prev === cur) continue;
+      countUp(b, prev, cur, fmts[k]);
+      const res = b.closest<HTMLElement>('.res');
+      if (res) this.deltas.show(k, res, prev, cur, fmts[k]);
     }
     this.prevTotals = now;
   }
@@ -1034,7 +1055,7 @@ export class TacticalController {
     this.selection = { army: null, city: 'xuchang', pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
     this.moreOpen = false; this.cityPeek = null; this.toast = null;
-    this.hoverKey = null; this.prevTotals = null;
+    this.hoverKey = null; this.prevTotals = null; this.deltas.clear();
     this.focus(this.state.cityHex.xuchang);
   }
 

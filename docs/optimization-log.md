@@ -408,3 +408,12 @@
 - 专项补齐三例：搜索弹窗出图且地址为登记值、派发 `error` 后回退到矢量役夫、未登记动作（行军）不出图；连同原有分步音效、误触保护、结果停留、焦点与销毁清理用例一起通过。
 - 实际通过：`npx tsc --noEmit`、`npx tsx tools/action-dialog-check.ts`、`pnpm test:ui`、`pnpm test:tactical-ui`、`pnpm build`（`dist/art/actions/` 13 幅随 `public/` 到位）。无头 Chromium 实拍屯田过程、屯田结果与搜索过程三态，役夫图标不再压在画上（`.shot/action-art-*.png`）；版式收紧后复拍 1280×760、970×447 与 390×844 三视口，画面撑满弹窗宽度、底部无空档、矮视口不超一屏（`.shot/v2-*.png`）；13 幅合成联系表逐张目检构图与画风一致性（`.shot/action-sheet.png`），属人工目检而非逐像素质量验收。
 - 边界：图片形制未逐幅核对史实（器物、建筑细节可能有时代偏差）；13 幅共 7.8MB 未做多尺寸、懒加载或 WebP 压缩，弹窗每次打开取整幅；成品与生成脚本尚未纳入版本控制，提交与否由维护者决定。未执行部署、真机与多浏览器验证。
+
+## 2026-12-25：顶栏资源增减徽记在飞存续与合并
+
+- 问题：顶栏此前每次渲染都整块 `innerHTML` 重建，敌军行动阶段每 180ms 一绘，+N/-N 徽记一出现就被下一绘抹掉，数字滚动也被节点重建反复从头重启，每旬的钱粮增减读不全。
+- `src/ui/fx.ts`：`countUp` 以 WeakMap 记录滚动，途中再次调用从当前显示值平滑改道到新目标，不闪回旧值、不叠加第二条滚动；`deltaBadge` 返回徽记元素与续命函数；新增 `DeltaBadgeLayer`——同一资源在徽记存续期内的多次变化合并为一枚累计徽记（按徽记诞生时的起点累计，变号即翻红涨/绿跌），每次变化重新淡入、淡出顺延到最后一次变化之后，换势力或读档导入时 `clear()` 清场。
+- `src/ui/game.ts` 与 `src/ui/tactical/game.ts` 两个控制器：顶栏结构按势力只建一次（换剧本、读档导入才重建），此后原地改文本——日期、城池占有、行动力、技巧值走 `setText`，资源数字走 `countUp` + `DeltaBadgeLayer`；读档导入重置 `prevTotals` 并 `deltas.clear()`，旧数字不挂到新局面。战术模式城池计数节点补 `data-res="city"` 与旧版对齐。
+- 新增 `tools/topbar-delta-check.ts`（jsdom 冒烟，`pnpm test:topbar-delta`）：徽记跨重绘存续 → 连续变化合并累计 → 变号翻转 → 淡出后自动移除，战术与旧舆图两个控制器都覆盖。
+- 实际通过：`npx tsc --noEmit`、`pnpm test:topbar-delta`、`pnpm test:ui`、`pnpm test:tactical-ui`、`tools/action-dialog-check.ts`、`pnpm build`、`git diff --check`。无头 Chromium 1280×720 实拍：结束回合后敌军行动每 180ms 一绘，粮草牌上浮出 `-150` 绿跌徽记、数字由 4,000 滚向 3,850；全程每资源至多一枚徽记，`<b data-res="food">` 节点挂的 marker 跨绘制存活（顶栏未重建），回到我军行动后徽记自动淡出、数字落定 3,850（`.shot/topbar-delta-*.png`）。
+- 边界：徽记合并窗口 1.6 秒、每次变化顺延；真机触控、多浏览器与读屏验证未做。战斗、人物、经济与存档规则未变；执行了生产构建，未部署。
