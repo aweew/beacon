@@ -230,7 +230,7 @@
 .tech-tag { padding:3px 8px; }
 .tech-require { margin-top:3px; color:#a06e45; line-height:1.3; }
 .tech-node.tech-done { border-color:var(--branch-line); background:linear-gradient(180deg,#fffdf4,var(--branch-soft)); }
-.tech-node.tech-done .tech-state { --tag-base:color-mix(in srgb,var(--branch) 74%,#18241c); }
+.tech-node.tech-done .tech-state { --tag-base:color-mix(in srgb,var(--branch-soft) 65%,white); --tag-text:color-mix(in srgb,var(--branch) 74%,#18241c); }
 .tech-node.tech-ready { border-color:var(--branch); box-shadow:0 0 0 1px var(--branch-line), 0 4px 12px #283b2c14; }
 .tech-node.tech-locked { border-style:dashed; background:#f7f6ee; }
 .tech-node.tech-locked::before { border-top-style:dashed; }

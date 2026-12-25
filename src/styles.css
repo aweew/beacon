@@ -405,9 +405,9 @@ button.mini { padding: 1px 8px; }
 /* 横排题签：底色、字色与内沿成组使用，内描边不挤占窄栏宽度。 */
 .kind-tag, .rank-tag, .skill-badge, .treasure-tag, .rr-tag,
 .gr-lord, .art-general-role, .tech-state, .tech-tag, .aptitude-chip b {
-  background: linear-gradient(180deg, #ffffff0d, #0000000d), var(--tag-base, #495858);
-  color: var(--tag-text, #f5f6ed);
-  box-shadow: inset 0 0 0 1px #24170940, inset 0 0 0 2px #fff1ce36;
+  background: var(--tag-base, #f0f3f3);
+  color: var(--tag-text, #495858);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 3px;
   font-style: normal;
   font-weight: 500;
@@ -415,34 +415,25 @@ button.mini { padding: 1px 8px; }
   white-space: nowrap;
   text-align: center;
 }
-.gr-lord, .art-general-role, .skill-valor, .rank-tag {
-  background: #fce9e4;
-  color: #a23e32;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+.gr-lord, .art-general-role, .skill-valor, .rr-tag.cap, .aptitude-s b {
+  --tag-base: #fff1ed;
+  --tag-text: #a23e32;
 }
-.rank-tag {
-  background: #fbf0d7;
-  color: #80591e;
-}
-.rr-tag.cap, .aptitude-s b {
-  --tag-base: #973a30;
-  --tag-text: #fff3e5;
-}
-.kind-tag.k-fort, .skill-talent {
-  --tag-base: #805129;
-  --tag-text: #fff0cb;
+.rank-tag, .kind-tag.k-fort, .skill-talent {
+  --tag-base: #fff6e2;
+  --tag-text: #80591e;
 }
 .kind-tag.k-port, .skill-terrain, .rr-tag.free, .aptitude-b b {
-  --tag-base: #245572;
-  --tag-text: #e3f6ff;
+  --tag-base: #eaf5fc;
+  --tag-text: #285f81;
 }
 .kind-tag.k-pass, .skill-strategy, .treasure-tag {
-  --tag-base: #64496c;
-  --tag-text: #fff0ff;
+  --tag-base: #f6effb;
+  --tag-text: #704d80;
 }
 .kind-tag.k-city, .skill-economy, .aptitude-a b, .tech-ready .tech-state, .tech-tag {
-  --tag-base: #305f50;
-  --tag-text: #eaffed;
+  --tag-base: #e9f7ef;
+  --tag-text: #27644e;
 }
 .kind-tag, .gr-lord, .art-general-role {
   flex: none;
