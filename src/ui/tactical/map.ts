@@ -32,7 +32,7 @@ const polygon = (h: Hex): string => {
   }).join(' ');
 };
 
-/** 远观势力记号与纸色调和 */
+/** 按第一种颜色的占比调和势力色与底色 */
 const mixColor = (hexA: string, hexB: string, t: number): string => {
   const a = [1, 3, 5].map(i => parseInt(hexA.slice(i, i + 2), 16));
   const b = [1, 3, 5].map(i => parseInt(hexB.slice(i, i + 2), 16));
@@ -52,10 +52,12 @@ const lordSurname = (s: TacticalState, factionId: string): string => {
 /** 城镇母版与动态旗色、主公姓、城名、驻军分层；实际点击仍绑定原地格 */
 const cityEntity = (c: City, color: string | null, selected: boolean, x: number, y: number, surname: string): string => {
   const width = c.kind === 'city' ? 53 + c.size * 4 : 62;
+  // 仅给地图上的建筑着色，保留城墙两面的明暗差。
+  const tint = color ? ` style="--city-roof:${mixColor(color, '#637f75', .55)};--city-wall:${mixColor(color, '#d1d9ca', .24)};--city-wall-shade:${mixColor(color, '#a6b09a', .24)}"` : '';
   const ratio = Math.max(0, Math.min(1, c.garrison / Math.max(1, garrisonCap(c))));
   return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
     <ellipse class="art-city-halo" cy="8" rx="35" ry="19" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
-    <use href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
+    <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
     ${color ? `<g transform="scale(${width / 80})">${cityFlag(color, surname, c.id, structureFlagLayout(c))}</g>` : ''}
 
     <rect x="-25" y="20" width="50" height="18" rx="2" fill="#f5f8f3" stroke="#a9b8ac" stroke-width=".65"/>

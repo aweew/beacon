@@ -72,7 +72,7 @@ const terrain = `
 const house = (x: number, y: number, scale = 1): string => `<g transform="translate(${x} ${y}) scale(${scale})">
   <path d="M-9 0 3 4 10 0V-10L-9-14Z" fill="#b7b59d" stroke="#5d6d62" stroke-width=".7"/>
   <path d="M-9 0 3 4V-8L-9-12Z" fill="#dde2d5"/>
-  <path d="M-13-12 0-20 15-13 4-6Z" fill="#637f75" stroke="#495e55" stroke-width=".8"/>
+  <path d="M-13-12 0-20 15-13 4-6Z" fill="var(--city-roof, #637f75)" stroke="#495e55" stroke-width=".8"/>
   <path d="M-13-12 0-20 4-16-6-9Z" fill="#8d9e89"/>
   <path d="M-11-12 4-7 14-13M-7-13 4-9M-4-15l12 5M-1-17l12 5" fill="none" stroke="#cad0b3" stroke-width=".5"/>
   <path d="M-3 1V-5L0-4V2M6 0V-5" fill="#5f6b5c" stroke="#5f6b5c" stroke-width="1"/>
@@ -84,8 +84,8 @@ const town = (large: boolean): string => `
   <path d="M-33-4 2-20 33-5 0 13Z" fill="#c2c5a7" stroke="#7c8e78" stroke-width=".7"/>
   ${house(-13, -2, .65)}${house(15, -4, .7)}${house(0, -10, large ? 1.12 : .8)}
   ${large ? house(-2, -21, .65) + house(23, 3, .5) : ''}
-  <path d="M-33-4 0 10 33-5V8L0 24-33 9Z" fill="#d1d9ca" stroke="#687c6b" stroke-width="1"/>
-  <path d="M0 10 33-5V8L0 24Z" fill="#a6b09a"/>
+  <path d="M-33-4 0 10 33-5V8L0 24-33 9Z" fill="var(--city-wall, #d1d9ca)" stroke="#687c6b" stroke-width="1"/>
+  <path d="M0 10 33-5V8L0 24Z" fill="var(--city-wall-shade, #a6b09a)"/>
   <path d="M-33-4V-9l5 2v4l6 3v-4l5 2v4l6 3v-4l5 2v4l6 3v-4l5-2v4l6-3v-4l5-2v4l6-3v-4l5-2v4l6-3" fill="none" stroke="#687c6b" stroke-width="1.6"/>
   <path d="M-30 3 0 16 30 2M-28 8-17 13M8 16 28 7" fill="none" stroke="#a2ad92" stroke-width=".7"/>
   <path d="M-7 20V12q3-7 7-3v15Z" fill="#55675b"/>
