@@ -1,11 +1,11 @@
-import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, commandCapOf, garrisonCap } from '../engine';
+import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, hasSkill, hurt, record, resolveAttack, strategyChance } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { addPrestige } from '../awards';
 import { SKILLS } from '../skills';
-import { deployOfficers, deployTiles } from './world';
+import { deploymentCap, deployOfficers, deployTiles } from './world';
 import { TECHS, buildCost, researchError, weaponCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
 
@@ -46,7 +46,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (!Array.isArray(command.officers) || command.officers.length < 1 || command.officers.length > 3 || new Set(command.officers).size !== command.officers.length) return '主将必选，最多三席，不能重复';
     const ready = deployOfficers(s, c.id);
     if (command.officers.some(id => !ready.some(g => g.id === id))) return '武将已行动、未登场或不在此城';
-    const cap = Math.min(8000, commandCapOf(s.game.generals[command.officers[0]]));
+    const cap = deploymentCap(s.game.generals[command.officers[0]], command.weapon);
     const weapon = WEAPONS[command.weapon];
     if (!Number.isSafeInteger(command.troops) || command.troops < 1000 || command.troops > cap || command.troops > c.mix[weapon.source]) return `至少 1,000 人，不得超过兵源和主将上限 ${cap}`;
     if (!Number.isSafeInteger(command.food) || command.food < 0 || command.food > c.food || command.food > command.troops * (command.weapon === 'supply' ? 2 : .2)) return '携粮超过库存或容量';

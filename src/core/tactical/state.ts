@@ -5,7 +5,7 @@ import { birthCityOf } from '../general-origins';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
-import { migrateLegacyLayout } from './world';
+import { BASE_ARMY_CAP, deploymentCap, migrateLegacyLayout } from './world';
 import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
@@ -119,7 +119,10 @@ export const deserialize = (raw: string): TacticalState => {
     if (a.id !== id || !Object.hasOwn(WEAPONS, a.weapon) || !s.game.factions[a.faction] || !s.game.cities[a.home] || !Array.isArray(a.officers) || a.officers.length < 1 || a.officers.length > 3 || !s.tiles[hexKey(a)] || s.tiles[hexKey(a)].cityId || positions.has(hexKey(a))) throw new Error('部队位置或配置无效');
     positions.add(hexKey(a));
     if (a.burned && (!Array.isArray(a.burned) || a.burned.some(k => typeof k !== 'string')) || a.rallied !== undefined && !integer(a.rallied)) throw new Error('部队持续状态无效');
-    if (!integer(a.troops, 8000) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
+    // 保留旧档的基础校验范围，超出部分必须匹配主将与兵装。
+    const leader = s.game.generals[a.officers[0]];
+    const cap = leader && a.troops > BASE_ARMY_CAP ? deploymentCap(leader, a.weapon) : BASE_ARMY_CAP;
+    if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
     for (const gid of a.officers) {
       const g = s.game.generals[gid];
       if (!g || g.dead || g.captive || g.cityId !== null || g.faction !== a.faction || officers.has(gid)) throw new Error('随军武将重复或位置无效');

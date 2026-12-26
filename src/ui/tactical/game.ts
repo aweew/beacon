@@ -16,7 +16,7 @@ import { armyName, canAttack } from '../../core/tactical/combat';
 import { STRATEGY_NAMES, attackHint, enterHint, moreBlock, moveHint, pendingView } from '../../core/tactical/hints';
 import { HEX_SIZE, armyAt, facilityAt, hexKey, hexPixel, pixelToHex } from '../../core/tactical/grid';
 import { deserialize, loadGame, saveGame, serialize } from '../../core/tactical/state';
-import { createTacticalGame, deployOfficers, deployTiles, suggestDeployment } from '../../core/tactical/world';
+import { createTacticalGame, deploymentCap, deployOfficers, deployTiles, suggestDeployment, weaponAptitude } from '../../core/tactical/world';
 import { TECHS, TECH_BRANCHES, apMax, buildCost, researchError, skillIncome, weaponCost, type TechId } from '../../core/tactical/tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState, type Weapon } from '../../core/tactical/types';
 import type { ScenarioId } from '../../core/types';
@@ -1003,15 +1003,34 @@ export class TacticalController {
     const cityId = this.selection.city;
     if (!cityId || this.state.phase !== 'player') return;
     const s = this.state, city = s.game.cities[cityId], officers = deployOfficers(s, cityId), suggested = suggestDeployment(s, cityId);
-    const options = officers.map(g => `<option value="${g.id}">${escapeHtml(g.name)} · 统${g.lead} 武${g.war} 智${g.int} · 领兵${commandCapOf(g)}</option>`).join('');
-    const dialog = this.dialog(`<h1>${escapeHtml(city.name)} · 编队出征</h1><p>选择三席与兵装，确认兵粮后出城。</p><form id="tac-deploy-form"><label class="tac-field">主将<select name="leader" required>${options}</select></label><label class="tac-field">副将<select name="deputy"><option value="">不配置</option>${options}</select></label><label class="tac-field">军师<select name="advisor"><option value="">不配置</option>${options}</select></label><label class="tac-field">兵装<select name="weapon">${Object.entries(WEAPONS).map(([id, w]) => `<option value="${id}" ${id === suggested?.weapon ? 'selected' : ''}>${w.name} · 兵源 ${city.mix[w.source]}${w.cost ? ` · 器械 ${weaponCost(s, city.owner!, w.cost)} 金` : ''}</option>`).join('')}</select></label><div class="tac-form-row"><label class="tac-field">兵力<input name="troops" type="number" min="1000" step="1" value="${Math.max(1000, suggested?.troops ?? 1000)}" required/></label><label class="tac-field">携粮<input name="food" type="number" min="0" step="1" value="${Math.min(city.food, Math.ceil((suggested?.troops ?? 1000) / 100) * 6)}" required/></label></div><label class="tac-field">出城位置<select name="exit"></select></label><p class="tac-form-error" role="alert"></p><button type="submit" class="tac-primary tac-full">确认出征</button></form>`, 'tac-deploy-dialog');
+    const options = officers.map(g => `<option value="${g.id}">${escapeHtml(g.name)} · 统${g.lead} 武${g.war} 智${g.int}</option>`).join('');
+    const dialog = this.dialog(`<h1>${escapeHtml(city.name)} · 编队出征</h1><form id="tac-deploy-form"><label class="tac-field">主将<select name="leader" required>${options}</select></label><label class="tac-field">副将<select name="deputy"><option value="">不配置</option>${options}</select></label><label class="tac-field">军师<select name="advisor"><option value="">不配置</option>${options}</select></label><label class="tac-field">兵装<select name="weapon">${Object.entries(WEAPONS).map(([id, w]) => `<option value="${id}" ${id === suggested?.weapon ? 'selected' : ''}>${w.name} · 兵源 ${city.mix[w.source]}${w.cost ? ` · 器械 ${weaponCost(s, city.owner!, w.cost)} 金` : ''}</option>`).join('')}</select></label><div class="tac-form-row"><label class="tac-field"><span data-deployment-cap aria-live="polite">兵力</span><input name="troops" type="number" min="1000" step="1" value="${Math.max(1000, suggested?.troops ?? 1000)}" required/></label><label class="tac-field">携粮<input name="food" type="number" min="0" step="1" value="${Math.min(city.food, Math.ceil((suggested?.troops ?? 1000) / 100) * 6)}" required/></label></div><label class="tac-field">出城位置<select name="exit"></select></label><p class="tac-form-error" role="alert"></p><button type="submit" class="tac-primary tac-full">确认出征</button></form>`, 'tac-deploy-dialog');
     const form = dialog.querySelector<HTMLFormElement>('form')!;
     const leader = form.elements.namedItem('leader') as HTMLSelectElement;
     if (suggested) leader.value = suggested.officer.id;
     const weapon = form.elements.namedItem('weapon') as HTMLSelectElement;
     const exit = form.elements.namedItem('exit') as HTMLSelectElement;
     const update = (): void => { exit.innerHTML = deployTiles(this.state, cityId, weapon.value as Weapon).map(h => `<option value="${hexKey(h)}">${h.q}, ${h.r} · ${GROUND_NAMES[this.state.tiles[hexKey(h)].ground]}</option>`).join(''); };
-    weapon.addEventListener('change', update); update();
+    /** 切换兵装时展示每名主将的实际上限，副将和军师不参与计算 */
+    const updateCap = (): void => {
+      const selected = weapon.value as Weapon;
+      for (const option of leader.options) {
+        const g = s.game.generals[option.value];
+        const grade = weaponAptitude(g, selected);
+        option.textContent = `${g.name} · 统${g.lead} 武${g.war} 智${g.int} · ${WEAPONS[selected].name}${grade ?? ''} 上限${deploymentCap(g, selected)}`;
+      }
+      const g = s.game.generals[leader.value];
+      const hint = dialog.querySelector<HTMLElement>('[data-deployment-cap]')!;
+      if (!g) { hint.textContent = '暂无可用主将'; return; }
+      const cap = deploymentCap(g, selected);
+      const bonus = weaponAptitude(g, selected) === 'S' ? '（S +20%）' : '';
+      hint.textContent = `兵力上限 ${cap}${bonus}`;
+    };
+    leader.addEventListener('change', updateCap);
+    weapon.addEventListener('change', updateCap);
+    weapon.addEventListener('change', update);
+    updateCap();
+    update();
     mountDeploymentChoices(form);
     form.addEventListener('submit', event => {
       event.preventDefault();

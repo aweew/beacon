@@ -3,7 +3,8 @@ import { HAN, HUAI, MAP_HEIGHT, MAP_WIDTH, WEI, YANGTZE, YELLOW_RIVER, projectGe
 import { geographicGround, tileGeo } from './geography';
 import { HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
 import { WEAPONS, type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
-import type { GameState, ScenarioId, TerrainId } from '../types';
+import { aptitudesOf, type AptitudeGrade } from '../general-profile';
+import type { General, GameState, ScenarioId, TerrainId } from '../types';
 import { apMax } from './tech';
 
 /** 城池最小间距：十格为题额、军旗与集结部队留出空地 */
@@ -180,6 +181,22 @@ export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): H
     return t && !t.cityId && Number.isFinite(terrainCost(t, mock)) && !Object.values(s.armies).some(a => hexKey(a) === hexKey(h)) && !Object.values(s.facilities).some(f => hexKey(f) === hexKey(h) && f.kind === 'barrier');
   });
 };
+
+/** 读取主将对当前兵装的适性，冲车和投石车共用器械适性 */
+export const weaponAptitude = (leader: General, weapon: Weapon): AptitudeGrade | null => {
+  if (weapon === 'supply') return null;
+  const type = weapon === 'ram' || weapon === 'catapult' ? 'siege' : weapon;
+  return aptitudesOf(leader)[type];
+};
+
+export const BASE_ARMY_CAP = 8000;
+
+/** 先取官职指挥与编队限额的较小值，再按主将对应的 S 级适性增加两成 */
+export const deploymentCap = (leader: General, weapon: Weapon, limit = BASE_ARMY_CAP): number => {
+  const base = Math.min(limit, commandCapOf(leader));
+  return weaponAptitude(leader, weapon) === 'S' ? Math.floor(base * 1.2) : base;
+};
+
 /** 自动编队建议只使用真实兵源与将领指挥上限 */
 export const suggestDeployment = (s: TacticalState, cityId: string) => {
   const city = s.game.cities[cityId];
@@ -187,6 +204,6 @@ export const suggestDeployment = (s: TacticalState, cityId: string) => {
   if (!officer) return null;
   const weapon = (['spear', 'horse', 'bow', 'ship'] as Weapon[]).filter(w => deployTiles(s, cityId, w).length).sort((a, b) => city.mix[WEAPONS[b].source] - city.mix[WEAPONS[a].source])[0];
   if (!weapon) return null;
-  const troops = Math.min(3000, commandCapOf(officer), city.mix[WEAPONS[weapon].source], Math.max(0, city.garrison - 1000));
+  const troops = Math.min(deploymentCap(officer, weapon, 3000), city.mix[WEAPONS[weapon].source], Math.max(0, city.garrison - 1000));
   return { officer, weapon, troops, at: deployTiles(s, cityId, weapon)[0] };
 };
