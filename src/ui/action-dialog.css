@@ -92,7 +92,7 @@
 .discovery-list .action-reward { padding-bottom: 16px; border-bottom: 1px solid var(--art-line-soft); }
 /* 登用结果按身份、能力、操作分区，五维不再挤在头像旁 */
 .action-dialog.has-recruit-choice { width: min(520px, calc(100vw - 32px)); }
-.has-recruit-choice .action-content { padding: 24px; }
+.has-recruit-choice .action-content { padding: 24px; flex: none; }
 .has-recruit-choice .action-result { line-height: 1.7; color: var(--art-muted); }
 .has-recruit-choice .action-reward {
   grid-template-columns: 72px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto;
@@ -129,4 +129,38 @@
 
 @media (max-width: 380px) {
   .action-reward .general-aptitudes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* 横屏将人物与属性并排，让登用选项紧跟结果，长说明仍可滚动 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .action-dialog[data-complete].has-recruit-choice .action-content { padding: 8px 14px; }
+  .has-recruit-choice .action-reward {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto auto;
+    gap: 4px 10px;
+  }
+  .has-recruit-choice .action-reward-art { width: 64px; grid-row: 1 / 4; }
+  .has-recruit-choice .action-reward-art > svg { height: 76px; }
+  .has-recruit-choice .action-reward h2 { margin: 0; }
+  .has-recruit-choice .action-reward .general-courtesy { grid-area: 1 / 3; align-self: center; }
+  .has-recruit-choice .action-stats { grid-area: 2 / 2 / 3 / -1; margin: 0; padding: 4px 0; }
+  .has-recruit-choice .general-aptitudes { grid-area: 3 / 2 / 4 / -1; padding: 0; }
+  .has-recruit-choice .general-aptitudes ul { gap: 4px; }
+  .has-recruit-choice .aptitude-chip { padding: 3px 6px; }
+  .has-recruit-choice .action-reward p { grid-row: 4; margin: 0; padding: 4px 8px; line-height: 1.5; }
+  .has-recruit-choice .action-result-actions { margin-top: 8px; }
+  .discovery-list .action-reward { padding: 0 0 8px; gap: 10px; }
+  .discovery-list .action-reward-info { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
+  .discovery-list .action-reward :is(h2, p) { margin: 0; }
+  .discovery-list .action-reward p { grid-column: 1 / -1; line-height: 1.5; }
+  .discovery-list .general-aptitudes { padding: 0; border: 0; }
+  .discovery-list .aptitude-chip { padding: 3px 4px; }
+  .discovery-list .action-enlist { margin: 0; }
+
+}
+@media (max-width: 480px) {
+  .discovery-list .action-reward { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+  .discovery-list .action-reward-art { width: 60px; }
+  .discovery-list .general-aptitudes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discovery-list .aptitude-chip { padding: 4px; gap: 2px; }
 }

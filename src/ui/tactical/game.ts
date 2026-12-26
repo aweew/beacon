@@ -45,7 +45,7 @@ const DECK_CATS: [DeckCat, string, 'city' | 'talent' | 'attack' | 'people'][] = 
   ['personnel', '人事', 'people'],
 ];
 
-/** 右栏页签：军情统一收进情报中心 */
+/** 右栏内容：独立情报中心与当前势力的四个页签 */
 type TacTab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
 
 /** 战术模式控制器：命令提交后保存与绘图，界面不结算伤亡；
@@ -144,7 +144,8 @@ export class TacticalController {
       <div class="hint" id="tac-hint" role="status" aria-live="polite"></div>
       <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events" open><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
         <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('book')}<span>情报</span></button>
-        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('panel')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tab-deeds">${icon('award')}功业</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
+        <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('flag')}<span>势力</span></button>
+        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('panel')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
         <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
         <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
           <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}<span>放大</span></button>
@@ -168,7 +169,7 @@ export class TacticalController {
             <button data-ui="new">${icon('flag')}<span>新战役</span></button>
             <a data-scenario-switch href="?${this.state.game.scenario === 'heroes' ? '' : 'scenario=heroes'}">${icon('refresh')}<span>${this.state.game.scenario === 'heroes' ? '史实剧本' : '英雄集结'}</span></a>
           </div>
-        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><div class="tabbar" role="tablist" aria-label="右栏页签"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="intel">${icon('book')}<span>情报</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
+        </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><div class="tabbar" role="group" aria-label="当前势力"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
     this.svg = this.root.querySelector('.tac-map')!;
     this.topinfo = this.root.querySelector('#tac-topinfo')!;
@@ -183,7 +184,7 @@ export class TacticalController {
       (this.root.querySelector('#tac-events') as HTMLDetailsElement).open = false;
     }
     // 名册直达详情；右侧菜单与底部军令互斥，避免浮层叠压
-    this.root.querySelector('#tac-btn-books')!.addEventListener('click', () => { this.tab = 'gens'; this.setPanelOpen(true); this.renderSidebar(); });
+    this.root.querySelector('#tac-btn-books')!.addEventListener('click', () => { this.tab = 'gens'; this.setPanelOpen(true); });
     this.root.addEventListener('click', this.handleMenuClick);
     this.root.addEventListener('click', this.handleClick);
     this.root.querySelector('#tac-import')!.addEventListener('change', this.importFile);
@@ -528,8 +529,10 @@ export class TacticalController {
   // ---------- 右栏：城池、武将、情报、宝物与功业 ----------
 
   private renderSidebar(): void {
+    this.root.querySelector<HTMLElement>('.tac-side .tabbar')!.hidden = this.tab === 'intel';
     this.root.querySelectorAll<HTMLElement>('.tabbar [data-tab]').forEach((b) => {
       b.classList.toggle('active', b.dataset.tab === this.tab);
+      b.setAttribute('aria-pressed', String(b.dataset.tab === this.tab));
     });
     const game = this.state.game;
     if (this.tab === 'city') {
@@ -744,7 +747,7 @@ export class TacticalController {
       ['技巧值', `${s.realm.skill}（月入 ${skillIncome(s)}）`],
       ['已研科技', s.realm.techs.length ? s.realm.techs.map(id => TECHS[id].name).join('、') : '无'],
     ];
-    this.dialog(`<h1>${icon('coin')}资源总览</h1><dl class="realm-res">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl><button class="realm-tech-btn" data-ui="tech">研发科技</button>`);
+    this.dialog(`<h1>${icon('coin')}资源总览</h1><dl class="realm-res">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl><footer class="tac-dialog-actions"><button class="tac-primary" data-ui="tech">研发科技</button></footer>`, 'tac-resources-dialog');
   };
 
   /** 科技树：技巧为根，三支为干，每支三阶顺次展开 */
@@ -897,8 +900,17 @@ export class TacticalController {
     const dialog = this.root.querySelector<HTMLDialogElement>('.tac-dialog')!;
     dialog.className = `tac-dialog ${className}`.trim();
     dialog.innerHTML = `<button class="tac-dialog-close" data-ui="close-dialog" aria-label="关闭">×</button>${content}`;
+    // 普通标题和科技树共用吸顶栏，人物和部队保留独立的图文题头
+    const heading = dialog.querySelector(':scope > h1, :scope > .tech-header');
+    if (heading) {
+      const header = document.createElement('div');
+      header.className = 'tac-dialog-header';
+      header.append(heading, dialog.querySelector('.tac-dialog-close')!);
+      dialog.prepend(header);
+    }
     dialog.setAttribute('aria-label', dialog.querySelector('h1')?.textContent ?? '详情');
     openDialog(dialog);
+    dialog.scrollTop = 0;
     return dialog;
   }
 
@@ -990,7 +1002,7 @@ export class TacticalController {
   /** 训兵兵种选择：水兵唯江河之城可练，由核心校验 */
   private trainDialog(): void {
     if (!this.selection.city || this.state.phase !== 'player') return;
-    const d = this.dialog(`<h1>训兵 · 改练兵种</h1><p>费钱100粮100，至多四成驻军改练为目标兵种；水兵唯江河之滨可练。</p><div class="tac-slot-list">${([['inf', '步兵'], ['cav', '骑兵'], ['arc', '弓兵'], ['nav', '水兵']] as [string, string][]).map(([t, label]) => `<button data-train="${t}">${label}</button>`).join('')}</div>`);
+    const d = this.dialog(`<h1>训兵 · 改练兵种</h1><p>费钱100粮100，至多四成驻军改练为目标兵种；水兵唯江河之滨可练。</p><div class="tac-slot-list tac-training">${([['inf', '步兵'], ['cav', '骑兵'], ['arc', '弓兵'], ['nav', '水兵']] as [string, string][]).map(([t, label]) => `<button data-train="${t}">${label}</button>`).join('')}</div>`);
     d.querySelectorAll<HTMLButtonElement>('[data-train]').forEach((b) => b.addEventListener('click', () => {
       this.closeDialog();
       this.commit({ type: 'internal', cityId: this.selection.city!, action: 'train', troop: b.dataset.train as 'inf' });
@@ -1083,7 +1095,7 @@ export class TacticalController {
 
   /** 存档槽对话框，不覆盖其他槽 */
   private slots(load: boolean): void {
-    const d = this.dialog(`<h1>${load ? '读取' : '保存'}战局</h1><p>手动档独立于自动档；读档将替换当前局面。</p><div class="tac-slot-list">${[1, 2, 3].map(n => `<button data-slot="${n}">手动存档 ${n}</button>`).join('')}</div><p class="tac-form-error" role="alert"></p>`);
+    const d = this.dialog(`<h1>${load ? '读取' : '保存'}战局</h1><p>手动档独立于自动档；读档将替换当前局面。</p><div class="tac-slot-list tac-saves">${[1, 2, 3].map(n => `<button data-slot="${n}">手动存档 ${n}</button>`).join('')}</div><p class="tac-form-error" role="alert"></p>`);
     d.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b => b.addEventListener('click', () => {
       if (load) {
         try {
@@ -1110,7 +1122,7 @@ export class TacticalController {
       const raw = await file.text();
       if (this.disposed || request !== this.importRequest) return;
       const state = deserialize(raw);
-      const d = this.dialog(`<h1>导入战局</h1><p>${state.game.year}年${state.game.month}月。导入将替换当前局面。</p><button id="tac-import-confirm" class="tac-primary">确认导入</button>`);
+      const d = this.dialog(`<h1>导入战局</h1><p>${state.game.year}年${state.game.month}月。导入将替换当前局面。</p><footer class="tac-dialog-actions"><button data-ui="close-dialog">取消</button><button id="tac-import-confirm" class="tac-primary">确认导入</button></footer>`, 'tac-confirm-dialog');
       d.querySelector('#tac-import-confirm')!.addEventListener('click', () => {
         if (this.disposed || request !== this.importRequest) return;
         this.importRequest++;
@@ -1155,11 +1167,15 @@ export class TacticalController {
   /** 详情按需覆盖展开，返回地图后恢复完整操作空间 */
   private setPanelOpen = (open: boolean): void => {
     this.root.classList.toggle('tac-panel-open', open);
-    this.root.querySelector('[data-ui="panel-toggle"]')?.setAttribute('aria-expanded', String(open));
-    this.root.querySelector('[data-ui="intel-toggle"]')?.setAttribute('aria-expanded', String(open));
+    const isIntel = this.tab === 'intel';
+    this.root.querySelector('[data-ui="panel-toggle"]')?.setAttribute('aria-expanded', String(open && !isIntel));
+    this.root.querySelector('[data-ui="faction-toggle"]')?.setAttribute('aria-expanded', String(open && !isIntel));
+    this.root.querySelector('[data-ui="intel-toggle"]')?.setAttribute('aria-expanded', String(open && isIntel));
     if (open) {
       this.closeDeck(); this.closeRail();
-      this.root.querySelector<HTMLButtonElement>(`.tac-side [data-tab="${this.tab}"]`)?.focus();
+      this.renderSidebar();
+      const selector = isIntel ? '.intel-tabs [aria-selected="true"]' : '.tabbar .active';
+      this.root.querySelector<HTMLButtonElement>(`.tac-side ${selector}`)?.focus();
     }
   };
 
@@ -1246,10 +1262,12 @@ export class TacticalController {
     if ((button as HTMLButtonElement).disabled) return;
     switch (button.dataset.ui) {
       case 'sound': sfx.toggleMute(); button.innerHTML = `${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span>`; button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
-      case 'panel-toggle': this.tab = 'city'; this.setPanelOpen(true); this.renderSidebar(); break;
+      case 'panel-toggle': this.tab = 'city'; this.setPanelOpen(true); break;
+      case 'faction-toggle':
       case 'intel-toggle': {
-        const open = !this.root.classList.contains('tac-panel-open') || this.tab !== 'intel';
-        this.tab = 'intel'; this.setPanelOpen(open); this.renderSidebar(); break;
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        if (open) this.tab = button.dataset.ui === 'intel-toggle' ? 'intel' : 'city';
+        this.setPanelOpen(open); break;
       }
       case 'discoveries': this.openDiscoveries(); break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
@@ -1281,9 +1299,8 @@ export class TacticalController {
       case 'speed': this.quick = !this.quick; this.render(); break;
       case 'auto-army': this.autoArmy(); break;
       case 'goto': this.selection.city = 'xuchang'; this.selection.army = null; this.focus(this.state.cityHex.xuchang); this.render(); break;
-      case 'tab-gens': this.tab = 'gens'; this.setPanelOpen(true); this.renderSidebar(); break;
-      case 'tab-treasures': this.tab = 'treasures'; this.setPanelOpen(true); this.renderSidebar(); break;
-      case 'tab-deeds': this.tab = 'deeds'; this.setPanelOpen(true); this.renderSidebar(); break;
+      case 'tab-gens': this.tab = 'gens'; this.setPanelOpen(true); break;
+      case 'tab-treasures': this.tab = 'treasures'; this.setPanelOpen(true); break;
       case 'zoom-in': this.zoom(.8); break;
       case 'zoom-out': this.zoom(1.25); break;
       case 'overview': this.showOverview(); break;
@@ -1302,7 +1319,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': {
-        const d = this.dialog('<h1>开启新战役？</h1><p>当前自动存档将被替换。需要保留时先保存到手动槽或导出。</p><button id="tac-new-confirm" class="tac-primary">开启新战役</button>');
+        const d = this.dialog('<h1>开启新战役？</h1><p>当前自动存档将被替换。<br>如需保留，请先手动存档或导出。</p><footer class="tac-dialog-actions"><button data-ui="close-dialog">取消</button><button id="tac-new-confirm" class="tac-primary">开启新战役</button></footer>', 'tac-confirm-dialog');
         d.querySelector('#tac-new-confirm')!.addEventListener('click', () => { if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; } this.importRequest++; this.meta.runs += 1; saveMeta(this.meta); this.state = createTacticalGame(undefined, this.state.game.scenario); this.resetBattleView(); this.paused = false; this.message = '新战役已开启'; this.save(); this.closeDialog(); this.render(); }); break;
       }
       case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点红圈敌军预览伤亡——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>火计、离间、扰乱、鼓舞、灭火、修筑、交粮收进「更多」：选中一项，地图只亮这条命令的合法格。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，按钮至少 44px；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
@@ -1401,7 +1418,7 @@ export class TacticalController {
       const more = this.root.querySelector<HTMLDetailsElement>('.tac-rail-menu[open]');
       if (more?.open) { more.open = false; more.querySelector('summary')?.focus(); return; }
       if (this.deckCat) { this.closeDeck(true); return; }
-      if (this.root.classList.contains('tac-panel-open')) { this.setPanelOpen(false); this.root.querySelector<HTMLButtonElement>('[data-ui="intel-toggle"]')?.focus(); return; }
+      if (this.root.classList.contains('tac-panel-open')) { this.setPanelOpen(false); this.root.querySelector<HTMLButtonElement>(`[data-ui="${this.tab === 'intel' ? 'intel' : 'faction'}-toggle"]`)?.focus(); return; }
       if (this.selection.pending) { this.selection.pending = null; this.render(); }
       else if (this.selection.more) { this.selection.more = null; this.render(); }
       else this.clearSelection();

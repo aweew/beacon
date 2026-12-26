@@ -134,6 +134,9 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
       ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
     if (hasRecruitChoice) {
       const heading = dialog.querySelector<HTMLElement>('.action-reward h2')!;
+      // 登用有独立操作区，按实际内容定高，避免沿用过程画面的矮窗口
+      dialog.style.removeProperty('height');
+      heading.classList.add('dialog-focus-root');
       heading.tabIndex = -1;
       heading.focus();
     }
