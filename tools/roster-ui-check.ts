@@ -25,8 +25,14 @@ const search = (query: string): void => {
 };
 render();
 assert.equal(body.querySelectorAll('.roster-row').length,
-  Object.values(state.generals).filter(g => !g.dead && g.debutYear <= state.year).length,
-  '默认排行只统计已登场且存活的武将');
+  Object.values(state.generals).filter(g => !g.dead && g.debutYear <= state.year && (g.faction !== null || g.captive)).length,
+  '默认排行排除在野、未登场和阵亡武将');
+search('贾诩');
+assert.equal(body.querySelectorAll('.roster-row').length, 0, '全部中搜索不到在野武将');
+body.querySelector<HTMLButtonElement>('[data-rf="free"]')!.click();
+assert.ok(body.querySelector('.roster-row[data-gid="jiaxu"]'), '切换在野后能搜到贾诩');
+body.querySelector<HTMLButtonElement>('[data-rf="all"]')!.click();
+assert.equal(body.querySelectorAll('.roster-row').length, 0, '切回全部隐藏在野武将');
 search('姜维');
 assert.equal(body.querySelectorAll('.roster-row').length, 0, '默认搜索隐藏未登场武将');
 body.querySelector<HTMLButtonElement>('[data-rf="pending"]')!.click();
@@ -99,6 +105,11 @@ body.querySelector<HTMLButtonElement>('[data-gf="captive"]')!.click();
 assert.ok(body.querySelector('.gens-empty'), '初始无俘虏时提供恢复入口');
 body.querySelector<HTMLButtonElement>('.gens-reset')!.click();
 assert.equal(gensView.filter, 'all');
+assert.ok(!body.querySelector('.gen-row[data-gid="jiaxu"]'), '名录重置到全部后隐藏在野武将');
+search('贾诩');
+assert.equal(body.querySelector('#gen-count')!.textContent, '0 名');
+body.querySelector<HTMLButtonElement>('[data-gf="free"]')!.click();
+assert.ok(body.querySelector('.gen-row[data-gid="jiaxu"]'), '名录在野筛选保留搜索结果');
 assert.equal(body.querySelectorAll('.gens-filters [aria-pressed="true"]').length, 1, '仅当前筛选显示选中');
 /** 复现情报宿主连同名录容器一起重建的实际调用方式 */
 const renderIntel = (): void => renderIntelPanel(body, state, 'roster', view, patch => {

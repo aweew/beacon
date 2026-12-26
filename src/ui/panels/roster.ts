@@ -19,16 +19,26 @@ export interface GensView { filter: GenFilter; query: string }
 /** 武将录视图态（筛选 + 搜索 + 排序） */
 export interface RosterView { filter: RosterFilter; query: string; sortKey: RosterSortKey; sortDir: RosterSortDir }
 
+/**
+ * 两份名录共用归属筛选，在野武将仅在“在野”中显示。
+ * @param s 当前战局
+ * @param g 已登场的存活武将
+ * @param filter 当前归属筛选
+ */
+const matchesAffiliation = (s: GameState, g: General, filter: GenFilter): boolean => {
+  if (filter === 'mine') return g.faction === s.playerFaction && !g.captive;
+  if (filter === 'captive') return g.captive;
+  const isFree = g.faction === null && !g.captive;
+  return filter === 'free' ? isFree : !isFree;
+};
+
 /** 我方/在野/俘虏/全部四筛 + 搜索的名录（与旧版同一排序：我方优先、统率降序） */
 export function gensList(s: GameState, view: GensView): General[] {
   const q = view.query.trim();
   const list = Object.values(s.generals).filter((g) => {
     if (g.dead || g.debutYear > s.year) return false;
     if (q && !g.name.includes(q)) return false;
-    if (view.filter === 'mine') return g.faction === s.playerFaction && !g.captive;
-    if (view.filter === 'free') return g.faction === null && !g.captive;
-    if (view.filter === 'captive') return g.captive;
-    return true;
+    return matchesAffiliation(s, g, view.filter);
   });
   list.sort((a, b) => {
     const am = a.faction === s.playerFaction ? 0 : 1;
@@ -122,7 +132,7 @@ const renderGensList = (body: HTMLElement, s: GameState, view: GensView): void =
       const loc = g.captive
         ? `囚于${g.cityId ? s.cities[g.cityId]?.name ?? '未知驻地' : '未知驻地'}`
         : g.faction === null
-          ? `在野 · 籍贯${birthplaceNameOf(s, g)}`
+          ? `在野 · ${birthplaceNameOf(s, g)}`
           : g.cityId
             ? s.cities[g.cityId]?.name ?? '无驻地'
             : '无驻地';
@@ -162,10 +172,7 @@ export function rosterList(s: GameState, view: RosterView): General[] {
     if (q && !g.name.includes(q)) return false;
     if (view.filter === 'pending') return g.debutYear > s.year;
     if (g.debutYear > s.year) return false;
-    if (view.filter === 'mine') return g.faction === s.playerFaction && !g.captive;
-    if (view.filter === 'free') return g.faction === null && !g.captive;
-    if (view.filter === 'captive') return g.captive;
-    return true;
+    return matchesAffiliation(s, g, view.filter);
   });
   return sortRoster(s, list, view.sortKey, view.sortDir);
 }
@@ -256,9 +263,9 @@ function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onP
 function rosterHeadHtml(view: RosterView, count: number): string {
   const cell = (c: (typeof ROSTER_COLUMNS)[number]): string => {
     const on = view.sortKey === c.key;
-    const arrow = on ? (view.sortDir === 'desc' ? '▼' : '▲') : '⇵';
+    const arrow = on ? `<i>${view.sortDir === 'desc' ? '▼' : '▲'}</i>` : '';
     const title = on ? `${c.full}：${view.sortDir === 'desc' ? '高→低' : '低→高'}（点按反向）` : `按${c.full}排行`;
-    return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}<i>${arrow}</i></button>`;
+    return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}${arrow}</button>`;
   };
   return `<span class="rr-rank-h">#</span><span class="rr-name-h">武将 <span class="roster-count" id="roster-count">共 ${count} 员</span></span>${ROSTER_COLUMNS.map(cell).join('')}`;
 }
