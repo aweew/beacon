@@ -93,9 +93,11 @@ assert.equal(body.querySelector('.intel-compact-select'), null, '情报分类不
 assert.equal(body.querySelector('select'), null, '城池情报筛选不再使用下拉菜单');
 tab = 'skills';
 render();
-assert.equal(body.querySelector('.skill-value.is-increase')?.textContent, '+12%');
-assert.equal(body.querySelector('.skill-value.is-limit')?.textContent, '50%');
-assert.ok([...body.querySelectorAll('.skill-value.is-decrease')].some(el => el.textContent === '-15个百分点'));
+const skillEntries = [...body.querySelectorAll('.skill-entry')];
+assert.ok(skillEntries.every(entry => !entry.textContent?.includes('百分点')));
+assert.equal(skillEntries.find(entry => entry.textContent?.includes('步阵'))?.querySelector('.is-increase')?.textContent, '+12%');
+assert.equal(skillEntries.find(entry => entry.textContent?.includes('明心'))?.querySelector('.is-decrease')?.textContent, '-20%');
+assert.equal(skillEntries.find(entry => entry.textContent?.includes('料敌'))?.querySelector('.is-decrease')?.textContent, '-15%');
 const skill = body.querySelectorAll<HTMLButtonElement>('[data-skill-cat]')[1];
 skill.click();
 const armorBreak = [...body.querySelectorAll('.skill-entry')].find(entry => entry.textContent?.includes('破阵'))!;

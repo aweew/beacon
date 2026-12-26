@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createNewGame } from '../src/core/engine';
-import { renderRosterPanel, rosterList, renderGensPanel, type RosterView } from '../src/ui/panels/roster';
+import { mountRosterNames, renderRosterPanel, rosterList, renderGensPanel, type RosterView } from '../src/ui/panels/roster';
 import { renderIntelPanel } from '../src/ui/panels/intel';
 
 const dom = new JSDOM('<main></main>');
@@ -104,5 +104,30 @@ for (const selector of ['[data-rk="war"]', '[data-rf="all"]']) {
   button.click();
   assert.equal(dom.window.document.activeElement, body.querySelector(selector), '情报外层重建后保留焦点');
 }
+// 弹窗二次搜索只在原名单内生效，清空后选中项仍可通过 Tab 访问。
+body.replaceChildren();
+const shortlist = ['caocao', 'liubei', 'caoren'].map(id => state.generals[id]);
+opened = 'liubei';
+mountRosterNames(body, shortlist, opened, id => { opened = id; });
+search(' 关 ');
+assert.equal(body.querySelector('.roster-no-match')!.hasAttribute('hidden'), false);
+assert.equal(opened, 'liubei');
+search(' 曹 ');
+const matches = body.querySelectorAll<HTMLButtonElement>('.roster-names button:not([hidden])');
+assert.deepEqual(Array.from(matches, b => b.dataset.position), ['1', '3']);
+/** 对当前焦点发送名单导航按键 */
+const pressKey = (key: string): void => {
+  dom.window.document.activeElement!.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key, bubbles: true }));
+};
+pressKey('Enter');
+assert.equal(opened, 'caocao');
+pressKey('ArrowDown');
+assert.equal(opened, 'caoren');
+assert.equal(dom.window.document.activeElement, matches[1]);
+body.querySelector('input')!.focus();
+pressKey('Escape');
+assert.equal(body.querySelectorAll('.roster-names button:not([hidden])').length, 3);
+assert.equal(body.querySelector('.roster-names [tabindex="0"]'), matches[1]);
+assert.equal(body.querySelectorAll('.roster-names [tabindex="0"]').length, 1);
 dom.window.close();
 console.log('roster-ui-check: 搜索后排序、反向排序、清空恢复、焦点保留及名录按钮语义通过');

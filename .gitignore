@@ -5,3 +5,5 @@ dist/
 .pnpm-store/
 .idea/
 .shot/
+/demo/event-banner.html
+/images

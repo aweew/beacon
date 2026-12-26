@@ -219,15 +219,30 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
 .art-general-facts dt, .art-general-stat, .art-general-treasure span { color: var(--gold); }
 .art-general-facts dd { margin: 4px 0 0; font-size: 19px; font-variant-numeric: tabular-nums; }
 .art-general-facts small { margin-left: 3px; font-size: 12px; }
-.art-general-dialog .general-aptitudes { padding: 12px 0; border-block: 1px solid var(--rule); }
-.art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.art-general-dialog .aptitude-chip {
-  flex-direction: column; gap: 3px; color: var(--silk); padding: 0; background: none; border: none;
+.art-general-dialog .general-aptitudes { container-type: inline-size; padding: 12px 0; border-block: 1px solid var(--rule); }
+.art-general-dialog .general-aptitudes ul {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0;
 }
-.art-general-dialog .aptitude-chip svg { color: var(--gold); width: 24px; height: 24px; }
-.art-general-dialog .aptitude-chip b { margin: 0; background: none; border: none; color: #c2cdc9; }
+.art-general-dialog .aptitude-chip {
+  gap: 2px; padding: 0; font-size: clamp(12px, 2.8cqi, 1em);
+  color: var(--silk); background: none; border: none; border-radius: 0;
+}
+.art-general-dialog .aptitude-chip + .aptitude-chip { border-left: 1px solid var(--rule); }
+.art-general-dialog .aptitude-chip svg { color: var(--gold); width: 1.2em; height: 1.2em; }
+.art-general-dialog .aptitude-chip b { margin: 0; min-width: 1.35em; background: none; border: none; color: #c2cdc9; }
 .art-general-dialog .aptitude-a b { color: #96e2c2; }
 .art-general-dialog .aptitude-s b { color: #ffce70; }
+/* 名单和刘海安全区会压缩资料栏，按剩余宽度为六组名称与评级留位。 */
+@container (max-width: 370px) {
+  .art-general-dialog .aptitude-chip { gap: 1px; }
+  .art-general-dialog .aptitude-chip svg { width: 1em; height: 1em; }
+  .art-general-dialog .aptitude-chip b { min-width: 1.2em; }
+}
+@container (max-width: 335px) {
+  .art-general-dialog .aptitude-chip svg { display: none; }
+  .art-general-dialog .aptitude-chip { font-size: min(12px, 4.5cqi); }
+}
 .art-general-ability-body { display: grid; grid-template-columns: 46% 1fr; gap: 6%; align-items: center; }
 .art-general-radar { margin: 0; }
 .art-general-radar svg { display: block; width: 100%; }
@@ -276,8 +291,6 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .art-general-facts dd { margin: 0; font-size: 14px; white-space: nowrap; }
   .art-general-facts small { font-size: 11px; }
   .art-general-dialog .general-aptitudes { padding: 7px 0; }
-  .art-general-dialog .aptitude-chip { flex-direction: row; gap: 3px; }
-  .art-general-dialog .aptitude-chip svg { width: 16px; height: 16px; }
   .art-general-ability-body { grid-template-columns: 42% 1fr; gap: 4%; }
   .art-general-radar svg { max-width: min(220px, 42dvh); margin: auto; }
   .art-general-radar figcaption { font-size: 10px; }
@@ -290,7 +303,6 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .tactical-app .art-general-treasure p { display: inline; margin-left: 8px; }
 }
 @media (max-width: 800px) and (max-height: 740px), (max-width: 720px) {
-  .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, 1fr); }
   .art-general-facts { grid-template-columns: repeat(2, 1fr); gap: 3px; }
 }
 @media (max-height: 400px) {
@@ -315,4 +327,135 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .art-general-identity { padding: 4px 8px; }
   .art-general-radar svg { max-width: 160px; }
   .tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { background: #142421bf; }
+}
+
+/* 武将录详情：名单单独滚动，战术弹窗按视口预留稳定高度。 */
+.roster-detail { --names-width: clamp(76px, 10vw, 112px); }
+.overlay > .roster-detail {
+  position: relative;
+  width: min(calc(780px + var(--names-width)), 100vw - 24px);
+  padding-left: var(--names-width);
+  background: #192925;
+  border-radius: 4px;
+}
+.roster-detail .gen-modal { width: 100%; }
+.tactical-app .tac-dialog.art-general-dialog.roster-detail {
+  width: min(calc(1080px + var(--names-width)), 100vw - 24px);
+  padding-left: var(--names-width);
+  height: 660px;
+}
+.roster-detail .art-general-profile { min-height: 100%; }
+/* 单特技也保留第二行，避免资料区随特技数量重新居中。 */
+@media (min-width: 601px), (orientation: landscape) {
+  .roster-detail .art-general-skills:has(> :only-child) { grid-template-rows: repeat(2, 1fr); }
+}
+@media (max-height: 740px) {
+  .tactical-app .tac-dialog.art-general-dialog.roster-detail {
+    width: min(calc(960px + var(--names-width)), 100vw - 32px);
+    height: 540px;
+  }
+}
+.roster-rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--names-width);
+  display: flex;
+  flex-direction: column;
+  background: #192925;
+  border-right: 1px solid #e8d4aa40;
+  border-radius: 4px 0 0 4px;
+}
+.roster-find {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 6px;
+  padding: 0 4px;
+  min-height: 44px;
+  border-bottom: 1px solid #e8d4aa47;
+  color: #e7c78c;
+}
+.roster-find:focus-within { border-color: currentColor; }
+.roster-find .ui-icon { flex: none; width: 16px; height: 16px; }
+.roster-find input {
+  color-scheme: dark;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff4dc;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.roster-find input::placeholder { color: #d1c8b4; }
+.roster-no-match { padding: 16px 0; text-align: center; color: #d1c8b4; font-size: 13px; }
+.roster-names {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #bbaa85 transparent;
+}
+.roster-detail .roster-names button {
+  display: block;
+  width: 100%;
+  min-height: 30px;
+  padding: 2px 0;
+  line-height: 1.3;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--silk, #fff4dc);
+  box-shadow: none;
+  font-size: clamp(13px, 1.3vw, 16px);
+}
+.roster-detail .roster-names button[hidden] { display: none; }
+@media (min-width: 1080px) {
+  .roster-detail .roster-names button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-align: left;
+  }
+  .roster-names button::before {
+    content: attr(data-position);
+    flex: 0 0 24px;
+    font: 12px/1 system-ui;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    opacity: .7;
+  }
+}
+@media (max-width: 900px) {
+  .roster-find { padding: 0; gap: 2px; }
+  .roster-find input { font-size: 13px; }
+  .roster-find:focus-within .ui-icon, .roster-find:has(input:not(:placeholder-shown)) .ui-icon { display: none; }
+}
+.roster-detail .roster-names button:hover:not(:disabled) { background: #ffffff18; }
+.roster-detail .roster-names button[aria-pressed="true"]:enabled {
+  background: var(--gold, #e7c78c);
+  color: #192925;
+  font-weight: 700;
+}
+.roster-detail .roster-names button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+
+/* 武将录切换时为列传保留固定行数，超长内容只在正文内滚动。 */
+.roster-detail .general-bio p {
+  height: 4lh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 900px) {
+  .roster-detail .gen-modal .general-bio p { height: 2lh; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .tactical-app .tac-dialog.art-general-dialog.roster-detail { height: 780px; }
+  .roster-detail .art-general-profile { align-content: start; }
+  /* 窄屏姓名和官职换行时，保持下方属性区起点一致。 */
+  .roster-detail .art-general-identity { min-height: 64px; }
+}
+@media (max-width: 900px) {
+  .roster-detail .general-bio p { height: 5lh; }
 }

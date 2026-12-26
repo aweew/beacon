@@ -39,15 +39,17 @@ export const GENERAL_SKILL_GROUPS: Record<string, string> = {
 };
 
 export const GENERAL_SKILL_OVERRIDES: Record<string, string[]> = {
-  吕布: ['wushuang', 'tieqi'], 关羽: ['xiaoyong', 'buzhen'], 赵云: ['duanhou', 'huwei'],
-  周瑜: ['huoji', 'zhouzhan'], 诸葛亮: ['liaodi', 'qimou'], 司马懿: ['liaodi', 'gushou'],
+  关羽: ['hengdao', 'xiaoyong'], 张飞: ['hezhen', 'menglie'], 赵云: ['mingxin', 'duanhou'],
+  马超: ['chitu', 'xiaoyong'], 黄忠: ['chuanyang', 'xiaoyong'], 吕布: ['feichi', 'wushuang'],
+  甘宁: ['jinfan', 'shuixi'], 张辽: ['powei', 'guli'],
+  周瑜: ['huoji', 'chiyan'], 诸葛亮: ['guanxing', 'qimou'], 司马懿: ['liaodi', 'gushou'],
   刘备: ['fumin', 'nashi'], 荀彧: ['jieliang', 'jianxian'], 张角: ['lijian', 'fuzhong'],
-  皇甫嵩: ['buzhen', 'guli'], 朱儁: ['muyong'], 张辽: ['guli', 'duanhou'], 袁绍: ['nashi'],
+  皇甫嵩: ['buzhen', 'guli'], 朱儁: ['muyong'], 袁绍: ['nashi'],
   徐荣: ['buzhen'], 李典: ['buzhen'], 严纲: ['tieqi'], 田楷: ['buzhen'], 王凌: ['gushou'],
   夏侯渊: ['fubing', 'jixing'], 曹纯: ['tieqi', 'jixing'], 文鸯: ['xiaoyong', 'jixing'],
   王平: ['fubing', 'congzhan'], 祝融: ['shanxing', 'congzhan'],
   曹操: ['guli', 'jiezhi'], 陆抗: ['guli', 'jiezhi'], 羊祜: ['guli', 'jiezhi'], 曹真: ['buzhen', 'jiezhi'],
-  张飞: ['fenwei', 'menglie'], 颜良: ['fenwei', 'menglie'], 文丑: ['xiaoyong', 'menglie'], 典韦: ['huwei', 'menglie'],
+  颜良: ['fenwei', 'menglie'], 文丑: ['xiaoyong', 'menglie'], 典韦: ['huwei', 'menglie'],
   郭嘉: ['qimou', 'shenji'], 法正: ['qimou', 'shenji'], 荀攸: ['zhenxin', 'shenji'], 田丰: ['liaodi', 'shenji'],
   陆逊: ['huoji', 'liaoyuan'], 黄盖: ['huoji', 'liaoyuan'],
   曹仁: ['gushou', 'jianbi'], 郝昭: ['gushou', 'jianbi'], 于禁: ['buzhen', 'jianbi'], 严颜: ['xiangyong', 'jianbi'],

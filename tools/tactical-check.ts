@@ -8,7 +8,7 @@ import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView,
 import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
 import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
-import { armyMp, attackPreview, canAttack, damage, strategyChance } from '../src/core/tactical/combat';
+import { armyMp, attackPreview, canAttack, damage, ignitionRate, resolveAttack, strategyChance } from '../src/core/tactical/combat';
 import { factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
 
@@ -36,6 +36,24 @@ const arena = (): TacticalState => {
   s.armies[b.id] = b;
   return s;
 };
+check('事件只提醒我方受袭，同一回合去重，第三方交火照常结算', () => {
+  const s = arena();
+  const [mine, enemy] = Object.values(s.armies);
+  s.messages = [];
+  const player = s.game.playerFaction;
+  s.game.playerFaction = Object.keys(s.game.factions).find(id => id !== player && id !== enemy.faction)!;
+  resolveAttack(s, enemy, mine, false);
+  assert.ok(mine.troops < 3000 && enemy.troops < 3000);
+  assert.deepEqual(s.messages, []);
+  s.game.playerFaction = player;
+  resolveAttack(s, enemy, mine, false);
+  resolveAttack(s, enemy, mine, false);
+  assert.equal(s.messages.length, 1);
+  assert.match(s.messages[0], /队受袭$/);
+  s.game.turnCount++;
+  resolveAttack(s, enemy, mine, false);
+  assert.equal(s.messages.filter(m => m.endsWith('受袭')).length, 2);
+});
 check('兵临城下：开发与征兵减半，友军、远敌和溃军不影响', () => {
   for (const action of ['commerce', 'agriculture', 'defense', 'conscript'] as const) {
     for (const limited of [false, true]) {
@@ -437,6 +455,54 @@ check('任免军师：所任覆盖自动推举，免职还归自动，他势力�
   assert.equal(d.ok, true, d.message);
   assert.equal(d.state.game.factions.cao.advisorId, undefined);
   assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'luzhi');
+});
+check('名将特技按武力、兵力、距离、兵种和战法触发', () => {
+  const s = arena(), [a, b] = Object.values(s.armies);
+  const g = s.game.generals[a.officers[0]], enemy = s.game.generals[b.officers[0]];
+  enemy.skills = [];
+  enemy.war = g.war = 90;
+  /** 对比有无指定特技时的伤害差值 */
+  const gain = (id: string, tactic = false) => {
+    g.skills = [];
+    const base = damage(s, a, b, tactic);
+    g.skills = [id];
+    return damage(s, a, b, tactic) - base;
+  };
+  assert.equal(gain('hengdao'), 0);
+  enemy.war--;
+  assert.ok(gain('hengdao') > 0);
+  assert.equal(gain('powei'), 0);
+  b.troops++;
+  assert.ok(gain('powei') > 0);
+  assert.equal(gain('hezhen'), 0);
+  assert.ok(gain('hezhen', true) > 0);
+  a.weapon = 'halberd';
+  assert.ok(gain('hezhen', true) > 0);
+  a.weapon = 'horse';
+  assert.equal(gain('hezhen', true), 0);
+  assert.equal(gain('chitu'), 0);
+  assert.ok(gain('chitu', true) > 0);
+  a.weapon = 'ship';
+  assert.ok(gain('jinfan') > 0);
+  a.weapon = 'bow';
+  assert.equal(gain('chuanyang'), 0);
+  b.q++;
+  assert.ok(gain('chuanyang') > 0);
+});
+check('飞驰只在主将位免除脱离消耗，明心不占军师席，赤焰可被火备抵消一半', () => {
+  const s = arena(), [a, b] = Object.values(s.armies);
+  a.officers = ['lvbu', 'guanyu', 'zhouyu'];
+  b.officers = ['zhangfei', 'zhaoyun', 'zhugeliang'];
+  const cost = reachable(s, a).get('2,4')!.cost;
+  a.officers = ['guanyu', 'lvbu', 'zhouyu'];
+  assert.equal(reachable(s, a).get('2,4')!.cost, cost + 2);
+  assert.equal(ignitionRate(s, a, b), .06);
+  const chance = strategyChance(s, a, b);
+  s.game.generals.zhaoyun.skills = [];
+  assert.ok(Math.abs(strategyChance(s, a, b) - chance - .2) < 1e-9);
+  s.game.generals.zhugeliang.skills = ['huobei'];
+  assert.equal(ignitionRate(s, a, b), .03);
+  assert.ok(Math.abs(strategyChance(s, a, b) - chance - .35) < 1e-9);
 });
 check('新增特技进入六角规则：疾行、丛战、猛烈、坚壁、神机与燎原', () => {
   const speed = arena(), sa = Object.values(speed.armies)[0];

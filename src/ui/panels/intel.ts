@@ -14,9 +14,9 @@ export type IntelTab = 'cities' | 'roster' | 'treasures' | 'skills' | 'army';
 
 export interface IntelPatch { tab?: IntelTab; roster?: Partial<RosterView> }
 
-/** 按变化方向突出数值，保留百分比与百分点的区别。 */
+/** 按增减方向突出特技数值 */
 const formatSkillEffect = (description: string): string =>
-  escapeHtml(description).replace(/[+-]?\d+(?:\.\d+)?(?:%|个百分点)?|减半/g, (value: string, offset: number, text: string) => {
+  escapeHtml(description).replace(/[+-]?\d+(?:\.\d+)?%?|减半/g, (value: string, offset: number, text: string) => {
     const decreases = value.startsWith('-') || value === '减半' || text.endsWith('降低', offset);
     const tone = value.startsWith('+') ? 'increase' : decreases ? 'decrease' : 'limit';
     return `<strong class="skill-value is-${tone}">${value}</strong>`;

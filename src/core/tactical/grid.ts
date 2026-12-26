@@ -67,7 +67,8 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       if (enemy.weapon !== 'ship' || s.tiles[key]?.ground === 'water') enemyZones.add(key);
     }
   }
-  const leaveCost = enemyZones.has(hexKey(a)) ? (s.game.generals[a.officers[0]]?.skills.includes('duanhou') ? 1 : 2) : 0;
+  const skills = s.game.generals[a.officers[0]]?.skills;
+  const leaveCost = !enemyZones.has(hexKey(a)) || skills?.includes('feichi') ? 0 : skills?.includes('duanhou') ? 1 : 2;
   const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
   const queue: { h: Hex; cost: number }[] = [{ h: a, cost: 0 }];
   while (queue.length) {

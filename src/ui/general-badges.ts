@@ -5,6 +5,16 @@ import { icon } from './icons';
 
 /** 每项本命特技的独立纹样：实心剪影，缩小时仍能认出马、弩、船、火与城 */
 const skillPaths: Record<string, string> = {
+  hengdao: '<path d="M2 20 14 8l2 2L4 22zm10-14 9-4q2 9-5 12l1-4z"/>',
+  hezhen: '<path d="M2 9h5l7-6v18l-7-6H2zm14-3 2-1q6 7 0 14l-2-1q5-6 0-12"/>',
+  mingxin: '<path fill-rule="evenodd" d="M1 12Q12-4 23 12 12 28 1 12m6 0a5 5 0 1 0 10 0 5 5 0 1 0-10 0"/><circle cx="12" cy="12" r="3"/>',
+  chitu: '<path d="M2 5l11 7L2 19l4-7zm9 0 11 7-11 7 4-7z"/>',
+  chuanyang: '<path d="M2 11h15l-3-4 8 5-8 5 3-4H2zM6 2q12 4 8 8h-3Q9 5 6 2m0 20q12-4 8-8h-3q-2 5-5 8"/>',
+  feichi: '<path d="M1 4q13 1 20 15l-8-3-6-2 6-1-9-3 6-1z"/>',
+  powei: '<path d="M16 2h6v6l-2-2-9 9-2-2 9-9zM13 3v3A7 7 0 1 0 18 11h3A10 10 0 1 1 13 3"/>',
+  jinfan: '<path d="M11 2v14H3zm2 2 8 12h-8zM2 18h20l-4 4H6z"/>',
+  guanxing: '<path d="m10 3 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm9-2 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>',
+  chiyan: '<path d="M12 1q2 8-4 11l-2-5q-9 13 5 15-4-4 2-9l2 9Q27 16 12 1"/>',
   buzhen: '<path d="M4.4 3.6h6.2v8.2L7.5 14.4 4.4 11.8V3.6zm9 0h6.2v8.2L16.5 14.4 13.4 11.8V3.6z"/><path d="M6.6 14.4h1.8v6.2H6.6zm9 0h1.8v6.2h-1.8z"/>',
   tieqi: '<ellipse cx="11.2" cy="13.2" rx="6.4" ry="3.5"/><path d="M15.4 11.4 18.6 6.2l2 1.2-2.8 5.2z"/><path d="M18.4 5.4h3.4l.8 2.2-1.6 1.6h-2.4l-.2-3.8z"/><path d="M18.8 5.4 19.4 3l1.6 2.2z"/><path d="M5 12.4c-1.8.2-2.8 1.6-2.4 3.4h2c0-1.1.4-1.9 1.2-2.4z"/><rect x="6.2" y="15.6" width="1.8" height="5.2"/><rect x="9.2" y="15.8" width="1.8" height="5"/><rect x="12.4" y="15.6" width="1.8" height="5.2"/><rect x="15.2" y="15.2" width="1.8" height="5.6"/>',
   liannu: '<path d="M4.6 4.2c7.6 3.2 7.6 12.4 0 15.6l3.4-7.8L4.6 4.2z"/><path d="M8.2 11.2h11.2v1.8H8.2z"/><path d="M7.4 12.1h8.4v3.4H7.4z"/><path d="m16.8 8.6 3.8 3.5-3.8 3.5-1.3-1.3 2.3-2.2-2.3-2.2 1.3-1.3z"/>',

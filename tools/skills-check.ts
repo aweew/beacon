@@ -6,12 +6,18 @@ import { previewAttack, tryAttack } from '../src/core/battle';
 import { mixTotal } from '../src/core/units';
 
 const s = createNewGame(801);
-assert.equal(Object.keys(SKILLS).length, 48);
+assert.equal(Object.keys(SKILLS).length, 58);
 for (const g of Object.values(s.generals)) {
   assert.ok(g.skills.length >= 1 && g.skills.length <= 2, g.name);
   for (const id of g.skills) assert.ok(SKILLS[id], id);
 }
 for (const id of Object.keys(SKILLS)) assert.ok(Object.values(s.generals).some((g) => g.skills.includes(id)), id);
+for (const [id, skill] of Object.entries({
+  guanyu: 'hengdao', zhangfei: 'hezhen', zhaoyun: 'mingxin', machao: 'chitu', huangzhong: 'chuanyang',
+  lvbu: 'feichi', zhangliao: 'powei', ganning: 'jinfan', zhugeliang: 'guanxing', zhouyu: 'chiyan',
+})) {
+  assert.deepEqual(Object.values(s.generals).filter(g => g.skills.includes(skill)).map(g => g.id), [id]);
+}
 const c = s.cities.chenliu; const d = s.cities.xiaopei; const adjacent = s.cities.puyang;
 const g = s.generals.caocao; const mage = s.generals.jiaxu; const enemy = s.generals.liubei;
 for (const officer of Object.values(s.generals)) officer.cityId = null;
@@ -135,6 +141,44 @@ const lab = () => {
   const b: ArmyContext = { city: target, troops: 10000, terrain: 'plain', siege: false, defending: true, formation: { leader: defender.id } };
   return { state, city, leader, advisor, a, b };
 };
+{
+  const x = lab();
+  const opponent = x.state.generals.liubei;
+  x.leader.war = opponent.war = 85;
+  /** 预览当前双方的战力比 */
+  const ratio = () => evaluateClash(x.state, [x.a], x.b).ratio;
+  const base = ratio();
+  x.leader.skills = ['hengdao'];
+  assert.equal(ratio(), base);
+  opponent.war--;
+  const boosted = ratio();
+  x.leader.skills = [];
+  assert.ok(Math.abs(boosted / ratio() - 1.12) < 1e-9);
+  x.b.formation = {};
+  const unguarded = ratio();
+  x.leader.skills = ['hengdao'];
+  assert.equal(ratio(), unguarded);
+  x.b.formation = { leader: opponent.id };
+  x.leader.skills = ['powei'];
+  x.a.troops = x.b.troops;
+  const equal = ratio();
+  x.leader.skills = [];
+  assert.equal(equal, ratio());
+  x.b.city.reserve = 1;
+  const normal = ratio();
+  x.leader.skills = ['powei'];
+  assert.ok(Math.abs(ratio() / normal - 1.15) < 1e-9);
+  x.leader.skills = ['hezhen', 'buzhen'];
+  assert.ok(Math.abs(armyPower(x.state, x.a) / armyPower(x.state, x.a, false) - 1.25) < 1e-9);
+  x.advisor.skills = ['huoji', 'chiyan'];
+  x.a.terrain = 'forest';
+  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.gain, .2);
+  x.advisor.skills = ['qimou', 'guanxing'];
+  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.chance, .8);
+  opponent.skills = ['mingxin'];
+  assert.ok(Math.abs(chooseTactic(x.state, x.a, x.b, 10001)!.chance - .6) < 1e-9);
+}
+
 {
   const x = lab(); const base = armyPower(x.state, x.a);
   x.leader.skills = ['jixing']; assert.ok(armyPower(x.state, x.a) > base);

@@ -50,7 +50,7 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '粜粮得钱',
+        label: '卖粮换钱',
         desc: '各城钱 +150，士气小降',
         apply: (s) => {
           each(s, (c) => {
@@ -68,8 +68,8 @@ export const EVENTS: EventDef[] = [
     desc: '黄巾余贼啸聚山林，抄掠县邑，边界骚然。',
     choices: [
       {
-        label: '遣兵剿灭',
-        desc: '各城驻军 -200，得所掠钱 +250，士气涨',
+        label: '派兵剿灭',
+        desc: '各城驻军 -200，缴获贼赃 +250，士气上涨',
         apply: (s) => {
           each(s, (c) => {
             removeGarrisonMix(c, 200);
@@ -80,7 +80,7 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '出资遣散',
+        label: '出钱安抚',
         desc: '各城钱 -150，花钱免灾',
         apply: (s) => {
           each(s, (c) => {
@@ -97,7 +97,7 @@ export const EVENTS: EventDef[] = [
     desc: '中原流民扶老携幼，昼夜涌入塞下。',
     choices: [
       {
-        label: '开关纳之',
+        label: '开门收留',
         desc: '人口 +10%，各城粮 -100',
         apply: (s) => {
           each(s, (c) => {
@@ -108,8 +108,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '闭门固守',
-        desc: '士气 -4，免耗粮',
+        label: '闭门不理',
+        desc: '士气 -4，省下粮草',
         apply: (s) => {
           each(s, (c) => {
             c.morale = Math.max(5, c.morale - 4);
@@ -125,8 +125,8 @@ export const EVENTS: EventDef[] = [
     desc: '有中原名士弃冠而来，愿托身于门下。',
     choices: [
       {
-        label: '执礼厚待',
-        desc: '钱 -300/城，诸将忠诚大涨',
+        label: '以礼相待',
+        desc: '各城钱 -300，诸将忠诚大涨',
         apply: (s) => {
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 300);
@@ -136,8 +136,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '厚赠遣归',
-        desc: '钱 -100/城，忠诚小涨',
+        label: '厚礼相送',
+        desc: '各城钱 -100，诸将忠诚小涨',
         apply: (s) => {
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 100);
@@ -154,8 +154,8 @@ export const EVENTS: EventDef[] = [
     desc: '连日亢晴，忽得时雨，禾苗勃然。',
     choices: [
       {
-        label: '祭天酬民',
-        desc: '钱 -200/城，农业 +5，士气 +6',
+        label: '祭天谢恩',
+        desc: '各城钱 -200，农业 +5，士气 +6',
         apply: (s) => {
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 200);
@@ -166,7 +166,7 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '蓄粮备年',
+        label: '囤粮备荒',
         desc: '各城粮 +300',
         apply: (s) => {
           each(s, (c) => {
@@ -183,8 +183,8 @@ export const EVENTS: EventDef[] = [
     desc: '边州献良马数十匹，皆马中骏马。',
     choices: [
       {
-        label: '充入军骑',
-        desc: '各城驻军 +300',
+        label: '编入骑兵',
+        desc: '各城新增骑兵 +300',
         apply: (s) => {
           each(s, (c) => {
             addGarrisonMix(c, 300, { inf: 0, cav: 300, arc: 0, nav: 0 }); // 良马入军，皆编为骑
@@ -193,8 +193,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '赐诸将收心',
-        desc: '武力最高诸将忠诚 +8',
+        label: '赏给将领',
+        desc: '武力最高的诸将忠诚 +8',
         apply: (s) => {
           const mine = subjects(s);
           if (!mine.length) return '麾下无人可赐，马匹充入军骑。';
@@ -212,7 +212,7 @@ export const EVENTS: EventDef[] = [
     choices: [
       {
         label: '布告天下',
-        desc: '士气 +8/城，威望 +20',
+        desc: '各城士气 +8，威望 +20',
         apply: (s) => {
           each(s, (c) => {
             c.morale = Math.min(100, c.morale + 8);
@@ -222,8 +222,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '鬻以充军',
-        desc: '钱 +500/城',
+        label: '卖钱充军',
+        desc: '各城钱 +500',
         apply: (s) => {
           each(s, (c) => {
             c.gold += 500;
@@ -239,8 +239,8 @@ export const EVENTS: EventDef[] = [
     desc: '连年作战，军属多有困顿，怨言渐起。',
     choices: [
       {
-        label: '开仓赐帛',
-        desc: '钱 -300/城，忠诚 +3',
+        label: '发钱抚恤',
+        desc: '各城钱 -300，诸将忠诚 +3',
         apply: (s) => {
           each(s, (c) => {
             c.gold = Math.max(0, c.gold - 300);
@@ -250,8 +250,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '权且忽略',
-        desc: '忠诚 -3，士气 -3',
+        label: '先不管',
+        desc: '诸将忠诚 -3，各城士气 -3',
         apply: (s) => {
           for (const g of subjects(s)) g.loyalty = Math.max(0, g.loyalty - 3);
           each(s, (c) => {
@@ -272,8 +272,8 @@ export const EVENTS: EventDef[] = [
       ),
     choices: [
       {
-        label: '吉日掘之',
-        desc: '必得一宝（该城埋藏）',
+        label: '择日开挖',
+        desc: '必挖出一件宝物',
         apply: (s) => {
           const city = s.rng.pick(
             myCities(s).filter((c) =>
@@ -290,8 +290,8 @@ export const EVENTS: EventDef[] = [
         },
       },
       {
-        label: '勿妄动',
-        desc: '恐惊动土方，士气 +2',
+        label: '先别去挖',
+        desc: '不去惊动它，士气 +2',
         apply: (s) => {
           each(s, (c) => {
             c.morale = Math.min(100, c.morale + 2);

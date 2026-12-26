@@ -94,20 +94,29 @@ export function countUp(el: HTMLElement, from: number, to: number, fmt: (n: numb
   raf(step);
 }
 
-/** 增量徽记：+N 红 / -N 绿，浮于资源牌内淡入淡出；
- *  返回徽记元素与续命函数：不续命则 lifeMs 后自动移除，续命把移除推迟到最后一次变化之后 */
-export function deltaBadge(host: HTMLElement, text: string, up: boolean, lifeMs = 1600): { el: HTMLElement; extend: () => void } {
+/** 资源变动淡入后停留，连续结算只延长显示时间，淡出中也能平滑恢复 */
+export const deltaBadge = (host: HTMLElement, text: string, up: boolean): { el: HTMLElement; extend: () => void } => {
   const el = document.createElement('span');
   el.className = `delta ${up ? 'up' : 'down'}`;
   el.textContent = text;
+  const fadeMs = 800;
+  el.style.setProperty('--delta-fade', `${fadeMs}ms`);
   host.appendChild(el);
-  let timer = window.setTimeout(() => el.remove(), lifeMs);
-  const extend = (): void => { window.clearTimeout(timer); timer = window.setTimeout(() => el.remove(), lifeMs); };
+  let timer: number;
+  /** 从最近一次变化开始重新计时 */
+  const extend = (): void => {
+    window.clearTimeout(timer);
+    el.classList.remove('fading');
+    timer = window.setTimeout(() => {
+      el.classList.add('fading');
+      timer = window.setTimeout(() => el.remove(), fadeMs + 100);
+    }, 2400);
+  };
+  extend();
   return { el, extend };
-}
+};
 
-/** 顶栏增量徽记管理器：同一资源在徽记存续期内的多次变化合并为一枚累计徽记，
- *  每次变化重新淡入、最后一次变化后自动淡出；宿主 DOM 重建或战局切换时调用 clear() 清场 */
+/** 顶栏同一资源在显示期间合并增减，重建顶栏或切换战局时清场 */
 export class DeltaBadgeLayer {
   private live = new Map<string, { el: HTMLElement; anchor: number; extend: () => void }>();
 
@@ -121,7 +130,6 @@ export class DeltaBadgeLayer {
       entry.el.textContent = `${delta >= 0 ? '+' : '-'}${fmt(Math.abs(delta))}`;
       entry.el.classList.toggle('up', delta >= 0);
       entry.el.classList.toggle('down', delta < 0);
-      retriggerAnim(entry.el, 'delta');
       entry.extend();
       return;
     }

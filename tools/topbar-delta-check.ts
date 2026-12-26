@@ -58,8 +58,18 @@ click('[data-ui="threat"]');
 assert.equal(resOf(app, 'food').querySelector('.delta'), foodBadge, '变号不另开新徽记');
 assert.equal(foodBadge!.textContent, '+200');
 assert.ok(foodBadge!.classList.contains('up'), '增加为红涨徽记');
-// 淡出时限一到自动移除，不长期挂在资源牌上
+// 原先 1.6 秒的清除点过后仍清晰可读，淡出期间发生变化可恢复
 await new Promise((resolve) => dom.window.setTimeout(resolve, 1800));
+assert.ok(foodBadge.isConnected && !foodBadge.classList.contains('fading'));
+await new Promise((resolve) => dom.window.setTimeout(resolve, 800));
+assert.ok(foodBadge.classList.contains('fading'));
+city.food -= 350;
+click('[data-ui="threat"]');
+assert.equal(resOf(app, 'food').querySelector('.delta'), foodBadge);
+assert.equal(foodBadge.textContent, '-150');
+assert.ok(foodBadge.classList.contains('down') && !foodBadge.classList.contains('fading'));
+// 淡出时限一到自动移除，不长期挂在资源牌上
+await new Promise((resolve) => dom.window.setTimeout(resolve, 3500));
 assert.equal(resOf(app, 'food').querySelector('.delta'), null, '徽记淡出后自动移除');
 controller.destroy();
 
@@ -85,7 +95,7 @@ assert.equal(resOf(oldRoot, 'food').querySelector('.delta'), oldBadge, '旧舆�
 oldCity.food += oldDrop + 50;
 oldGame.renderTop();
 assert.equal(oldBadge!.textContent, '+50', '旧舆图连续变化合并累计并变号');
-await new Promise((resolve) => dom.window.setTimeout(resolve, 1800));
+await new Promise((resolve) => dom.window.setTimeout(resolve, 3500));
 assert.equal(resOf(oldRoot, 'food').querySelector('.delta'), null, '旧舆图徽记淡出后自动移除');
 
 dom.window.close();

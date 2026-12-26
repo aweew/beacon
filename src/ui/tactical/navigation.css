@@ -358,7 +358,7 @@
 .tactical-app .city-art .art-city-scene { max-height: 88px; }
 .tactical-app .section-title { margin-block: 12px 6px; color: var(--art-pine); }
 @media (max-width: 700px) {
-  .tactical-app .realm-resources { padding-top: 6px; gap: 6px; }
+  .tactical-app .realm-resources { gap: 6px; }
   .tactical-app .resource-group { padding-left: 0; gap: 8px; }
   .tactical-app .resource-group + .resource-group { padding-left: 6px; gap: 8px; }
   .tactical-app .topinfo .ri { width: 20px; height: 20px; }
@@ -583,4 +583,9 @@
   }
   .tactical-app .tac-side .tabbar button::after { content: ""; position: absolute; inset: -8px 0; }
   .tactical-app .tac-side .tabbar .ui-icon { width: 12px; height: 12px; }
+}
+
+/* 横向滚动会裁掉资源行外的内容，为增减数字预留一行 */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
+  .tactical-app .realm-resources { padding-top: 16px; }
 }

@@ -119,15 +119,14 @@ export const deserialize = (raw: string): TacticalState => {
     if (a.id !== id || !Object.hasOwn(WEAPONS, a.weapon) || !s.game.factions[a.faction] || !s.game.cities[a.home] || !Array.isArray(a.officers) || a.officers.length < 1 || a.officers.length > 3 || !s.tiles[hexKey(a)] || s.tiles[hexKey(a)].cityId || positions.has(hexKey(a))) throw new Error('部队位置或配置无效');
     positions.add(hexKey(a));
     if (a.burned && (!Array.isArray(a.burned) || a.burned.some(k => typeof k !== 'string')) || a.rallied !== undefined && !integer(a.rallied)) throw new Error('部队持续状态无效');
-    // 保留旧档的基础校验范围，超出部分必须匹配主将与兵装。
-    const leader = s.game.generals[a.officers[0]];
-    const cap = leader && a.troops > BASE_ARMY_CAP ? deploymentCap(leader, a.weapon) : BASE_ARMY_CAP;
-    if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
     for (const gid of a.officers) {
       const g = s.game.generals[gid];
       if (!g || g.dead || g.captive || g.cityId !== null || g.faction !== a.faction || officers.has(gid)) throw new Error('随军武将重复或位置无效');
       officers.add(gid);
     }
+    // 保留旧档的基础校验范围，超出部分必须匹配主将官职与全队适性。
+    const cap = a.troops > BASE_ARMY_CAP ? deploymentCap(a.officers.map(gid => s.game.generals[gid]), a.weapon) : BASE_ARMY_CAP;
+    if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
   }
   const facilityPositions = new Set<string>();
   for (const [id, f] of Object.entries(s.facilities)) {
@@ -154,12 +153,16 @@ export const deserialize = (raw: string): TacticalState => {
   return s;
 };
 /** 克隆命令事务，校验失败时原局面保持不变 */
-export const cloneState = (s: TacticalState): TacticalState => {
+export const cloneState = (s: TacticalState, shareTerrain = false): TacticalState => {
   // 地格只含标量，逐格复制可避免每次军令编解码整张地图；其余可变数据仍深拷贝
   const { tiles, ...rest } = s;
   const next = JSON.parse(JSON.stringify({ ...rest, game: { ...s.game, rng: s.game.rng.snapshot() } })) as TacticalState;
-  next.tiles = {};
-  for (const key of Object.keys(tiles)) next.tiles[key] = { ...tiles[key] };
+  // 敌军批处理期间只读地形，火势、设施与部队都在独立的动态状态中
+  if (shareTerrain) next.tiles = tiles;
+  else {
+    next.tiles = {};
+    for (const key of Object.keys(tiles)) next.tiles[key] = { ...tiles[key] };
+  }
   next.game.rng = Rng.restore(next.game.rng as unknown as number);
   return next;
 };

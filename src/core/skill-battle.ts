@@ -41,8 +41,11 @@ const troopBonus = (s: GameState, c: ArmyContext, type: TroopTypeId): number => 
   const has = (id: string): number => armySkill(s, c.formation, id);
   const t = c.terrain;
   let bonus = type === 'inf' ? has('buzhen') : type === 'arc' ? has('liannu') : 0;
-  if (type === 'cav' && ['plain', 'grass'].includes(t)) bonus += has('tieqi');
-  if (type === 'nav' && ['river', 'sea'].includes(t)) bonus += has('zhouzhan');
+  if (type === 'inf' && !c.defending) bonus += has('hezhen');
+  if (type === 'arc') bonus += has('chuanyang');
+  if (type === 'cav') bonus += has('feichi');
+  if (type === 'cav' && ['plain', 'grass'].includes(t)) bonus += has('tieqi') + has('chitu');
+  if (type === 'nav' && ['river', 'sea'].includes(t)) bonus += has('zhouzhan') + has('jinfan');
   if (type === 'inf' && ['mountain', 'hill'].includes(t)) bonus += has('shanxing');
   if (['forest', 'hill'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('congzhan');
   if (c.defending && ['mountain', 'forest'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('fubing');
@@ -77,7 +80,10 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
   const general = c.formation.strategist ? s.generals[c.formation.strategist] : undefined;
   if (!general || general.dead || c.troops + (c.defending ? c.city.reserve : 0) <= 0) return null;
   const delta = effStats(s, general).int - defenseInt(s, enemy.formation);
-  const chance = clampSkill(clampSkill(.55 + delta * .01 + armySkill(s, c.formation, 'shenji'), .2, .8) - armySkill(s, enemy.formation, 'liaodi'), .05, .8);
+  const insight = delta > 0 ? armySkill(s, c.formation, 'guanxing') : 0;
+  const resist = armySkill(s, enemy.formation, 'liaodi') + armySkill(s, enemy.formation, 'mingxin')
+    + (delta < 0 ? armySkill(s, enemy.formation, 'guanxing') : 0);
+  const chance = clampSkill(clampSkill(.55 + delta * .01 + armySkill(s, c.formation, 'shenji') + insight, .2, .8) - resist, .05, .8);
   const choices: Tactic[] = [];
   for (const id of general.skills) {
     if (selectedId && id !== selectedId) continue;
@@ -87,7 +93,7 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
     else if (id === 'lijian') morale = 10 * (1 - armySkill(s, enemy.formation, 'zhenxin'));
     else if (id === 'shenshi' && c.troops + (c.defending ? c.city.reserve : 0) < enemyTroops) reduction = .1;
     else continue;
-    if (gain) gain = Math.min(.2, gain + support + (id === 'huoji' ? armySkill(s, c.formation, 'liaoyuan') : 0));
+    if (gain) gain = Math.min(.2, gain + support + (id === 'huoji' ? armySkill(s, c.formation, 'liaoyuan') + armySkill(s, c.formation, 'chiyan') : 0));
     if (id === 'huoji') gain *= 1 - armySkill(s, enemy.formation, 'huobei');
     choices.push({ id, chance, gain, morale, reduction, actor: general.name });
   }
@@ -125,6 +131,22 @@ export const selectFormation = (s: GameState, city: City, troops: number, terrai
 
 export interface ClashResult { ratio: number; attackerReduction: number[]; defenderReduction: number; lines: string[] }
 
+/** 各路独立比较兵力和战将武力，横刀只取持有者本人武力 */
+const matchupBonus = (s: GameState, side: ArmyContext, enemy: ArmyContext): number => {
+  const own = side.troops + (side.defending ? side.city.reserve : 0);
+  const opposing = enemy.troops + (enemy.defending ? enemy.city.reserve : 0);
+  let bonus = own < opposing ? armySkill(s, side.formation, 'powei') : 0;
+  if (armySkill(s, side.formation, 'hengdao')) {
+    /** 排除军师和已离场的战将 */
+    const warriors = (f: Formation): General[] => formationMembers(s, { leader: f.leader, deputy: f.deputy });
+    const enemies = warriors(enemy.formation);
+    if (!enemies.length) return bonus;
+    const strongest = Math.max(...enemies.map(g => effStats(s, g).war));
+    if (warriors(side.formation).some(g => g.skills.includes('hengdao') && effStats(s, g).war > strongest)) bonus += SKILLS.hengdao.value;
+  }
+  return bonus;
+};
+
 /** 预览使用计策期望值；实战传入随机源，守方多路计策共用一次随机分位 */
 export const evaluateClash = (s: GameState, attackers: ArmyContext[], defender: ArmyContext, random?: () => number, attackBonus = 1, defenseBonus = 1): ClashResult => {
   const total = attackers.reduce((sum, a) => sum + a.troops, 0);
@@ -145,8 +167,8 @@ export const evaluateClash = (s: GameState, attackers: ArmyContext[], defender: 
     const mix = armyMix(a);
     const wall = a.troops > 0 && mix.inf >= a.troops * .5 ? armySkill(s, a.formation, 'pozhen') : 0;
     const baseA = armyPower(s, a, false); const baseD = armyPower(s, defender, false);
-    const actualA = armyPower(s, a, true, (dt?.morale ?? 0) * dp) * (1 + (at?.gain ?? 0) * ap);
-    const actualD = armyPower(s, defender, true, (at?.morale ?? 0) * ap, wall) * (1 + (dt?.gain ?? 0) * dp);
+    const actualA = armyPower(s, a, true, (dt?.morale ?? 0) * dp) * (1 + matchupBonus(s, a, defender)) * (1 + (at?.gain ?? 0) * ap);
+    const actualD = armyPower(s, defender, true, (at?.morale ?? 0) * ap, wall) * (1 + matchupBonus(s, defender, a)) * (1 + (dt?.gain ?? 0) * dp);
     const powerA = baseA * clampSkill((baseA ? actualA / baseA : 1) * (attackBonus > 1.12 ? attackBonus / 1.12 : 1), .8, 1.35);
     const powerD = baseD * clampSkill((baseD ? actualD / baseD : 1) * (defenseBonus > 1.12 ? defenseBonus / 1.12 : 1), .8, 1.35);
     ratio += powerA * Math.min(1.12, attackBonus) * (random ? .92 + random() * .16 : 1) / Math.max(1, powerD * Math.min(1.12, defenseBonus) * defenseVariance);
@@ -178,10 +200,12 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     const skill = SKILLS[id];
     const inSeat = skill.seat === 'any' || (skill.seat === 'strategist' ? c.formation.strategist === g.id : skill.seat === 'warrior' ? [c.formation.leader, c.formation.deputy].includes(g.id) : false);
     let reason = inSeat ? '' : `需${skill.seat === 'strategist' ? '军师席' : skill.seat === 'warrior' ? '战将席' : '经营/月结'}`;
-    if (!reason && id === 'tieqi' && (!mix.cav || !['plain', 'grass'].includes(c.terrain))) reason = '需骑兵及平原/草地';
-    if (!reason && id === 'zhouzhan' && (!mix.nav || !['river', 'sea'].includes(c.terrain))) reason = '需水兵及江河/水路';
+    if (!reason && ['tieqi', 'chitu'].includes(id) && (!mix.cav || !['plain', 'grass'].includes(c.terrain))) reason = '需骑兵及平原/草地';
+    if (!reason && ['zhouzhan', 'jinfan'].includes(id) && (!mix.nav || !['river', 'sea'].includes(c.terrain))) reason = '需水兵及江河/水路';
     if (!reason && id === 'shanxing' && (!mix.inf || !['mountain', 'hill'].includes(c.terrain))) reason = '需步兵及山地/丘陵';
-    if (!reason && id === 'liannu' && !mix.arc) reason = '无弓兵';
+    if (!reason && ['liannu', 'chuanyang'].includes(id) && !mix.arc) reason = '无弓兵';
+    if (!reason && id === 'hezhen' && (c.defending || !mix.inf)) reason = '需步兵进攻';
+    if (!reason && id === 'feichi' && !mix.cav) reason = '无骑兵';
     if (!reason && id === 'buzhen' && !mix.inf && !(c.defending && c.city.reserve)) reason = '无步兵';
     if (!reason && id === 'fubing' && (!c.defending || !['forest', 'mountain'].includes(c.terrain))) reason = '需森林/山地防守';
     if (!reason && id === 'pozhen' && (c.defending || mix.inf < c.troops * .5)) reason = '需进攻且步兵至少五成';
@@ -190,8 +214,8 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     if (!reason && id === 'congzhan' && (!['forest', 'hill'].includes(c.terrain) || !(mix.inf || mix.arc))) reason = '需森林/丘陵及步、弓兵';
     if (!reason && ['gushou', 'xiangyong', 'jianbi'].includes(id) && !c.defending) reason = '仅防守';
     if (!reason && id === 'xiangyong' && !c.city.reserve) reason = '无藏兵';
-    if (!reason && id === 'liaoyuan' && !g.skills.includes('huoji')) reason = '需与火计同席';
-    const conditional = ['wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
+    if (!reason && ['liaoyuan', 'chiyan'].includes(id) && !g.skills.includes('huoji')) reason = '需与火计同席';
+    const conditional = ['hengdao', 'powei', 'mingxin', 'guanxing', 'chiyan', 'wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
     return `${g.name}·${skill.name}：${reason ? `未生效（${reason}）` : conditional ? '条件触发' : '已生效'}`;
   }));
 };

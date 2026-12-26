@@ -62,9 +62,10 @@ import { CommandProgress, DeckCat, renderCommandDeck } from './command-deck';
 import { renderCityBrief, renderCityDetail } from './city-inspect';
 import { renderTreasuresPanel } from './panels/treasures';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from './panels/deeds';
-import { renderGensPanel, type RosterView } from './panels/roster';
+import { mountRosterNames, renderGensPanel, rosterList, type RosterView } from './panels/roster';
 import { renderIntelPanel, type IntelTab } from './panels/intel';
-import { showEndgame as mountEndgame, showEventModal as mountEventModal } from './overlays';
+import { showEndgame as mountEndgame } from './overlays';
+import { mountEventBanner } from './event-banner';
 
 type Mode = 'normal' | 'attack' | 'move';
 type Tab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
@@ -701,7 +702,7 @@ export class GameController {
         if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
       },
-      (gid) => this.openGenModal(gid),
+      (gid) => this.openGenModal(gid, this.intelTab === 'roster' ? rosterList(this.s, this.rosterView) : undefined),
       (cityId) => {
         this.selected = cityId;
         this.openBooks('city');
@@ -730,18 +731,18 @@ export class GameController {
 
   // ---------- 武将详情 ----------
 
-  private openGenModal(gid: string): void {
+  private openGenModal(gid: string, roster?: readonly General[]): void {
     const g = this.s.generals[gid];
     if (!g) return;
     // 详情大肖像用原画：先预取预解码、就绪后再开弹窗，避免程序肖像先闪一帧再跳成原画
     if (portraitArtPending(g.id)) {
-      void preloadPortraitArt(g.id).then(() => this.openGenModalDialog(gid));
+      void preloadPortraitArt(g.id).then(() => this.openGenModalDialog(gid, roster));
       return;
     }
-    this.openGenModalDialog(gid);
+    this.openGenModalDialog(gid, roster);
   }
 
-  private openGenModalDialog(gid: string): void {
+  private openGenModalDialog(gid: string, roster?: readonly General[], existing?: HTMLElement): void {
     const s = this.s;
     const g = s.generals[gid];
     if (!g) return;
@@ -791,10 +792,10 @@ export class GameController {
       ],
     });
 
-    const overlay = document.createElement('div');
-    overlay.className = 'overlay';
-    overlay.innerHTML = `
-      <div class="modal gen-modal">
+    const overlay = existing ?? document.createElement('div');
+    const modal = overlay.querySelector<HTMLElement>('.gen-modal') ?? document.createElement('div');
+    modal.className = 'modal gen-modal';
+    modal.innerHTML = `
         <div class="gm-head">
           <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g), art: true })}</div>
           <div class="gm-id">
@@ -841,11 +842,18 @@ export class GameController {
               </div>`
             : '<div class="btnrow"><button id="btn-close-gen2" class="primary">关闭</button></div>'
         }
-      </div>`;
-    this.els.overlayRoot.appendChild(overlay);
-
+      `;
+    modal.scrollTop = 0;
     const close = (): void => overlay.remove();
-    bindBackdropDismiss(overlay, close);
+    if (!existing) {
+      overlay.className = 'overlay';
+      const host = roster ? document.createElement('div') : overlay;
+      host.append(modal);
+      if (roster) overlay.append(host);
+      this.els.overlayRoot.append(overlay);
+      bindBackdropDismiss(overlay, close);
+      if (roster) mountRosterNames(host, roster, gid, id => this.openGenModalDialog(id, undefined, overlay));
+    }
     overlay.querySelector('#btn-close-gen')!.addEventListener('click', close);
     overlay.querySelector('#btn-close-gen2')!.addEventListener('click', close);
     const un = overlay.querySelector('#btn-unequip-gm');
@@ -1791,12 +1799,12 @@ export class GameController {
     this.syncMeta();
     this.refreshAwards();
     const ev = rollEvent(this.s);
-    if (ev) await this.showEventModal(ev);
+    if (ev) await this.showEventBanner(ev);
     this.checkEndgame();
   }
 
-  private showEventModal(ev: EventDef): Promise<void> {
-    return mountEventModal(this.els.overlayRoot, this.s, ev, (msg) => {
+  private showEventBanner(ev: EventDef): Promise<void> {
+    return mountEventBanner(this.els.overlayRoot, this.s, ev, (msg) => {
       if (msg) this.toast(msg);
       this.render();
       this.refreshAwards();

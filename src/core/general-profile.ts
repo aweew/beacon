@@ -79,7 +79,7 @@ const COURTESY_NAMES: Record<string, string> = {
   xizheng: '令先', fanjian: '长元', chenshou: '承祚', wangfu: '国山', huji: '伟度',
 };
 
-/** 按人物目录 ID 配置专长，仅列出与基础档不同的兵种。S 级用于战术主将带兵加成。 */
+/** 按人物目录 ID 配置专长，仅列出与基础档不同的兵种。S 级用于战术编队带兵加成。 */
 const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   caocao: { horse: 'A', halberd: 'A', bow: 'A', spear: 'A', siege: 'A', ship: 'B' }, // 曹操
   xiahoudun: { horse: 'S', halberd: 'A', spear: 'A', siege: 'B' }, // 夏侯惇
@@ -87,7 +87,7 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   caoren: { horse: 'A', halberd: 'S', spear: 'A', siege: 'A', ship: 'B' }, // 曹仁
   caohong: { horse: 'A', halberd: 'A' }, // 曹洪
   caoxiu: { horse: 'A', bow: 'A', ship: 'B' }, // 曹休
-  xunyu: { siege: 'B' }, // 荀彧
+  xunyu: { halberd: 'B', bow: 'A', siege: 'A' }, // 荀彧
   luzhi: { halberd: 'B', bow: 'A', spear: 'A', siege: 'B' }, // 卢植
   huangfusong: { horse: 'A', halberd: 'A', bow: 'A', spear: 'A', siege: 'A' }, // 皇甫嵩
   zhujun: { halberd: 'A', spear: 'A', siege: 'A' }, // 朱儁
@@ -105,9 +105,9 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   yuanshao: { horse: 'A', bow: 'A', siege: 'B' }, // 袁绍
   yanliang: { horse: 'A', halberd: 'S', spear: 'A' }, // 颜良
   wenchou: { horse: 'A', halberd: 'A', spear: 'A' }, // 文丑
-  tianfeng: { bow: 'B', siege: 'B' }, // 田丰
-  jushou: { bow: 'B', spear: 'B', siege: 'B' }, // 沮授
-  shenpei: { halberd: 'B', bow: 'A', siege: 'A' }, // 审配
+  tianfeng: { halberd: 'B', bow: 'A', spear: 'B', siege: 'A' }, // 田丰
+  jushou: { horse: 'B', halberd: 'B', bow: 'A', spear: 'B', siege: 'A' }, // 沮授
+  shenpei: { halberd: 'A', bow: 'A', spear: 'B', siege: 'A' }, // 审配
   liubei: { horse: 'B', halberd: 'B', bow: 'B', spear: 'A', siege: 'B', ship: 'B' }, // 刘备
   guanyu: { horse: 'A', halberd: 'A', spear: 'S', siege: 'B', ship: 'A' }, // 关羽
   zhangfei: { horse: 'A', halberd: 'A', spear: 'S', siege: 'B', ship: 'B' }, // 张飞
@@ -118,7 +118,7 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   handang: { horse: 'A', bow: 'A', spear: 'B', ship: 'A' }, // 韩当
   zhuzhi: { halberd: 'B', spear: 'B', ship: 'A' }, // 朱治
   yanyan: { halberd: 'A', bow: 'A', siege: 'B' }, // 严颜
-  fazheng: { bow: 'B', siege: 'A' }, // 法正
+  fazheng: { halberd: 'B', bow: 'A', siege: 'A' }, // 法正
   huangquan: { halberd: 'B', bow: 'B', spear: 'A', siege: 'B', ship: 'A' }, // 黄权
   yangbai: { halberd: 'B', spear: 'B' }, // 杨柏
   zhangliao: { horse: 'S', halberd: 'A', spear: 'A', siege: 'B' }, // 张辽
@@ -130,10 +130,10 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   pangde: { horse: 'S', bow: 'A', spear: 'A' }, // 庞德
   dianwei: { halberd: 'S', spear: 'A' }, // 典韦
   xuchu: { halberd: 'S', spear: 'A' }, // 许褚
-  guojia: { bow: 'B', siege: 'B' }, // 郭嘉
-  xunyou: { bow: 'B', siege: 'B' }, // 荀攸
-  jiaxu: { bow: 'B', siege: 'B' }, // 贾诩
-  chengyu: { bow: 'B', spear: 'B', siege: 'B' }, // 程昱
+  guojia: { horse: 'B', halberd: 'B', bow: 'S', siege: 'A' }, // 郭嘉
+  xunyou: { halberd: 'B', bow: 'A', spear: 'B', siege: 'A' }, // 荀攸
+  jiaxu: { horse: 'A', halberd: 'B', bow: 'A', spear: 'B', siege: 'A' }, // 贾诩
+  chengyu: { halberd: 'A', bow: 'A', spear: 'B', siege: 'A' }, // 程昱
   manchong: { halberd: 'B', bow: 'A', spear: 'B', siege: 'A', ship: 'B' }, // 满宠
   huangzhong: { horse: 'A', bow: 'S', spear: 'A', ship: 'B' }, // 黄忠
   weiyan: { horse: 'A', halberd: 'A', spear: 'S', siege: 'B' }, // 魏延
@@ -143,9 +143,9 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   caimao: { bow: 'B', spear: 'B', ship: 'A' }, // 蔡瑁
   shixie: { ship: 'B' }, // 士燮
   gongsundu: { horse: 'A' }, // 公孙度
-  zhugeliang: { bow: 'A', spear: 'A', siege: 'S', ship: 'B' }, // 诸葛亮
-  pangtong: { bow: 'B', spear: 'B', siege: 'A', ship: 'B' }, // 庞统
-  xushu: { bow: 'B', spear: 'B', siege: 'B' }, // 徐庶
+  zhugeliang: { halberd: 'A', bow: 'A', spear: 'A', siege: 'S', ship: 'B' }, // 诸葛亮
+  pangtong: { halberd: 'B', bow: 'A', spear: 'B', siege: 'S', ship: 'A' }, // 庞统
+  xushu: { halberd: 'B', bow: 'A', spear: 'A', siege: 'A' }, // 徐庶
   jiangwei: { horse: 'A', bow: 'A', spear: 'S', siege: 'B' }, // 姜维
   zhouyu: { bow: 'A', siege: 'A', ship: 'S' }, // 周瑜
   lvmeng: { halberd: 'A', spear: 'A', siege: 'B', ship: 'S' }, // 吕蒙
@@ -157,14 +157,14 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   dongzhuo: { horse: 'A', siege: 'B' }, // 董卓
   lvbu: { horse: 'S', halberd: 'S', bow: 'A' }, // 吕布
   huaxiong: { horse: 'A', halberd: 'A' }, // 华雄
-  liru: { siege: 'B' }, // 李儒
+  liru: { horse: 'B', bow: 'A', siege: 'A' }, // 李儒
   xurong: { horse: 'A', bow: 'B', spear: 'A' }, // 徐荣
   gaoshun: { halberd: 'S', spear: 'A', siege: 'A' }, // 高顺
   gongsunzan: { horse: 'S', bow: 'A' }, // 公孙瓒
   yangang: { horse: 'A' }, // 严纲
   tiankai: { horse: 'A', halberd: 'B', spear: 'B' }, // 田楷
-  chengong: { bow: 'B', siege: 'B' }, // 陈宫
-  simayi: { halberd: 'A', bow: 'A', siege: 'A' }, // 司马懿
+  chengong: { horse: 'B', halberd: 'A', bow: 'A', spear: 'B', siege: 'A' }, // 陈宫
+  simayi: { horse: 'A', halberd: 'A', bow: 'S', spear: 'A', siege: 'A', ship: 'B' }, // 司马懿
   caoang: { horse: 'B', spear: 'B' }, // 曹昂
   caopi: { horse: 'B', bow: 'B', ship: 'B' }, // 曹丕
   caozhang: { horse: 'S', halberd: 'A', bow: 'A' }, // 曹彰
@@ -173,11 +173,14 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   simashi: { spear: 'A', siege: 'B' }, // 司马师
   simazhao: { siege: 'A' }, // 司马昭
   simayan: { ship: 'B' }, // 司马炎
-  liuye: { siege: 'S' }, // 刘晔
-  jiangji: { bow: 'B', siege: 'B' }, // 蒋济
+  chenqun: { siege: 'A' }, // 陈群
+  zhongyao: { halberd: 'B', siege: 'A' }, // 钟繇
+  duji: { halberd: 'A' }, // 杜畿
+  liuye: { bow: 'A', siege: 'S' }, // 刘晔
+  jiangji: { bow: 'A', siege: 'B' }, // 蒋济
   wenpin: { halberd: 'A', spear: 'A', siege: 'B', ship: 'A' }, // 文聘
   zangba: { halberd: 'A', spear: 'A' }, // 臧霸
-  liufu: { siege: 'B' }, // 刘馥
+  liufu: { halberd: 'B', siege: 'A' }, // 刘馥
   tianyu: { horse: 'A', bow: 'A' }, // 田豫
   qianzhao: { horse: 'A' }, // 牵招
   haozhao: { halberd: 'A', bow: 'A', siege: 'S' }, // 郝昭
@@ -203,7 +206,10 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   sunhuan: { halberd: 'B', bow: 'B', spear: 'B', ship: 'B' }, // 孙桓
   sunjing: { ship: 'B' }, // 孙静
   sunshangxiang: { bow: 'S', ship: 'B' }, // 孙尚香
-  lusu: { siege: 'B', ship: 'A' }, // 鲁肃
+  zhangzhao: { bow: 'A', ship: 'B' }, // 张昭
+  zhanghong: { siege: 'A', ship: 'B' }, // 张纮
+  guyong: { siege: 'A', ship: 'B' }, // 顾雍
+  lusu: { halberd: 'B', bow: 'A', siege: 'A', ship: 'S' }, // 鲁肃
   zhoutai: { halberd: 'S', ship: 'A' }, // 周泰
   jiangqin: { bow: 'A', ship: 'S' }, // 蒋钦
   lingcao: { spear: 'A', ship: 'A' }, // 凌操
@@ -215,11 +221,11 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   zhuhuan: { halberd: 'A', spear: 'A', siege: 'B', ship: 'A' }, // 朱桓
   heqi: { spear: 'A', siege: 'B', ship: 'B' }, // 贺齐
   quanzong: { spear: 'B', ship: 'A' }, // 全琮
-  buzhi: { ship: 'B' }, // 步骘
-  zhugejin: { ship: 'B' }, // 诸葛瑾
+  buzhi: { ship: 'A' }, // 步骘
+  zhugejin: { bow: 'A', ship: 'A' }, // 诸葛瑾
   zhugeke: { bow: 'B', spear: 'B', siege: 'A', ship: 'A' }, // 诸葛恪
   lukang: { halberd: 'A', bow: 'A', spear: 'A', siege: 'A', ship: 'S' }, // 陆抗
-  lukai: { bow: 'B', spear: 'B', ship: 'B' }, // 陆凯
+  lukai: { bow: 'A', spear: 'B', ship: 'A' }, // 陆凯
   zhangti: { spear: 'B', ship: 'B' }, // 张悌
   yuanshu: { spear: 'B' }, // 袁术
   jiling: { halberd: 'A', spear: 'A' }, // 纪灵
@@ -228,7 +234,7 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   liuyou: { ship: 'B' }, // 刘繇
   yanbaihu: { halberd: 'B', spear: 'B' }, // 严白虎
   zanghong: { halberd: 'B' }, // 臧洪
-  chendeng: { halberd: 'B', bow: 'B', spear: 'B', siege: 'B', ship: 'B' }, // 陈登
+  chendeng: { halberd: 'A', bow: 'A', spear: 'B', siege: 'B', ship: 'A' }, // 陈登
   mifang: { ship: 'B' }, // 糜芳
   liufeng: { spear: 'A' }, // 刘封
   guanping: { halberd: 'A', spear: 'A', ship: 'B' }, // 关平
@@ -239,8 +245,12 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   wangping: { halberd: 'A', bow: 'A', spear: 'A', siege: 'B' }, // 王平
   liaohua: { halberd: 'B', bow: 'B', spear: 'A', ship: 'B' }, // 廖化
   mayunlu: { horse: 'A', spear: 'A' }, // 马云禄
+  jiangwan: { siege: 'A', ship: 'B' }, // 蒋琬
+  feiyi: { bow: 'A', siege: 'A' }, // 费祎
+  dengzhi: { bow: 'A', spear: 'B' }, // 邓芝
+  maliang: { bow: 'A', ship: 'B' }, // 马良
   masu: { bow: 'B' }, // 马谡
-  madai: { horse: 'A', spear: 'A' }, // 马岱
+  madai: { horse: 'S', spear: 'A' }, // 马岱
   liyan: { halberd: 'A', bow: 'A', siege: 'A', ship: 'B' }, // 李严
   mengda: { halberd: 'B', bow: 'B', spear: 'B', ship: 'B' }, // 孟达
   xiangchong: { halberd: 'B', bow: 'B', spear: 'A' }, // 向宠
@@ -254,13 +264,14 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   mengyou: { halberd: 'B', spear: 'B' }, // 孟优
   shamoke: { halberd: 'A' }, // 沙摩柯
   gaoding: { halberd: 'B', spear: 'B' }, // 高定
-  yanxing: { horse: 'A', spear: 'A' }, // 阎行
+  yanxing: { horse: 'S', spear: 'A' }, // 阎行
   maxiu: { horse: 'A' }, // 马休
   mawan: { horse: 'A' }, // 马玩
+  chenggongying: { horse: 'A' }, // 成公英
   wuanguo: { halberd: 'A' }, // 武安国
   liupan: { bow: 'B', spear: 'B' }, // 刘磐
   mateng: { horse: 'S' }, // 马腾
-  hansui: { horse: 'A', bow: 'B', spear: 'B' }, // 韩遂
+  hansui: { horse: 'S', bow: 'B', spear: 'B' }, // 韩遂
   lijue: { horse: 'A' }, // 李傕
   guosi: { horse: 'A' }, // 郭汜
   zhangji: { horse: 'A', spear: 'B' }, // 张济
@@ -292,7 +303,7 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   luzhao: { spear: 'B' }, // 路昭
   wangbi: { halberd: 'B' }, // 王必
   litong: { horse: 'B', halberd: 'B', spear: 'A' }, // 李通
-  jiakui: { halberd: 'B', bow: 'B', spear: 'B', siege: 'B' }, // 贾逵
+  jiakui: { halberd: 'A', bow: 'B', spear: 'B', siege: 'A', ship: 'B' }, // 贾逵
   wangchang: { halberd: 'A', siege: 'B', ship: 'B' }, // 王昶
   wanghun: { spear: 'A', siege: 'B', ship: 'B' }, // 王浑
   simazhou: { spear: 'B', ship: 'B' }, // 司马伷
@@ -314,7 +325,7 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   wanghan: { spear: 'B' }, // 王含
   jiangbin: { halberd: 'B' }, // 蒋斌
   guanyinping: { halberd: 'A', spear: 'A' }, // 关银屏
-  huangyueying: { siege: 'S' }, // 黄月英
+  huangyueying: { bow: 'A', siege: 'S' }, // 黄月英
   lvlingqi: { horse: 'A', halberd: 'A' }, // 吕玲绮
   wutugu: { halberd: 'S' }, // 兀突骨
   muludawang: { halberd: 'A' }, // 木鹿大王
@@ -352,12 +363,12 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   chenying: { spear: 'B' }, // 陈应
   zhangniujiao: { halberd: 'B', spear: 'B' }, // 张牛角
   lile: { spear: 'B' }, // 李乐
-  huzhen: { horse: 'B', halberd: 'B', spear: 'B' }, // 胡轸
+  huzhen: { horse: 'A', halberd: 'B', spear: 'B' }, // 胡轸
   tadun: { horse: 'S', bow: 'A' }, // 蹋顿
   kebineng: { horse: 'S', bow: 'A' }, // 轲比能
   liubao: { horse: 'A', bow: 'B' }, // 刘豹
   beigongboyu: { horse: 'A', bow: 'B', spear: 'B' }, // 北宫伯玉
-  bianzhang: { horse: 'B' }, // 边章
+  bianzhang: { horse: 'A' }, // 边章
   liwenhou: { horse: 'A' }, // 李文侯
   panfeng: { halberd: 'B', spear: 'B' }, // 潘凤
   xingdaorong: { halberd: 'B', spear: 'B' }, // 邢道荣
@@ -374,8 +385,12 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
 /** 返回人物表字，未收录时返回空串；旧存档同样从静态人物资料读取 */
 export const courtesyNameOf = (g: Pick<General, 'id'>): string => Object.hasOwn(COURTESY_NAMES, g.id) ? COURTESY_NAMES[g.id] : '';
 
-/** 以基础统武给陆战通用档，名将专长覆盖；不受宝物、阵营和存档版本影响 */
-export const aptitudesOf = (g: Pick<General, 'id' | 'lead' | 'war'>): GeneralAptitudes => {
+/** 统武决定陆战基础档，智力补弩兵、政治补器械，最后按人物专长覆盖；不受宝物、阵营和存档版本影响 */
+export const aptitudesOf = (g: Pick<General, 'id' | 'lead' | 'war'> & Partial<Pick<General, 'int' | 'pol'>>): GeneralAptitudes => {
   const base: AptitudeGrade = Math.max(g.lead, g.war) >= 80 ? 'B' : 'C';
-  return { horse: base, halberd: base, bow: base, spear: base, siege: 'C', ship: 'C', ...SPECIALTIES[g.id] };
+  return {
+    horse: base, halberd: base, bow: (g.int ?? 0) >= 80 ? 'B' : base, spear: base,
+    siege: (g.pol ?? 0) >= 80 ? 'B' : 'C', ship: 'C',
+    ...SPECIALTIES[g.id],
+  };
 };

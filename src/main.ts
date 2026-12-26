@@ -4,6 +4,7 @@ import './ui/tactical/styles.css';
 import './ui/tactical/realm.css';
 import './ui/highlights.css';
 import './ui/action-dialog.css';
+import './ui/event-banner.css';
 import './ui/art/tokens.css';
 import './ui/tactical/navigation.css';
 import { mountArtFallback } from './ui/art/manifest';

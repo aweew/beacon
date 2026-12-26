@@ -6,6 +6,7 @@ import { ROSTER_COLUMNS, RosterSortDir, RosterSortKey, generalPower, sortRoster 
 import { avatarHTML } from '../portrait';
 import { escapeHtml } from '../labels';
 import { sfx } from '../audio';
+import { portraitArtPending, preloadPortraitArt } from '../art/manifest';
 import { icon } from '../icons';
 
 export type GenFilter = 'mine' | 'free' | 'captive' | 'all';
@@ -210,3 +211,84 @@ function rosterRowHtml(s: GameState, g: General, i: number): string {
     ${stat('lead', e.lead)}${stat('war', e.war)}${stat('int', e.int)}${stat('pol', e.pol)}${stat('charm', g.charm)}
   </button>`;
 }
+
+/** 在详情左侧按武将录当前顺序切换人物，保留名单的滚动位置和焦点。 */
+export const mountRosterNames = (
+  host: HTMLElement, list: readonly General[], selectedId: string, onSelect: (gid: string) => void,
+): void => {
+  const rail = host.ownerDocument.createElement('div');
+  rail.className = 'roster-rail';
+  rail.innerHTML = `
+    <label class="roster-find">${icon('search')}<input type="search" placeholder="姓名" aria-label="在当前名单中搜索姓名" autocomplete="off"></label>
+    <div class="roster-names" role="group" aria-label="切换武将">
+      ${list.map((g, i) => `<button type="button" data-roster-id="${escapeHtml(g.id)}" data-position="${i + 1}"
+        aria-pressed="${g.id === selectedId}" tabindex="${g.id === selectedId ? 0 : -1}">${escapeHtml(g.name)}</button>`).join('')}
+    </div>
+    <span class="roster-no-match" role="status" hidden>无匹配</span>`;
+  host.classList.add('roster-detail');
+  host.prepend(rail);
+  const input = rail.querySelector('input')!;
+  const names = rail.querySelector<HTMLElement>('.roster-names')!;
+  const empty = rail.querySelector<HTMLElement>('.roster-no-match')!;
+  const buttons = Array.from(names.querySelectorAll('button'));
+  let visible = buttons;
+  let current = buttons.find(b => b.dataset.rosterId === selectedId)!;
+  current.scrollIntoView?.({ block: 'center' });
+  let requested = current;
+
+  /** 仅过滤弹窗中的名单，保持右侧详情和外层武将录不变。 */
+  const filterNames = (): void => {
+    const query = input.value.trim();
+    requested = current;
+    visible = buttons.filter((button, index) => {
+      button.hidden = !list[index].name.includes(query);
+      button.tabIndex = -1;
+      return !button.hidden;
+    });
+    empty.hidden = visible.length > 0;
+    const target = current.hidden ? visible[0] : current;
+    if (target) target.tabIndex = 0;
+    if (query) names.scrollTop = 0;
+    else current.scrollIntoView?.({ block: 'center' });
+  };
+  input.addEventListener('input', filterNames);
+  rail.addEventListener('keydown', event => {
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    const inSearch = event.target === input;
+    if (inSearch && event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      input.value = '';
+      filterNames();
+      return;
+    }
+    const index = visible.indexOf(event.target as HTMLButtonElement);
+    const next = event.key === 'ArrowDown' || (inSearch && event.key === 'Enter') ? index + 1
+      : event.key === 'ArrowUp' ? (inSearch ? visible.length - 1 : index - 1)
+      : !inSearch && event.key === 'Home' ? 0
+      : !inSearch && event.key === 'End' ? visible.length - 1 : -1;
+    const target = visible[next];
+    if (!target) return;
+    event.preventDefault();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'nearest' });
+    target.click();
+  });
+  names.addEventListener('click', async event => {
+    const button = (event.target as Element).closest<HTMLButtonElement>('button');
+    if (!button) return;
+    requested = button;
+    if (button === current) return;
+    const gid = button.dataset.rosterId!;
+    if (portraitArtPending(gid)) await preloadPortraitArt(gid);
+    // 快速连点或关闭弹窗后，忽略较晚完成的旧肖像请求。
+    if (requested !== button || !names.isConnected || host.matches('dialog:not([open])')) return;
+    names.querySelector<HTMLButtonElement>('[tabindex="0"]')?.setAttribute('tabindex', '-1');
+    button.tabIndex = 0;
+    current.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-pressed', 'true');
+    current = button;
+    onSelect(gid);
+    button.scrollIntoView?.({ block: 'nearest' });
+  });
+};

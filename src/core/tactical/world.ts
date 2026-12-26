@@ -182,28 +182,39 @@ export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): H
   });
 };
 
-/** 读取主将对当前兵装的适性，冲车和投石车共用器械适性 */
-export const weaponAptitude = (leader: General, weapon: Weapon): AptitudeGrade | null => {
+/** 取随军三席中当前兵装的最高适性，冲车和投石车共用器械适性 */
+export const weaponAptitude = (team: General | General[], weapon: Weapon): AptitudeGrade | null => {
   if (weapon === 'supply') return null;
   const type = weapon === 'ram' || weapon === 'catapult' ? 'siege' : weapon;
-  return aptitudesOf(leader)[type];
+  if (!Array.isArray(team)) return aptitudesOf(team)[type];
+  const grades = team.map(g => aptitudesOf(g)[type]);
+  return (['S', 'A', 'B', 'C'] as const).find(grade => grades.includes(grade)) ?? null;
 };
 
 export const BASE_ARMY_CAP = 8000;
 
-/** 先取官职指挥与编队限额的较小值，再按主将对应的 S 级适性增加两成 */
-export const deploymentCap = (leader: General, weapon: Weapon, limit = BASE_ARMY_CAP): number => {
+/** 主将官职决定基础上限，全队对应兵种达到 S 时只增加一次两成 */
+export const deploymentCap = (team: General | General[], weapon: Weapon, limit = BASE_ARMY_CAP): number => {
+  const leader = Array.isArray(team) ? team[0] : team;
+  if (!leader) return 0;
   const base = Math.min(limit, commandCapOf(leader));
-  return weaponAptitude(leader, weapon) === 'S' ? Math.floor(base * 1.2) : base;
+  return weaponAptitude(team, weapon) === 'S' ? Math.floor(base * 1.2) : base;
 };
 
 /** 自动编队建议只使用真实兵源与将领指挥上限 */
-export const suggestDeployment = (s: TacticalState, cityId: string) => {
+export const suggestDeployment = (s: TacticalState, cityId: string, allowDeputy = false) => {
   const city = s.game.cities[cityId];
-  const officer = deployOfficers(s, cityId).sort((a, b) => b.lead - a.lead)[0];
+  const ready = deployOfficers(s, cityId).sort((a, b) => b.lead - a.lead);
+  const officer = ready[0];
   if (!officer) return null;
   const weapon = (['spear', 'horse', 'bow', 'ship'] as Weapon[]).filter(w => deployTiles(s, cityId, w).length).sort((a, b) => city.mix[WEAPONS[b].source] - city.mix[WEAPONS[a].source])[0];
   if (!weapon) return null;
-  const troops = Math.min(deploymentCap(officer, weapon, 3000), city.mix[WEAPONS[weapon].source], Math.max(0, city.garrison - 1000));
-  return { officer, weapon, troops, at: deployTiles(s, cityId, weapon)[0] };
+  const available = Math.min(city.mix[WEAPONS[weapon].source], Math.max(0, city.garrison - 1000));
+  const soloCap = deploymentCap(officer, weapon, 3000);
+  // AI 仅在能多带兵且仍有留守将领时搭配副将，玩家快速出征保留单将。
+  const deputy = allowDeputy && ready.length >= 3 && soloCap > 0 && available > soloCap && weaponAptitude(officer, weapon) !== 'S'
+    ? ready.find(g => weaponAptitude(g, weapon) === 'S') : undefined;
+  const team = deputy ? [officer, deputy] : [officer];
+  const troops = Math.min(deputy ? deploymentCap(team, weapon, 3000) : soloCap, available);
+  return { officer, officers: team.map(g => g.id), weapon, troops, at: deployTiles(s, cityId, weapon)[0] };
 };

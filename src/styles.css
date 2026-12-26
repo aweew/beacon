@@ -1613,22 +1613,24 @@ button.gen-row {
 .topinfo .res { position: relative; }
 .topinfo .delta {
   position: absolute;
-  right: -6px;
-  top: -14px;
-  padding: 0 4px;
+  right: 0;
+  bottom: calc(100% - 3px);
+  padding: 0 1px;
   border-radius: 3px;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
   pointer-events: none;
-  animation: deltaUp 1.5s ease-out forwards;
+  transition: opacity 300ms ease-out;
   z-index: 6;
 }
-.topinfo .delta.up { color: var(--seal); background: rgba(168, 58, 38, 0.25); }
-.topinfo .delta.down { color: var(--green); background: rgba(64, 121, 92, 0.25); }
-@keyframes deltaUp {
-  0% { opacity: 0; transform: translateY(4px); }
-  20% { opacity: 1; transform: translateY(0); }
-  75% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-8px); }
+.topinfo .delta.up { color: var(--seal); background: var(--art-cinnabar-soft); }
+.topinfo .delta.down { color: var(--green); background: var(--art-pine-soft); }
+@starting-style {
+  .topinfo .delta { opacity: 0; }
 }
+.topinfo .delta.fading { opacity: 0; transition-duration: var(--delta-fade); transition-timing-function: ease-in; }
 
 /* 音效开关 */
 .icon-btn { padding: 4px 10px; }
@@ -1757,32 +1759,7 @@ button.gen-row {
   padding-top: 8px;
 }
 
-/* 月度事件弹窗 */
-.event-modal { text-align: center; }
-.event-modal .ev-seal {
-  width: 52px; height: 52px;
-  margin: 0 auto 10px;
-  display: flex; align-items: center; justify-content: center;
-  color: #f0e2c4;
-  background: var(--bronze);
-  border-radius: 8px;
-  transform: rotate(-6deg);
-  box-shadow: 0 0 0 2px rgba(201, 163, 92, 0.5) inset;
-  animation: stampIn 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-.event-modal h2 { margin-bottom: 8px; }
-.event-modal .ev-desc { color: var(--ink-2); line-height: 1.9; margin-bottom: 14px; }
-.ev-choices { display: flex; flex-direction: column; gap: 10px; }
-.event-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 10px 16px;
-  text-align: center;
-}
-.event-choice i { font-style: normal; color: var(--ink-3); }
-.event-choice:hover b { color: var(--seal); }
-.event-choice:active { transform: scale(0.97); }
+/* 月度事件弹窗已迁至 ui/event-banner.css（事件横幅母版） */
 
 /* ============ 动画减弱 ============ */
 

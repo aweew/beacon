@@ -1,6 +1,6 @@
 import { garrisonCap } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
-import { armyName, attackPreview, canAttack, hasSkill, strategyChance } from './combat';
+import { armyName, attackPreview, canAttack, hasSkill, ignitionRate, strategyChance } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
@@ -211,7 +211,8 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     case 'fire': {
       const b = armyAt(s, at);
       const duration = hasSkill(s, a, 'liaoyuan', 'advisor') ? '三' : '两';
-      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧${duration}个月` : `点燃此处，火焰燃烧${duration}个月`);
+      const rate = b ? ignitionRate(s, a, b) : 0;
+      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 初始火伤 ${Math.round(rate * 1000) / 10}% · 燃烧${duration}个月` : `点燃此处，火焰燃烧${duration}个月`);
       return { title: `火计 · ${b ? armyName(s, b) : '点燃地格'}`, notes, confirmLabel: '纵火', tactic: null, error: null };
     }
     case 'discord': {

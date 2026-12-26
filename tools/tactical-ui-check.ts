@@ -69,6 +69,20 @@ click('[data-ui="intel-toggle"]');
 assert.ok(app.classList.contains('tac-panel-open'), '情报入口展开详情');
 assert.ok(app.querySelector('.intel-tabs [data-intel="roster"]'));
 assert.ok(app.querySelector('.intel-tabs [data-intel="treasures"]'));
+click('[data-intel="roster"]');
+click('[data-rf="mine"]');
+click('[data-rk="war"]');
+click('.roster-row:nth-child(2)');
+const names = app.querySelectorAll<HTMLButtonElement>('.roster-names button');
+assert.deepEqual(Array.from(names, b => b.dataset.rosterId),
+  Array.from(app.querySelectorAll<HTMLElement>('.roster-row'), row => row.dataset.gid), '名单沿用筛选和排序');
+assert.equal(names[1].getAttribute('aria-pressed'), 'true');
+click('.roster-names button:first-child');
+assert.equal(names[0].getAttribute('aria-pressed'), 'true');
+assert.equal(names[1].getAttribute('aria-pressed'), 'false');
+assert.ok(app.querySelector('.art-general-dialog h1')!.textContent!.startsWith(names[0].textContent!));
+click('.art-general-dialog .tac-dialog-close');
+click('[data-intel="cities"]');
 esc();
 click('#tac-functions > summary');
 assert.ok(app.querySelector<HTMLDetailsElement>('#tac-functions')!.open);
@@ -103,6 +117,15 @@ weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 leaderSelect.value = 'machao';
 leaderSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /6000（S \+20%）/);
+const deputySelect = app.querySelector<HTMLSelectElement>('select[name=deputy]')!;
+leaderSelect.value = 'caoren';
+deputySelect.value = 'machao';
+deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /9600（S \+20%）/);
+deputySelect.value = '';
+deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 8000');
+leaderSelect.value = 'machao';
 weaponSelect.value = 'spear';
 weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 5000');
@@ -400,5 +423,16 @@ for (const [width, height] of [[1156, 740], [390, 400], [592, 280]]) {
   assert.ok(x + w >= (saved.width - .5) * Math.sqrt(3) * HEX_SIZE + 32, '天下视野包含东界');
   assert.ok(y + h >= (saved.height - 1) * 1.5 * HEX_SIZE + 32, '天下视野包含南界');
 }
+// 回合切换只提示阶段，敌军逐步行动时不把日志搬到顶部
+click('[data-ui="end"]');
+const turnDeadline = Date.now() + 10000;
+do {
+  assert.match(app.querySelector('.date-badge')!.textContent!, / · 敌军行动中$/);
+  assert.ok(!app.querySelector('.tac-feedback'));
+  await new Promise(resolve => setTimeout(resolve, 100));
+  assert.ok(Date.now() < turnDeadline, '敌军行动应正常结束');
+} while (app.querySelector<HTMLButtonElement>('[data-ui="end"]')!.disabled);
+assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
+assert.equal(app.querySelector('.tac-feedback')?.textContent, '我军行动');
 restored.destroy(); dom.window.close();
 console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 悬停/浮层/同格确认 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');
