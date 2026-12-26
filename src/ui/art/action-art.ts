@@ -20,10 +20,25 @@ export const ACTION_ART: Readonly<Record<string, string>> = {
 
 const unavailable = new Set<string>();
 
+const preloading = new Set<string>();
+
 /** 选择可用场景画；加载失败后本次会话回退矢量场景 */
 export const actionArt = (action: string): string | undefined => {
   const src = ACTION_ART[action];
   return src && !unavailable.has(src) ? src : undefined;
+};
+
+/** 空闲预取并预解码全部场景画：把下载与解码成本从弹窗打开那一刻移走，
+ *  军令弹窗打开时图已就绪，不再现拉现解码；失败不登记，留给挂载点按真实加载结果回退 */
+export const preloadActionArt = (): void => {
+  for (const src of new Set(Object.values(ACTION_ART))) {
+    if (preloading.has(src) || unavailable.has(src)) continue;
+    preloading.add(src);
+    const image = new Image();
+    image.decoding = 'async';
+    image.src = src;
+    image.decode?.().catch(() => {});
+  }
 };
 
 /** 捕获场景画加载失败：登记不可用并移除图片与画景标记，露出下层矢量过程场景 */

@@ -4,9 +4,11 @@
   color: var(--art-ink); background: var(--art-paper-raised);
   border: 1px solid var(--art-line); border-radius: 8px;
   box-shadow: 0 18px 60px #192d3330;
+  display: flex; flex-direction: column;
 }
 .action-dialog::backdrop { background: #172a2c66; backdrop-filter: blur(3px); }
-.action-content { padding: 26px 30px; }
+.action-content { padding: 26px 30px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.action-scene, .action-steps { flex: none; }
 /* 画面撑满内容宽度并按 16:9 定高，场景画接近整幅可见；
  * 宽度写死是为了让高度上限只裁上下、不把画面收窄；矮视口按视口高度收，弹窗仍在一屏内 */
 .action-scene { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: min(300px, 46vh); overflow: hidden; background: var(--art-paper); border-radius: 4px; }
@@ -31,16 +33,16 @@
 .action-scene-art .action-art-img {
   position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   object-fit: cover; object-position: 50% 45%;
-  animation: action-art-in .6s ease-out;
+  opacity: 0;
 }
+.action-scene-art .action-art-img.is-loaded { opacity: 1; animation: action-art-in .6s ease-out; }
 @keyframes action-art-in { from { opacity: 0; } to { opacity: 1; } }
 .action-steps { display: flex; gap: 12px; list-style: none; padding: 0; margin: 18px 0; }
 .action-steps li { flex: 1; border-top: 2px solid var(--art-line-soft); padding-top: 8px; color: var(--art-muted); }
 .action-steps li.current { border-color: var(--art-cinnabar); color: var(--art-cinnabar); font-weight: 600; }
 .action-steps li.done { border-color: var(--art-pine); color: var(--art-pine); }
-/* 过程期为可能两行的回报预留高度，结果只有一行时不再撑出空档 */
+/* 回报区在过程与纯文字结果两态保持同一预留高度，配合外框锁高不出结果前后跳变 */
 .action-report { min-height: 40px; line-height: 1.7; overflow-wrap: anywhere; }
-.action-dialog[data-complete]:not(.has-rewards) .action-report { min-height: 0; }
 .action-beat { margin: 0; line-height: 1.7; font-weight: 400; }
 .action-result-title { color: var(--art-muted); margin: 0 0 4px; }
 .action-result { margin: 0; }
@@ -69,8 +71,8 @@
 .action-dialog { overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 .action-dialog[data-complete].has-rewards .action-scene,
 .action-dialog[data-complete].has-rewards .action-steps { display: none; }
+.action-dialog[data-complete].has-rewards .action-report { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; }
 .action-dialog[data-complete].has-rewards { cursor: default; }
-.action-dialog[data-complete].has-rewards .action-report { min-height: 0; }
 .action-reward { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; }
 .action-reward-art { width: 88px; min-width: 0; }
 .action-reward-art > svg { height: 108px; }

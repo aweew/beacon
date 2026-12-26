@@ -417,3 +417,20 @@
 - 新增 `tools/topbar-delta-check.ts`（jsdom 冒烟，`pnpm test:topbar-delta`）：徽记跨重绘存续 → 连续变化合并累计 → 变号翻转 → 淡出后自动移除，战术与旧舆图两个控制器都覆盖。
 - 实际通过：`npx tsc --noEmit`、`pnpm test:topbar-delta`、`pnpm test:ui`、`pnpm test:tactical-ui`、`tools/action-dialog-check.ts`、`pnpm build`、`git diff --check`。无头 Chromium 1280×720 实拍：结束回合后敌军行动每 180ms 一绘，粮草牌上浮出 `-150` 绿跌徽记、数字由 4,000 滚向 3,850；全程每资源至多一枚徽记，`<b data-res="food">` 节点挂的 marker 跨绘制存活（顶栏未重建），回到我军行动后徽记自动淡出、数字落定 3,850（`.shot/topbar-delta-*.png`）。
 - 边界：徽记合并窗口 1.6 秒、每次变化顺延；真机触控、多浏览器与读屏验证未做。战斗、人物、经济与存档规则未变；执行了生产构建，未部署。
+
+## 2026-12-26：军令场景画体积与加载优化
+
+- 问题：实机反馈军令弹窗场景画加载不圆滑。查因有二：13 幅成品为 1664×928、单幅约 0.6MB（合计 7.8MB），而弹窗显示区最宽 540px、高封顶 300px，分辨率是显示需要的 2–3 倍；且图片在弹窗打开那一刻才插入开始加载，0.6s 淡入在插入 DOM 时即播放，图晚到就先露空场景再突现。
+- 压缩：13 幅成品统一压到 1280×714、质量 78、逐行渐进并去除元数据，单幅 0.55–0.73MB 降至 0.14–0.22MB，合计 7.8MB → 2.1MB；`images/action-art/gen.sh` 增加收尾步骤（生成后压到同规格、整幅原图只作底稿），重跑自动同规格。
+- 预取：`src/ui/art/action-art.ts` 新增 `preloadActionArt()`，`main.ts` 启动后以 `requestIdleCallback` 调度（旧环境回退 setTimeout 1s），空闲期拉取并预解码全部登记图（`decoding = 'async'` + `decode()`），把下载与解码成本从弹窗打开那一刻移走；已失败的图不预取，挂载点仍按真实加载结果回退。
+- 淡入时机：`.action-art-img` 默认隐藏，`load` 就绪（或插入即 `complete`）才加 `is-loaded` 播 0.6s 淡入；加载失败时 `mountActionArtFallback` 仍移除图片露出矢量过程场景，回退语义不变。
+- 实际通过：`npx tsc --noEmit`、`tools/action-dialog-check.ts`、`pnpm test:ui`、`pnpm test:tactical-ui`、`git diff --check`。无头 Chromium 实拍：菜单阶段空闲预取 13 幅（传输 2.19MB）；打开屯田弹窗 120ms 时图片 `complete` 且 `is-loaded` 已置，淡入结束后 opacity 落定为 1，控制台零错误（`.shot/art-smooth-dialog.png`）；压缩图目检无明显压缩痕迹。
+- 边界：压缩为再编码而非重生成，较原成品多一代损失；真机触控、多浏览器与弱网回退路径未验证；未执行部署与提交。工作区另含来源不明的并发改动（src/core 与 tools 等处措辞替换），原样保留，未纳入本轮结论。
+
+## 2026-12-26：军令弹窗全态锁高
+
+- 问题：实机反馈军令弹窗出结果时上下高度不一致、闪动。过程态与结果态内容高度本就不等：纯文字结果态把回报区 `min-height` 归零（比过程矮一截）；带奖励卡的结果态整块隐藏过程画面（矮一大截），弹窗居中渲染，高度一变上下边同时跳。
+- 锁高：`createActionDialog` 打开时量得过程画面高度并写死 `dialog.style.height`，其后任何状态外框不再变化；结果更高时在框内滚动（弹窗本就 `overflow-y: auto`），不回缩也不撑破。
+- 版式配套：弹窗改纵向 flex，内容区 `flex: 1`，场景与步骤 `flex: none` 防压缩；回报区在过程与纯文字结果两态保持同一 `min-height: 40px`（删掉结果态归零的覆盖规则）；带奖励卡的结果态回报区 `flex: 1` 纵向 `safe center` 垂直居中于预留空间，卡片过高时贴顶起滚而非裁顶。
+- 验证：`npx tsc --noEmit`、`tools/action-dialog-check.ts`、`pnpm test:ui`、`pnpm test:tactical-ui`、`git diff --check` 通过。排障台 `.shot/height-harness.html`（引用真实模块与 CSS，直接驱动 `createActionDialog`/`reveal`）经无头 Chromium 实量：桌面 1280×760 过程三步、纯文字结果、带奖励卡结果五态均 425px，手机 390×844 均 308px，全态一致（`.shot/height-plain-result.png`、`.shot/height-reward-result.png`）；真实游戏流程点屯田军令实测 425 → 425 → 425 且结果已出。
+- 边界：排障台的带奖励卡态为手工 highlights 数据，未覆盖真搜索发现武将的完整链路（概率不可稳定复现，jsdom 专项已覆盖该链路逻辑）；真机与多浏览器未验证；未执行部署与提交。

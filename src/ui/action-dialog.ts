@@ -59,6 +59,13 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     <div class="action-report" role="status" aria-live="polite"><p class="action-beat"></p></div>
   </section>`;
   root.append(dialog);
+  // 淡入等图片真正就绪再播：预取命中时立即就绪，未命中也不会在加载完成前先露空场景再突现
+  const artImg = dialog.querySelector<HTMLImageElement>('.action-art-img');
+  if (artImg) {
+    const markLoaded = (): void => artImg.classList.add('is-loaded');
+    if (artImg.complete && artImg.naturalWidth > 0) markLoaded();
+    else artImg.addEventListener('load', markLoaded, { once: true });
+  }
   let isComplete = false;
   let isClosed = false;
   let hasRecruitChoice = false;
@@ -92,6 +99,9 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     if (['Enter', ' ', 'Escape'].includes(event.key)) { event.preventDefault(); if (!event.repeat) dismiss(); }
   });
   openDialog(dialog);
+  // 固定弹框高度：打开时量得过程画面高度并锁定，出结果后外框不再变高闪动；
+  // 结果更高时在框内滚动，不撑破也不回缩
+  dialog.style.height = `${dialog.offsetHeight}px`;
 
   /** 阶段推进保留场景，人物移动、作业与进度同步变化 */
   const step = (index: number): void => {
@@ -118,7 +128,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
     dialog.classList.toggle('has-recruit-choice', hasRecruitChoice);
     dialog.classList.toggle('has-rewards', result.highlights.length > 0);
-    const report = result.message.replace(/^第\s*\d+\s*旬\s*·\s*/, '');
+    const report = result.message.replace(/^第\s*\d+\s*(?:回合|旬)\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
       ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
       ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;

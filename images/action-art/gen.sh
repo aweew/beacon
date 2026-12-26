@@ -1,7 +1,7 @@
 #!/bin/bash
 # 军令演出场景画批量生成（h3y-image Qwen-Image 文生图）。
 # 覆盖军令弹窗的全部动作：内政十项 + 寻宝两键 + 登用/任军师/研发。
-# 输出：public/art/actions/<action>.png（随后由接入流程转为 .jpg）；
+# 输出：public/art/actions/<action>.jpg（1664×928 生成后收尾压到 1280×714、质量 78）；
 # 失败清单打印 FAILED <action>，可单独重跑。
 set -u
 OUT="/Users/awe/code/awe/beacon/public/art/actions"
@@ -14,7 +14,10 @@ gen() {
   local id="$1"; local body="$2"
   echo "==== $id ===="
   python3 "$HOME/.agents/skills/h3y-image/scripts/gen_image.py" "$body $STYLE" \
-    --size 1664x928 --out "$OUT/$id.png" --timeout 300 || echo "FAILED $id"
+    --size 1664x928 --out "$OUT/$id.png" --timeout 300 || { echo "FAILED $id"; return; }
+  # 收尾：弹窗显示区最宽 540px，1280×714 留足高分屏余量；整幅原图只作底稿不入库
+  magick "$OUT/$id.png" -resize 1280x714 -strip -interlace Plane -quality 78 "$OUT/$id.jpg" \
+    && rm "$OUT/$id.png" && echo "OK $id -> $OUT/$id.jpg"
 }
 
 gen commerce "汉末郡城市场景：青石板的街市两旁的店铺排开，布棚幌子连排、素面无字的招牌与帷幔，店主把一匹绸缎递给行商，另一家店主用杆秤称量食盐，木架上陈列陶器与粮袋，力夫肩挑背负穿过人群，街角一位黛青袍服的文官坐在矮案后主持市务、登记簿册，透视纵深，白日。"
