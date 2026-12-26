@@ -4,7 +4,7 @@ import { geographicGround, tileGeo } from './geography';
 import { HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
 import { WEAPONS, type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
 import { aptitudesOf, type AptitudeGrade } from '../general-profile';
-import type { General, GameState, ScenarioId, TerrainId } from '../types';
+import type { FactionId, General, GameState, ScenarioId, TerrainId } from '../types';
 import { apMax } from './tech';
 
 /** 城池最小间距：十格为题额、军旗与集结部队留出空地 */
@@ -121,8 +121,8 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
 };
 
 /** 从现有剧本建立独立战术存档；舆图是抽象网格，城市人物仍采用原剧本 */
-export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic'): TacticalState => {
-  const game = createNewGame(seed, scenario);
+export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic', playerFaction?: FactionId): TacticalState => {
+  const game = createNewGame(seed, scenario, playerFaction);
   const s: TacticalState = { version: 5, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'

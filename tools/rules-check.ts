@@ -216,6 +216,7 @@ const assert = (cond: boolean, msg: string): void => {
   }
   s3.cities.wancheng.owner = 'huangjin';
   s3.cities.xiangyang.owner = 'huangjin';
+  s3.cities.luoyang.owner = 'huangjin';
   s3.cities.xuchang.owner = 'huangjin'; // 曹操军只剩陈留一城，触发末城衰减
   s3.cities.xuchang.garrison = 0;
   s3.cities.xuchang.mix = emptyMix();
@@ -292,20 +293,20 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘、主公不参与）
-  assert(factionAdvisor(s, 'cao')?.id === 'chengyu', '曹操军自动推举程昱为军师（主公曹操不参与，程昱统64+智88）');
+  assert(factionAdvisor(s, 'cao')?.id === 'luzhi', '曹操军自动推举卢植为军师（主公曹操不参与，卢植统74+智86）');
   assert(factionAdvisor(s, 'huangjin')?.id === 'bocai', '黄巾军自动推举波才为军师（主公张角不参与）');
-  assert(factionAdvisor(s, 'han')?.id === 'huangfusong', '汉室无主公武将，自动推举皇甫嵩');
+  assert(factionAdvisor(s, 'zhanglu')?.id === 'huangfusong', '张鲁军自动推举皇甫嵩');
 
   // 任免：所任覆盖自动推举；被俘期间自动顶上，复职后所任仍有效；免职还归自动
   assert(!actAppointAdvisor(s, 'caocao').ok, '主公不可任为军师');
   const ap = actAppointAdvisor(s, 'xiahoudun');
   assert(ap.ok && factionAdvisor(s, 'cao')?.id === 'xiahoudun', '主公可任军师，覆盖自动推举');
   s.generals.xiahoudun.captive = true;
-  assert(factionAdvisor(s, 'cao')?.id === 'chengyu', '所任军师被俘期间自动推举顶上');
+  assert(factionAdvisor(s, 'cao')?.id === 'luzhi', '所任军师被俘期间自动推举顶上');
   s.generals.xiahoudun.captive = false;
   assert(factionAdvisor(s, 'cao')?.id === 'xiahoudun', '所任军师复职，所任仍有效');
   const dis = actDismissAdvisor(s);
-  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'chengyu', '免军师还归自动推举');
+  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'luzhi', '免军师还归自动推举');
   // 唯有主公可任免；未登场武将不可任
   assert(!actAppointAdvisor(s, 'huangfusong').ok, '他势力武将不得任为军师');
   assert(!actAppointAdvisor(s, 'xunyu').ok, '未登场武将不可任军师');
@@ -313,7 +314,7 @@ const assert = (cond: boolean, msg: string): void => {
 
   // 建议：搜索、寻宝成功率按军师智力提升（智力/2000）
   const s2 = createNewGame(42);
-  assert(Math.abs(advisorFavor(s2, 'cao') - 88 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（程昱智88）');
+  assert(Math.abs(advisorFavor(s2, 'cao') - 86 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（卢植智86）');
   actAppointAdvisor(s2, 'xiahoudun');
   assert(Math.abs(advisorFavor(s2, 'cao') - 60 / 2000) < 1e-9, '所任军师变更，建议加成随之（夏侯惇智60）');
 
@@ -340,7 +341,7 @@ const assert = (cond: boolean, msg: string): void => {
   const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
   const upkeep = Math.round((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
   const agri = Math.round(c3.agriculture / 8);
-  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（程昱智88 → 9）');
+  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（卢植智86 → 9）');
   assert(foodDelta(s3) === agri - upkeep + 9, '月结入粮含军师粮秣（+9/城）');
   const s4 = isolate(7);
   actAppointAdvisor(s4, 'caohong');
@@ -394,6 +395,8 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame();
   const fields = AWARDS.find((a) => a.id === 'strong_fields')!;
   const walls = AWARDS.find((a) => a.id === 'strong_walls')!;
+  assert(walls.check(s), '曹操开局拥有高城防洛阳');
+  s.cities.luoyang.defense = 199;
   s.cities.xuchang.agriculture = 499;
   assert(!fields.check(s), '屯田功业未达阈值不触发');
   s.cities.xuchang.agriculture = 500;
@@ -401,7 +404,7 @@ const assert = (cond: boolean, msg: string): void => {
   s.cities.xuchang.defense = 200;
   assert(walls.check(s), '城防200达成筑城功业');
   assert(!newAwards(s, new Set(['strong_fields', 'strong_walls'])).some((a) => a.id.startsWith('strong_')), '已领取内政功业不会重复奖励');
-  s.cities.xuchang.owner = 'han';
+  s.cities.xuchang.owner = 'yuan';
   assert(!fields.check(s) && !walls.check(s), '敌城发展不计入玩家功业');
   s.prestige = 100;
   const before = s.cities.chenliu.gold;
@@ -445,7 +448,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
   assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
   assert(all.filter((g) => g.faction === null).every((g) => g.debutYear !== heroGens.find((h) => h.id === g.id)!.debutYear), '两套剧本的在野登场年逐人不同');
-  assert(heroGens.filter((g) => g.faction === null).length === 334, '史诗剧本保留334名分年在野人才');
+  assert(heroGens.filter((g) => g.faction === null).length === 331, '史诗剧本保留331名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');

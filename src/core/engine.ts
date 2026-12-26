@@ -4,8 +4,8 @@ import { createGame, initialRankFor, nextRankOf, RANKS, tierOfCity, TREASURES } 
 import { TROOP_ORDER, TROOP_TYPES, apportionMix, canTrainNaval, emptyMix, mixTotal, recruitBias } from './units';
 import { runAiTurn } from './ai';
 
-export function createNewGame(seed?: number, scenario: ScenarioId = 'classic'): GameState {
-  return createGame(seed, scenario);
+export function createNewGame(seed?: number, scenario: ScenarioId = 'classic', playerFaction?: FactionId): GameState {
+  return createGame(seed, scenario, playerFaction);
 }
 
 const LOG_CAP = 800;

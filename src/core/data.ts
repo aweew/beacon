@@ -197,7 +197,7 @@ interface CitySeed {
 // 城池可经营可称雄；副城附主城输粮饷、主城陷则俱陷；关隘扼 roads、守者得城防之利；
 // 港口通海水、行水路奇袭、贸饷银入靠附之城。
 // terrain 为选址地形（地理抽象）：北方平原多骑、凉州草地、荆襄扬之水滨、关隘山地、岭南山林。
-// 开局归属依州郡形胜与群雄根基：汉室守两京及函谷、潼关、武关、虎牢；黄巾据巨鹿、东郡、宛襄；
+// 开局归属依州郡形胜与群雄根基：曹操守洛阳、函谷与虎牢，韩遂守长安与潼关，黄巾守武关；黄巾据巨鹿、东郡、宛襄；
 // 袁绍河北、袁术淮南、陶谦徐州、刘表荆南、孙氏江东、刘焉益州、张鲁汉中，副城关隘港口随主城或所扼通道。
 const CITY_SEEDS: CitySeed[] = [
   // ----- 冀州、河朔 -----
@@ -220,11 +220,11 @@ const CITY_SEEDS: CitySeed[] = [
   // ----- 豫州、司隶 -----
   { id: 'chenliu', name: '陈留', kind: 'city', size: 3, owner: 'cao', terrain: 'plain', commerce: 300, agriculture: 340, defense: 120, gold: 800, food: 1800, garrison: 7000, morale: 75, population: 90000 },
   { id: 'xuchang', name: '许昌', kind: 'city', size: 4, owner: 'cao', terrain: 'plain', commerce: 360, agriculture: 400, defense: 150, gold: 1000, food: 2200, garrison: 8000, morale: 75, population: 130000 },
-  { id: 'qiao', name: '谯城', kind: 'city', size: 2, owner: 'han', terrain: 'plain', commerce: 230, agriculture: 270, defense: 95, gold: 540, food: 1300, garrison: 4000, morale: 60, population: 55000 },
-  { id: 'luoyang', name: '洛阳', kind: 'city', size: 5, owner: 'han', terrain: 'plain', commerce: 520, agriculture: 430, defense: 260, gold: 3000, food: 5000, garrison: 15000, morale: 55, population: 200000 },
-  { id: 'changan', name: '长安', kind: 'city', size: 5, owner: 'han', terrain: 'plain', commerce: 460, agriculture: 380, defense: 230, gold: 2200, food: 3800, garrison: 12000, morale: 55, population: 170000 },
-  { id: 'chencang', name: '陈仓', kind: 'city', size: 2, owner: 'han', terrain: 'hill', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
-  { id: 'hongnong', name: '潼关', kind: 'pass', size: 1, owner: 'han', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 310, gold: 0, food: 0, garrison: 3200, morale: 60, population: 0 },
+  { id: 'qiao', name: '谯城', kind: 'city', size: 2, owner: 'yuanshu', terrain: 'plain', commerce: 230, agriculture: 270, defense: 95, gold: 540, food: 1300, garrison: 4000, morale: 60, population: 55000 },
+  { id: 'luoyang', name: '洛阳', kind: 'city', size: 5, owner: 'cao', terrain: 'plain', commerce: 520, agriculture: 430, defense: 260, gold: 3000, food: 5000, garrison: 15000, morale: 55, population: 200000 },
+  { id: 'changan', name: '长安', kind: 'city', size: 5, owner: 'hansui', terrain: 'plain', commerce: 460, agriculture: 380, defense: 230, gold: 2200, food: 3800, garrison: 12000, morale: 55, population: 170000 },
+  { id: 'chencang', name: '陈仓', kind: 'city', size: 2, owner: 'zhanglu', terrain: 'hill', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
+  { id: 'hongnong', name: '潼关', kind: 'pass', size: 1, owner: 'hansui', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 310, gold: 0, food: 0, garrison: 3200, morale: 60, population: 0 },
   // ----- 凉州、河西 -----
   { id: 'tianshui', name: '天水', kind: 'city', size: 3, owner: 'hansui', terrain: 'grass', commerce: 230, agriculture: 260, defense: 115, gold: 600, food: 1400, garrison: 6000, morale: 62, population: 62000 },
   { id: 'wuwei', name: '武威', kind: 'city', size: 2, owner: 'mateng', terrain: 'grass', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
@@ -265,10 +265,10 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'gongan', name: '公安', kind: 'fort', size: 1, owner: 'liubiao', terrain: 'plain', commerce: 0, agriculture: 0, defense: 65, gold: 0, food: 0, garrison: 1500, morale: 55, population: 0, mainId: 'jiangxia', yieldGold: 80, yieldFood: 160 },
   { id: 'hefei', name: '合肥', kind: 'fort', size: 1, owner: 'yuanshu', terrain: 'plain', commerce: 0, agriculture: 0, defense: 70, gold: 0, food: 0, garrison: 1600, morale: 60, population: 0, mainId: 'shouchun', yieldGold: 85, yieldFood: 170 },
   // ----- 关隘：扼住道路，守者得城防之利 -----
-  { id: 'hangu', name: '函谷关', kind: 'pass', size: 1, owner: 'han', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 300, gold: 0, food: 0, garrison: 3000, morale: 60, population: 0 },
-  { id: 'wuguan', name: '武关', kind: 'pass', size: 1, owner: 'han', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 280, gold: 0, food: 0, garrison: 2600, morale: 60, population: 0 },
+  { id: 'hangu', name: '函谷关', kind: 'pass', size: 1, owner: 'cao', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 300, gold: 0, food: 0, garrison: 3000, morale: 60, population: 0 },
+  { id: 'wuguan', name: '武关', kind: 'pass', size: 1, owner: 'huangjin', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 280, gold: 0, food: 0, garrison: 2600, morale: 60, population: 0 },
   { id: 'jiange', name: '剑阁', kind: 'pass', size: 1, owner: 'zhanglu', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 320, gold: 0, food: 0, garrison: 3200, morale: 60, population: 0 },
-  { id: 'jingxing', name: '虎牢关', kind: 'pass', size: 1, owner: 'han', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 300, gold: 0, food: 0, garrison: 3000, morale: 60, population: 0 },
+  { id: 'jingxing', name: '虎牢关', kind: 'pass', size: 1, owner: 'cao', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 300, gold: 0, food: 0, garrison: 3000, morale: 60, population: 0 },
   // ----- 港口：通海水、行水路、贸饷银 -----
   { id: 'jingkou', name: '濡须口', kind: 'port', size: 1, owner: 'sun', terrain: 'river', commerce: 0, agriculture: 0, defense: 60, gold: 0, food: 0, garrison: 1600, morale: 60, population: 0, linkId: 'lujiang', trade: 130 },
   // 三江口：鄂县樊口，江分三支在此会合（演义水战要地）；江港无海水路，靠附江夏收贸易饷银
@@ -514,7 +514,7 @@ const GEN_SEEDS: GenSeed[] = [
   { id: 'caohong', name: '曹洪', lead: 78, war: 82, int: 54, pol: 48, charm: 60, skills: [] },
   { id: 'caoxiu', debutYear: 196, name: '曹休', lead: 70, war: 74, int: 58, pol: 50, charm: 58, skills: [] },
   { id: 'xunyu', debutYear: 189, name: '荀彧', lead: 62, war: 40, int: 96, pol: 98, charm: 88, skills: [] },
-  // ----- 汉室：洛阳、长安 -----
+  // ----- 朝廷将领：随开局驻地归属 -----
   { id: 'luzhi', name: '卢植', lead: 74, war: 58, int: 86, pol: 82, charm: 85, skills: [] },
   { id: 'huangfusong', name: '皇甫嵩', lead: 88, war: 80, int: 74, pol: 68, charm: 78, skills: [] },
   { id: 'zhujun', name: '朱儁', lead: 84, war: 86, int: 72, pol: 66, charm: 76, skills: [] },
@@ -674,7 +674,6 @@ const OPENING_GARRISONS: Record<string, string[]> = {
 
 const FACTION_SEEDS: Faction[] = [
   { id: 'cao', name: '曹操军', color: '#3e6d96', isPlayer: true },
-  { id: 'han', name: '汉室', color: '#6b4a7a' },
   { id: 'huangjin', name: '黄巾军', color: '#d4a017' },
   { id: 'yuan', name: '袁绍军', color: '#a8402f' },
   { id: 'liu', name: '刘备军', color: '#40795c' },
@@ -693,7 +692,7 @@ const FACTION_SEEDS: Faction[] = [
   { id: 'taoqian', name: '陶谦军', color: '#6f8fa8' },
 ];
 
-export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): GameState {
+export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', playerFaction: FactionId = 'cao'): GameState {
   const rng = new Rng(seed);
 
   const cities: Record<string, City> = {};
@@ -756,6 +755,16 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
   const factions: Record<FactionId, Faction> = {};
   for (const f of FACTION_SEEDS) factions[f.id] = { ...f };
 
+  // 英雄集结中吕布独领下邳，原驻将随刘备回小沛。两剧本共用的配表保持不变。
+  const garrisons = { ...OPENING_GARRISONS };
+  if (scenario === 'heroes') {
+    factions.lvbu = { id: 'lvbu', name: '吕布军', color: '#784b88' };
+    cities.xiapi.owner = 'lvbu';
+    garrisons.jinyang = garrisons.jinyang.filter(id => id !== 'lvbu');
+    garrisons.xiaopei = [...garrisons.xiaopei, ...garrisons.xiapi];
+    garrisons.xiapi = ['lvbu', 'zhangliao', 'gaoshun', 'chengong'];
+  }
+
   // 宝物：全部埋藏于配表指定城中，待搜索出土
   const treasures: Record<string, TreasureState> = {};
   for (const def of Object.values(TREASURES)) {
@@ -793,7 +802,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
       merit: 0,
     };
   }
-  for (const [cityId, ids] of Object.entries(OPENING_GARRISONS)) {
+  for (const [cityId, ids] of Object.entries(garrisons)) {
     const city = cities[cityId];
     if (city?.kind !== 'city' || !city.owner) throw new Error(`开局驻地无效：${cityId}`);
     for (const id of ids) {
@@ -805,6 +814,8 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
     }
   }
 
+  const startingCities = Object.values(cities).filter(c => c.kind === 'city' && c.owner === playerFaction);
+  if (!startingCities.length || !factions[playerFaction]) throw new Error('所选势力无法开局');
   const state: GameState = {
     rng,
     seed,
@@ -815,7 +826,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
     cities,
     generals,
     factions,
-    playerFaction: 'cao',
+    playerFaction,
     treasures,
     log: [],
     winner: null,
@@ -830,19 +841,19 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
       treasures: 0,
       legendTreasures: 0,
       events: 0,
-      maxCities: 2,
+      maxCities: startingCities.length,
     },
     prestige: 0,
   };
   state.log.push(
     { year: 184, month: 7, kind: 'event', text: '中平元年七月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
     { year: 184, month: 7, kind: 'event', text: '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
-    { year: 184, month: 7, kind: 'event', text: '马腾据武威，韩遂守天水，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
-    { year: 184, month: 7, kind: 'event', text: '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
-    { year: 184, month: 7, kind: 'event', text: '你奉命起于曹操军，据陈留、许昌两城。当此乱世，何以图之？' },
+    { year: 184, month: 7, kind: 'event', text: '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
+    { year: 184, month: 7, kind: 'event', text: '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中、陈仓，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
+    { year: 184, month: 7, kind: 'event', text: `你执掌${factions[playerFaction].name}，据${startingCities.map(c => c.name).join('、')}。当此乱世，何以图之？` },
   );
   if (scenario === 'heroes') {
-    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：在野群英分年登场，可在其籍贯所在城池搜索登用。' });
+    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：吕布率张辽、高顺、陈宫据下邳。在野群英分年登场，可在其籍贯所在城池搜索登用。' });
   }
   return state;
 }

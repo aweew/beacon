@@ -6,7 +6,13 @@ import { advanceAi } from '../src/core/tactical/turn';
 import { neighbors } from '../src/core/tactical/grid';
 import { deserialize, serialize, saveGame, loadGame } from '../src/core/tactical/state';
 
-const base = createTacticalGame(42);
+/** 隔离洛阳初始城防触发的固若金汤，单独验证其他功业的发放和连锁。 */
+const awardFixture = () => {
+  const state = createTacticalGame(42);
+  state.game.cities.luoyang.defense = 199;
+  return state;
+};
+const base = awardFixture();
 base.game.stats.recruits = 1;
 base.game.prestige = 100;
 const original = serialize(base);
@@ -18,7 +24,7 @@ assert.equal(first.state.game.prestige, 125, '求贤威望奖励实际发放');
 assert.equal(first.state.game.cities.xuchang.gold, gold + 350, '跨过州牧门槛时沿用晋封恩赏');
 assert.deepEqual(first.state.claimedAwards, ['recruit_one']);
 
-const cascade = createTacticalGame(42);
+const cascade = awardFixture();
 cascade.game.stats.recruits = 1;
 cascade.game.prestige = 100;
 for (const city of Object.values(cascade.game.cities)) if (city.owner === cascade.game.playerFaction) city.gold = 0;
@@ -54,7 +60,7 @@ assert.equal(won.game.winner, won.game.playerFaction);
 assert.ok(won.claimedAwards.includes('unity'), '月末胜利同样结算功业');
 assert.equal(advanceAi(won), won, '终局不重复发奖');
 
-const fresh = createTacticalGame(42), suggestion = suggestDeployment(fresh, 'xuchang')!;
+const fresh = awardFixture(), suggestion = suggestDeployment(fresh, 'xuchang')!;
 let fighting = applyCommand(fresh, { type: 'deploy', cityId: 'xuchang', officers: [suggestion.officer.id], weapon: 'spear', troops: 1000, food: 100, at: suggestion.at }).state;
 const armyId = Object.keys(fighting.armies)[0];
 const enemyFaction = Object.keys(fighting.game.factions).find(id => id !== fighting.game.playerFaction)!;

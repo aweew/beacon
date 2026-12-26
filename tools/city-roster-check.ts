@@ -31,9 +31,26 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   const generals = Object.values(game.generals);
   const unaffiliated = generals.filter(g => !g.faction);
-  assert.equal(Object.keys(game.factions).length, 18);
-  assert.equal(generals.length - unaffiliated.length, 131);
-  assert.equal(freeGenerals(game).length, scenario === 'classic' ? 27 : 30);
+  assert.equal(Object.keys(game.factions).length, scenario === 'heroes' ? 18 : 17);
+  if (scenario === 'heroes') {
+    assert.equal(game.cities.xiapi.owner, 'lvbu');
+    for (const id of ['lvbu', 'zhangliao', 'gaoshun', 'chengong']) {
+      assert.equal(game.generals[id].cityId, 'xiapi');
+    }
+    for (const id of ['guanyu', 'jianyong']) assert.equal(game.generals[id].cityId, 'xiaopei');
+  } else {
+    assert.equal(game.cities.xiapi.owner, 'liu');
+    assert.equal(game.generals.lvbu.faction, 'dongzhuo');
+  }
+  assert.ok(!game.factions.han);
+  assert.ok(cities.every(c => c.owner && game.factions[c.owner]));
+  assert.ok(generals.every(g => !g.faction || (g.cityId && game.cities[g.cityId].owner === g.faction)));
+  for (const [id, owner] of Object.entries({
+    qiao: 'yuanshu', luoyang: 'cao', changan: 'hansui', chencang: 'zhanglu',
+    hongnong: 'hansui', hangu: 'cao', wuguan: 'huangjin', jingxing: 'cao',
+  })) assert.equal(game.cities[id].owner, owner, id);
+  assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 134 : 131);
+  assert.equal(freeGenerals(game).length, 27);
   for (const city of cities.filter(c => c.kind === 'city')) {
     assert.ok(generals.some(g => g.cityId === city.id && g.faction === city.owner && g.rank !== 'common'), `${city.name}有在任驻将`);
     assert.ok(unaffiliated.some(g => g.birthCityId === city.id), `${city.name}在剧本内有本地人才`);
