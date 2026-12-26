@@ -246,3 +246,31 @@ src/ui/art/tokens.css           统一语义色、字体、间距与状态
 - 13 幅成品统一压到 1280×714（留足 2–3 倍高分屏余量）、质量 78、逐行渐进并去除元数据，合计 7.8MB → 2.1MB；收尾步骤写进 `gen.sh`（生成后压到同规格、整幅原图只作底稿），重跑自动同规格。
 - `preloadActionArt()` 在启动空闲期预取并预解码全部登记图（`main.ts` 以 `requestIdleCallback` 调度，旧环境回退 setTimeout），把下载与解码成本从弹窗打开那一刻移走；`.action-art-img` 默认隐藏，`load` 就绪（或插入即 `complete`）才加 `is-loaded` 播淡入；加载失败仍由 `mountActionArtFallback` 回退矢量场景。
 - 验证：`npx tsc --noEmit`、`tools/action-dialog-check.ts`、`pnpm test:ui`、`pnpm test:tactical-ui`、`git diff --check` 通过；无头 Chromium 实拍菜单阶段空闲预取 13 幅（传输 2.19MB），屯田弹窗打开 120ms 图已就绪、淡入落定、控制台零错误（`.shot/art-smooth-dialog.png`）。
+
+## 13. 人物原画批量接入（2026-12-26）
+
+第 5 节规划的人物原画在此落地为全员批量生产：465 名武将各有一张 AI 工笔重彩肖像。同日按用户要求收窄启用范围：**仅武将详情大肖像叠加原画**，名录行、调度列表、单挑、成果演出与顶栏等其余头像位置恢复程序水墨肖像——`portraitSVG` 默认不叠加，详情页以 `art: true` 启用；程序肖像仍是未登记与加载失败时的回退底图。
+
+### 已实现
+
+- 生成：`images/portraits/gen-all.ts`（h3y-image Qwen-Image 文生图，1024² 母版）。提示词 = 统一风格尾 STYLE + 名将定制表 CUSTOM（史载/演义识别特征，与 `src/ui/portrait.ts` 的 SIGNATURES 同源）+ 三档年龄（登场年代代理）+ 属性原型 + id 哈希脸谱分化。465 人扩充新增的 17 名武将（阎行、成公英、武安国、士徽、陈应等）按 `general-bios.ts` 生平补写定制条目，全员母版齐备于 `images/portraits/all/`。
+- 转换与登记：`tools/build-portrait-art.ts` 将母版转为 384×384 WebP（质量 88 起、超 100KB 逐档下调；母版 alpha 全不透明故去通道），产出 `public/art/portraits/<id>.webp`（单张最大 30KB、465 张合计 10.3MB），并依据实际成品生成登记表 `src/ui/art/portrait-art.generated.ts`；`src/ui/art/manifest.ts` 的 `PORTRAIT_ART` 引用该表。母版缺失的武将不登记，不使用虚构路径。
+- 接入方式不改表现层：`portraitSVG` 仍渲染程序肖像作底，登记原画以 `<image>` 覆盖其上；囚/隐印记、被俘压暗与装裱框都画在原画之上，状态语义不变；加载失败由 `mountArtFallback` 移去覆盖露出程序肖像。入口全员共用，但原画覆盖只随详情页 `art: true` 启用；名录、单挑、成果演出与 18px 调度小头像直接渲染程序肖像。
+- 体积与加载：384² 对最大显示位（成果演出 190×210）留足高分屏余量；图片随可见列表按需加载，不做首屏全员预载，符合第 8 节预算方向。
+
+### 实际验证
+
+| 类别 | 执行与结果 |
+| --- | --- |
+| 类型与构建 | `npx tsc --noEmit`、`pnpm build` 通过；465 张随 `public/` 复制进 `dist/art/portraits/`（11MB） |
+| 肖像检查 | `node --import tsx tools/portrait-check.ts` 通过：465 张原画去除元数据后按文件内容互不相同 |
+| 美术专项 | `tools/art-check.ts` 通过（含原画加载失败回退） |
+| 界面回归 | `tools/ui-smoke.ts`、`tools/tactical-ui-check.ts` 通过 |
+| 浏览器实拍 | 无头 Chrome 1280×800（`tools/shot-portraits.mjs`）：选择君主弹窗、战局顶栏、调度列表 18px、武将详情 96px、美术联系表各尺寸原画与风格一致（`.shot/avatar-*.png`） |
+| 目检 | 联系表逐张看过：厚涂工笔重彩、低饱和绢本背景统一；关羽面如重枣美髯、张飞虬髯环眼、诸葛亮纶巾羽扇等识别特征可辨，脸谱不撞 |
+
+### 边界
+
+- 原画由外部文生图服务产出，器物与形制的史实准确性未逐幅核对；风格一致性靠风格尾、定制表与人工目检维持，无自动校验。
+- 1.8GB 的 1024² 母版与 465 张 WebP 成品当前未纳入版本控制，提交与否由维护者决定。
+- 465 张为抽样目检加联系表审阅，不是逐像素验收；个别脸需返工改对应 CUSTOM 条目后 `--only <id>` 重跑，再执行 `node --import tsx tools/build-portrait-art.ts` 重新登记。

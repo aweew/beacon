@@ -52,6 +52,7 @@ import { countUp, DeltaBadgeLayer, floatAt, quake, retriggerAnim, sealToast, tur
 import { sfx } from './audio';
 import { ACTION_BEAT_MS, createActionDialog, type ActionOutcome } from './action-dialog';
 import { cityScene } from './art/atlas';
+import { portraitArtPending, preloadPortraitArt } from './art/manifest';
 import { animateMarch, displayedCity, renderMap } from './map';
 import { avatarHTML, moodOf, portraitSVG } from './portrait';
 import { radarSVG } from './radar';
@@ -730,6 +731,17 @@ export class GameController {
   // ---------- 武将详情 ----------
 
   private openGenModal(gid: string): void {
+    const g = this.s.generals[gid];
+    if (!g) return;
+    // 详情大肖像用原画：先预取预解码、就绪后再开弹窗，避免程序肖像先闪一帧再跳成原画
+    if (portraitArtPending(g.id)) {
+      void preloadPortraitArt(g.id).then(() => this.openGenModalDialog(gid));
+      return;
+    }
+    this.openGenModalDialog(gid);
+  }
+
+  private openGenModalDialog(gid: string): void {
     const s = this.s;
     const g = s.generals[gid];
     if (!g) return;
@@ -784,7 +796,7 @@ export class GameController {
     overlay.innerHTML = `
       <div class="modal gen-modal">
         <div class="gm-head">
-          <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g) })}</div>
+          <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g), art: true })}</div>
           <div class="gm-id">
             <div class="gm-name">${generalTitleHTML(g)}${g.debutYear > s.year ? '' : `<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${fac ? escapeHtml(fac.name) : '在野'}${showPosting ? `｜${escapeHtml(loc)}` : ''}</span>`}${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
             <div class="gm-loc">${showPosting ? '' : escapeHtml(loc)}${showPosting && !isFactionLord(s, g) ? `忠诚 ${Math.max(0, g.loyalty)}` : ''}</div>

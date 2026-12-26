@@ -4,6 +4,9 @@ import { escapeHtml } from './labels';
 
 /**
  * 武将头像：程序化生成的水墨风 SVG 肖像。
+ * 头像分两档：名录、调度、单挑与成果演出等位置一律用本程序水墨肖像；
+ * 仅武将详情大肖像叠加已登记 AI 原画（portraitSVG 传 art: true），
+ * 原画未登记或加载失败时同样回退本肖像。
  * 以武将 id 做确定性哈希——同一武将永远得到同一张脸；
  * 以四维属性定原型（猛将/儒将/文吏/群雄），决定幘巾、须髯与气度；
  * 哈希在脸型、鼻、眉眼口、首服、盔色、缨色、须式等维度各取一位，
@@ -110,6 +113,8 @@ export interface PortraitOpts {
   /** 势力色：入袍服、背景晕染与边框 */
   color?: string | null;
   mood?: PortraitMood;
+  /** 叠加已登记 AI 原画：仅武将详情大肖像启用，默认程序水墨肖像 */
+  art?: boolean;
 }
 
 export function moodOf(g: General): PortraitMood {
@@ -492,7 +497,7 @@ function earringSvg(earOff: number): string {
 
 /** 生成武将 SVG 肖像（viewBox 120×120，外部以 CSS 控制尺寸） */
 export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
-  const art = portraitAsset(g.id);
+  const art = opts.art ? portraitAsset(g.id) : undefined;
   const h = hash(`${g.id}:${g.name}`);
   const sig = SIGNATURES[g.id] ?? {};
   const arch = archOf(g);
@@ -618,6 +623,7 @@ export function avatarHTML(
   px: number,
   cls = '',
   mood: PortraitMood = moodOf(g),
+  opts: PortraitOpts = {},
 ): string {
-  return `<span class="avatar mood-${mood} ${cls}" style="width:${px}px;height:${px}px;--av:${color ?? 'var(--line)'}">${portraitSVG(g, { color, mood })}</span>`;
+  return `<span class="avatar mood-${mood} ${cls}" style="width:${px}px;height:${px}px;--av:${color ?? 'var(--line)'}">${portraitSVG(g, { ...opts, color, mood })}</span>`;
 }

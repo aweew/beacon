@@ -23,10 +23,11 @@ import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type Fac
 import type { ScenarioId } from '../../core/types';
 import { escapeHtml, fmtPop, SEASON } from '../labels';
 import { icon, type IconName } from '../icons';
-import { avatarHTML } from '../portrait';
+import { avatarHTML, moodOf } from '../portrait';
 import { radarSVG } from '../radar';
 import { renderCityDetail } from '../city-inspect';
 import { cityScene } from '../art/atlas';
+import { portraitArtPending, preloadPortraitArt } from '../art/manifest';
 import { renderGensPanel, type RosterView } from '../panels/roster';
 import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
@@ -973,6 +974,17 @@ export class TacticalController {
 
   /** 武将详情：肖像、身份资料、兵种适性、生平、五维能力、本命特技与佩宝（战术模式只读查阅） */
   private openTacGen(gid: string): void {
+    const g = this.state.game.generals[gid];
+    if (!g) return;
+    // 详情大肖像用原画：先预取预解码、就绪后再开弹窗，避免程序肖像先闪一帧再跳成原画
+    if (portraitArtPending(g.id)) {
+      void preloadPortraitArt(g.id).then(() => this.openTacGenDialog(gid));
+      return;
+    }
+    this.openTacGenDialog(gid);
+  }
+
+  private openTacGenDialog(gid: string): void {
     const game = this.state.game, g = game.generals[gid];
     if (!g) return;
     const e = effStats(game, g);
@@ -996,7 +1008,7 @@ export class TacticalController {
     const hasBonus = axes.some(ax => ax.value > ax.base);
     this.dialog(`<div class="art-general-profile">
     <aside class="art-general-portrait">
-      <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120)}</div>
+      <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120, '', moodOf(g), { art: true })}</div>
       <div class="art-general-identity">
         <div class="art-general-name-row">
           <h1>${generalTitleHTML(g)}</h1>
