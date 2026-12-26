@@ -160,9 +160,10 @@ export function rosterList(s: GameState, view: RosterView): General[] {
   const list = Object.values(s.generals).filter((g) => {
     if (g.dead) return false;
     if (q && !g.name.includes(q)) return false;
-    if (view.filter === 'mine') return g.faction === s.playerFaction && !g.captive;
     if (view.filter === 'pending') return g.debutYear > s.year;
-    if (view.filter === 'free') return g.debutYear <= s.year && g.faction === null && !g.captive;
+    if (g.debutYear > s.year) return false;
+    if (view.filter === 'mine') return g.faction === s.playerFaction && !g.captive;
+    if (view.filter === 'free') return g.faction === null && !g.captive;
     if (view.filter === 'captive') return g.captive;
     return true;
   });

@@ -24,6 +24,16 @@ const search = (query: string): void => {
   assert.equal(dom.window.document.activeElement, input);
 };
 render();
+assert.equal(body.querySelectorAll('.roster-row').length,
+  Object.values(state.generals).filter(g => !g.dead && g.debutYear <= state.year).length,
+  '默认排行只统计已登场且存活的武将');
+search('姜维');
+assert.equal(body.querySelectorAll('.roster-row').length, 0, '默认搜索隐藏未登场武将');
+body.querySelector<HTMLButtonElement>('[data-rf="pending"]')!.click();
+assert.ok(body.querySelector('.roster-row[data-gid="jiangwei"]'), '切到未登场后可搜到姜维');
+body.querySelector<HTMLButtonElement>('[data-rf="all"]')!.click();
+assert.equal(body.querySelectorAll('.roster-row').length, 0, '切回全部后再次隐藏未登场武将');
+search('');
 assert.equal(body.querySelector('.roster-toolbar')!.firstElementChild!.className.includes('roster-search'), true, '武将录搜索在筛选左侧');
 search('曹');
 assert.equal(body.querySelector<HTMLButtonElement>('.roster-clear')!.hidden, false);
