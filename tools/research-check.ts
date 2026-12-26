@@ -42,6 +42,7 @@ for (const tech of Object.values(TECHS)) {
 console.log('research-check: 未知/原型属性科技、九项前置与费用边界、重复研发和政令保持通过');
 
 let upgraded = createTacticalGame(42);
+assert.equal(apMax(upgraded), 6, '三城初始政令上限为 6');
 upgraded.realm.skill = 1000;
 for (const tech of Object.values(TECHS)) {
   const result = applyCommand(upgraded, { type: 'research', tech: tech.id });
@@ -49,7 +50,7 @@ for (const tech of Object.values(TECHS)) {
   upgraded = result.state;
 }
 assert.equal(upgraded.realm.skill, 565, '完整科技树共消耗 435 技巧');
-assert.equal(apMax(upgraded), 7, '两城尚书台将政令上限从 5 提升至 7');
+assert.equal(apMax(upgraded), 8, '三城尚书台将政令上限从 6 提升至 8');
 const player = upgraded.game.playerFaction;
 const enemy = Object.keys(upgraded.game.factions).find(id => id !== player)!;
 assert.equal(weaponCost(upgraded, player, 600), 300);
@@ -66,7 +67,7 @@ assert.equal(deployed.state.game.cities.xuchang.gold, gold - 90, '实际出征�
 deployed.state.realm.ap = 0;
 deployed.state.phase = 'ai'; deployed.state.aiPrepared = true; deployed.state.aiArmyIds = [];
 const renewed = advanceAi(deployed.state);
-assert.equal(renewed.realm.ap, 7, '月末按科技后的上限恢复政令');
+assert.equal(renewed.realm.ap, 8, '月末按科技后的上限恢复政令');
 assert.equal(renewed.armies[army.id].mp, armyMp(renewed, player, 'ram', army.officers), '月末按科技恢复部队移动力');
 for (const city of Object.values(renewed.game.cities)) city.owner = player;
 assert.equal(apMax(renewed), 12, '全图占领仍不突破政令上限');
