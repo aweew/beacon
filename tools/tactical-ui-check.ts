@@ -199,6 +199,14 @@ assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('移动�
 assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '出城后地图显示紧凑部队棋子');
 assert.ok(app.querySelector('[data-ui="deselect"]'), '放下按钮移入指挥栏后仍可操作');
 const token = app.querySelector<SVGRectElement>(`[data-army="${army.id}"] .tac-army-token`)!;
+/** 重新定位军令执行后重绘的行动印 */
+const seal = () => app.querySelector(`[data-army="${army.id}"] .tac-army-action-seal`);
+assert.equal(seal()?.textContent?.trim(), '未');
+assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#197044');
+assert.equal(token.parentElement?.querySelector('.tac-army-portrait .portrait-svg')?.getAttribute('aria-label'), `${saved.game.generals[army.officers[0]].name}像`);
+assert.equal(token.parentElement?.getAttribute('font-weight'), '400');
+assert.equal(token.parentElement?.querySelector('.tac-army-troops')?.textContent, String(army.troops));
+assert.equal(token.parentElement?.querySelector('.tac-army-energy')?.getAttribute('aria-valuenow'), String(army.energy));
 const tokenWidth = Number(token.getAttribute('width')) + Number(token.getAttribute('stroke-width'));
 const tokenHeight = Number(token.getAttribute('height')) + Number(token.getAttribute('stroke-width'));
 const armyPoint = hexPixel(army);
@@ -216,7 +224,19 @@ assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes
 const liveState = (controller as unknown as { state: typeof saved }).state;
 const enemy = liveState.armies[army.id];
 const originalFaction = enemy.faction;
+const originalEnergy = enemy.energy;
+const originalTroops = enemy.troops;
 enemy.faction = Object.keys(saved.game.factions).find(id => id !== saved.game.playerFaction)!;
+enemy.energy = 25;
+enemy.troops = 4321;
+click('[data-ui="zoom-in"]');
+assert.equal(seal(), null, '敌军不显示行动印');
+const enemyToken = app.querySelector(`[data-army="${army.id}"]`)!;
+assert.equal(enemyToken.querySelector('.tac-army-troops')?.textContent, '4321');
+assert.equal(enemyToken.querySelector('.tac-army-energy rect:last-child')?.getAttribute('width'), '8');
+enemy.energy = originalEnergy;
+enemy.troops = originalTroops;
+click('[data-ui="zoom-out"]');
 click(`[data-hex="${hexKey(enemy)}"]`);
 assert.ok(app.querySelector('.tac-army-dialog[open]'), '浏览态点敌军直接弹出详情');
 assert.ok(app.querySelector('.tac-army-dialog')?.textContent?.includes('敌方'));
@@ -287,27 +307,51 @@ assert.ok(destination);
 // 悬停预览：未点击即显示路线
 app.querySelector(`[data-hex="${destination[0]}"].tac-hex`)!.dispatchEvent(new dom.window.MouseEvent('pointerover', { bubbles: true }));
 assert.ok(app.querySelector('.tac-hover-route'), '悬停可达格显示路线预览');
-// 首次点击只生成军令预览：结果贴在目标上，底栏同一句话
-click(`[data-hex="${destination[0]}"]`);
-assert.ok(app.querySelector('.tac-deck .command-preview'), '首次点击生成军令预览');
-assert.ok(!app.querySelector('.tac-cmd-card')?.hasAttribute('hidden'), '目标旁浮出确认卡');
-assert.ok(app.querySelector('.tac-cmd-card')?.textContent?.includes('出发'), '确认卡给出「出发」');
-assert.ok(app.querySelector('.tac-cmd-card')?.textContent?.includes('移动力'), '确认卡写明移动力消耗');
-const old = loadGame(dom.window.localStorage)!;
-assert.equal(hexKey(old.armies[army.id]), hexKey(army));
-// 右键取消待确认军令
+assert.equal(app.querySelector('.tac-hover-target')?.getAttribute('stroke'), null);
+assert.ok(app.querySelector('.tac-hover-route')?.hasAttribute('stroke-dasharray'));
+// 预选时棋子直接落位，移动本身不弹确认卡，不提前修改战局
+const targetHex = `[data-hex="${destination[0]}"]`;
+const atTarget = `${targetHex} [data-army="${army.id}"] .tac-army-token`;
+click(targetHex);
+assert.ok(app.querySelector(atTarget));
+assert.ok(app.querySelector('.tac-cmd-card')?.hasAttribute('hidden'));
+assert.ok(!app.querySelector('.command-preview, [data-ui="confirm"]'));
+assert.ok(app.querySelector('.tac-march-route')?.hasAttribute('stroke-dasharray'));
+assert.ok(Number(app.querySelector('.tac-march-route')?.getAttribute('stroke-width')) < 2);
+assert.ok(app.querySelector('[data-ui="attack"]') && app.querySelector('[data-ui="wait"]'));
+assert.equal(hexKey(loadGame(dom.window.localStorage)!.armies[army.id]), hexKey(army));
+assert.equal(hexKey(liveState.armies[army.id]), hexKey(army));
 app.querySelector('.tac-map')!.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-assert.ok(!app.querySelector('.tac-deck .command-preview'), '右键取消待确认军令');
-// 再点同格：第二次点击直接执行
-click(`[data-hex="${destination[0]}"]`);
-assert.ok(app.querySelector('.tac-deck .command-preview'), '再点同格重新生成预览');
-click(`[data-hex="${destination[0]}"]`);
+assert.ok(!app.querySelector(atTarget));
+click(targetHex);
+esc();
+assert.ok(!app.querySelector(atTarget));
+click(targetHex);
+click('[data-ui="undo-march"]');
+assert.ok(!app.querySelector(atTarget));
+// 落点旁放置敌方军营，攻击从新位置发起。取消攻击不回滚已完成的行军。
+const adjacentSite = neighbors(saved.tiles[destination[0]]).find(h => distance(h, army) > 1 && !liveState.tiles[hexKey(h)].cityId)!;
+liveState.facilities['march-test'] = { ...adjacentSite, id: 'march-test', faction: Object.keys(saved.game.factions).find(id => id !== army.faction)!, kind: 'camp', hp: 100, progress: 1, food: 0 };
+click(targetHex);
+assert.ok(app.querySelector('[data-ui="attack"].ready'));
+click('[data-ui="attack"]');
+assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 军营/);
+for (const panel of ['.command-preview', '.tac-cmd-card']) {
+  assert.match(app.querySelector(panel)!.textContent!, /普通攻击/);
+  assert.doesNotMatch(app.querySelector(panel)!.textContent!, /出兵/);
+  assert.ok(!app.querySelector(`${panel} [data-ui="cancel"]`));
+  assert.ok(app.querySelector(`${panel} [data-ui="surround"]:disabled`));
+}
+click(`[data-hex="${hexKey(army)}"]`);
+assert.ok(!app.querySelector('.command-preview, .tac-march-route'));
 saved = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(saved.armies[army.id]), destination[0]);
+assert.equal(saved.armies[army.id].mp, army.mp - destination[1].cost);
 assert.equal(saved.armies[army.id].ap, true, '单纯移动不消耗本月行动');
-assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .tac-army-token`), '紧凑棋子随部队移动');
-assert.ok(app.querySelector('.tac-act b')?.textContent?.includes('行军'), '军令落定后给出分步演出');
-assert.ok(app.querySelector('.tac-fx-runner'), '行军演出沿路线跑一支部队');
+assert.equal(seal()?.textContent?.trim(), '未');
+assert.ok(app.querySelector(atTarget));
+assert.ok(!app.querySelector('.tac-march-route, [data-ui="undo-march"]'));
+delete (controller as unknown as { state: typeof saved }).state.facilities['march-test'];
 // 无军师时设施与交粮直接可选，切换指令不经过菜单
 assert.ok(!app.querySelector('[data-more="fire"]'));
 click('[data-more="transfer"]');
@@ -341,16 +385,25 @@ click('[data-ui="attack"]');
 assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 军营/);
 click('.command-preview [data-ui="attack"]');
 assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 箭楼/);
-click('.command-preview [data-ui="cancel"]');
+esc();
 assert.ok(unit.ap && buildingState.facilities['test-0'].hp === 100);
 delete buildingState.facilities['test-0'];
 delete buildingState.facilities['test-1'];
 unit.mp = originalMp;
-// 待命：没有地图目标，底栏直接预览确认
+// 继续移动后点待命，仅移动立即落盘，待命仍可取消
+const onward = [...reachable(buildingState, unit)].find(([key, reach]) => reach.path.length && !armyAt(buildingState, buildingState.tiles[key]))!;
+click(`[data-hex="${onward[0]}"]`);
+assert.ok(app.querySelector('.tac-march-route'));
 click('[data-ui="wait"]');
+const afterMarch = loadGame(dom.window.localStorage)!;
+assert.equal(hexKey(afterMarch.armies[army.id]), onward[0]);
+assert.equal(afterMarch.revision, buildingState.revision + 1);
+assert.ok(afterMarch.armies[army.id].ap);
 assert.ok(app.querySelector('.tac-deck .command-preview')?.textContent?.includes('待命整队'), '待命预览写明收益');
 click('[data-ui="confirm"]');
 assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
+assert.equal(seal()?.textContent?.trim(), '完');
+assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
 assert.ok(app.querySelector('.tac-deck')?.textContent?.includes('本月已行动完'), '行动完毕写明状态');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
 assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
@@ -364,6 +417,8 @@ click('[data-intel="army"]');
 assert.ok(app.textContent?.includes('我军部队'), '势力情报保留我军部队一览');
 assert.ok(app.querySelector('.tabbar [data-tab="city"]'), '右栏保留城池页签');
 assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
+assert.equal(seal()?.textContent?.trim(), '完');
+assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
 // 快速出征：默认选中许昌，点开军事分类后一键按核心建议出征
 const preQuick = loadGame(dom.window.localStorage)!;
 const preCount = Object.keys(preQuick.armies).length;
@@ -399,18 +454,20 @@ const pointer = (type: string, x: number, y: number, id = 1): void => {
   svg.dispatchEvent(event);
 };
 pointer('pointerdown', tx, ty); pointer('pointerup', tx, ty);
-assert.ok(app.querySelector('.command-preview'), '触摸点选生成预览');
+assert.ok(app.querySelector(`[data-hex="${touchDestination[0]}"] [data-army="${quickArmy.id}"]`), '触摸预选落点');
+assert.ok(app.querySelector('.tac-march-route'));
+assert.ok(!app.querySelector('.command-preview'));
 click(`[data-hex="${touchDestination[0]}"]`);
 assert.equal(hexKey(loadGame(dom.window.localStorage)!.armies[quickArmy.id]), hexKey(quickArmy), '合成 click 不重复执行触摸军令');
-click('[data-ui="cancel"]');
+click('[data-ui="undo-march"]');
 pointer('pointerdown', tx, ty); pointer('pointermove', tx + 40, ty); pointer('pointerup', tx + 40, ty);
-assert.ok(!app.querySelector('.command-preview'), '拖动不生成军令');
+assert.ok(!app.querySelector('.command-preview, .tac-march-route'), '拖动不生成军令');
 pointer('pointerdown', tx, ty); pointer('pointercancel', tx, ty);
-assert.ok(!app.querySelector('.command-preview'), '取消手势不生成军令');
+assert.ok(!app.querySelector('.command-preview, .tac-march-route'), '取消手势不生成军令');
 pointer('pointerdown', 100, 100); pointer('pointerdown', 200, 100, 2);
 pointer('pointermove', 240, 100, 2); pointer('pointerup', 240, 100, 2);
 pointer('pointermove', 120, 100); pointer('pointerup', 120, 100);
-assert.ok(!app.querySelector('.command-preview'), '双指缩放及剩余单指平移不生成军令');
+assert.ok(!app.querySelector('.command-preview, .tac-march-route'), '双指缩放及剩余单指平移不生成军令');
 click('[data-ui="panel-toggle"]');
 assert.ok(app.classList.contains('tac-panel-open'));
 esc();
@@ -435,4 +492,4 @@ do {
 assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
 assert.equal(app.querySelector('.tac-feedback')?.textContent, '我军行动');
 restored.destroy(); dom.window.close();
-console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 悬停/浮层/同格确认 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');
+console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');

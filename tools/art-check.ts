@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { hexPixel, neighbors, hexKey } from '../src/core/tactical/grid';
-import { artDefinitions, cityScene } from '../src/ui/art/atlas';
+import { artDefinitions, cityScene, unitArt } from '../src/ui/art/atlas';
 import { mountArtFallback } from '../src/ui/art/manifest';
 import { shorelineArt } from '../src/ui/art/terrain';
 import { renderTacticalMap, SCENERY_VIEW_WIDTH, type MapSelection } from '../src/ui/tactical/map';
@@ -32,6 +32,16 @@ assert.equal(new Set(ids).size, ids.length, '地图、详情与演出 SVG 资源
 for (const use of document.querySelectorAll('use')) {
   const id = use.getAttribute('href')?.slice(1);
   assert.ok(id && document.getElementById(id), `缺少被引用的资源 ${id}`);
+}
+// 残军、常规出征和满编兵力跨档时，步骑及车船随兵数增减
+for (const weapon of ['spear', 'halberd', 'bow', 'horse', 'ram', 'catapult', 'ship', 'supply'] as const) {
+  const formation = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  for (const [troops, count] of [[1, 2], [999, 2], [1000, 4], [1999, 4], [2000, 6], [2362, 6], [3999, 6], [4000, 8], [5999, 8], [6000, 10], [9600, 10]]) {
+    formation.innerHTML = unitArt(weapon, troops, '#376a58');
+    assert.equal(formation.querySelectorAll('.art-figure').length, count, `${weapon} · ${troops} 人`);
+    assert.equal(formation.querySelectorAll(`.art-figure[href="#art-figure-${weapon}"]`).length, count, '所有随行人员应匹配本队兵装');
+    for (const use of formation.querySelectorAll('use')) assert.ok(document.getElementById(use.getAttribute('href')!.slice(1)));
+  }
 }
 assert.ok(document.querySelector('symbol#art-unit-supply'));
 assert.ok(document.querySelector('symbol#art-city-capital'));

@@ -36,6 +36,7 @@ const CIVIC: Record<string, { title: string; beats: string[] }> = {
 const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }> = {
   move: { title: '行军', beats: ['整队启行', '循路推进', '列阵到位'], kind: 'move' },
   attack: { title: '交锋', beats: ['鼓噪而进', '两军交锋', '胜负已分'], kind: 'clash' },
+  surround: { title: '围攻', beats: ['各队就位', '合力进攻', '战果已定'], kind: 'clash' },
   tactic: { title: '战法', beats: ['军师运筹', '战法骤发', '胜负已分'], kind: 'clash' },
   enter: { title: '入城', beats: ['抵近城门', '整众入城', '府库交割'], kind: 'work' },
   wait: { title: '待命', beats: ['收兵扎营', '秣马歇息', '气力回复'], kind: 'work' },

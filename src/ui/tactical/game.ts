@@ -1,5 +1,5 @@
 import { factionLord, homeCity, rulerChoices } from './rulers';
-import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../general-profile';
+import { aptitudeHTML, battleRecordHTML, bioHTML, courtesyNameHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
@@ -8,19 +8,19 @@ import { mountDeploymentChoices } from './deployment-choices';
 import { renderArmyDetail } from './army-detail';
 import { visibleEvents } from './event-log';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
-import { advisorFavor, advisorProvision, actEquip, createNewGame, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
+import { advisorFavor, advisorProvision, actEquip, actUnequip, createNewGame, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
 import { RANKS, SKILLS, TREASURES } from '../../core/data';
 import { advanceAiBatch, chooseArmyCommand } from '../../core/tactical/turn';
 import { applyCommand, commandError } from '../../core/tactical/commands';
 import { armyName, canAttack } from '../../core/tactical/combat';
 import { STRATEGY_NAMES, attackHint, enterHint, moreBlock, moveHint, pendingView } from '../../core/tactical/hints';
-import { HEX_SIZE, armyAt, facilityAt, hexKey, hexPixel, pixelToHex } from '../../core/tactical/grid';
+import { HEX_SIZE, armyAt, facilityAt, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
 import { deserialize, loadGame, saveGame, serialize } from '../../core/tactical/state';
 import { createTacticalGame, deploymentCap, deployOfficers, deployTiles, suggestDeployment, weaponAptitude } from '../../core/tactical/world';
 import { TECHS, TECH_BRANCHES, apMax, buildCost, researchError, skillIncome, weaponCost, type TechId } from '../../core/tactical/tech';
-import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState, type Weapon } from '../../core/tactical/types';
-import type { General, ScenarioId } from '../../core/types';
+import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type CommandResult, type FacilityKind, type Hex, type TacticalState, type Weapon } from '../../core/tactical/types';
+import type { General, ScenarioId, TreasureDef } from '../../core/types';
 import { escapeHtml, fmtPop, SEASON } from '../labels';
 import { icon, type IconName } from '../icons';
 import { avatarHTML, moodOf } from '../portrait';
@@ -31,6 +31,7 @@ import { portraitArtPending, preloadPortraitArt } from '../art/manifest';
 import { mountRosterNames, renderGensPanel, rosterList, type RosterView } from '../panels/roster';
 import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
+import { bindTreasureArt, mountTreasureNames, treasureDetailHTML, treasureStatus, visibleTreasures } from '../treasure-detail';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
 import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
 import { playAct, planAct } from './act';
@@ -50,6 +51,18 @@ const DECK_CATS: [DeckCat, string, 'city' | 'talent' | 'attack' | 'people'][] = 
 /** 右栏内容：独立情报中心与当前势力的四个页签 */
 type TacTab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
 
+/** 目标卡和底栏使用相同的攻击选项，Enter 执行当前预览 */
+const pendingButtons = (view: ReturnType<typeof pendingView>, mini = false): string => {
+  const primary = `<button class="${mini ? 'mini' : 'tac-cc-ok'}" data-ui="confirm" ${view.error ? 'disabled' : ''}>${escapeHtml(view.confirmLabel)}${view.attackers ? '' : ' <kbd>Enter</kbd>'}</button>`;
+  const style = mini ? ' class="mini"' : '';
+  if (!view.attackers) return primary + `<button${style} data-ui="cancel">取消</button>`;
+  const ready = view.attackers.length > 1;
+  const tip = ready ? `${view.attackers.join('、')}依次普攻，出手各耗本月行动` : '至少两支己方部队能攻击此目标才可围攻';
+  const surround = `<button${style} data-ui="surround" title="${escapeHtml(tip)}" ${ready ? '' : 'disabled'}>围攻${ready ? ` · ${view.attackers.length}队` : ''}</button>`;
+  const alternate = view.tactic ? `<button${style} data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : '';
+  return view.attackMode === 'attack' ? primary + surround + alternate : alternate + surround + primary;
+};
+
 /** 战术模式控制器：命令提交后保存与绘图，界面不结算伤亡；
  *  右栏与底栏沿用旧版舆图的页签侧栏、军令台与军情实录设计 */
 export class TacticalController {
@@ -57,6 +70,12 @@ export class TacticalController {
   private selection: MapSelection = { army: null, city: null, pending: null, approach: null, more: null, threat: false };
   private view: Viewport = { x: 0, y: 0, w: 1150, h: 760 };
   private pendingRevision = 0;
+  private march: { command: Command; revision: number; result: CommandResult; path: Hex[] } | null = null;
+
+  /** 行军预选只改变地图与军令栏，自动档仍保留出发时的战局 */
+  private get field(): TacticalState {
+    return this.march?.result.state ?? this.state;
+  }
   private hoverKey: string | null = null;
   private message = '';
   private saveMessage = '';
@@ -130,8 +149,8 @@ export class TacticalController {
   /** 默认视野宽度：以短边判断紧凑视口，横屏旋转后无需重载即按新取向取默认值。
    *  取值偏宽——格子在屏幕上更小、一屏容纳更多可操作地格；想细看用滚轮/＋放大。 */
   private defaultViewWidth(): number {
-    if (Math.min(window.innerWidth, window.innerHeight) >= 520) return 1250;
-    return window.innerWidth > window.innerHeight ? 780 : 500;
+    if (Math.min(window.innerWidth, window.innerHeight) >= 520) return 1400;
+    return window.innerWidth > window.innerHeight ? 870 : 560;
   }
 
   /** 挂载旧版舆图顶栏、持久 SVG、页签侧栏与军令台，重绘不会累积监听器 */
@@ -158,7 +177,7 @@ export class TacticalController {
           <button data-ui="overview" aria-label="天下" title="天下全览">${icon('expand')}<span>天下</span></button>
         </div>
         <button class="tac-threat-toggle" data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">${icon('locate')}<span>敌射界</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
-      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点目标预览，再点一次确认。</p></div></details></div></details>
+      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格预选落点，下一步完成移动。其他军令再点目标确认。</p></div></details></div></details>
         <details class="top-more tac-rail-menu" id="tac-top-more">
           <summary title="设置与存档" aria-label="设置">${icon('settings')}<span>设置</span></summary>
           <div class="top-menu">
@@ -249,12 +268,53 @@ export class TacticalController {
     catch (error) { this.saveMessage = `尚未保存：${error instanceof Error ? error.message : '存储失败'}，请导出存档`; }
   }
 
+  /** 使用核心的独立结算副本展示落点、火伤、剩余移动力和射程 */
+  private stageMarch(a: Army, at: Hex, message: string): void {
+    if (!this.finishMarch()) return;
+    const command: Command = { type: 'army', action: 'move', armyId: a.id, at };
+    const result = applyCommand(this.state, command);
+    if (!result.ok) { this.reject(at, result.message); return; }
+    const route = reachable(this.state, a).get(hexKey(at))!;
+    this.march = { command, revision: this.state.revision, result, path: [a, ...route.path] };
+    this.selection.pending = null; this.selection.approach = null;
+    this.cityPeek = null; this.toast = null; this.hoverKey = null;
+    this.clearAct();
+    this.message = result.state.armies[a.id] ? message + ' · 下一步完成移动' : '途中火势将使本队全军覆没，可撤回移动';
+    this.render();
+  }
+
+  /** 下达下一条军令前只接收一次预选结果，战局已变化时停止后续操作 */
+  private finishMarch(): boolean {
+    const march = this.march;
+    if (!march) return true;
+    this.march = null;
+    if (march.revision !== this.state.revision) {
+      this.message = '战局已变化，请重新选择落点';
+      this.render();
+      return false;
+    }
+    this.resolveCommand(march.command, march.result, true);
+    return true;
+  }
+
+  /** 丢弃预选副本，恢复原位与原有移动力 */
+  private undoMarch(): void {
+    this.march = null; this.toast = null; this.hoverKey = null;
+    this.selection.approach = null; this.cityPeek = null;
+    this.message = '已撤回移动';
+    this.render();
+  }
+
   /** 提交一条军令并保留错误时的原始状态 */
-  private commit(command: Command, revision = this.state.revision): void {
-    if (this.root.querySelector('.action-dialog')) return;
+  private commit(command: Command, revision?: number): void {
+    if (this.root.querySelector('.action-dialog') || !this.finishMarch()) return;
+    this.resolveCommand(command, applyCommand(this.state, command, revision));
+  }
+
+  /** 统一接收核心结算结果，更新存档、提示和演出 */
+  private resolveCommand(command: Command, result: CommandResult, isStaged = false): void {
     const prior = this.state;
     const before = captureHighlights(prior.game);
-    const result = applyCommand(prior, command, revision);
     this.message = result.ok && command.type === 'end' ? '' : result.message;
     if (result.ok) {
       this.state = result.state; this.selection.pending = null;
@@ -291,7 +351,7 @@ export class TacticalController {
         timers.push(setTimeout(() => scene.reveal({ ok: true, message: result.message, highlights: [...discoveries.map(g => discoveryHighlight(g, this.state.game)), ...highlights], onEnlist: command.type === 'internal' && command.action === 'search' ? generalId => this.commit({ type: 'internal', action: 'enlist', cityId: command.cityId, generalId }) : undefined }), plan.beats.length * ACTION_BEAT_MS));
         this.actCleanup = () => { timers.forEach(clearTimeout); scene.close(); };
       } else {
-        this.playCommandAct(prior, command, result.message);
+        if (!isStaged) this.playCommandAct(prior, command, result.message);
         if (highlights.length) showHighlights(this.root, highlights);
         else if (command.type === 'end') sfx.drum();
         else sfx.confirm();
@@ -351,6 +411,7 @@ export class TacticalController {
 
   /** 放下部队：退出指挥态回到舆图浏览（Esc / 右键 / 棋子旁「放下」共用） */
   private clearSelection(): void {
+    if (!this.finishMarch()) return;
     this.deckCat = null;
     this.selection.army = null; this.selection.city = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
@@ -360,6 +421,7 @@ export class TacticalController {
 
   /** 改选一支部队（地图、势力情报、下一队、出征后共用） */
   private selectArmy(id: string, focus = false): void {
+    if (!this.finishMarch()) return;
     this.deckCat = null;
     const a = this.state.armies[id];
     if (!a) return;
@@ -408,7 +470,7 @@ export class TacticalController {
       )
     );
     if (!reuse) {
-      this.svg.innerHTML = renderTacticalMap(this.state, this.selection, this.view);
+      this.svg.innerHTML = renderTacticalMap(this.field, this.selection, this.view, this.march?.path);
       this.renderedView = { ...this.view };
       // 演出图层独立于地图重绘：尺寸变化或再次渲染也不打断正在播放的军令
       if (this.actFx) this.svg.appendChild(this.actFx);
@@ -439,7 +501,7 @@ export class TacticalController {
     if (pending && pending.type === 'army' && !toast) {
       const view = pendingView(this.state, pending);
       const notes = view.notes.filter(Boolean).map(n => `<div class="tac-cc-note">${escapeHtml(n)}</div>`).join('');
-      html = `<b>${escapeHtml(view.error ?? view.title)}</b>${notes}${view.error ? `<div class="tac-cc-note tac-cc-error">${escapeHtml(view.error)}</div>` : ''}<div class="tac-cc-btns"><button class="tac-cc-ok" data-ui="confirm" ${view.error ? 'disabled' : ''}>${escapeHtml(view.confirmLabel)} <kbd>Enter</kbd></button>${view.tactic ? `<button data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : ''}<button data-ui="cancel">取消</button></div><div class="tac-cc-hint">再点一次目标或按 Enter 生效</div>`;
+      html = `<b>${escapeHtml(view.error ?? view.title)}</b>${notes}${view.error ? `<div class="tac-cc-note tac-cc-error">${escapeHtml(view.error)}</div>` : ''}<div class="tac-cc-btns">${pendingButtons(view)}</div><div class="tac-cc-hint">${view.attackers ? '再点目标或按 Enter 执行预览，点空地取消' : '再点一次目标或按 Enter 生效'}</div>`;
     } else {
       html = `<div class="tac-cc-note">${escapeHtml(toast!.text)}</div>`;
     }
@@ -460,7 +522,7 @@ export class TacticalController {
 
   /** 悬停/待确认军令的覆盖层单独重绘：鼠标移动不重建地格，避免掉帧 */
   private updateOverlay(): void {
-    if (this.overlayEl) this.overlayEl.innerHTML = renderTacticalOverlay(this.state, this.selection, this.hoverKey);
+    if (this.overlayEl) this.overlayEl.innerHTML = renderTacticalOverlay(this.field, this.selection, this.hoverKey);
   }
 
   /** 绘制顶栏、即时军情、页签侧栏、军令台与军情实录 */
@@ -566,10 +628,10 @@ export class TacticalController {
         if (patch.tab) this.intelTab = patch.tab;
         if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
-      }, (gid) => this.openTacGen(gid, this.intelTab === 'roster' ? rosterList(game, this.rosterView) : undefined), (cid) => this.pickCity(cid));
+      }, (gid) => this.openTacGen(gid, this.intelTab === 'roster' ? rosterList(game, this.rosterView) : undefined), (cid) => this.pickCity(cid), (defId) => this.openTacTreasure(defId, Object.values(TREASURES)));
       if (this.intelTab === 'army') this.appendArmySection();
     } else if (this.tab === 'treasures') {
-      renderTreasuresPanel(this.tabbody, game, (defId) => this.equipPicker(defId), (msg) => { this.message = msg; this.render(); }, () => { this.state.revision++; this.save(); this.render(); });
+      renderTreasuresPanel(this.tabbody, game, (defId) => this.openTacTreasure(defId, visibleTreasures(game)));
     } else {
       renderDeedsPanel(this.tabbody, game, new Set(this.state.claimedAwards), this.meta);
     }
@@ -587,6 +649,7 @@ export class TacticalController {
 
   /** 情报点城：选中并聚焦该城 */
   private pickCity(cityId: string): void {
+    if (!this.finishMarch()) return;
     this.closeDeck(); this.setPanelOpen(false);
     this.selection.city = cityId; this.selection.army = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
@@ -597,7 +660,7 @@ export class TacticalController {
 
   /** 按部队、设施、城池顺序列出射程内目标，同格只预览一次 */
   private attackTargets(a: Army): Hex[] {
-    const s = this.state;
+    const s = this.field;
     const targets = new Map<string, Hex>();
     for (const h of [...Object.values(s.armies), ...Object.values(s.facilities), ...Object.values(s.cityHex)]) {
       if (canAttack(s, a, h)) targets.set(hexKey(h), { q: h.q, r: h.r });
@@ -607,6 +670,7 @@ export class TacticalController {
 
   /** 点击攻击只预览，切换目标也必须再次确认 */
   private previewAttack(): void {
+    if (!this.finishMarch()) return;
     const a = commandArmy(this.state, this.selection);
     if (!a) return;
     const targets = this.attackTargets(a);
@@ -628,7 +692,7 @@ export class TacticalController {
 
   /** 刷新军令台，仅在内容变化时更新，保留敌军推进期间的菜单与焦点 */
   private renderDeck(): void {
-    const s = this.state, game = s.game;
+    const s = this.field, game = s.game;
     const a = this.selection.army ? s.armies[this.selection.army] : undefined;
     const c = this.selection.city ? game.cities[this.selection.city] : undefined;
     const own = a ? a.faction === game.playerFaction : false;
@@ -647,12 +711,15 @@ export class TacticalController {
       const notes = view.notes.filter(Boolean).map(escapeHtml).join(' · ');
       const cycle = count > 1 && pending.type === 'army' && (pending.action === 'attack' || pending.action === 'tactic')
         ? '<button class="mini" data-ui="attack">换目标</button>' : '';
-      preview = `<div class="command-preview"><span class="command-mode">${escapeHtml(view.error ?? view.title)}${notes ? ` · ${notes}` : ''}</span>${cycle}${view.tactic ? `<button class="mini" data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : ''}<button class="mini" data-ui="confirm" ${view.error ? 'disabled' : ''}>${escapeHtml(view.confirmLabel)} <kbd>Enter</kbd></button><button class="mini" data-ui="cancel">取消</button></div>`;
+      preview = `<div class="command-preview"><span class="command-mode">${escapeHtml(view.error ?? view.title)}${notes ? ` · ${notes}` : ''}</span>${cycle}${pendingButtons(view, true)}</div>`;
     }
 
     let head: string, controls: string;
-    if (a) {
-      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `${a.mp ? `移动力 ${a.mp}` : '移动力已用完'}` : '本月已行动完'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">${icon('book')}详情</button><button class="mini" data-ui="deselect">${icon('close')}放下</button></div>` : '';
+    if (this.march && !a) {
+      head = '<div class="command-city"><b>行军将全军覆没</b><button class="mini" data-ui="undo-march">撤回</button><button class="mini" data-ui="deselect">放下</button></div>';
+      controls = '';
+    } else if (a) {
+      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `${a.mp ? `移动力 ${a.mp}` : '移动力已用完'}` : '本月已行动完'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">${icon('book')}详情</button><button class="mini" data-ui="deselect">${icon('close')}放下</button>${this.march ? '<button class="mini" data-ui="undo-march">撤回</button>' : ''}</div>` : '';
       if (!own) {
         controls = side;
       } else {
@@ -723,7 +790,7 @@ export class TacticalController {
     const selected = this.selection.more;
     const facilities = (Object.keys(FACILITIES) as FacilityKind[]).map(id => {
       const f = FACILITIES[id];
-      const total = buildCost(this.state, a.faction, f.cost / f.steps) * f.steps;
+      const total = buildCost(this.field, a.faction, f.cost / f.steps) * f.steps;
       const info = `修筑${f.name} · ${total}金 · ${f.steps}次`;
       return `<button class="mini" data-more="build" data-fac="${id}" aria-pressed="${selected?.facility === id}" title="${info}">${icon(id)}${f.name}</button>`;
     }).join('');
@@ -735,10 +802,10 @@ export class TacticalController {
     );
     const buttons = actions.map(([action, symbol, info]) => {
       const name = STRATEGY_NAMES[action];
-      const block = moreBlock(this.state, a, action);
+      const block = moreBlock(this.field, a, action);
       return `<button class="mini" data-more="${action}" aria-pressed="${selected?.action === action}" aria-disabled="${!!block}" title="${escapeHtml(block ?? name + ' · ' + info)}">${icon(symbol)}${name}</button>`;
     }).join('');
-    return (moreBlock(this.state, a, 'build') ? '' : facilities) + buttons;
+    return (moreBlock(this.field, a, 'build') ? '' : facilities) + buttons;
   }
 
   /** 攻击预览时按 A 在普攻与战法之间切换；气力士气不足时由核心说明原因 */
@@ -855,6 +922,7 @@ export class TacticalController {
 
   /** 待确认：结果贴在目标上——浮层与底栏共用 pendingView 的同一句文案；确认前仍由核心重新校验 */
   private preview(command: Command): void {
+    if (!this.finishMarch()) return;
     this.selection.pending = command; this.pendingRevision = this.state.revision;
     this.selection.approach = null; this.selection.more = null; this.toast = null;
     const view = pendingView(this.state, command);
@@ -869,13 +937,15 @@ export class TacticalController {
     this.render();
   }
 
-  /** 地图点选四句话：点己军进指挥态；绿格是走、红圈是打、金圈是进城；
-   *  再点同一目标或按确认键才生效；点空地、点城池都不会把部队弄丢 */
+  /** 绿格直接预选落点，其他军令沿用目标确认 */
   private selectHex(h: Hex): void {
     this.closeDeck();
     this.closeRail();
     this.setPanelOpen(false);
-    const s = this.state;
+    if (this.march && hexKey(h) === hexKey(this.march.path[0])) { this.undoMarch(); return; }
+    if (this.march && this.selection.army && !this.field.armies[this.selection.army]) { this.undoMarch(); return; }
+    if (this.view.w > FAR_VIEW_WIDTH && !this.finishMarch()) return;
+    const s = this.field;
     const other = armyAt(s, h), cityId = s.tiles[hexKey(h)]?.cityId;
     const cmd = commandArmy(s, this.selection);
     // 远观不下命令：点选即收近到能看清六角的距离，并进入指挥或情报
@@ -921,9 +991,13 @@ export class TacticalController {
       }
       const fac = facilityAt(s, h);
       if (fac && fac.faction !== cmd.faction && canAttack(s, cmd, h, false)) { this.preview({ type: 'army', armyId: cmd.id, action: 'attack', at: h }); return; }
+      if (pending?.type === 'army' && (pending.action === 'attack' || pending.action === 'tactic')) {
+        this.cancelPending();
+        return;
+      }
       // 空地：绿格即移动；否则说明原因，退出指挥只走「放下」、Esc 或右键
       const hint = moveHint(s, cmd, h);
-      if (hint.ok) this.preview({ type: 'army', armyId: cmd.id, action: 'move', at: h });
+      if (hint.ok) this.stageMarch(cmd, h, [hint.text, hint.note].filter(Boolean).join(' · '));
       else { this.selection.pending = null; this.selection.approach = null; this.reject(h, hint.text); }
       return;
     }
@@ -945,9 +1019,9 @@ export class TacticalController {
 
   /** 查看部队资料，复用原生弹窗；关闭后保留地图选中与指挥状态 */
   private openArmyDetail(id: string): void {
-    const a = this.state.armies[id];
+    const a = this.field.armies[id];
     if (!a) return;
-    this.dialog(renderArmyDetail(this.state, a), 'tac-army-dialog');
+    this.dialog(renderArmyDetail(this.field, a), 'tac-army-dialog');
   }
 
   /** 可访问模态框，浏览器原生对话框负责焦点约束 */
@@ -1040,6 +1114,7 @@ export class TacticalController {
           <div><dt title="官职月俸">月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
         </dl></header>
       ${aptitudeHTML(g)}
+      ${battleRecordHTML(g, 'tactical', game.turnCount)}
       <section class="art-general-ability" aria-label="五维能力">
         <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
         <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
@@ -1093,6 +1168,38 @@ export class TacticalController {
     }));
   }
 
+  /** 宝物详情档案：左栏名录 + 右栏详情（效果/所属/来历典故）；佩宝卸下在此办理 */
+  private openTacTreasure(defId: string, list: readonly TreasureDef[], existing?: HTMLDialogElement): void {
+    const game = this.state.game;
+    const def = TREASURES[defId];
+    if (!def) return;
+    const st = treasureStatus(game, defId);
+    const mine = st.kind === 'stash' ? st.factionId === game.playerFaction : st.kind === 'held' && game.generals[st.generalId]?.faction === game.playerFaction;
+    const content = `${treasureDetailHTML(game, def)}<footer class="tac-dialog-actions">
+      ${st.kind === 'stash' && mine ? '<button class="tac-primary" data-td="equip">佩给武将</button>' : ''}
+      ${st.kind === 'held' && mine ? '<button data-td="unequip">卸下归库</button>' : ''}
+      <button data-ui="close-dialog" class="${mine ? '' : 'tac-primary'}">关闭</button>
+    </footer>`;
+    const dialog = existing ?? this.dialog(content, 'art-treasure-dialog roster-detail');
+    if (existing) {
+      // 名录切换时整页重绘正文，关闭按钮与吸顶结构同 dialog() 一致
+      dialog.className = 'tac-dialog art-treasure-dialog roster-detail';
+      dialog.innerHTML = `<button class="tac-dialog-close" data-ui="close-dialog" aria-label="关闭">×</button>${content}`;
+      dialog.setAttribute('aria-label', def.name);
+      dialog.scrollTop = 0;
+    }
+    mountTreasureNames(dialog, list, defId, (id) => this.openTacTreasure(id, list, dialog));
+    bindTreasureArt(dialog);
+    dialog.querySelector<HTMLButtonElement>('[data-td="equip"]')?.addEventListener('click', () => {
+      this.closeDialog();
+      this.equipPicker(defId);
+    });
+    dialog.querySelector<HTMLButtonElement>('[data-td="unequip"]')?.addEventListener('click', () => {
+      const r = actUnequip(game, (st as { generalId: string }).generalId);
+      this.message = r.msg; this.state.revision++; this.save(); this.closeDialog(); this.render();
+    });
+  }
+
   /** 训兵兵种选择：水兵唯江河之城可练，由核心校验 */
   private trainDialog(): void {
     if (!this.selection.city || this.state.phase !== 'player') return;
@@ -1108,7 +1215,7 @@ export class TacticalController {
     const cityId = this.selection.city;
     if (!cityId || this.state.phase !== 'player') return;
     const s = this.state, city = s.game.cities[cityId], officers = deployOfficers(s, cityId), suggested = suggestDeployment(s, cityId);
-    const options = officers.map(g => `<option value="${g.id}">${escapeHtml(g.name)} · 统${g.lead} 武${g.war} 智${g.int}</option>`).join('');
+    const options = officers.map(g => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
     const dialog = this.dialog(`<h1>${escapeHtml(city.name)} · 编队出征</h1><form id="tac-deploy-form"><label class="tac-field">主将<select name="leader" required>${options}</select></label><label class="tac-field">副将<select name="deputy"><option value="">不配置</option>${options}</select></label><label class="tac-field">军师<select name="advisor"><option value="">不配置</option>${options}</select></label><label class="tac-field">兵装<select name="weapon">${Object.entries(WEAPONS).map(([id, w]) => `<option value="${id}" ${id === suggested?.weapon ? 'selected' : ''}>${w.name} · 兵源 ${city.mix[w.source]}${w.cost ? ` · 器械 ${weaponCost(s, city.owner!, w.cost)} 金` : ''}</option>`).join('')}</select></label><div class="tac-form-row"><label class="tac-field"><span data-deployment-cap aria-live="polite">兵力</span><input name="troops" type="number" min="1000" step="1" value="${Math.max(1000, suggested?.troops ?? 1000)}" required/></label><label class="tac-field">携粮<input name="food" type="number" min="0" step="1" value="${Math.min(city.food, Math.ceil((suggested?.troops ?? 1000) / 100) * 6)}" required/></label></div><label class="tac-field">出城位置<select name="exit"></select></label><p class="tac-form-error" role="alert"></p><button type="submit" class="tac-primary tac-full">确认出征</button></form>`, 'tac-deploy-dialog');
     const form = dialog.querySelector<HTMLFormElement>('form')!;
     const leader = form.elements.namedItem('leader') as HTMLSelectElement;
@@ -1127,7 +1234,8 @@ export class TacticalController {
           const g = s.game.generals[option.value];
           const grade = weaponAptitude(g, selected);
           const cap = seat === leader ? ` 上限${deploymentCap([g, ...members], selected)}` : '';
-          option.textContent = `${g.name} · 统${g.lead} 武${g.war} 智${g.int} · ${WEAPONS[selected].name}${grade ?? ''}${cap}`;
+          const stats = effStats(s.game, g);
+          option.textContent = `${g.name} · 统${stats.lead} 武${stats.war} 智${stats.int} · ${WEAPONS[selected].name}${grade ?? ''}${cap}`;
         }
       }
       const g = s.game.generals[leader.value];
@@ -1186,7 +1294,7 @@ export class TacticalController {
 
   /** 无城时仍可定位在外作战的己方部队。 */
   private focusSelection = (): void => {
-    const { armies, cityHex, game } = this.state;
+    const { armies, cityHex, game } = this.field;
     const city = this.selection.city ?? homeCity(game)?.id;
     const target = this.selection.army ? armies[this.selection.army] : city ? cityHex[city]
       : Object.values(armies).find(a => a.faction === game.playerFaction);
@@ -1232,6 +1340,7 @@ export class TacticalController {
 
   /** 切换战局后清理旧指挥态与演出，避免相同部队编号继承旧目标 */
   private resetBattleView(): void {
+    this.march = null;
     this.clearAct();
     this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
@@ -1298,6 +1407,7 @@ export class TacticalController {
 
   /** 委任单步共用 AI 军令，不自动结算整场战斗 */
   private autoArmy(): void {
+    if (!this.finishMarch()) return;
     const a = this.selection.army ? this.state.armies[this.selection.army] : undefined;
     if (a && a.faction === this.state.game.playerFaction && this.state.phase === 'player') this.commit(chooseArmyCommand(this.state, a));
   }
@@ -1384,12 +1494,13 @@ export class TacticalController {
     // 同一指令再点取消，点其他指令直接切换，不经过子菜单
     const actionButton = el.closest<HTMLButtonElement>('[data-more]');
     if (actionButton) {
-      const a = commandArmy(this.state, this.selection);
+      const a = commandArmy(this.field, this.selection);
       if (!a) return;
       const action = actionButton.dataset.more as ArmyAction;
       const facility = actionButton.dataset.fac as FacilityKind | undefined;
-      const block = moreBlock(this.state, a, action);
+      const block = moreBlock(this.field, a, action);
       if (block) { this.message = block; this.render(); return; }
+      if (!this.finishMarch()) return;
       const cancel = this.selection.more?.action === action && this.selection.more.facility === facility;
       this.selection.more = cancel ? null : { action, facility };
       this.selection.pending = null; this.selection.approach = null; this.toast = null;
@@ -1406,7 +1517,9 @@ export class TacticalController {
   /** 底栏、浮层与棋子上的按钮共用；地图内按钮由 pointerUp 经此代理 */
   private handleUiButton(button: HTMLElement): void {
     if ((button as HTMLButtonElement).disabled) return;
+    if (['goto', 'save', 'export'].includes(button.dataset.ui ?? '') && !this.finishMarch()) return;
     switch (button.dataset.ui) {
+      case 'undo-march': this.undoMarch(); break;
       case 'sound': sfx.toggleMute(); button.innerHTML = `${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span>`; button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
       case 'panel-toggle': this.tab = 'city'; this.setPanelOpen(true); break;
       case 'faction-toggle':
@@ -1418,11 +1531,15 @@ export class TacticalController {
       case 'discoveries': this.openDiscoveries(); break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;
-      case 'cancel':
-        this.selection.pending = null;
-        if (this.selection.army) this.message = '已取消军令';
-        this.render(); break;
-      case 'pending-tactic': this.togglePendingTactic(); break;
+      case 'cancel': this.cancelPending(); break;
+      case 'surround':
+      case 'pending-tactic': {
+        const pending = this.selection.pending;
+        if (pending?.type !== 'army' || (pending.action !== 'attack' && pending.action !== 'tactic')) break;
+        const action = button.dataset.ui === 'surround' ? 'surround' : pending.action === 'attack' ? 'tactic' : 'attack';
+        this.commit({ ...pending, action }, this.pendingRevision);
+        break;
+      }
       case 'attack': this.previewAttack(); break;
       // 待命没有地图目标：点了直接出预览，确认即整队
       case 'wait': {
@@ -1466,7 +1583,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点「攻击」或红色目标预览伤亡，多个目标可点「换目标」——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；移动随下一步操作生效，其他军令再点目标或按 Enter 确认；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点撤回、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
     }
   };
 
@@ -1546,10 +1663,18 @@ export class TacticalController {
     if (key !== this.hoverKey) { this.hoverKey = key; this.updateOverlay(); }
   };
   private pointerLeave = (): void => { if (this.hoverKey !== null) { this.hoverKey = null; this.updateOverlay(); } };
+  /** 取消待执行军令，仍由当前部队接受指挥 */
+  private cancelPending = (): void => {
+    this.selection.pending = null;
+    this.message = '已取消此军令';
+    this.render();
+  };
+
   /** 右键与 Esc 相同：先取消待确认军令，再取消目标选择，最后放下部队 */
   private contextMenu = (event: MouseEvent): void => {
     event.preventDefault();
-    if (this.selection.pending) { this.selection.pending = null; this.message = '已取消此军令'; this.render(); }
+    if (this.march) { this.undoMarch(); return; }
+    if (this.selection.pending) this.cancelPending();
     else if (this.selection.more) { this.selection.more = null; this.render(); }
     else this.clearSelection();
   };
@@ -1563,7 +1688,8 @@ export class TacticalController {
       if (more?.open) { more.open = false; more.querySelector('summary')?.focus(); return; }
       if (this.deckCat) { this.closeDeck(true); return; }
       if (this.root.classList.contains('tac-panel-open')) { this.setPanelOpen(false); this.root.querySelector<HTMLButtonElement>(`[data-ui="${this.tab === 'intel' ? 'intel' : 'faction'}-toggle"]`)?.focus(); return; }
-      if (this.selection.pending) { this.selection.pending = null; this.render(); }
+      if (this.march) { this.undoMarch(); return; }
+      if (this.selection.pending) this.cancelPending();
       else if (this.selection.more) { this.selection.more = null; this.render(); }
       else this.clearSelection();
       return;

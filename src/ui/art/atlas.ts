@@ -91,32 +91,71 @@ const town = (large: boolean): string => `
   <path d="M-7 20V12q3-7 7-3v15Z" fill="#55675b"/>
   ${large ? house(-3, 8, .7) : ''}`;
 
-/** 步卒母版以枪、盾和弩的外轮廓区分兵装 */
-const soldier = (kind: 'spear' | 'halberd' | 'bow', x: number, y: number): string => `<g transform="translate(${x} ${y})">
-  <ellipse cy="10" rx="5" ry="2" fill="#566858" opacity=".2"/>
-  <path d="M-2 4-3 10M2 4 4 9" stroke="#3f514a" stroke-width="2.1"/>
-  <path d="M-4-5Q0-8 4-5L5 4Q0 7-5 4Z" fill="currentColor" stroke="#3e5149" stroke-width=".7"/>
-  <path d="M-3-3h6M-3 0h6M-3 3h6" stroke="#e0d8bd" stroke-width=".7" opacity=".65"/>
-  <ellipse cy="-9" rx="2.7" ry="3" fill="#cdb78e"/><path d="M-4-9q0-8 8 0Z" fill="#52675c" stroke="#354d44" stroke-width=".7"/>
-  ${kind === 'bow' ? '<path d="M5-7q8 5 0 12l1-12M2-1l9 2" fill="none" stroke="#5d5944" stroke-width="1"/>' : `<path d="M6 8V-20" stroke="#625d44" stroke-width="1"/><path d="M6-24 4-18h4Z" fill="#56695f"/>${kind === 'halberd' ? '<path d="M7-21q6 2 1 7" fill="none" stroke="#56695f" stroke-width="1.5"/>' : '<path d="M-6-3h5v9q-4 1-5-3Z" fill="#d1c4a0" stroke="#5d6d5a" stroke-width=".8"/>'}`}
-</g>`;
+// 汉式兜鍪、垂肩顿项与朱缨，步骑共用
+const helmet = `
+  <path d="M-4-6V-10Q-4-15 0-15Q5-14 5-9L4-5H-4Z" fill="#283636"/>
+  <path d="M-2-10H4L3-6H0Z" fill="#edbc87"/>
+  <path d="M-5-10Q-4-15 0-15L1-11 5-10Z" fill="#627274"/>
+  <path d="M-5-10H5" stroke="#d4ae6a" stroke-width="1.2"/>
+  <path d="M1-14Q1-19-4-18L-9-16Q-5-16-3-15Z" fill="#ae3924"/>`;
 
-/** 骑兵母版 */
+// 长矛朱缨与横戈
+const lance = `<path d="M6 8V-22" stroke="#503723" stroke-width="1.6"/>
+  <path d="M6-29 3.8-22 6-20 8-22Z" fill="#344746"/>
+  <path d="M7-21Q3-21 1-15L7-18Z" fill="#bb4126"/>`;
+
+// 枪兵直立持矛，戟兵以大盾掩身，弩兵单膝跪射
+const infantry = {
+  spear: `
+    <path d="M-3 4-5 11H-2M2 4 4 11H7" fill="none" stroke="#282f2c" stroke-width="2.6"/>
+    <path d="M-6-6H5L8 0 4 1 6 7-7 7-5 1-9 0Z" fill="currentColor" stroke="#293331"/>
+    <path d="M-5-5H5L4 0 6 5H-6L-4 0Z" fill="#344342"/>
+    <path d="M-4-4 0-1 4-4M-5 2H5M-5 4H5" fill="none" stroke="#98a39a" stroke-width=".9"/>
+    <path d="M-5 0H5" stroke="#bc8e4b" stroke-width="1.5"/>
+    ${helmet}${lance}`,
+  halberd: `
+    <path d="M-5 4-7 11H-4M2 4 6 11H9" fill="none" stroke="#282f2c" stroke-width="3"/>
+    <path d="M-7-5Q0-10 7-5L10 1 5 2 7 7H-8Z" fill="#414b4e" stroke="#282f2c"/>
+    ${helmet}
+    <path d="M6 9V-23" stroke="#633f28" stroke-width="2"/>
+    <path d="M6-29 8-23 7-21 15-23 12-18 7-17 5-14 4-22Z" fill="#2c4148"/>
+    <path d="M-11-4-5-7 2-4V5L-5 10-11 5Z" stroke="#c39a55" stroke-width="1.6" fill="currentColor"/>
+    <path d="M-5-5V8M-10 0H1" stroke="#273939" stroke-width="2"/>
+    <circle cx="-5" r="2.4" fill="#e1b86a"/>`,
+  bow: `
+    <path d="M-4 3-9 9H0M-1 5 5 2 7 10H10" fill="none" stroke="#303937" stroke-width="3.6"/>
+    <path d="M-10-10-6 4-2 3-6-11Z" fill="#70482a"/>
+    <path d="M-10-9-12-16M-7-10-8-18" stroke="#976a42" stroke-width="1.8"/>
+    <path d="M-7-2-1-4 4 4-5 8-9 6Z" fill="currentColor" stroke="#263b39"/>
+    <g transform="translate(-2 3) scale(.9)">${helmet}</g>
+    <path d="M-6 1 12-6M5-13Q12-6 11 2" fill="none" stroke="#593821" stroke-width="2.6"/>
+    <path d="M5-13 1-2 11 2" stroke="#d3b477" fill="none"/>
+    <path d="M-2-4 14-9" stroke="#303b37" stroke-width="1.4"/>`,
+};
+
+/** 地图单兵与部队详情共用相同兵装 */
+const soldier = (kind: keyof typeof infantry, x: number, y: number): string =>
+  `<g transform="translate(${x} ${y})">${infantry[kind]}</g>`;
+
+/** 披风骑士与束鞍战马 */
 const rider = (x: number, y: number): string => `<g transform="translate(${x} ${y})">
-  <path d="M-10 1Q-4-6 6-1L10-10 14-8 14-3 9 0 7 5-7 5Z" fill="#8d8061" stroke="#495e50" stroke-width=".9"/>
-  <path d="M-7 4-9 12M-3 5-2 12M5 4 4 11M7 4 10 10M-10 0-14 6" fill="none" stroke="#5d614e" stroke-width="1.7"/>
-  <path d="M-3-6h7v9h-7Z" fill="currentColor" stroke="#485e51" stroke-width=".8"/>
-  <circle cx="1" cy="-10" r="3" fill="#cbb48c"/><path d="M-3-11q4-7 8 0Z" fill="#465f54"/>
-  <path d="M5-5 12-23" stroke="#5c5a42" stroke-width="1"/><path d="M12-26 10-21h4Z" fill="#536b5e"/>
+  <path d="M-8 3-12 11M-5 4-3 11M6 4 4 11M9 3 14 8" fill="none" stroke="#49382d" stroke-width="2.4"/>
+  <path d="M-8 0Q-17-5-18 9L-11 3M5-2Q5-12 13-12L7 2" fill="#352d27"/>
+  <path d="M-11 1Q-10-6 6-2L12-13 14-10 19-6 17-3 12-5 9 5Q-2 8-11 4Z" fill="#905739" stroke="#45392b" stroke-width="1.2"/>
+  <path d="M-8-2H4V5H-8Z" fill="currentColor" stroke="#d0ad71"/>
+  <g transform="translate(-2 -3)"><path d="M-4-6Q-8-7-17-1L-4 0" fill="currentColor"/>
+    <path d="M-5-6H4L5 0H0L2 7H-1L-5 0Z" fill="#293939"/>
+    ${helmet}<g transform="rotate(30 6 -5)">${lance}</g>
+  </g>
 </g>`;
 
 /** 车轮母版 */
 const wheel = (x: number, y: number): string => `<g transform="translate(${x} ${y})"><circle r="4" fill="#d7c6a1" stroke="#5e6551" stroke-width="1.3"/><path d="M-3 0h6M0-3v6" stroke="#5e6551" stroke-width=".8"/></g>`;
 
 const units: Record<Weapon, string> = {
-  spear: soldier('spear', -9, -5) + soldier('spear', 8, 0) + soldier('spear', -6, 12),
-  halberd: soldier('halberd', -9, -5) + soldier('halberd', 8, 0) + soldier('halberd', -6, 12),
-  bow: soldier('bow', -9, -5) + soldier('bow', 8, 0) + soldier('bow', -6, 12),
+  spear: soldier('spear', -10, -5) + soldier('spear', 9, -3) + soldier('spear', -2, 12),
+  halberd: soldier('halberd', -10, -5) + soldier('halberd', 9, -3) + soldier('halberd', -2, 12),
+  bow: soldier('bow', -10, -5) + soldier('bow', 9, -3) + soldier('bow', -2, 12),
   horse: rider(-8, -4) + rider(5, 10),
   ram: `<path d="M-21 6 0-3 21 4 0 14Z" fill="#b6a27d" stroke="#5f6957"/><path d="M-18 7V-9L0-17 18-10V6" fill="#b9ae8c" stroke="#5f6957"/><path d="M-22-10 0-23 22-12 0-3Z" fill="currentColor" stroke="#4b6255"/><path d="M-15-8V3M15-8V4M-22 3 24 0" stroke="#675e43" stroke-width="3"/>${wheel(-13, 11)}${wheel(12, 11)}`,
   catapult: `<path d="M-21 10 1 0 22 7 1 18Z" fill="#ad9d76" stroke="#5c6652"/><path d="M-10 9 0-13 12 10M-4 10 6-14 18 9" fill="none" stroke="#6e7056" stroke-width="3"/><path d="M-13 1 14-24" stroke="#6b6248" stroke-width="3"/><path d="M9-23q7 6 12-3" fill="none" stroke="#5c5a44" stroke-width="2"/>${wheel(-13, 14)}${wheel(13, 13)}`,
@@ -138,8 +177,50 @@ const structures: Record<string, string> = {
   depot: `${house(-8, 3, .9)}${house(13, 9, .75)}<path d="M-24 14q-2-10 5-10t6 10q-6 5-11 0" fill="#d6c39a" stroke="#879273"/>`,
 };
 
+// 地图按兵力排阵，单兵轮廓只在图集中定义一次
+const figureArt: Record<Weapon, string> = {
+  ...infantry,
+  horse: rider(0, 0),
+  // 冲车甲士弓步顶推横木
+  ram: `
+    <path d="M-4 2-10 10M-3 2 3 4 5 11" fill="none" stroke="#313c39" stroke-width="3.5"/>
+    <path d="M-9 4-4-6 2-6 4 1-4 7Z" fill="currentColor" stroke="#343e3b"/>
+    <path d="M-5-3 0-6 7-2 4 4-5 2Z" fill="#485253"/>
+    <path d="M0-4 9-2M-1 1H9" stroke="#d79c68" stroke-width="2.8"/>
+    <path d="M-10-1H11" stroke="#6e4025" stroke-width="3.2"/>
+    <g transform="translate(1 0) rotate(15)">${helmet}</g>`,
+  // 投石手双臂举石
+  catapult: `
+    <path d="M-2 3-6 11M2 3 6 11" stroke="#40382c" stroke-width="3.5"/>
+    <path d="M-5-5H5L7 6H-7Z" fill="currentColor" stroke="#343b37"/>
+    <path d="M-4-3-8-9-6-16M4-3 8-9 6-16" fill="none" stroke="#c28554" stroke-width="3"/>
+    <circle cy="-9" r="4.4" fill="#e9bc83"/>
+    <path d="M-5-9Q0-17 5-9Z" fill="#81382b"/>
+    <path d="M-7-16-5-21 2-23 7-19 6-14H-6Z" fill="#505959" stroke="#313c39"/>
+    <path d="M-5-17-4-20 2-22" stroke="#adb2a3" fill="none" stroke-width="2"/>`,
+  // 舟师束巾短衣，斜持长桨
+  ship: `
+    <path d="M-6 9-2 3H5L7 9" fill="none" stroke="#304751" stroke-width="3"/>
+    <path d="M-6-6H5L7 5H-7Z" fill="#e1dcc1" stroke="#3c5455"/>
+    <path d="M-5-5 1 0 5-5M-6 3H6" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cy="-10" r="4.5" fill="#e6b07c"/>
+    <path d="M-6-10Q-3-19 5-13L6-10-5-11-10-6Z" fill="#2f5862"/>
+    <path d="M-8 7 10-17" stroke="#654328" stroke-width="2.2"/>
+    <path d="M-6 1-11 8-8 11-3 4Z" fill="#9a612f"/>`,
+  // 辎重兵戴笠负粮
+  supply: `
+    <path d="M-2 3-5 11M2 3 6 11" stroke="#4b3e2b" stroke-width="3.5"/>
+    <path d="M-3-6H5L8 5-3 7Z" fill="currentColor" stroke="#40392d"/>
+    <path d="M-9-8Q-15 5-7 5H-2V-8Z" fill="#cb9b5d" stroke="#795533" stroke-width="1.5"/>
+    <path d="M-11-2H-2" stroke="#775431" stroke-width="2"/>
+    <circle cx="2" cy="-9" r="4.5" fill="#d69c68"/>
+    <path d="M-8-10 2-18 11-10Z" fill="#e0b667" stroke="#7b592d" stroke-width="1.5"/>
+    <path d="M8-3 10 11" stroke="#624226" stroke-width="1.8"/>`,
+};
+const figures = Object.entries(figureArt).map(([kind, svg]) => `<g id="art-figure-${kind}">${svg}</g>`).join('');
+
 /** 地图 SVG 的资源定义，可供城市预览和验收页共用 */
-export const artDefinitions = (): string => `<defs>${terrain}${Object.entries(units).map(([key, svg]) => `<symbol id="art-unit-${key}" viewBox="-32 -36 64 64">${svg}</symbol>`).join('')}${Object.entries(structures).map(([key, svg]) => `<symbol id="art-${key}" viewBox="-40 -48 80 80">${svg}</symbol>`).join('')}</defs>`;
+export const artDefinitions = (): string => `<defs>${terrain}${figures}${Object.entries(units).map(([key, svg]) => `<symbol id="art-unit-${key}" viewBox="-32 -36 64 64">${svg}</symbol>`).join('')}${Object.entries(structures).map(([key, svg]) => `<symbol id="art-${key}" viewBox="-40 -48 80 80">${svg}</symbol>`).join('')}</defs>`;
 
 /** 地图与详情共用建筑资源键，城级只影响外形与尺寸 */
 export const structureKey = (city: Pick<City, 'kind' | 'size'>): string =>
@@ -165,9 +246,23 @@ const structureFlags: Record<string, StructureFlagLayout> = {
 export const structureFlagLayout = (city: Pick<City, 'kind' | 'size'>): StructureFlagLayout =>
   structureFlags[structureKey(city)];
 
-/** 军阵图案保持兵种身份，阵营色只染衣甲，不改变地形与状态色 */
-export const unitArt = (weapon: Weapon, x: number, y: number, color: string): string =>
-  `<use class="art-unit" href="#art-unit-${weapon}" x="${x - 27}" y="${y - 38}" width="54" height="54" style="color:${color}" pointer-events="none"/>`;
+/** 近景军阵按实际兵力由后向前排布。器械、舟船和辎重保留主轮廓，随兵力增减随行兵。 */
+export const unitArt = (weapon: Weapon, troops: number, color: string): string => {
+  const tier = troops < 1000 ? 0 : troops < 2000 ? 1 : troops < 4000 ? 2 : troops < 6000 ? 3 : 4;
+  const hasVehicle = ['ram', 'catapult', 'ship', 'supply'].includes(weapon);
+  const ranks = hasVehicle ? [[2], [4], [3, 3], [4, 4], [5, 5]][tier] : [[2], [2, 2], [3, 3], [3, 2, 3], [3, 4, 3]][tier];
+  const scale = hasVehicle || weapon === 'horse' ? .155 : .22;
+  const rows = ranks.map((count, row) => {
+    const y = (hasVehicle ? -10.5 : -4.8) - (ranks.length - row - 1) * 3.4;
+    const gap = hasVehicle ? 3.5 : count === 4 ? 4.6 : 5.8;
+    return Array.from({ length: count }, (_, col) => {
+      const x = (col - (count - 1) / 2) * gap - 1.3 + (row % 2 ? -.7 : .7);
+      return `<use class="art-figure" href="#art-figure-${weapon}" transform="translate(${x} ${y}) scale(${scale})"/>`;
+    }).join('');
+  }).join('');
+  const vehicle = hasVehicle ? `<use href="#art-unit-${weapon}" x="-8" y="-13" width="14" height="14"/>` : '';
+  return `<g class="art-unit" color="${color}" pointer-events="none">${rows}${vehicle}</g>`;
+};
 
 /** 部队详情复用军阵母版，独立绘制以免依赖地图中的 SVG 定义
  * @param weapon 实际兵种

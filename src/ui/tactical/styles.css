@@ -142,8 +142,8 @@
 .tac-deck .mini.tac-peek:hover { background:rgba(243, 234, 212, 0.2); }
 .tac-deck .command-city .command-xun { display:block; margin-top:2px; color:var(--gold); }
 .tac-deck .command-mode.tac-enemy { color:var(--on-wood); }
-/* 棋子：已行动降对比；「放下」chip 常驻选中棋子旁 */
-.tac-army.tac-spent { opacity:.72; }
+/* 已行动只淡化军阵，保留行动印和兵数的对比度 */
+.tac-army.tac-spent .art-unit { opacity:.72; }
 .tac-drop { cursor:pointer; }
 .tac-drop rect { fill:#f5f0dd; stroke:#8a7a5c; stroke-width:1; }
 .tac-drop text { fill:#5c4a32; }
@@ -464,7 +464,7 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-act i em { width:26px; height:3px; background:#ddd3ba; }
 .tac-act i em.on { background:#a13f30; }
 .tac-fx { pointer-events:none; }
-.tac-fx-route { fill:none; stroke-width:3.5; stroke-dasharray:7 6; stroke-linecap:round; }
+.tac-fx-route { fill:none; stroke-width:1.25; stroke-dasharray:4 3; stroke-linecap:round; }
 .tac-fx-runner { stroke:#fff9e9; stroke-width:1.5; }
 .tac-fx-label { font-size:13px; fill:#8a3b28; stroke:#f5efd9; stroke-width:3px; paint-order:stroke; }
 @media (prefers-reduced-motion:reduce) { .tac-act span { animation:none; } }
