@@ -993,9 +993,107 @@ button.gen-row {
   .treasures-panel .held-gen { grid-column: 1; grid-row: 1; }
   .treasures-panel .held-tr { grid-column: 1; grid-row: 2; }
   .treasures-panel .held-desc { grid-column: 1 / -1; grid-row: 3; }
-  .treasures-panel .btn-unequip { grid-column: 2; grid-row: 1 / 3; }
+.treasures-panel .btn-unequip { grid-column: 2; grid-row: 1 / 3; }
 }
 
+/* ---- 宝物图鉴：目录行、详情档案与图鉴画 ---- */
+
+.treasure-art {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #192925;
+  border: 1px solid #e8d4aa40;
+  box-shadow: 0 0 0 1px rgba(201, 163, 92, 0.25) inset;
+}
+.treasure-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.treasure-art .tr-kind-seal { width: 68%; height: 68%; font-style: normal; }
+
+.treasure-catalog { display: flex; flex-direction: column; gap: 6px; }
+.treasure-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--paper-grain), var(--paper-2);
+  border: 1px solid var(--line-soft);
+  border-left: 4px solid var(--ink-3);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.treasure-row:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(43, 36, 24, 0.18); }
+.treasure-row:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.treasure-row.rar-rare { border-left-color: var(--rar-rare); }
+.treasure-row.rar-epic { border-left-color: var(--rar-epic); }
+.treasure-row.rar-legend {
+  border-left-color: var(--rar-legend);
+  background:
+    radial-gradient(140% 90% at 100% 0%, rgba(201, 163, 92, 0.16), transparent 55%),
+    var(--paper-grain), var(--paper-2);
+}
+.treasure-row .tr-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.treasure-row .tr-line1 { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.treasure-row .tr-name { font-weight: bold; color: var(--ink); overflow-wrap: anywhere; }
+.treasure-row.rar-rare .tr-name { color: var(--rar-rare); }
+.treasure-row.rar-epic .tr-name { color: var(--rar-epic); }
+.treasure-row.rar-legend .tr-name { color: var(--rar-legend); }
+.treasure-row .tr-line2 { color: var(--ink-3); overflow-wrap: anywhere; }
+
+/* 详情档案：左图右文；弹窗宽度由 .roster-detail 统一约束 */
+.roster-detail .treasure-modal { width: 100%; }
+.treasure-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.treasure-detail .td-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.td-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.td-head h1 { margin: 0; }
+.treasure-detail.rar-rare .td-head h1 { color: var(--rar-rare); }
+.treasure-detail.rar-epic .td-head h1 { color: var(--rar-epic); }
+.treasure-detail.rar-legend .td-head h1 { color: var(--rar-legend); }
+.td-owner, .td-effects { display: flex; gap: 8px; align-items: flex-start; }
+.td-owner-k, .td-block-k {
+  flex: none;
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 0 6px;
+  line-height: 1.7;
+}
+.td-owner-v { color: var(--ink); }
+.td-effects ul { margin: 0; padding-left: 1.2em; color: var(--green); line-height: 1.8; }
+.td-section h2 { margin: 0 0 4px; font-size: 1em; color: var(--ink); }
+.td-section p { margin: 0; color: var(--ink-2); line-height: 1.8; overflow-wrap: anywhere; }
+
+/* 情报中心宝物行：缩略图 + 文字纵排 */
+.intel-treasure { flex-direction: row; align-items: flex-start; gap: 10px; }
+.intel-treasure .intel-treasure-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* 出土演出：图鉴画取代文字印章 */
+.treasure-found .tf-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+  animation: tfPop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.treasure-found .tf-art .treasure-art { box-shadow: 0 6px 24px rgba(43, 36, 24, 0.25); }
+
+/* 战术模式宝物档案弹窗：与武将档案同宽制，名录靠左 */
+.tactical-app .tac-dialog.art-treasure-dialog.roster-detail {
+  width: min(calc(720px + var(--names-width)), 100vw - 24px);
+  padding-left: var(--names-width);
+  height: 600px;
+}
+.tactical-app .treasure-detail { padding: 16px 16px 8px; }
+.tactical-app .treasure-names button { text-align: left; }
+
+/* ---- 军情页签 ---- */
 /* ---- 军情页签 ---- */
 
 .army-table { width: 100%; border-collapse: collapse; }
@@ -2736,3 +2834,12 @@ html, body { overscroll-behavior: none; }
   .general-aptitudes { padding-block: 12px; }
   .general-bio { padding-block: 10px; }
 }
+
+.battle-record { padding-block: 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); font-size: 13px; line-height: 1.75; }
+.battle-record > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.battle-record strong { color: var(--seal); margin-right: 8px; }
+.art-general-record .battle-record { padding-top: 0; color: var(--silk); border-color: var(--rule); }
+.art-general-record .battle-record strong { color: var(--gold); }
+.combat-experience { margin-top: 6px; border-top: 1px solid var(--rule, var(--line-soft)); }
+.combat-experience summary { cursor: pointer; min-height: 44px; padding-block: 11px; box-sizing: border-box; }
+.training-progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 4px 12px; margin-block: 6px; font-variant-numeric: tabular-nums; }

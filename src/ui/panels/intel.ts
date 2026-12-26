@@ -8,6 +8,7 @@ import { escapeHtml, RARITY } from '../labels';
 import { renderCityIntel, type CityIntelView } from './city-intel';
 import { renderArmyPanel } from './army';
 import { renderRosterPanel, RosterView } from './roster';
+import { bindTreasureArt, treasureArtHTML } from '../art/treasure-art';
 import { sfx } from '../audio';
 
 export type IntelTab = 'cities' | 'roster' | 'treasures' | 'skills' | 'army';
@@ -41,6 +42,7 @@ export function renderIntelPanel(
   onPatch: (patch: IntelPatch) => void,
   onOpenGen: (gid: string) => void,
   onPickCity: (cityId: string) => void,
+  onOpenTreasure?: (defId: string) => void,
 ): void {
   const tabs: [IntelTab, string][] = [['cities', '城池'], ['roster', '武将录'], ['treasures', '宝物'], ['skills', '技能'], ['army', '势力情报']];
   body.innerHTML = `<div class="intel-tabs" role="tablist" aria-label="情报分类">${tabs.map(([id, label]) => `<button id="intel-tab-${id}" role="tab" aria-controls="intel-panel" aria-selected="${id === tab}" tabindex="${id === tab ? 0 : -1}" class="chip-btn ${id === tab ? 'on' : ''}" data-intel="${id}">${label}</button>`).join('')}</div><div id="intel-panel" class="intel-content" role="tabpanel" aria-labelledby="intel-tab-${tab}" tabindex="0"></div>`;
@@ -82,8 +84,15 @@ export function renderIntelPanel(
     content.innerHTML = Object.values(TREASURES).map((tr) => {
       const holder = s.treasures[tr.id].holder;
       const status = holder.type === 'hidden' ? '尚未出土' : holder.type === 'stash' ? `${s.factions[holder.factionId].name}府库` : `${s.generals[holder.generalId].name}佩戴`;
-      return `<div class="intel-entry"><b>${tr.name} · ${RARITY[tr.rarity].label}</b><span>${tr.desc} · ${status}</span><span>${tr.lore}</span></div>`;
+      const text = `<span class="intel-treasure-text"><b>${tr.name} · ${RARITY[tr.rarity].label}</b><span>${tr.desc} · ${status}</span><span>${tr.lore}</span></span>`;
+      return onOpenTreasure
+        ? `<button type="button" class="intel-entry intel-treasure" data-treasure="${tr.id}" aria-label="查看${tr.name}详情">${treasureArtHTML(tr, 40)}${text}</button>`
+        : `<div class="intel-entry intel-treasure">${treasureArtHTML(tr, 40)}${text}</div>`;
     }).join('');
+    bindTreasureArt(content);
+    content.querySelectorAll<HTMLButtonElement>('button[data-treasure]').forEach((button) => {
+      button.addEventListener('click', () => onOpenTreasure!(button.dataset.treasure!));
+    });
   } else if (tab === 'skills') {
     if (skillCategory && !SKILL_CATEGORIES.includes(skillCategory as (typeof SKILL_CATEGORIES)[number])) skillCategory = '';
     const cats: string[] = ['', ...SKILL_CATEGORIES];

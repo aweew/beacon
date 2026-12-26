@@ -1,4 +1,4 @@
-import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
+import { aptitudeHTML, battleRecordHTML, bioHTML, generalTitleHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
@@ -64,6 +64,7 @@ import { renderTreasuresPanel } from './panels/treasures';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from './panels/deeds';
 import { mountRosterNames, renderGensPanel, rosterList, type RosterView } from './panels/roster';
 import { renderIntelPanel, type IntelTab } from './panels/intel';
+import { bindTreasureArt, mountTreasureNames, treasureDetailHTML, treasureStatus, visibleTreasures } from './treasure-detail';
 import { showEndgame as mountEndgame } from './overlays';
 import { mountEventBanner } from './event-banner';
 
@@ -710,19 +711,14 @@ export class GameController {
         this.renderBrief();
         this.renderCommands();
       },
+      (defId) => this.openTreasureModal(defId, Object.values(TREASURES)),
     );
   }
 
   // ----- 宝物页签 -----
 
   private renderTreasuresTab(body: HTMLElement): void {
-    renderTreasuresPanel(
-      body,
-      this.s,
-      (defId) => this.openEquipPicker(defId),
-      (msg) => this.toast(msg),
-      () => this.renderSidebar(),
-    );
+    renderTreasuresPanel(body, this.s, (defId) => this.openTreasureModal(defId, visibleTreasures(this.s)));
   }
 
   private renderDeedsTab(body: HTMLElement): void {
@@ -805,6 +801,7 @@ export class GameController {
           <button class="mini gm-close" id="btn-close-gen">×</button>
         </div>
         ${aptitudeHTML(g)}
+        ${battleRecordHTML(g, 'classic', s.turnCount)}
         ${bioHTML(g)}
         <div class="gm-body">
           <div class="stats gm-info">
@@ -981,6 +978,54 @@ export class GameController {
         this.render();
       });
     });
+  }
+
+  /** 宝物详情档案：左栏名录 + 右栏详情（效果/所属/来历典故），佩宝卸下在此办理 */
+  private openTreasureModal(defId: string, list: readonly TreasureDef[], existing?: HTMLElement): void {
+    const s = this.s;
+    const def = TREASURES[defId];
+    if (!def) return;
+    const st = treasureStatus(s, defId);
+    const mine = st.kind === 'stash' ? st.factionId === s.playerFaction : st.kind === 'held' && s.generals[st.generalId]?.faction === s.playerFaction;
+    const overlay = existing ?? document.createElement('div');
+    const modal = overlay.querySelector<HTMLElement>('.treasure-modal') ?? document.createElement('div');
+    modal.className = 'modal treasure-modal';
+    modal.innerHTML = `
+      ${treasureDetailHTML(s, def)}
+      <div class="btnrow">
+        ${st.kind === 'stash' && mine ? '<button id="btn-td-equip" class="primary">佩给武将</button>' : ''}
+        ${st.kind === 'held' && mine ? '<button id="btn-td-unequip">卸下归库</button>' : ''}
+        <button id="btn-td-close" class="${mine ? '' : 'primary'}">关闭</button>
+      </div>`;
+    modal.scrollTop = 0;
+    const close = (): void => overlay.remove();
+    if (!existing) {
+      overlay.className = 'overlay';
+      const host = document.createElement('div');
+      host.append(modal);
+      overlay.append(host);
+      this.els.overlayRoot.append(overlay);
+      bindBackdropDismiss(overlay, close);
+      mountTreasureNames(host, list, defId, (id) => this.openTreasureModal(id, list, overlay));
+    }
+    bindTreasureArt(overlay);
+    overlay.querySelector('#btn-td-close')!.addEventListener('click', close);
+    const eq = overlay.querySelector('#btn-td-equip');
+    if (eq) {
+      eq.addEventListener('click', () => {
+        close();
+        this.openEquipPicker(defId);
+      });
+    }
+    const un = overlay.querySelector('#btn-td-unequip');
+    if (un) {
+      un.addEventListener('click', () => {
+        const r = actUnequip(s, (st as { generalId: string }).generalId);
+        this.toast(r.msg);
+        close();
+        this.render();
+      });
+    }
   }
 
   private showTreasureFound(def: TreasureDef): void {

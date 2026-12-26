@@ -1,6 +1,7 @@
 import { TreasureDef } from '../core/types';
 import { KIND_LABEL, RARITY } from './labels';
 import { bindBackdropDismiss } from './dialog-focus';
+import { bindTreasureArt, treasureArtHTML } from './art/treasure-art';
 
 /** 出土宝物演出 */
 export function showTreasureFound(overlayRoot: HTMLElement, def: TreasureDef): void {
@@ -10,15 +11,16 @@ export function showTreasureFound(overlayRoot: HTMLElement, def: TreasureDef): v
   overlay.innerHTML = `
     <div class="modal treasure-found ${r.cls}">
       <div class="tf-rays"></div>
-      <div class="tf-seal">宝</div>
+      <div class="tf-art">${treasureArtHTML(def, 128)}</div>
       <div class="tf-rarity">${r.label}出土</div>
       <div class="tf-name">${def.name}</div>
       <div class="tf-meta">${KIND_LABEL[def.kind] ?? def.kind} · ${def.desc}</div>
       <div class="tf-lore">${def.lore}</div>
       <div class="btnrow"><button id="btn-treasure-ok" class="primary">存入府库</button></div>
     </div>`;
-  overlayRoot.appendChild(overlay);
-  overlay.querySelector('#btn-treasure-ok')!.addEventListener('click', () => overlay.remove());
+    overlayRoot.appendChild(overlay);
+    bindTreasureArt(overlay);
+    overlay.querySelector('#btn-treasure-ok')!.addEventListener('click', () => overlay.remove());
   bindBackdropDismiss(overlay, () => overlay.remove());
 }
 

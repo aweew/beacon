@@ -15,6 +15,7 @@
     "test:tactical-ui": "tsx tools/tactical-ui-check.ts",
     "test:topbar-delta": "tsx tools/topbar-delta-check.ts",
     "test:rules": "tsx tools/rules-check.ts",
+    "test:treasures": "tsx tools/treasures-rules-check.ts && tsx tools/treasures-ui-check.ts",
     "test:portrait": "tsx tools/portrait-check.ts"
   },
   "devDependencies": {
