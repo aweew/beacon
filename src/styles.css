@@ -519,6 +519,8 @@ button.mini { padding: 1px 8px; }
   background: linear-gradient(90deg, var(--seal), rgba(168, 58, 38, 0.15));
   border-radius: 2px;
 }
+.city-head .owner { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--ink); }
+.city-head .owner .ui-icon { width: 16px; height: 16px; color: var(--faction-color); }
 .city-head .size { color: var(--gold-dim); margin-left: auto; }
 
 .stats {
@@ -717,7 +719,6 @@ button.mini { padding: 1px 8px; }
 }
 .gen-search:focus { border-color: var(--seal); box-shadow: 0 0 0 2px rgba(168, 58, 38, 0.15); }
 .gen-search::placeholder { color: var(--ink-3); }
-.gen-count { color: var(--ink-3); margin-bottom: 6px; }
 
 /* 整行作为原生详情入口，保持列表排版与键盘焦点可见 */
 button.gen-row, button.roster-row {
@@ -791,32 +792,7 @@ button.gen-row {
 }
 #genlist { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
-/* 武将名册：归属、搜索与计数共用一行，控件不随列表滚走 */
-.gens-toolbar { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; padding: 0 0 6px; }
-.gens-filters { display: flex; flex: none; gap: 0; padding: 2px; border-radius: 6px; background: var(--paper-2); }
-.gens-filters .chip-btn { width: auto; min-width: 0; min-height: 24px; height: 24px; padding: 0 7px; line-height: 1.2; border: 0; border-radius: 4px; background: transparent; color: var(--ink-2); box-shadow: none; }
-.gens-filters .chip-btn.on { background: var(--wood-2); color: var(--seal); font-weight: 600; box-shadow: 0 0 0 1px var(--line-soft); }
-.gens-searchbar { display: flex; align-items: center; flex: 1; min-width: 0; gap: 6px; margin: 0; }
-.gens-search-field { display: flex; align-items: center; flex: 1; min-width: 0; height: 28px; padding: 0 2px 0 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--wood-2); color: var(--ink-3); }
-.gens-search-field > .ui-icon { width: 13px; height: 13px; flex: none; }
-.gens-search-field .gen-search { flex: 1; width: 0; min-width: 0; height: 26px; min-height: 26px; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.gens-search-field .gen-search::-webkit-search-cancel-button { display: none; }
-.gens-search-field:focus-within { border-color: var(--green); color: var(--green); }
-.gens-search-field .gen-search:focus-visible { outline: none; }
-.gens-clear { display: grid; place-items: center; flex: none; width: 22px; height: 22px; min-height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; box-shadow: none; color: var(--ink-2); }
-.gens-clear[hidden] { display: none; }
-.gens-clear .ui-icon { width: 12px; height: 12px; }
-.gens-toolbar .gen-count { flex: none; margin: 0; font-variant-numeric: tabular-nums; }
 .gens-empty { padding: 32px 12px; text-align: center; color: var(--ink-3); }
-.gens-empty strong { font-weight: 500; color: var(--ink-2); }
-.gens-empty p { margin: 8px 0 16px; line-height: 1.6; }
-.gens-reset { min-height: 44px; padding: 4px 12px; }
-:is(.gens-filters, .gens-search-field, .gens-empty) button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
-.gens-search-field .gen-search:focus-visible { outline: none; }
-@media (hover: hover) {
-  .gens-filters .chip-btn:hover { color: var(--ink); }
-  .gens-clear:hover { background: var(--paper-2); color: var(--ink); }
-}
 
 /* ---- 武将录（全员排行） ---- */
 
@@ -1961,6 +1937,13 @@ button { border-radius: 2px; box-shadow: none; min-height: 36px; }
 }
 .ibar.warn i b { background: var(--seal); }
 .ibar em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.inspect-stock {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px;
+  padding: 6px 8px; border-radius: 4px; background: var(--paper); color: var(--ink-2);
+}
+.inspect-stock span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.inspect-stock b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.inspect-stock .ui-icon { width: 13px; height: 13px; color: var(--bronze); }
 .inspect-res {
   display: flex;
   flex-wrap: wrap;

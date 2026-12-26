@@ -187,15 +187,29 @@
 .tac-dialog-header h1 { display:flex; align-items:center; gap:8px; line-height:1.4; }
 .tac-dialog-header h1 .ui-icon { width:20px; height:20px; color:var(--art-ochre); }
 .tac-dialog .tac-dialog-header .tac-dialog-close { position:static; flex:none; }
-.tac-dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-top:16px; }
-.tac-dialog-actions button { min-width:84px; }
+/* 操作栏用上下留白扩展热区，换行时相邻热区不重叠。 */
+.tac-dialog-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:16px 8px; margin-top:10px; }
+.tac-dialog .tac-dialog-actions > :is(button,a) {
+  position:relative; display:inline-flex; align-items:center; justify-content:center;
+  min-width:60px; min-height:28px; padding:0 10px; border-radius:3px;
+  font-size:13px; font-weight:400; line-height:1.4; color:var(--art-ink); text-decoration:none;
+}
+.tac-dialog-actions > :is(button,a)::after { content:""; position:absolute; inset:-8px 0; }
+.tac-dialog-actions > button:not(.tac-primary) { background:#faf6ec; border-color:#cdbfa7; }
+.tac-dialog .tac-dialog-actions > button.tac-primary {
+  min-height:32px; padding-inline:12px; background:#8b3a2f; border-color:#8b3a2f; color:#fffaf0;
+}
+.tac-dialog-actions > button::after { inset-block:-9px; }
+.tac-dialog-actions > button.tac-primary::after { inset-block:-7px; }
+.tac-dialog .tac-dialog-actions > button.tac-primary:is(:hover,:active):not(:disabled) { background:#732f25; border-color:#732f25; }
+.tac-dialog-actions > a:is(:hover,:active) { background:var(--art-ochre-soft); }
 .tac-dialog > ol { margin:12px 0; padding-left:1.6em; }
 .tac-dialog > ol li + li, .tac-dialog > p + p, .tac-dialog > .tac-form-error:not(:empty) { margin-top:6px; }
 .tac-dialog > ol li::marker { color:var(--art-pine); font-weight:600; }
 @media (max-width:480px), (max-height:500px) {
   .tac-dialog { --dialog-pad:14px; }
   .tac-dialog-header { padding-block:0; margin-bottom:10px; }
-  .tac-dialog-actions { margin-top:12px; }
+  .tac-dialog-actions { margin-top:8px; }
 }
 .tac-dialog p,.tac-dialog li { line-height:1.7; color:var(--art-muted); }
 .tac-dialog .tac-dialog-close { position:absolute; top:4px; right:4px; padding:0; line-height:1; font-size:20px; color:var(--art-muted); }
@@ -513,4 +527,29 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
   .tac-army-scene { width:72px; height:72px; }
   .tac-army-stats,.tac-army-meters { gap:16px; }
   .tac-army-stats > div + div { padding-left:16px; }
+}
+
+/* 开局选将：只滚动君主列表，横屏时仍可直接确认。 */
+.tac-dialog.ruler-dialog[open] { width:840px; display:flex; flex-direction:column; }
+.ruler-dialog .tac-dialog-header { flex:none; min-height:44px; }
+.ruler-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr)); gap:8px; overflow:auto; padding:2px; }
+.ruler-option { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--art-line); border-radius:6px; cursor:pointer; }
+.ruler-option:has(:checked) { background:var(--art-ochre-soft); }
+.ruler-option input { margin:0; accent-color:var(--art-ochre); }
+.ruler-option input:focus-visible { outline:1px solid var(--art-ink); }
+.ruler-option small { display:block; color:var(--art-muted); }
+.ruler-dialog .tac-dialog-actions { flex:none; }
+.ruler-dialog footer small { margin-right:auto; color:var(--art-muted); }
+@media (max-width:480px) {
+  .ruler-dialog footer small { flex-basis:100%; }
+  .ruler-dialog .tac-dialog-actions { row-gap:8px; }
+}
+@media (max-width:540px) {
+  .ruler-list { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  .ruler-option { padding:6px 3px; gap:4px; font-size:13px; }
+  .ruler-option small { font-size:11px; }
+}
+@media (max-width:360px) {
+  .tac-dialog.ruler-dialog { --dialog-pad:10px; }
+  .ruler-option .avatar { width:32px !important; height:32px !important; line-height:32px; }
 }

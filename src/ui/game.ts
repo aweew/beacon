@@ -61,7 +61,7 @@ import { CommandProgress, DeckCat, renderCommandDeck } from './command-deck';
 import { renderCityBrief, renderCityDetail } from './city-inspect';
 import { renderTreasuresPanel } from './panels/treasures';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from './panels/deeds';
-import { renderGensPanel, type GensView, type RosterView } from './panels/roster';
+import { renderGensPanel, type RosterView } from './panels/roster';
 import { renderIntelPanel, type IntelTab } from './panels/intel';
 import { showEndgame as mountEndgame, showEventModal as mountEventModal } from './overlays';
 
@@ -122,7 +122,6 @@ export class GameController {
   private selected: string | null = null;
   private attackFrom: string | null = null;
   private moveGid: string | null = null;
-  private gensView: GensView = { filter: 'mine', query: '' };
   // 军令台当前分类页签：默认全部收起，点选分类后才展开
   private deckCat: DeckCat | null = null;
   // 武将录：全员排行（筛选/搜索/排序独立于「武将」页签的管理视图）
@@ -686,13 +685,7 @@ export class GameController {
   // ----- 武将页签：共享名录组件 -----
 
   private renderGensTab(body: HTMLElement): void {
-    renderGensPanel(
-      body,
-      this.s,
-      this.gensView,
-      (patch) => { Object.assign(this.gensView, patch); this.renderSidebar(); },
-      (gid) => this.openGenModal(gid),
-    );
+    renderGensPanel(body, this.s, (gid) => this.openGenModal(gid));
   }
 
   /** 情报中心：分类子页与武将录共用共享模块 */
@@ -802,7 +795,7 @@ export class GameController {
         ${bioHTML(g)}
         <div class="gm-body">
           <div class="stats gm-info">
-            ${infoRow('官职', g.faction ? rankBadge(g.rank) : '白身（未仕）')}
+            ${isFactionLord(s, g) ? infoRow('身份', '主公') : infoRow('官职', g.faction ? rankBadge(g.rank) : '白身（未仕）')}
             ${infoRow('指挥', inService ? `上限 ${fmtTroops(commandCapOf(g))}` : '—')}
             ${infoRow('俸禄', inService ? `${rankDef.salary} 钱/月` : '—')}
             ${infoRow('功勋', `${g.merit}`)}
@@ -1866,7 +1859,6 @@ export class GameController {
     this.selected = null;
     this.attackFrom = null;
     this.moveGid = null;
-    this.gensView = { filter: 'mine', query: '' };
     this.intelTab = 'roster';
     this.rosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
     this.logDom = [];

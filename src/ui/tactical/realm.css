@@ -1,17 +1,18 @@
-/* 左上调度、左下事件各占独立区域，调度仅由外层滚动且不显示滚动条 */
+/* 左上调度、左下事件各占独立区域，底部渐隐仅作用于滚动区外的留白 */
 .tac-map-stage { --realm-width: 152px; --events-height: 128px; --events-summary-height: 28px; }
 .tac-realm {
   position: absolute; z-index: 6; top: 12px; left: 12px; width: var(--realm-width);
-  max-height: calc(100% - var(--events-height) - 36px); overflow: auto;
+  --realm-fade: 12px;
+  height: 208px; max-height: calc(100% - var(--events-height) - 36px);
+  padding-bottom: var(--realm-fade); overflow: hidden;
   border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised);
   box-shadow: 0 3px 12px #293c3214; color: var(--art-ink);
-  overscroll-behavior: contain; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--realm-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--realm-fade)), transparent);
 }
-.tac-realm::-webkit-scrollbar { display: none; }
-/* 末行可滚入完整可读区域，底部留白承接渐隐 */
-.tac-realm-body { padding-bottom: 16px; }
+.tac-realm:has(+ .tac-events:not([open])) { --events-height: var(--events-summary-height); }
+.tac-realm-body { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.tac-realm-body::-webkit-scrollbar { display: none; }
 .realm-section > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   min-height: 26px; padding: 3px 6px; list-style: none; cursor: pointer;

@@ -17,7 +17,8 @@ const click = (selector: string): void => {
 const esc = (): void => dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
-assert.match(app.querySelector('.date-badge')?.textContent ?? '', /^\d+年 · [^·]+月 · [^·]+$/);
+assert.equal(app.querySelector('.realm-heading .fac')?.textContent, app.querySelector('.realm-heading .fac b')?.textContent);
+assert.match(app.querySelector('.date-line > .fac + .date-badge')?.textContent ?? '', /^\d+年·[^·]+月$/);
 // 底部四类互斥且可收起，右侧入口不改动战局或丢失选中对象
 assert.equal(app.querySelectorAll('.command-tabs [data-cat]').length, 4);
 click('.command-tabs [data-cat="city"]');

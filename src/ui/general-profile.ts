@@ -55,5 +55,5 @@ export const aptitudeHTML = (g: General): string => {
 /** 生平简介：叙述籍贯、仕途与知名事迹；资料缺失时不渲染空栏 */
 export const bioHTML = (g: General): string => {
   const bio = bioOf(g);
-  return bio ? `<section class="general-bio" aria-label="生平"><h2>生平</h2><p>${escapeHtml(bio)}</p></section>` : '';
+  return bio ? `<section class="general-bio" aria-label="列传"><h2>列传</h2><p>${escapeHtml(bio)}</p></section>` : '';
 };

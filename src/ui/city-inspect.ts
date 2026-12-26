@@ -13,6 +13,7 @@ import {
 import { fmtTroops } from '../core/battle';
 import { tierOfCity } from '../core/data';
 import { TERRAINS, TROOP_ORDER, TROOP_TYPES, canTrainNaval, recruitBias } from '../core/units';
+import { icon } from './icons';
 import { avatarHTML } from './portrait';
 import { fmtPop, nodeLabel } from './labels';
 
@@ -58,11 +59,9 @@ function genRowHtml(
       ? `<button class="mini" data-movegen="${g.id}">调任</button>`
       : '';
   const fac = g.faction ? s.factions[g.faction] : null;
-  const rankTag = g.faction
-    ? rankBadge(g.rank)
-    : '';
-  // 主公无忠诚一说：忠诚位记「—」
-  const loyaltyTag = `忠${isFactionLord(s, g) ? '—' : Math.max(0, g.loyalty)}`;
+  const isLord = isFactionLord(s, g);
+  const rankTag = g.faction && !isLord ? rankBadge(g.rank) : '';
+  const loyaltyTag = isLord ? '主公' : `忠${Math.max(0, g.loyalty)}`;
   return `<div class="gen gen-officer ${g.acted ? 'acted' : ''}" data-gid="${g.id}">
       ${avatarHTML(g, fac ? fac.color : null, 36, 'gen-av')}
       <span class="gen-identity"><span class="gen-name">${g.name}</span>
@@ -137,27 +136,32 @@ export function renderCityDetail(
     <div class="city-head">
       <h2>${c.name}</h2>
       <span class="kind-tag k-${c.kind}" title="${c.kind === 'city' ? tier.desc : ''}">${nodeLabel(c)}</span>
-      <span class="owner" style="color:${owner ? owner.color : 'var(--ink-3)'}">${owner ? owner.name : '无主之地'}</span>
+      <span class="owner" style="--faction-color:${owner ? owner.color : 'var(--ink-3)'}">${icon('flag')}${owner ? owner.name : '无主之地'}</span>
     </div>
   `;
 
   if (c.kind === 'city') {
+    const salary = owner ? citySalary(s, cityId) : 0;
     html += `
       <div class="inspect-bars">
         ${bar('商业', c.commerce, 999)}
         ${bar('农业', c.agriculture, 999)}
+        ${bar('人口', c.population, pc, c.population < 30000)}
+      </div>
+      <div class="inspect-bars inspect-military">
         ${bar('城防', c.defense, tier.defenseCap)}
         ${bar('士气', c.morale, 100, c.morale < 40)}
-        ${bar('人口', c.population, pc, c.population < 30000)}
         ${bar('驻军', c.garrison, cap, c.garrison < 1000)}
-        ${tier.reserveCap > 0 ? bar('藏兵', c.reserve, tier.reserveCap) : ''}
+      </div>
+      <div class="inspect-stock">
+        <span>${icon('grain')}粮 <b>${fmtTroops(c.food)}</b></span>
+        <span>${icon('coin')}钱 <b>${fmtTroops(c.gold)}</b></span>
+        ${owner ? `<span class="${salary > c.gold ? 'warn-v' : ''}">${icon('stamp')}月俸 <b>${fmtTroops(salary)}</b></span>` : ''}
+        ${tier.reserveCap > 0 ? `<span title="藏兵上限 ${fmtTroops(tier.reserveCap)}">${icon('helmet')}藏兵 <b>${fmtTroops(c.reserve)}</b></span>` : ''}
       </div>
       <div class="inspect-res">
-        <span>粮 ${fmtTroops(c.food)}</span>
-        <span>钱 ${fmtTroops(c.gold)}</span>
-        ${owner ? `<span class="${citySalary(s, cityId) > c.gold ? 'warn-v' : ''}">月俸 ${fmtTroops(citySalary(s, cityId))}</span>` : ''}
-        <span title="${tier.desc}">器械 ${tier.siegeName || '无'}${tier.siegeBonus > 1 ? `（攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%）` : ''}</span>
-        <span>邻 ${c.neighbors.map((n) => s.cities[n].name).join('、')}</span>
+        <span title="${tier.desc}">器械 <b>${tier.siegeName || '无'}</b>${tier.siegeBonus > 1 ? `<em>攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%</em>` : ''}</span>
+        <span>邻城 <b>${c.neighbors.map((n) => s.cities[n].name).join('、')}</b></span>
       </div>
     `;
   } else {
@@ -166,7 +170,7 @@ export function renderCityDetail(
       bar('士气', c.morale, 100, c.morale < 40),
       bar('驻军', c.garrison, cap, c.garrison < 1000),
     ];
-    html += `<div class="inspect-bars">${rows.join('')}</div><div class="inspect-res">`;
+    html += `<div class="inspect-bars inspect-military">${rows.join('')}</div><div class="inspect-res">`;
     if (c.kind === 'fort') {
       html += `<span>主城 ${s.cities[c.mainId ?? '']?.name ?? '?'}</span>`;
       html += `<span>月输 粮 ${fmtTroops(c.yieldFood ?? 0)}、钱 ${fmtTroops(c.yieldGold ?? 0)}</span>`;

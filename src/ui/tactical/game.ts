@@ -1,3 +1,4 @@
+import { factionLord, homeCity, rulerChoices } from './rulers';
 import { aptitudeHTML, bioHTML, generalTitleHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
@@ -7,7 +8,7 @@ import { mountDeploymentChoices } from './deployment-choices';
 import { renderArmyDetail } from './army-detail';
 import { visibleEvents } from './event-log';
 import { ACTION_BEAT_MS, createActionDialog } from '../action-dialog';
-import { advisorFavor, advisorProvision, actEquip, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
+import { advisorFavor, advisorProvision, actEquip, createNewGame, commandCapOf, effStats, equippedTreasure, factionAdvisor, factionCities, factionGenerals, isFactionLord } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
 import { RANKS, SKILLS, TREASURES } from '../../core/data';
 import { advanceAi, chooseArmyCommand } from '../../core/tactical/turn';
@@ -26,7 +27,7 @@ import { avatarHTML } from '../portrait';
 import { radarSVG } from '../radar';
 import { renderCityDetail } from '../city-inspect';
 import { cityScene } from '../art/atlas';
-import { renderGensPanel, type GensView, type RosterView } from '../panels/roster';
+import { renderGensPanel, type RosterView } from '../panels/roster';
 import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
@@ -52,12 +53,12 @@ type TacTab = 'city' | 'gens' | 'intel' | 'treasures' | 'deeds';
  *  右栏与底栏沿用旧版舆图的页签侧栏、军令台与军情实录设计 */
 export class TacticalController {
   private state: TacticalState;
-  private selection: MapSelection = { army: null, city: 'xuchang', pending: null, approach: null, more: null, threat: false };
+  private selection: MapSelection = { army: null, city: null, pending: null, approach: null, more: null, threat: false };
   private view: Viewport = { x: 0, y: 0, w: 1150, h: 760 };
   private pendingRevision = 0;
   private hoverKey: string | null = null;
-  private message = '点城池经营，点己方部队下令。';
-  private saveMessage = '自动存档就绪';
+  private message = '';
+  private saveMessage = '';
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private paused = false;
   private quick = false;
@@ -73,7 +74,6 @@ export class TacticalController {
   private pointerUi: HTMLElement | null = null;
   private facility: FacilityKind = 'barrier';
   private tab: TacTab = 'city';
-  private gensView: GensView = { filter: 'mine', query: '' };
   private rosterView: RosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
   private intelTab: IntelTab = 'cities';
   // 城池内政军令分类默认全部收起，点选分类后才展开
@@ -106,12 +106,16 @@ export class TacticalController {
   private mapFrame: number | null = null;
   private renderedView: Viewport | null = null;
 
-  constructor(private root: HTMLElement, scenario: ScenarioId = 'classic') {
+  constructor(private root: HTMLElement, scenario: ScenarioId = 'classic', opening: 'choose' | 'default' = 'default') {
+    let needsChoice = opening === 'choose';
+    let previousScenario: ScenarioId | undefined;
     try {
       const saved = loadGame(window.localStorage);
       if (saved && saved.game.scenario === scenario) {
         this.state = saved;
+        needsChoice = false;
       } else {
+        previousScenario = saved?.game.scenario;
         this.state = createTacticalGame(undefined, scenario);
       }
     } catch (error) {
@@ -120,9 +124,10 @@ export class TacticalController {
     }
     this.view.w = this.defaultViewWidth();
     this.mount();
-    this.focus(this.state.cityHex.xuchang);
+    this.resetBattleView();
     this.render();
-    this.scheduleAi();
+    if (needsChoice) this.chooseRuler(true, previousScenario);
+    else this.scheduleAi();
   }
 
   /** 默认视野宽度：以短边判断紧凑视口，横屏旋转后无需重载即按新取向取默认值。
@@ -241,7 +246,7 @@ export class TacticalController {
 
   /** 保存失败独立显示，不把运行成功冒充落盘成功 */
   private save(slot = 'auto'): void {
-    try { saveGame(this.state, window.localStorage, slot); this.saveMessage = slot === 'auto' ? '已自动保存' : `已保存到手动槽 ${slot}`; }
+    try { saveGame(this.state, window.localStorage, slot); this.saveMessage = slot === 'auto' ? '' : `已保存到手动槽 ${slot}`; }
     catch (error) { this.saveMessage = `尚未保存：${error instanceof Error ? error.message : '存储失败'}，请导出存档`; }
   }
 
@@ -456,7 +461,10 @@ export class TacticalController {
     scenarioSwitch.innerHTML = `${icon('refresh')}<span>${heroes ? '史实剧本' : '英雄集结'}</span>`;
     if (this.selection.army && !s.armies[this.selection.army]) this.selection.army = null;
     this.renderTopinfo();
-    this.hint.innerHTML = `<span class="tac-feedback">${escapeHtml(this.message)}</span><small class="tac-save-status${this.saveMessage.startsWith('未读取') || this.saveMessage.startsWith('尚未保存') ? ' is-warning' : ''}">${escapeHtml(this.saveMessage)}</small>`;
+    const feedback = this.message ? `<span class="tac-feedback">${escapeHtml(this.message)}</span>` : '';
+    const isWarning = this.saveMessage.startsWith('未读取') || this.saveMessage.startsWith('尚未保存');
+    const saveStatus = this.saveMessage ? `<small class="tac-save-status${isWarning ? ' is-warning' : ''}">${escapeHtml(this.saveMessage)}</small>` : '';
+    this.hint.innerHTML = feedback + saveStatus;
     this.root.querySelector('[data-ui="threat"]')!.setAttribute('aria-pressed', String(this.selection.threat));
     this.renderMap();
     this.renderSidebar();
@@ -472,9 +480,9 @@ export class TacticalController {
     const f = game.factions[game.playerFaction];
     const mine = factionCities(game, game.playerFaction);
     const sum = (fn: (c: (typeof mine)[number]) => number): number => mine.reduce((t, c) => t + fn(c), 0);
-    const lordName = f.name.replace(/军$/, '');
-    const lord = Object.values(game.generals).find((general) => general.name === lordName);
-    const phase = game.winner ? '战役结束' : s.phase === 'player' ? '我军行动' : `敌军行动 ${s.aiIndex}/${s.aiArmyIds.length}`;
+    const lord = factionLord(game, f.id);
+    const lordName = lord?.name ?? f.name.replace(/军$/, '');
+    const phase = game.winner ? ' · 战役结束' : s.phase === 'player' ? '' : ` · 敌军行动 ${s.aiIndex}/${s.aiArmyIds.length}`;
     const cityTotal = Object.values(game.cities).filter((x) => x.kind === 'city').length;
     if (this.topinfoFaction !== game.playerFaction || !this.topinfo.querySelector('b[data-res="gold"]')) {
       this.topinfoFaction = game.playerFaction;
@@ -482,8 +490,8 @@ export class TacticalController {
       <div class="realm-identity">
         <span class="lord-portrait" role="img" aria-label="主公${escapeHtml(lordName)}" style="--lord-color:${f.color}">${lord ? avatarHTML(lord, f.color, 44) : escapeHtml(lordName.slice(0, 1))}</span>
         <div class="realm-heading">
-          <span class="fac"><b>${escapeHtml(lordName)}</b><small>主公</small></span>
-          <span class="date-line"><span class="date-badge">${game.year}年 · ${SEASON[game.month - 1]}${game.month}月 · ${phase}</span><span class="realm-chip" data-res="ap" title="行动力：内政、出征各耗 1，每月回满"><i>令</i><b>${s.realm.ap}/${apMax(s)}</b></span><button class="realm-chip" data-ui="tech" title="技巧值：每月入 ${skillIncome(s)}，点击研发科技"><i>技</i><b>${s.realm.skill}</b></button></span>
+          <span class="date-line"><span class="fac"><b>${escapeHtml(lordName)}</b></span><span class="date-badge"></span></span>
+          <span class="date-line"><span class="realm-chip" data-res="ap" title="行动力：内政、出征各耗 1，每月回满"><i>令</i><b>${s.realm.ap}/${apMax(s)}</b></span><button class="realm-chip" data-ui="tech" title="技巧值：每月入 ${skillIncome(s)}，点击研发科技"><i>技</i><b>${s.realm.skill}</b></button></span>
         </div>
       </div>
       <div class="realm-resources" aria-label="我方资源总览">
@@ -503,7 +511,7 @@ export class TacticalController {
       const el = this.topinfo.querySelector(selector);
       if (el && el.textContent !== text) el.textContent = text;
     };
-    setText('.date-badge', `${game.year}年 · ${SEASON[game.month - 1]}${game.month}月 · ${phase}`);
+    setText('.date-badge', `${game.year}年·${SEASON[game.month - 1]}${game.month}月${phase}`);
     setText('.realm-chip[data-res="ap"] b', `${s.realm.ap}/${apMax(s)}`);
     setText('button[data-ui="tech"] b', `${s.realm.skill}`);
     setText('b[data-res="city"]', `${mine.length}/${cityTotal}`);
@@ -540,7 +548,7 @@ export class TacticalController {
       const city = this.selection.city ? game.cities[this.selection.city] : null;
       if (city) this.tabbody.insertAdjacentHTML('afterbegin', `<div class="city-art">${cityScene(city, city.owner ? game.factions[city.owner].color : '#819078', 'art-inspect')}</div>`);
     } else if (this.tab === 'gens') {
-      renderGensPanel(this.tabbody, game, this.gensView, (patch) => { Object.assign(this.gensView, patch); this.renderSidebar(); }, (gid) => this.openTacGen(gid));
+      renderGensPanel(this.tabbody, game, (gid) => this.openTacGen(gid));
     } else if (this.tab === 'intel') {
       renderIntelPanel(this.tabbody, game, this.intelTab, this.rosterView, (patch) => {
         if (patch.tab) this.intelTab = patch.tab;
@@ -640,7 +648,7 @@ export class TacticalController {
         controls = `<div class="command-ops"><nav class="command-tabs" aria-label="军令分类">${tabs}</nav>${panels}${preview}${side}</div>`;
       }
     } else {
-      head = `<div class="command-empty"><span class="command-seal">令</span><div><b>点一支己方部队，或点一座城</b><small>绿格是走 · 红圈是打 · 金圈是进城</small></div><button class="mini" data-ui="goto">前往许昌</button></div>`;
+      head = `<div class="command-empty"><span class="command-seal">令</span><div><b>点一支己方部队，或点一座城</b><small>绿格是走 · 红圈是打 · 金圈是进城</small></div><button class="mini" data-ui="goto">返回己城</button></div>`;
       controls = `${preview}${side}`;
     }
     // 结束回合朱印作为底栏直接子元素：桌面在最右垂直居中，竖屏移到城名行右侧
@@ -962,7 +970,7 @@ export class TacticalController {
           <h1>${generalTitleHTML(g)}</h1>
           <span class="art-general-kicker">${escapeHtml(affiliation)}</span>
         </div>
-        <div class="art-general-tags">${rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}</div>
+        <div class="art-general-tags">${isLord ? '' : rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}</div>
       </div>
     </aside>
     <header class="art-general-heading"><dl class="art-general-facts">
@@ -1083,14 +1091,60 @@ export class TacticalController {
     dialog.querySelector('[data-advisor-dismiss]')?.addEventListener('click', () => { this.closeDialog(); this.commit({ type: 'advisor', generalId: null }); });
   }
 
+  /** 无城时仍可定位在外作战的己方部队。 */
+  private focusSelection = (): void => {
+    const { armies, cityHex, game } = this.state;
+    const city = this.selection.city ?? homeCity(game)?.id;
+    const target = this.selection.army ? armies[this.selection.army] : city ? cityHex[city]
+      : Object.values(armies).find(a => a.faction === game.playerFaction);
+    if (target) this.focus(target);
+  };
+
+  /** 首次进入和重新开局共用选择器，确认前保留原战局和自动档。 */
+  private chooseRuler = (initial: boolean, previousScenario?: ScenarioId): void => {
+    const { scenario, playerFaction } = this.state.game;
+    const preview = initial ? this.state.game : createNewGame(undefined, scenario);
+    const warning = this.saveMessage.startsWith('未读取') ? '自动档读取失败，开局将尝试覆盖原档。'
+      : previousScenario ? '开局将替换另一剧本的自动档。' : initial ? '' : '开局将替换自动档，请先手动存档或导出。';
+    const back = previousScenario ? `<a href="${previousScenario === 'heroes' ? '?scenario=heroes' : '?'}">返回原战局</a>` : '';
+    const dialog = this.dialog(`<h1>选择君主 · ${scenario === 'heroes' ? '英雄集结' : '黄巾之乱'}</h1>
+      <div class="ruler-list" role="radiogroup" aria-label="君主">${rulerChoices(preview, playerFaction)}</div>
+      <footer class="tac-dialog-actions">${warning ? `<small>${warning}</small>` : ''}
+        ${initial ? back : '<button data-ui="close-dialog">取消</button>'}
+        <button id="tac-new-confirm" class="tac-primary">开启新战役</button>
+      </footer>`, 'tac-confirm-dialog ruler-dialog');
+    if (initial) {
+      dialog.querySelector('.tac-dialog-close')?.remove();
+      dialog.oncancel = event => event.preventDefault();
+    }
+    dialog.querySelector('#tac-new-confirm')!.addEventListener('click', () => {
+      const id = dialog.querySelector<HTMLInputElement>('input[name=ruler]:checked')?.value;
+      if (!id || !dialog.open) return;
+      const next = createTacticalGame(undefined, scenario, id);
+      if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; }
+      this.importRequest++;
+      this.meta.runs++;
+      this.meta.bestCities = Math.max(this.meta.bestCities, next.game.stats.maxCities);
+      saveMeta(this.meta);
+      this.state = next;
+      this.resetBattleView();
+      this.paused = false;
+      this.message = '';
+      this.save();
+      dialog.oncancel = null;
+      this.closeDialog();
+      this.render();
+    });
+  };
+
   /** 切换战局后清理旧指挥态与演出，避免相同部队编号继承旧目标 */
   private resetBattleView(): void {
     this.clearAct();
-    this.selection = { army: null, city: 'xuchang', pending: null, approach: null, more: null, threat: this.selection.threat };
+    this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
     this.moreOpen = false; this.cityPeek = null; this.toast = null;
     this.hoverKey = null; this.prevTotals = null; this.deltas.clear();
-    this.focus(this.state.cityHex.xuchang);
+    this.focusSelection();
   }
 
   /** 存档槽对话框，不覆盖其他槽 */
@@ -1298,13 +1352,13 @@ export class TacticalController {
       case 'pause': this.paused = !this.paused; this.render(); this.scheduleAi(); break;
       case 'speed': this.quick = !this.quick; this.render(); break;
       case 'auto-army': this.autoArmy(); break;
-      case 'goto': this.selection.city = 'xuchang'; this.selection.army = null; this.focus(this.state.cityHex.xuchang); this.render(); break;
+      case 'goto': this.selection.city = homeCity(this.state.game)?.id ?? null; this.selection.army = null; this.focusSelection(); this.render(); break;
       case 'tab-gens': this.tab = 'gens'; this.setPanelOpen(true); break;
       case 'tab-treasures': this.tab = 'treasures'; this.setPanelOpen(true); break;
       case 'zoom-in': this.zoom(.8); break;
       case 'zoom-out': this.zoom(1.25); break;
       case 'overview': this.showOverview(); break;
-      case 'focus': this.view.w = this.defaultViewWidth(); this.view.h = 760; this.focus(this.selection.army ? this.state.armies[this.selection.army] : this.state.cityHex[this.selection.city ?? 'xuchang']); this.renderMap(); break;
+      case 'focus': this.view.w = this.defaultViewWidth(); this.view.h = 760; this.focusSelection(); this.renderMap(); break;
       case 'threat': this.selection.threat = !this.selection.threat; this.render(); break;
       case 'save': this.slots(false); break;
       case 'load': this.slots(true); break;
@@ -1318,10 +1372,7 @@ export class TacticalController {
         const url = URL.createObjectURL(new Blob([serialize(this.state)], { type: 'application/json' }));
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
-      case 'new': {
-        const d = this.dialog('<h1>开启新战役？</h1><p>当前自动存档将被替换。<br>如需保留，请先手动存档或导出。</p><footer class="tac-dialog-actions"><button data-ui="close-dialog">取消</button><button id="tac-new-confirm" class="tac-primary">开启新战役</button></footer>', 'tac-confirm-dialog');
-        d.querySelector('#tac-new-confirm')!.addEventListener('click', () => { if (this.aiTimer) { clearTimeout(this.aiTimer); this.aiTimer = null; } this.importRequest++; this.meta.runs += 1; saveMeta(this.meta); this.state = createTacticalGame(undefined, this.state.game.scenario); this.resetBattleView(); this.paused = false; this.message = '新战役已开启'; this.save(); this.closeDialog(); this.render(); }); break;
-      }
+      case 'new': this.chooseRuler(false); break;
       case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点红圈敌军预览伤亡——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>火计、离间、扰乱、鼓舞、灭火、修筑、交粮收进「更多」：选中一项，地图只亮这条命令的合法格。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，按钮至少 44px；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
     }
   };

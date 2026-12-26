@@ -20,7 +20,7 @@ if (app) {
   else window.setTimeout(preloadActionArt, 1000);
   const params = new URLSearchParams(window.location.search);
   const scenario: ScenarioId = params.get('scenario') === 'heroes' || params.get('heroes') === '1' ? 'heroes' : 'classic';
-  new TacticalController(app, scenario);
+  new TacticalController(app, scenario, 'choose');
   const menu = app.querySelector<HTMLElement>('.tac-menu > div, .top-menu');
   if (menu) mountFullscreen(menu);
 }
