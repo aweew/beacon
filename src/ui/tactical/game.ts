@@ -1,5 +1,5 @@
 import { factionLord, homeCity, rulerChoices } from './rulers';
-import { aptitudeHTML, bioHTML, generalTitleHTML } from '../general-profile';
+import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
@@ -200,6 +200,7 @@ export class TacticalController {
     this.svg.addEventListener('pointerleave', this.pointerLeave);
     this.svg.addEventListener('contextmenu', this.contextMenu);
     window.addEventListener('keydown', this.keyDown);
+    window.addEventListener('resize', this.fitGeneralProfile);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => this.renderMap());
       this.resizeObserver.observe(this.svg);
@@ -228,6 +229,7 @@ export class TacticalController {
     sfx.stopCelebration();
     if (this.aiTimer) clearTimeout(this.aiTimer);
     window.removeEventListener('keydown', this.keyDown);
+    window.removeEventListener('resize', this.fitGeneralProfile);
     this.root.removeEventListener('click', this.handleClick);
     this.root.removeEventListener('click', this.handleMenuClick);
     this.root.querySelector('#tac-import')?.removeEventListener('change', this.importFile);
@@ -1006,33 +1008,54 @@ export class TacticalController {
       { label: '魅力', value: g.charm, base: g.charm },
     ];
     const hasBonus = axes.some(ax => ax.value > ax.base);
-    this.dialog(`<div class="art-general-profile">
+    const dialog = this.dialog(`<div class="art-general-profile">
     <aside class="art-general-portrait">
       <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120, '', moodOf(g), { art: true })}</div>
+      ${bioHTML(g)}
+    </aside>
+    <div class="art-general-record">
       <div class="art-general-identity">
         <div class="art-general-name-row">
-          <h1>${generalTitleHTML(g)}</h1>
+          <h1>${escapeHtml(g.name)}${courtesyNameHTML(g)}</h1>
           <span class="art-general-kicker">${escapeHtml(affiliation)}</span>
         </div>
         <div class="art-general-tags">${isLord ? '' : rankBadge(g.rank)}${isLord ? '<span class="art-general-role">主公</span>' : isAdvisor ? '<span class="art-general-role">军师</span>' : ''}</div>
       </div>
-    </aside>
-    <header class="art-general-heading"><dl class="art-general-facts">
-        <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}</dd></div>
-        <div><dt>功勋</dt><dd>${g.merit}</dd></div>
-        <div><dt title="指挥上限">指挥</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
-        <div><dt title="官职月俸">月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
-      </dl></header>
-    ${aptitudeHTML(g)}
-    ${bioHTML(g)}
-    <section class="art-general-ability" aria-label="五维能力">
-      <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
-      <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
-    </section>
-    <section class="art-general-skills" aria-label="本命特技">${skills || '<p class="tac-muted">暂无本命特技</p>'}</section>
-    ${tr ? `<section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${escapeHtml(tr.name)}</b><p>${escapeHtml(tr.desc)}</p></div></section>` : ''}
-    </div>`, 'art-general-dialog');
+      <header class="art-general-heading"><dl class="art-general-facts">
+          <div><dt>忠诚</dt><dd>${serving && !isLord ? Math.max(0, g.loyalty) : '—'}</dd></div>
+          <div><dt>功勋</dt><dd>${g.merit}</dd></div>
+          <div><dt title="指挥上限">指挥</dt><dd>${commandCapOf(g).toLocaleString('zh-CN')}<small>兵</small></dd></div>
+          <div><dt title="官职月俸">月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
+        </dl></header>
+      ${aptitudeHTML(g)}
+      <section class="art-general-ability" aria-label="五维能力">
+        <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
+        <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>
+      </section>
+      <section class="art-general-skills" aria-label="本命特技">${skills || '<p class="tac-muted">暂无本命特技</p>'}</section>
+      ${tr ? `<section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${escapeHtml(tr.name)}</b><p>${escapeHtml(tr.desc)}</p></div></section>` : ''}
+    </div></div>`, 'art-general-dialog');
+    if (!pending && fac) {
+      dialog.querySelector<HTMLElement>('.art-general-profile')?.style.setProperty('--general-faction', fac.color);
+    }
+    this.fitGeneralProfile();
   }
+
+  /** 旋转屏幕或打开长列传、佩宝档案时，仅缩放超出安全区的内容，保留关闭按钮的触控尺寸 */
+  private fitGeneralProfile = (): void => {
+    const dialog = this.root.querySelector<HTMLDialogElement>('.art-general-dialog[open]');
+    const profile = dialog?.querySelector<HTMLElement>('.art-general-profile');
+    if (!dialog || !profile) return;
+    profile.style.removeProperty('zoom');
+    // 缩放会改变网格列宽和雷达图高度，按重排后的尺寸校正并预留像素取整余量
+    let scale = 1;
+    for (let pass = 0; pass < 2; pass++) {
+      const height = profile.getBoundingClientRect().height;
+      if (!dialog.clientHeight || height <= dialog.clientHeight + 0.5) break;
+      scale *= (dialog.clientHeight - 8) / height;
+      profile.style.zoom = String(scale);
+    }
+  };
 
   /** 佩宝 chooser：府库宝物指定武将佩戴，直接结算并提升版本 */
   private equipPicker(defId: string): void {

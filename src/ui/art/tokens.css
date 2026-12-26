@@ -93,7 +93,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help) {
 dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdrop { background: #243c3375; }
 .display-help ol { margin-block: 12px; }
 .display-help button { display: block; margin: 16px 0 0 auto; border: 0; border-radius: 6px; background: var(--art-pine); color: var(--art-paper-raised); }
-.tactical-app :is(.art-general-dialog, .tac-army-dialog) { --font-size-body: 12px; --font-size-title: 14px; }
+.tactical-app .tac-army-dialog { --font-size-body: 12px; --font-size-title: 14px; }
 .tactical-app .tac-dialog p { color: var(--art-muted); }
 .tactical-app .tac-dialog-close { min-width: 44px; min-height: 44px; }
 .tactical-app .tac-road-casing { stroke: #f1f4ee; stroke-width: 3.5; opacity: .75; }
@@ -105,68 +105,6 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
 .art-city-scene { width: 100%; height: auto; display: block; }
 .tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #eaf0eb; }
 .tactical-app .city-art .art-city-scene { max-height: 106px; }
-/* 人物档案：身份区与佩戴宝物，沿用三国志武将情报版式 */
-.tactical-app .tac-dialog.art-general-dialog { width: min(880px, calc(100vw - 32px)); padding: 16px 48px 16px 16px; border-radius: 8px; background: var(--art-paper-raised); box-shadow: 0 22px 70px #253a3138; }
-/* 关闭钮提权压过通用 44px 触控目标，右留 44px 内边距避让 */
-.tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { top: 0; right: 0; border: 0; border-radius: 4px; background: transparent; color: var(--art-muted); }
-.tactical-app .art-general-dialog .tac-dialog-close:hover { background: var(--art-paper-muted); color: var(--art-ink); }
-.tactical-app .art-general-dialog .tac-dialog-close:focus-visible { outline: 2px solid var(--art-pine); outline-offset: 2px; }
-/* 首屏横向：身份区在左，四项指标卡居右铺满余宽；特技与佩宝在下整行横贯，不再预留空列 */
-.art-general-profile { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 12px 24px; min-height: 0; }
-.art-general-portrait { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 14px; min-width: 0; }
-.art-general-portrait-frame { width: 96px; height: 96px; border: 1px solid var(--art-line); border-radius: 3px; background: var(--art-paper-raised); overflow: hidden; }
-.tactical-app .art-general-portrait .avatar { display: block; width: 96px !important; height: 96px !important; border: 0; padding: 0; background: transparent; box-shadow: none; }
-.art-general-portrait .portrait-svg > .portrait-frame { display: none; }
-.art-general-identity { min-width: 0; }
-.art-general-portrait .art-general-name-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 0 10px; }
-.art-general-dialog .art-general-portrait h1 { margin: 0; line-height: 1.15; color: var(--art-ink); overflow-wrap: anywhere; }
-.art-general-kicker { margin-inline-start: auto; white-space: nowrap; color: var(--art-pine); }
-.art-general-tags { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px 10px; color: var(--art-muted); }
-.art-general-tags .rank-tag { padding: 2px 7px 2px 5px; }
-.art-general-tags .rank-tag .ui-icon { width: 12px; height: 12px; }
-/* 指标区：四卡均分右列全宽 */
-.art-general-dialog .art-general-heading { min-width: 0; align-self: center; padding: 0; border: 0; }
-.art-general-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; margin: 0; }
-.art-general-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; padding: 6px 9px; background: var(--art-paper); border: 1px solid var(--art-line-soft); border-radius: 5px; }
-.art-general-facts dt { color: var(--art-muted); white-space: nowrap; }
-.art-general-facts dd { display: flex; align-items: baseline; gap: 2px; margin: 0; font-weight: 500; color: var(--art-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.art-general-facts small { color: var(--art-muted); font-weight: 400; }
-/* 五维能力：雷达居左，五维数值与进度条居右，整行横贯 */
-.art-general-ability { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--art-line-soft); padding-top: 12px; }
-.art-general-ability-body { display: grid; grid-template-columns: minmax(0, 292px) minmax(0, 1fr); align-items: center; gap: 12px 28px; }
-.art-general-radar { margin: 0; min-width: 0; }
-.art-general-radar svg { display: block; width: 100%; max-width: 272px; margin: auto; }
-.art-general-radar figcaption { display: flex; justify-content: center; gap: 16px; color: var(--art-muted); }
-.art-general-stats { display: grid; gap: 9px; min-width: 0; }
-.art-general-stat { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; color: var(--art-muted); align-items: baseline; }
-.art-general-stat b { color: var(--art-ink); font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
-.art-general-stat .bonus { margin-left: 5px; font-style: normal; color: var(--art-pine); }
-.art-general-stat-track { grid-column: 1 / -1; height: 4px; background: var(--art-paper-muted); overflow: hidden; border-radius: 2px; }
-.art-general-stat-track i { display: block; height: 100%; background: var(--art-pine); border-radius: inherit; }
-.art-general-stat:nth-child(2) .art-general-stat-track i { background: var(--art-cinnabar); }
-.art-general-stat:nth-child(3) .art-general-stat-track i { background: var(--art-water); }
-.art-general-stat:nth-child(4) .art-general-stat-track i { background: var(--art-ochre); }
-/* 人物资料：兵种适性与生平，与旧版城市模式共用同一份资料；适性语义色沿用 styles.css */
-.art-general-dialog .general-aptitudes { padding: 0; border-bottom: 0; }
-.art-general-dialog .general-aptitudes ul { gap: 6px; }
-.art-general-dialog .aptitude-chip { gap: 5px; padding: 5px 7px; }
-.art-general-dialog .aptitude-chip svg { width: 16px; height: 16px; }
-.art-general-dialog .general-bio { grid-column: 1 / -1; padding: 0; border-bottom: 0; }
-.art-general-dialog .general-bio h2 { margin: 0 0 4px; color: var(--art-cinnabar); }
-.art-general-dialog .general-bio p { line-height: 1.7; color: var(--art-ink); }
-/* 本命特技：纹章居左，介绍直接跟在其右侧 */
-.art-general-skills { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-inline-start: 8px; }
-.art-general-dialog .art-general-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 0; border-bottom: 1px solid var(--art-line-soft); }
-.art-general-dialog .art-general-skill:last-child { border-bottom: 0; padding-bottom: 0; }
-.art-general-dialog .art-general-skill p { margin: 0; flex: 1 1 220px; min-width: 0; line-height: 1.5; color: var(--art-muted); }
-.art-general-dialog .art-general-skills .tac-muted { margin: 0; color: var(--art-muted); }
-.art-general-treasure { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--art-line-soft); border-left: 3px solid var(--art-ochre); border-radius: 5px; background: var(--art-ochre-soft); }
-.art-general-treasure > .ui-icon { width: 15px; height: 15px; flex: none; color: var(--art-ochre); margin-top: 2px; }
-.art-general-treasure > div { min-width: 0; }
-.art-general-treasure span { display: inline; color: var(--art-muted); margin-right: 8px; }
-.art-general-treasure b { font-weight: 500; color: var(--art-ink); }
-.art-general-dialog .art-general-treasure p { margin: 4px 0 0; line-height: 1.5; color: var(--art-muted); }
-
 .highlight-dialog { border-color: var(--art-line); color: var(--art-ink); background: var(--art-paper-raised); box-shadow: 0 20px 80px #253a314d; border-radius: 4px; }
 .highlight-dialog::backdrop { background: #253a31bb; }
 .highlight { background: none; }
@@ -184,86 +122,197 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .tactical-app .city-art { display: none; }
 }
 
-/* 窄屏：首屏改单栏堆叠 */
-@media (max-width: 760px) {
-  .tactical-app .tac-dialog.art-general-dialog { width: calc(100vw - 20px); padding: 14px 44px 14px 14px; }
-  .art-general-profile { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .art-general-portrait { grid-template-columns: 80px minmax(0, 1fr); gap: 10px; }
-  .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 76px !important; height: 76px !important; }
-  .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 武将档案：城楼场景贯穿两栏，右侧加深墨色以承托文字 */
+.tactical-app .tac-dialog.art-general-dialog {
+  --font-size-body: 14px;
+  --font-size-title: 16px;
+  --silk: #fff4dc;
+  --gold: #e7c78c;
+  --rule: #e8d4aa40;
+  width: min(1080px, calc(100vw - 24px));
+  max-height: min(94dvh, calc(100dvh - 2 * var(--dialog-safe-y)));
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #bbaa85;
+  border-radius: 6px;
+  background: #192925;
+  color: var(--silk);
+  box-shadow: 0 24px 80px #101c1bb0;
 }
-/* 中等窗口：右列不足以横排四卡时改两列，避免数值溢出卡片 */
-@media (max-width: 880px) and (min-width: 761px) {
-  .art-general-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.art-general-dialog::backdrop { background: #101e20a6; }
+.tactical-app .tac-dialog.art-general-dialog .tac-dialog-close {
+  top: 0; right: 0; z-index: 2;
+  color: var(--silk);
 }
-@media (max-width: 650px) {
-  .tactical-app .tac-dialog.art-general-dialog { overflow-y: auto; }
-  .art-general-portrait { grid-template-columns: 64px minmax(0, 1fr); }
-  .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 64px !important; height: 64px !important; }
-  .art-general-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .art-general-ability-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .art-general-radar svg { max-width: 222px; }
-  .art-general-stats { margin-inline: 10%; }
+.tactical-app .art-general-dialog .tac-dialog-close:is(:hover, :focus-visible) {
+  background: #ffffff20; outline: 1px solid var(--gold); outline-offset: -4px;
 }
-@media (max-width: 560px) {
-  .art-general-portrait { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
-  .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 56px !important; height: 56px !important; }
+.art-general-profile {
+  --general-faction: #526965;
+  --scene-ink: color-mix(in srgb, var(--general-faction) 32%, #080e15);
+  --scene-shadow: color-mix(in srgb, var(--general-faction) 20%, #080e15);
+  display: grid;
+  grid-template-columns: 45% minmax(0, 1fr);
+  background:
+    linear-gradient(0deg, var(--scene-shadow), color-mix(in srgb, var(--scene-shadow) 90%, transparent) 22%, transparent 55%),
+    linear-gradient(90deg, transparent 18%,
+      color-mix(in srgb, var(--scene-ink) 33%, transparent) 34%,
+      color-mix(in srgb, var(--scene-ink) 93%, transparent) 46%, var(--scene-ink)),
+    url('/art/actions/train.jpg') center / cover;
 }
-/* 矮横屏（手机横持/矮窗口）：双栏档案——左栏身份、指标、适性、生平，右栏五维、特技、佩宝；
-   不再整行拉伸，进度条与适性芯片收回合理宽度，弹窗收窄居中 */
-@media (max-height: 600px) and (min-width: 651px) {
-  .tactical-app .tac-dialog.art-general-dialog { width: min(780px, calc(100vw - 24px)); overflow-y: auto; padding: 10px 46px 10px 12px; }
-  .art-general-profile {
-    grid-template-columns: minmax(250px, 1fr) minmax(0, 1.15fr);
-    grid-template-areas:
-      "portrait ability"
-      "facts    ability"
-      "apts     skills"
-      "bio      skills"
-      "bio      treasure";
-    gap: 8px 10px;
-    align-content: start;
+.art-general-portrait {
+  position: relative;
+  display: flex;
+  align-items: end;
+  min-height: 480px;
+  padding-top: min(31vw, 320px);
+}
+.art-general-portrait-frame {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  mask-image: radial-gradient(ellipse 52% 80% at 49% 31%, black 55%, transparent 96%);
+}
+.tactical-app .art-general-portrait .avatar {
+  display: block; width: 100% !important; height: 100% !important;
+  padding: 0; border: 0; background: transparent; box-shadow: none;
+}
+.art-general-portrait .portrait-frame { display: none; }
+.art-general-dialog .general-bio {
+  position: relative; width: 100%; padding: 56px 8% 30px;
+  border: 0;
+}
+.art-general-dialog .general-bio h2 {
+  display: flex; align-items: center; gap: 12px;
+  color: var(--gold); font-family: STKaiti, KaiTi, serif; letter-spacing: .18em;
+}
+.art-general-dialog .general-bio h2::after {
+  content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--rule), transparent);
+}
+.tactical-app .art-general-dialog .general-bio p { color: var(--silk); line-height: 1.85; }
+.art-general-record {
+  display: grid; align-content: center; gap: 16px;
+  padding: 28px 48px 28px 3%;
+}
+.art-general-identity {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--gold);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--general-faction) 55%, var(--scene-ink)), transparent);
+}
+.art-general-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.tactical-app .art-general-name-row h1 {
+  margin: 0; font: 600 32px/1.3 "Kaiti SC", STKaiti, KaiTi, serif;
+  color: var(--silk); letter-spacing: .1em;
+}
+.art-general-name-row .general-courtesy { margin-inline-start: 10px; color: var(--gold); font-size: 18px; letter-spacing: normal; }
+.art-general-kicker { margin-left: auto; }
+.art-general-name-row { display: contents; }
+.art-general-kicker { order: 1; }
+.art-general-tags :is(.rank-tag, .art-general-role), .art-general-skill .skill-badge {
+  background: transparent; color: var(--gold); border: 1px solid var(--rule); padding: 3px 8px;
+}
+.art-general-tags .art-general-role { background: #963e30; color: var(--silk); }
+.art-general-facts, .art-general-dialog .general-aptitudes ul {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; gap: 10px;
+}
+.art-general-facts dt, .art-general-stat, .art-general-treasure span { color: var(--gold); }
+.art-general-facts dd { margin: 4px 0 0; font-size: 19px; font-variant-numeric: tabular-nums; }
+.art-general-facts small { margin-left: 3px; font-size: 12px; }
+.art-general-dialog .general-aptitudes { padding: 12px 0; border-block: 1px solid var(--rule); }
+.art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.art-general-dialog .aptitude-chip {
+  flex-direction: column; gap: 3px; color: var(--silk); padding: 0; background: none; border: none;
+}
+.art-general-dialog .aptitude-chip svg { color: var(--gold); width: 24px; height: 24px; }
+.art-general-dialog .aptitude-chip b { margin: 0; background: none; border: none; color: #c2cdc9; }
+.art-general-dialog .aptitude-a b { color: #96e2c2; }
+.art-general-dialog .aptitude-s b { color: #ffce70; }
+.art-general-ability-body { display: grid; grid-template-columns: 46% 1fr; gap: 6%; align-items: center; }
+.art-general-radar { margin: 0; }
+.art-general-radar svg { display: block; width: 100%; }
+.art-general-radar .radar-label { fill: var(--silk); }
+.art-general-radar :is(.radar-val, circle) { fill: var(--gold); }
+.art-general-radar .radar-eff { stroke: var(--gold); fill: #d8b67a42; }
+.art-general-radar .radar-base { stroke: #95edcf; }
+.art-general-radar figcaption { display: flex; justify-content: space-evenly; font-size: 12px; }
+.art-general-stats { display: grid; gap: 10px; }
+.art-general-stat { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.art-general-stat b { color: var(--silk); font-variant-numeric: tabular-nums; }
+.art-general-stat .bonus { margin-left: 5px; font-style: normal; color: #95edcf; }
+.art-general-stat-track { grid-column: 1 / -1; height: 4px; background: #ffffff24; }
+.art-general-stat-track i { display: block; height: 100%; background: linear-gradient(90deg, #669889, #b9dcc4); }
+.art-general-skills { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.art-general-skill, .art-general-treasure { display: flex; align-items: center; gap: 10px; }
+.art-general-skill .skill-badge, .art-general-treasure > svg { flex: none; }
+.art-general-treasure b { margin-left: 8px; }
+.tactical-app .art-general-record p { margin: 0; color: var(--silk); line-height: 1.6; }
+
+@media (max-width: 900px) {
+  .art-general-profile { grid-template-columns: 40% minmax(0, 1fr); }
+  .art-general-record { padding: 24px 44px 24px 12px; gap: 12px; }
+  .art-general-kicker { margin-left: 0; }
+  .art-general-facts dd { font-size: 16px; }
+}
+
+/* 矮横屏：按可用高度安排半身像，适性与指标各占一行 */
+@media (max-height: 740px), (max-width: 720px) {
+  .tactical-app .tac-dialog.art-general-dialog {
+    --font-size-body: 12px;
+    --font-size-title: 13px;
+    width: min(960px, calc(100vw - 32px));
   }
-  .art-general-profile:not(:has(.art-general-treasure)) {
-    grid-template-areas:
-      "portrait ability"
-      "facts    ability"
-      "apts     skills"
-      "bio      skills";
-  }
-  .art-general-portrait { grid-area: portrait; grid-template-columns: 70px minmax(0, 1fr); gap: 10px; }
-  .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 70px !important; height: 70px !important; }
-  .art-general-portrait .art-general-name-row { margin-bottom: 8px; }
-  .art-general-tags { gap: 3px 7px; }
-  .art-general-dialog .art-general-tags .rank-tag { padding: 2px 6px 2px 4px; }
-  .art-general-dialog .art-general-heading { grid-area: facts; align-self: start; }
-  .art-general-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .art-general-facts > div { padding: 5px 8px; gap: 2px; }
-  .art-general-dialog .general-aptitudes { grid-area: apts; }
-  .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .art-general-dialog .aptitude-chip { gap: 4px; padding: 2px 5px; }
-  .art-general-dialog .aptitude-chip svg { width: 13px; height: 13px; }
-  .art-general-dialog .general-bio { grid-area: bio; }
-  .art-general-dialog .general-bio h2 { margin-bottom: 2px; }
-  .art-general-dialog .general-bio p { line-height: 1.5; }
-  .art-general-ability { grid-area: ability; align-self: center; border-top: 0; border-left: 1px solid var(--art-line-soft); padding: 0 0 0 14px; }
-  .art-general-ability-body { grid-template-columns: minmax(0, 172px) minmax(0, 1fr); gap: 6px 14px; }
-  .art-general-radar svg { max-width: 164px; }
-  .art-general-radar figcaption { display: none; }
-  .art-general-stats { gap: 4px; }
-  .art-general-stat { gap: 3px 8px; }
+  .art-general-profile { grid-template-columns: 41% minmax(0, 1fr); }
+  .art-general-portrait { min-height: 0; padding-top: min(26vw, 49dvh); }
+  .art-general-portrait-frame { width: min(100%, 69dvh); margin: auto; }
+  .art-general-dialog .general-bio { padding: 12px 6% 14px; }
+  .art-general-dialog .general-bio h2 { margin: 0 0 4px; }
+  .tactical-app .art-general-dialog .general-bio p { line-height: 1.55; }
+  .art-general-record { gap: clamp(6px, 2dvh, 14px); padding: 12px 42px 12px 12px; }
+  .art-general-identity { padding: 5px 10px; gap: 4px 8px; }
+  .tactical-app .art-general-name-row h1 { font-size: 22px; }
+  .art-general-name-row .general-courtesy { font-size: 14px; }
+  .art-general-facts > div { display: flex; gap: 6px; align-items: baseline; }
+  .art-general-facts dd { margin: 0; font-size: 14px; white-space: nowrap; }
+  .art-general-facts small { font-size: 11px; }
+  .art-general-dialog .general-aptitudes { padding: 7px 0; }
+  .art-general-dialog .aptitude-chip { flex-direction: row; gap: 3px; }
+  .art-general-dialog .aptitude-chip svg { width: 16px; height: 16px; }
+  .art-general-ability-body { grid-template-columns: 42% 1fr; gap: 4%; }
+  .art-general-radar svg { max-width: min(220px, 42dvh); margin: auto; }
+  .art-general-radar figcaption { font-size: 10px; }
+  .art-general-stats { gap: 5px; }
+  .art-general-stat { gap: 2px; }
   .art-general-stat-track { height: 3px; }
-  .art-general-skills { grid-area: skills; padding-inline-start: 16px; }
-  .art-general-dialog .art-general-skill { padding: 5px 0; }
-  .art-general-dialog .art-general-skill p { line-height: 1.4; }
-  .art-general-treasure { grid-area: treasure; align-self: end; padding: 6px 8px; }
+  .art-general-skills { gap: 5px; padding-top: 7px; }
+  .art-general-tags :is(.rank-tag, .art-general-role), .art-general-skill .skill-badge { padding: 1px 5px; }
+  .tactical-app .art-general-record p { line-height: 1.35; }
+  .tactical-app .art-general-treasure p { display: inline; margin-left: 8px; }
 }
-/* 极小窗口与矮横屏：缩小头像与图表，保留文字可读性 */
-@media (max-height: 430px) and (min-width: 651px), (max-width: 650px) and (max-height: 430px) {
-  .tactical-app .tac-dialog.art-general-dialog { padding: 6px 44px 6px 10px; }
-  .art-general-profile { gap: 6px 12px; }
-  .art-general-portrait { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; }
-  .art-general-portrait-frame, .tactical-app .art-general-portrait .avatar { width: 56px !important; height: 56px !important; }
-  .art-general-dialog .aptitude-chip svg { width: 11px; height: 11px; }
-  .art-general-radar svg { max-width: 140px; }
+@media (max-width: 800px) and (max-height: 740px), (max-width: 720px) {
+  .art-general-dialog .general-aptitudes ul { grid-template-columns: repeat(3, 1fr); }
+  .art-general-facts { grid-template-columns: repeat(2, 1fr); gap: 3px; }
+}
+@media (max-height: 400px) {
+  .art-general-record { padding-block: 6px; gap: 5px; }
+  .art-general-dialog .general-aptitudes { padding: 4px 0; }
+  .art-general-radar svg { max-width: 38dvh; }
+  .art-general-stats { gap: 3px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .art-general-profile { grid-template-columns: 100%; background: var(--scene-ink); }
+  .art-general-portrait { display: contents; }
+  .art-general-portrait-frame {
+    position: static; width: 100%; aspect-ratio: auto; mask-image: none;
+    background: linear-gradient(transparent 30%, var(--scene-ink) 98%), url('/art/actions/train.jpg') center / cover;
+  }
+  .tactical-app .art-general-portrait .avatar {
+    max-width: min(260px, 26dvh); margin: auto; aspect-ratio: 1;
+    mask-image: radial-gradient(ellipse 54% 74% at 50% 31%, black 54%, transparent 94%);
+  }
+  .art-general-dialog .general-bio { order: 1; padding: 10px 16px 14px; }
+  .art-general-record { padding: 0 16px; gap: 8px; }
+  .art-general-identity { padding: 4px 8px; }
+  .art-general-radar svg { max-width: 160px; }
+  .tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { background: #142421bf; }
 }
