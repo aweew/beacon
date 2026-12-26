@@ -18,9 +18,8 @@ for (const mode of ['load', 'import', 'new']) {
   click('[data-ui="quick-deploy"]');
   click('[data-ui="save"]');
   click('[data-slot="1"]');
-  click('[data-ui="more-toggle"]');
-  click('[data-more="build"]');
-  assert.ok(root.querySelector('[data-ui="more-cancel"]'));
+  click('[data-fac="tower"]');
+  assert.ok(root.querySelector('[data-fac="tower"][aria-pressed="true"]'));
   if (mode === 'import') {
     const input = root.querySelector<HTMLInputElement>('#tac-import')!;
     const raw = dom.window.localStorage.getItem('fhzl_tactical_v1_1')!;
@@ -32,7 +31,7 @@ for (const mode of ['load', 'import', 'new']) {
     click(`[data-ui="${mode}"]`);
     click(mode === 'load' ? '[data-slot="1"]' : '#tac-new-confirm');
   }
-  assert.equal(root.querySelector('[data-ui="more-cancel"]'), null, '读档不能继承旧战局的修筑瞄准模式');
+  assert.equal(root.querySelector('[data-fac="tower"][aria-pressed="true"]'), null, '读档不能继承旧战局的修筑瞄准模式');
   assert.equal(root.querySelector('[data-ui="wait"]'), null, '读档不因编号相同而自动指挥旧选中的部队');
   controller.destroy();
 }

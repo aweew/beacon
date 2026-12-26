@@ -72,14 +72,11 @@ export class TacticalController {
   private suppressMapClickUntil = 0;
   private pointerEntity: Hex | null = null;
   private pointerUi: HTMLElement | null = null;
-  private facility: FacilityKind = 'barrier';
   private tab: TacTab = 'city';
   private rosterView: RosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
   private intelTab: IntelTab = 'cities';
   // 城池内政军令分类默认全部收起，点选分类后才展开
   private deckCat: DeckCat | null = null;
-  /** 「更多」面板展开状态与点城改看目标：点城不再抢走部队，改看走这里 */
-  private moreOpen = false;
   private cityPeek: string | null = null;
   /** 非法点击的原因浮层：贴在目标格旁，与底栏同一句 */
   private toast: { at: Hex; text: string } | null = null;
@@ -260,12 +257,12 @@ export class TacticalController {
     if (result.ok) {
       this.state = result.state; this.selection.pending = null;
       this.selection.approach = null; this.selection.more = null;
-      this.moreOpen = false; this.cityPeek = null; this.toast = null;
+      this.cityPeek = null; this.toast = null;
       this.save();
       // 走完后还能再走就提示继续；行动完毕且还有可行动部队，提示切换下一队
       if (command.type === 'army') {
         const acted = this.state.armies[command.armyId];
-        if (acted?.ap) this.message += '。还可以走，或者点红圈的敌军';
+        if (acted?.ap) this.message += this.attackTargets(acted).length ? '。可点攻击或红色目标' : acted.mp ? '。可继续移动' : '。暂无攻击目标，可待命';
         else if (acted && !acted.ap && Object.values(this.state.armies).some(x => x.faction === this.state.game.playerFaction && x.ap)) this.message += '。Tab 可指挥下一队';
       }
       const game = this.state.game;
@@ -343,7 +340,7 @@ export class TacticalController {
     this.deckCat = null;
     this.selection.army = null; this.selection.city = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
-    this.moreOpen = false; this.cityPeek = null; this.toast = null;
+    this.cityPeek = null; this.toast = null;
     this.render();
   }
 
@@ -354,7 +351,7 @@ export class TacticalController {
     if (!a) return;
     this.selection.army = id; this.selection.city = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
-    this.moreOpen = false; this.cityPeek = null; this.toast = null;
+    this.cityPeek = null; this.toast = null;
     if (focus) this.focus(a);
   }
 
@@ -578,9 +575,40 @@ export class TacticalController {
     this.closeDeck(); this.setPanelOpen(false);
     this.selection.city = cityId; this.selection.army = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
-    this.moreOpen = false; this.cityPeek = null; this.toast = null;
+    this.cityPeek = null; this.toast = null;
     this.focus(this.state.cityHex[cityId]);
     this.render();
+  }
+
+  /** 按部队、设施、城池顺序列出射程内目标，同格只预览一次 */
+  private attackTargets(a: Army): Hex[] {
+    const s = this.state;
+    const targets = new Map<string, Hex>();
+    for (const h of [...Object.values(s.armies), ...Object.values(s.facilities), ...Object.values(s.cityHex)]) {
+      if (canAttack(s, a, h)) targets.set(hexKey(h), { q: h.q, r: h.r });
+    }
+    return [...targets.values()];
+  }
+
+  /** 点击攻击只预览，切换目标也必须再次确认 */
+  private previewAttack(): void {
+    const a = commandArmy(this.state, this.selection);
+    if (!a) return;
+    const targets = this.attackTargets(a);
+    const pending = this.selection.pending;
+    const at = pending?.type === 'army' ? pending.at : null;
+    const index = at ? targets.findIndex(h => hexKey(h) === hexKey(at)) : -1;
+    this.selection.more = null; this.toast = null;
+    if (!targets.length) {
+      this.message = !WEAPONS[a.weapon].attack ? '辎重队不能攻击' : a.morale <= 0 ? '部队溃退，无法攻击'
+        : '射程内暂无可攻击目标。' + (a.mp ? '点敌军查看可接近的位置' : '移动力已用完，可待命');
+      this.render();
+      return;
+    }
+    const target = targets[(index + 1) % targets.length];
+    if (this.view.w > FAR_VIEW_WIDTH) this.view.w = this.defaultViewWidth();
+    this.focus(target);
+    this.preview({ type: 'army', armyId: a.id, action: 'attack', at: target });
   }
 
   /** 刷新军令台，仅在内容变化时更新，保留敌军推进期间的菜单与焦点 */
@@ -591,8 +619,9 @@ export class TacticalController {
     const own = a ? a.faction === game.playerFaction : false;
     const cmd = commandArmy(s, this.selection);
     const active = !!cmd;
+    const count = cmd ? this.attackTargets(cmd).length : 0;
     // 不再放「下一队」按钮：桌面用 Tab、手机用情报中心的势力情报切换，底栏省下一整行
-    const sideBtns = a && own ? `<button data-ui="auto-army" ${active ? '' : 'disabled'} title="共用 AI 军令委任一步">委任</button>` : '';
+    const sideBtns = a && own ? `<button data-ui="auto-army" ${active ? '' : 'disabled'} title="共用 AI 军令委任一步">${icon('general')}委任</button>` : '';
     const side = sideBtns ? `<div class="tac-deck-side">${sideBtns}</div>` : '';
 
     // 待确认预览：与目标旁浮层共用 pendingView 的同一句文案与按钮
@@ -601,22 +630,24 @@ export class TacticalController {
     if (pending) {
       const view = pendingView(s, pending);
       const notes = view.notes.filter(Boolean).map(escapeHtml).join(' · ');
-      preview = `<div class="command-preview"><span class="command-mode">${escapeHtml(view.error ?? view.title)}${notes ? ` · ${notes}` : ''}</span>${view.tactic ? `<button class="mini" data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : ''}<button class="mini" data-ui="confirm" ${view.error ? 'disabled' : ''}>${escapeHtml(view.confirmLabel)} <kbd>Enter</kbd></button><button class="mini" data-ui="cancel">取消</button></div>`;
+      const cycle = count > 1 && pending.type === 'army' && (pending.action === 'attack' || pending.action === 'tactic')
+        ? '<button class="mini" data-ui="attack">换目标</button>' : '';
+      preview = `<div class="command-preview"><span class="command-mode">${escapeHtml(view.error ?? view.title)}${notes ? ` · ${notes}` : ''}</span>${cycle}${view.tactic ? `<button class="mini" data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : ''}<button class="mini" data-ui="confirm" ${view.error ? 'disabled' : ''}>${escapeHtml(view.confirmLabel)} <kbd>Enter</kbd></button><button class="mini" data-ui="cancel">取消</button></div>`;
     }
-    const moreStrip = this.selection.more ? `<div class="command-preview"><span class="command-mode">正在选${STRATEGY_NAMES[this.selection.more.action] ?? '行动'}的目标 · 点地图上的紫色亮格</span><button class="mini" data-ui="more-cancel">取消</button></div>` : '';
 
     let head: string, controls: string;
     if (a) {
-      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `还能走 ${a.mp} · 可出击` : '本月已行动'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">详情</button><button class="mini" data-ui="deselect">放下</button></div>` : '';
+      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `${a.mp ? `移动力 ${a.mp}` : '移动力已用完'}` : '本月已行动完'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">${icon('book')}详情</button><button class="mini" data-ui="deselect">${icon('close')}放下</button></div>` : '';
       if (!own) {
         controls = side;
       } else {
-        // 不再用页签选模式：走、打、入城是地图的默认点法，底栏只留待命与更多
-        const row = pending || this.selection.more
-          ? `<div class="command-groups">${preview}${moreStrip}${this.selection.more && cmd ? this.morePanel(cmd) : ''}</div>`
-          : `<div class="command-groups"><div class="tac-cmd-row">${active ? `<button data-ui="wait" class="cmd-card" title="恢复气力（受军营加成与上限影响），本月不能再走打">${icon('hourglass')}<span class="cmd-tx"><b>待命</b><small>回气力</small></span></button><button data-ui="more-toggle" class="cmd-card${this.moreOpen ? ' on' : ''}">${icon('legend')}<span class="cmd-tx"><b>更多</b><small>计略与工事</small></span></button>` : ''}${this.cityPeek && game.cities[this.cityPeek] ? `<button class="mini tac-peek" data-ui="peek-city">改看此城 · ${escapeHtml(game.cities[this.cityPeek].name)}</button>` : ''}<span class="tac-cmd-hint">${a.ap ? '' : '本月已行动完'}</span></div>${this.moreOpen && active && cmd ? this.morePanel(cmd) : ''}</div>`;
-        // 军令、侧按钮、结束回合同处一行：右侧控件与卡片垂直居中对齐
-        controls = `<div class="command-ops"><div class="command-row">${row}${side}</div></div>`;
+        const peek = this.cityPeek && game.cities[this.cityPeek]
+          ? `<button class="mini tac-peek" data-ui="peek-city">${icon('city')}改看此城 · ${escapeHtml(game.cities[this.cityPeek].name)}</button>` : '';
+        const row = pending ? preview : `<div class="tac-cmd-row">${cmd ? `
+          <button data-ui="attack" class="cmd-card${count ? ' ready' : ''}">${icon('attack')}<b>攻击${count ? ' ' + count : ''}</b></button>
+          <button data-ui="wait" class="cmd-card" title="恢复气力，本月不能再走打">${icon('hourglass')}待命</button>
+          ${this.armyActions(cmd)}` : ''}${peek}</div>`;
+        controls = `<div class="command-ops"><div class="command-row"><div class="command-groups">${row}</div>${side}</div></div>`;
       }
     } else if (c) {
       const mine = c.owner === game.playerFaction;
@@ -662,36 +693,37 @@ export class TacticalController {
     const html = `${head}${endturn}${controls}`;
     if (html === this.deckHtml) return;
     const openSheetId = this.deck.querySelector('.tac-command-sheet:not([hidden])')?.id;
+    const scrollLeft = this.deck.querySelector('.tac-cmd-row')?.scrollLeft ?? 0;
     this.deck.innerHTML = html;
+    const commands = this.deck.querySelector('.tac-cmd-row');
+    if (commands && scrollLeft) commands.scrollLeft = scrollLeft;
     this.deckHtml = html;
     // 数据刷新不能重播入场动画，只有实际展开或切换分类时才播放
     const openSheet = this.deck.querySelector('.tac-command-sheet:not([hidden])');
     if (openSheet && openSheet.id !== openSheetId) openSheet.classList.add('is-entering');
   }
 
-  /** 「更多」：计略与工事逐项一行，花费与不能用时的灰字原因直接写在行上，不放进 title */
-  private morePanel(a: Army): string {
-    const items: [ArmyAction, string, string][] = [
-      ['fire', '火计', '20 气力 · 点燃地格'],
-      ['discord', '离间', '20 气力 · 降敌军士气'],
-      ['disrupt', '扰乱', '25 气力 · 移动减半禁战法'],
-      ['rally', '鼓舞', '20 气力 · 友军士气 +10'],
-      ['extinguish', '灭火', '不耗气力 · 扑灭邻格火焰'],
-      ['build', '修筑', '费金 · 相邻格起营'],
-      ['transfer', '交粮', '携粮补给友军或粮站'],
-    ];
-    const rows = items.map(([action, name, cost]) => {
-      const block = moreBlock(this.state, a, action);
-      const on = this.selection.more?.action === action;
-      return block
-        ? `<div class="tac-more-row off"><b>${name}</b><small>${cost}</small><em>${escapeHtml(block)}</em></div>`
-        : `<button class="tac-more-row${on ? ' on' : ''}" data-more="${action}"><b>${name}</b><small>${cost}</small></button>`;
+  /** 底栏直接选设施、交粮或计略，费用与效果随选择显示在提示栏 */
+  private armyActions(a: Army): string {
+    const selected = this.selection.more;
+    const facilities = (Object.keys(FACILITIES) as FacilityKind[]).map(id => {
+      const f = FACILITIES[id];
+      const total = buildCost(this.state, a.faction, f.cost / f.steps) * f.steps;
+      const info = `修筑${f.name} · ${total}金 · ${f.steps}次`;
+      return `<button class="mini" data-more="build" data-fac="${id}" aria-pressed="${selected?.facility === id}" title="${info}">${icon(id)}${f.name}</button>`;
     }).join('');
-    // 修筑的设施选择在这一项展开后，不在地图上先摆下拉框
-    const fac = this.selection.more?.action === 'build'
-      ? `<div class="tac-more-fac">${(Object.entries(FACILITIES) as [FacilityKind, (typeof FACILITIES)[FacilityKind]][]).map(([id, f]) => `<button data-fac="${id}" class="${(this.selection.more as { facility?: FacilityKind } | null)?.facility === id || (!this.selection.more?.facility && id === this.facility) ? 'on' : ''}">${f.name} · ${buildCost(this.state, a.faction, f.cost / f.steps) * f.steps}金 · ${f.steps}次</button>`).join('')}</div>`
-      : '';
-    return `<div class="tac-more">${rows}${fac}</div>`;
+    const actions: [ArmyAction, IconName, string][] = [['transfer', 'grain', '携粮补给友军或粮站']];
+    if (a.officers[2]) actions.push(
+      ['fire', 'energy', '20 气力 · 点燃地格'], ['discord', 'people', '20 气力 · 降敌军士气'],
+      ['disrupt', 'disrupt', '25 气力 · 移动减半禁战法'], ['rally', 'flag', '20 气力 · 友军士气 +10'],
+      ['extinguish', 'water', '不耗气力 · 扑灭邻格火焰'],
+    );
+    const buttons = actions.map(([action, symbol, info]) => {
+      const name = STRATEGY_NAMES[action];
+      const block = moreBlock(this.state, a, action);
+      return `<button class="mini" data-more="${action}" aria-pressed="${selected?.action === action}" aria-disabled="${!!block}" title="${escapeHtml(block ?? name + ' · ' + info)}">${icon(symbol)}${name}</button>`;
+    }).join('');
+    return (moreBlock(this.state, a, 'build') ? '' : facilities) + buttons;
   }
 
   /** 攻击预览时按 A 在普攻与战法之间切换；气力士气不足时由核心说明原因 */
@@ -846,7 +878,7 @@ export class TacticalController {
     const pending = this.selection.pending;
     if (pending?.type === 'army' && pending.at && hexKey(pending.at) === hexKey(h)) { this.commit(pending, this.pendingRevision); return; }
     if (cmd) {
-      // 「更多」选目标：只接受这条命令的合法格，非法点击只说明原因
+      // 计略与工事选目标：只接受这条命令的合法格，非法点击只说明原因
       if (this.selection.more) {
         const command: Command = { type: 'army', armyId: cmd.id, action: this.selection.more.action, at: h, facility: this.selection.more.facility };
         const error = commandError(s, command);
@@ -882,7 +914,7 @@ export class TacticalController {
     }
     // 浏览态：点军队看情报、点城看经营、点空地看地形，都不弄丢当前上下文
     this.selection.pending = null; this.selection.more = null; this.selection.approach = null;
-    this.moreOpen = false; this.cityPeek = null;
+    this.cityPeek = null;
     if (other) {
       this.selectArmy(other.id);
       this.render();
@@ -1142,7 +1174,7 @@ export class TacticalController {
     this.clearAct();
     this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
-    this.moreOpen = false; this.cityPeek = null; this.toast = null;
+    this.cityPeek = null; this.toast = null;
     this.hoverKey = null; this.prevTotals = null; this.deltas.clear();
     this.focusSelection();
   }
@@ -1288,20 +1320,19 @@ export class TacticalController {
     if (techButton && !techButton.disabled) { this.research(techButton.dataset.tech as TechId); return; }
     const armyButton = el.closest<HTMLElement>('[data-select-army]');
     if (armyButton) { const a = this.state.armies[armyButton.dataset.selectArmy!]; this.setPanelOpen(false); this.selectArmy(a.id, true); this.render(); return; }
-    // 「更多」里选定一条计略/工事：绿格红圈收起，地图只高亮这条命令的合法格
-    const moreButton = el.closest<HTMLButtonElement>('[data-more]');
-    if (moreButton && !moreButton.disabled) {
-      const action = moreButton.dataset.more as ArmyAction;
-      this.selection.more = { action, facility: action === 'build' ? this.facility : undefined };
+    // 同一指令再点取消，点其他指令直接切换，不经过子菜单
+    const actionButton = el.closest<HTMLButtonElement>('[data-more]');
+    if (actionButton) {
+      const a = commandArmy(this.state, this.selection);
+      if (!a) return;
+      const action = actionButton.dataset.more as ArmyAction;
+      const facility = actionButton.dataset.fac as FacilityKind | undefined;
+      const block = moreBlock(this.state, a, action);
+      if (block) { this.message = block; this.render(); return; }
+      const cancel = this.selection.more?.action === action && this.selection.more.facility === facility;
+      this.selection.more = cancel ? null : { action, facility };
       this.selection.pending = null; this.selection.approach = null; this.toast = null;
-      this.moreOpen = true;
-      this.message = `正在选${STRATEGY_NAMES[action] ?? '行动'}的目标 · 点地图上的紫色亮格`;
-      this.render(); return;
-    }
-    const facButton = el.closest<HTMLButtonElement>('[data-fac]');
-    if (facButton) {
-      this.facility = facButton.dataset.fac as FacilityKind;
-      if (this.selection.more?.action === 'build') this.selection.more = { action: 'build', facility: this.facility };
+      this.message = cancel ? '已取消指令' : `${actionButton.title} · 点紫色格，再点指令取消`;
       this.render(); return;
     }
     const internal = el.closest<HTMLButtonElement>('[data-internal]');
@@ -1326,16 +1357,18 @@ export class TacticalController {
       case 'discoveries': this.openDiscoveries(); break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;
-      case 'cancel': this.selection.pending = null; this.render(); break;
+      case 'cancel':
+        this.selection.pending = null;
+        if (this.selection.army) this.message = '已取消军令';
+        this.render(); break;
       case 'pending-tactic': this.togglePendingTactic(); break;
+      case 'attack': this.previewAttack(); break;
       // 待命没有地图目标：点了直接出预览，确认即整队
       case 'wait': {
         const cmd = commandArmy(this.state, this.selection);
         if (cmd) this.preview({ type: 'army', armyId: cmd.id, action: 'wait' });
         break;
       }
-      case 'more-toggle': this.moreOpen = !this.moreOpen; this.render(); break;
-      case 'more-cancel': this.selection.more = null; this.toast = null; this.render(); break;
       // 改看此城：才放下部队、改选城池；误触城池不会再把内政打开
       case 'peek-city': if (this.cityPeek) this.pickCity(this.cityPeek); break;
       // 棋子旁的「放下」：手机没有右键，这是退出指挥态的常驻入口
@@ -1373,7 +1406,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点红圈敌军预览伤亡——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>火计、离间、扰乱、鼓舞、灭火、修筑、交粮收进「更多」：选中一项，地图只亮这条命令的合法格。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，按钮至少 44px；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；再点一次目标（或按 Enter）命令才生效；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。指挥栏写着还能走几格、能否出击。</li><li>点绿格预览路线与耗力，点「攻击」或红色目标预览伤亡，多个目标可点「换目标」——可改放战法（按钮或 A 键），点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
     }
   };
 
@@ -1453,7 +1486,7 @@ export class TacticalController {
     if (key !== this.hoverKey) { this.hoverKey = key; this.updateOverlay(); }
   };
   private pointerLeave = (): void => { if (this.hoverKey !== null) { this.hoverKey = null; this.updateOverlay(); } };
-  /** 右键与 Esc 相同：先取消待确认军令，再退出「更多」，最后放下部队 */
+  /** 右键与 Esc 相同：先取消待确认军令，再取消目标选择，最后放下部队 */
   private contextMenu = (event: MouseEvent): void => {
     event.preventDefault();
     if (this.selection.pending) { this.selection.pending = null; this.message = '已取消此军令'; this.render(); }

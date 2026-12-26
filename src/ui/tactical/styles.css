@@ -142,18 +142,6 @@
 .tac-deck .mini.tac-peek:hover { background:rgba(243, 234, 212, 0.2); }
 .tac-deck .command-city .command-xun { display:block; margin-top:2px; color:var(--gold); }
 .tac-deck .command-mode.tac-enemy { color:var(--on-wood); }
-/* 「更多」面板：一行一项，花费与灰字原因写在行上 */
-.tac-more { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; margin-top:8px; }
-.tac-more-row { display:grid; gap:2px; padding:7px 10px; border:1px solid rgba(201, 163, 92, 0.4); border-radius:6px; background:rgba(243, 234, 212, 0.07); color:var(--on-wood); text-align:left; cursor:pointer; min-height:44px; }
-.tac-more-row:hover { border-color:var(--gold); background:rgba(243, 234, 212, 0.16); }
-.tac-more-row.on { border-color:var(--seal); box-shadow:0 0 0 1px var(--seal); background:rgba(168, 58, 38, 0.12); }
-.tac-more-row small { color:var(--on-wood-dim); }
-.tac-more-row.off { cursor:default; opacity:.72; }
-.tac-more-row.off:hover { border-color:rgba(201, 163, 92, 0.4); background:rgba(243, 234, 212, 0.07); }
-.tac-more-row.off em { font-style:normal; color:#d8b48a; }
-.tac-more-fac { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; }
-.tac-more-fac button { min-height:36px; padding:5px 10px; border:1px solid rgba(201, 163, 92, 0.4); border-radius:5px; background:transparent; color:var(--on-wood-dim); cursor:pointer; }
-.tac-more-fac button.on { border-color:var(--gold); color:var(--on-wood); background:rgba(243, 234, 212, 0.14); }
 /* 棋子：已行动降对比；「放下」chip 常驻选中棋子旁 */
 .tac-army.tac-spent { opacity:.72; }
 .tac-drop { cursor:pointer; }

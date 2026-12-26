@@ -198,7 +198,6 @@
   .tactical-app .tac-deck .command-preview { flex-wrap: wrap; }
   .tactical-app .tac-deck .command-preview .command-mode { flex-basis: 100%; }
   .tactical-app .tac-deck .tac-cmd-hint { display: none; }
-  .tactical-app .tac-deck .tac-more { position: absolute; left: 8px; right: 60px; bottom: calc(100% + 8px); max-height: calc(100dvh - 220px); overflow: auto; background: var(--art-paper-raised); border: 1px solid var(--art-line); padding: 8px; border-radius: 6px; }
 }
 @media (max-width: 640px) and (orientation: portrait) {
   .tactical-app .tac-deck:not(.has-city-nav) { flex-wrap: wrap; }
@@ -227,7 +226,6 @@
   .tac-function-sheet, .tac-rail .top-menu { max-height: calc(100dvh - 150px); }
   .tactical-app .tac-events { width: min(280px, calc(100% - 80px)); }
   .tactical-app .tac-deck.has-city-nav .command-city { flex-basis: 100px; }
-  .tactical-app .tac-deck .tac-more { max-height: calc(100dvh - 180px); }
 }
 @media (prefers-reduced-motion: reduce) { .tac-command-sheet { animation: none; } }
 
@@ -508,46 +506,50 @@
 .tactical-app .tac-deck .command-city.command-army { flex: 0 0 auto; max-width: none; }
 .tactical-app .tac-deck .command-city .tac-army-status { display: block; white-space: normal; }
 
-/* 部队操作共用一条中线，避免旧版整行换行规则把委任挤到下一行。 */
+/* 部队军令始终平铺，窄屏仅中间的指令区横滑 */
+.tactical-app .tac-deck.has-army {
+  min-height: 37px; gap: 6px; padding-block: 2px max(2px, env(safe-area-inset-bottom));
+}
 .tactical-app .tac-deck.has-army .command-seal { display: none; }
-.tactical-app .tac-deck.has-army .command-ops { align-self: center; }
-.tactical-app .tac-deck.has-army .command-row { flex-wrap: nowrap; align-items: center; gap: 8px; }
-.tactical-app .tac-deck.has-army .command-row .command-groups { flex: 1 1 0; }
-.tactical-app .tac-deck.has-army .tac-cmd-row { gap: 8px; }
+.tactical-app .tac-deck.has-army .command-city { gap: 5px; line-height: 1.15; }
+.tactical-app .tac-deck.has-army .command-city small { margin: 1px 0 0; }
+.tactical-app .tac-deck.has-army .command-ops,
 .tactical-app .tac-deck.has-army .tac-deck-side { align-self: center; }
+.tactical-app .tac-deck.has-army .command-row { flex-wrap: nowrap; align-items: center; gap: 6px; }
+.tactical-app .tac-deck.has-army .command-row .command-groups { flex: 1 1 0; }
+.tactical-app .tac-deck.has-army .tac-cmd-row {
+  flex-wrap: nowrap; gap: 5px; padding-block: 3px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+}
 .tactical-app .tac-deck.has-army :is(.command-city, .tac-cmd-row, .command-preview, .tac-deck-side) > button,
 .tactical-app .tac-deck.has-army > .endturn {
   position: relative; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
-  width: auto; min-width: 44px; max-width: none; height: 32px; min-height: 32px;
-  margin-block: 0; padding: 0 8px; gap: 6px; border-radius: 4px; line-height: 1.2; white-space: nowrap;
+  width: auto; min-width: 41px; max-width: none; height: 26px; min-height: 26px;
+  margin: 0; padding: 0 5px; gap: 4px; border-radius: 4px; font-size: 12px; line-height: 1.15; white-space: nowrap;
 }
-.tactical-app .tac-deck.has-army .tac-cmd-row .cmd-card { min-width: 72px; }
-.tactical-app .tac-deck.has-army .tac-cmd-row .cmd-tx small { display: none; }
-.tactical-app .tac-deck.has-army .tac-cmd-row .ui-icon { width: 16px; height: 16px; }
-.tactical-app .tac-deck.has-army :is(.command-city, .tac-cmd-row, .command-preview, .tac-deck-side) > button::after {
-  content: ""; position: absolute; inset: -6px 0;
+.tactical-app .tac-deck.has-army :is(.command-city, .tac-cmd-row, .command-preview, .tac-deck-side) > button::after,
+.tactical-app .tac-deck.has-army > .endturn::after { content: ""; position: absolute; inset: -3px -2px; }
+.tactical-app .tac-deck.has-army button .ui-icon { display: block; flex: none; width: 15px; height: 15px; }
+.tactical-app .tac-deck.has-army .tac-cmd-row .ready { color: #973d29; border-color: currentColor; background: #fbede7; }
+.tactical-app .tac-deck.has-army .tac-cmd-row [aria-pressed="true"] { color: white; background: var(--art-pine); border-color: var(--art-pine); }
+.tactical-app .tac-deck.has-army .tac-cmd-row [aria-disabled="true"] { opacity: .6; }
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px), (pointer: coarse) {
+  .tactical-app .tac-deck.has-army.has-pending :is(.command-city, .tac-deck-side, .endturn, kbd) { display: none; }
+  .tactical-app .tac-deck.has-army.has-pending .command-ops { grid-column: 1 / -1; grid-row: 1; }
+  .tactical-app .tac-deck.has-army .command-preview { flex-wrap: nowrap; }
+  .tactical-app .tac-deck.has-army .command-preview .command-mode { flex: 1; min-width: 0; }
 }
-.tactical-app .tac-deck.has-army .tac-more {
-  position: absolute; left: 12px; right: 12px; bottom: calc(100% + 8px);
-  max-height: min(340px, calc(100dvh - 200px)); overflow: auto; margin: 0; padding: 8px;
-  border: 1px solid var(--art-line); border-radius: 6px; background: var(--art-paper-raised);
-}
-@media (max-width: 640px) and (orientation: portrait) {
-  .tactical-app .tac-deck.has-army {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px;
-    padding-top: 6px; padding-bottom: max(6px, env(safe-area-inset-bottom));
-  }
-  .tactical-app .tac-deck.has-army .command-city { grid-column: 1 / -1; grid-row: 1; }
+@media (max-width: 640px) {
+  .tactical-app .tac-deck.has-army { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; }
+  .tactical-app .tac-deck.has-army button .ui-icon { width: 12px; height: 12px; }
+  .tactical-app .tac-deck.has-army :is(.command-city, .tac-cmd-row, .tac-deck-side) > button,
+  .tactical-app .tac-deck.has-army > .endturn { gap: 1px; padding-inline: 2px; font-size: 11px; }
+  .tactical-app .tac-deck.has-army .tac-cmd-row { gap: 4px; }
+  .tactical-app .tac-deck.has-army .command-city { grid-column: 1; grid-row: 1; }
   .tactical-app .tac-deck.has-army .command-city > div { flex: 1; }
-  .tactical-app .tac-deck.has-army .command-ops { grid-column: 1; grid-row: 2; }
-  .tactical-app .tac-deck.has-army > .endturn { grid-column: 2; grid-row: 2; }
-  .tactical-app .tac-deck.has-army .tac-cmd-row { gap: 12px 8px; }
-  .tactical-app .tac-deck.has-army .tac-cmd-row .cmd-card { min-width: 60px; }
-  .tactical-app .tac-deck.has-army .command-preview { gap: 12px 8px; }
-  .tactical-app .tac-deck.has-army.has-pending > .endturn { align-self: end; }
-}
-@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
-  .tactical-app .tac-deck.has-army.has-pending .tac-deck-side { align-self: flex-end; }
+  .tactical-app .tac-deck.has-army .command-ops { grid-column: 1 / -1; grid-row: 2; }
+  .tactical-app .tac-deck.has-army > .endturn { grid-column: 2; grid-row: 1; }
+  .tactical-app .tac-deck.has-army .command-preview { flex-wrap: wrap; gap: 6px; }
+  .tactical-app .tac-deck.has-army .command-preview .command-mode { flex-basis: 100%; }
 }
 
 /* 情报分类用紧凑页签，检索与归属筛选共用一行，剩余空间交给列表 */
