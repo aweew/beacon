@@ -29,7 +29,7 @@ const nameOf = (id: string) => {
   const names: Record<string, string> = {
     cao: '曹操', han: '汉室', huangjin: '黄巾', yuan: '袁绍', liu: '刘备',
     sun: '孙坚', liuyan: '刘焉', zhanglu: '张鲁', kong: '孔融',
-    dongzhuo: '董卓', gongsunzan: '公孙瓒',
+    dongzhuo: '董卓', mateng: '马腾', hansui: '韩遂', gongsunzan: '公孙瓒',
     liubiao: '刘表', shixie: '士燮', gongsundu: '公孙度',
     yuanshu: '袁术', taoqian: '陶谦',
   };

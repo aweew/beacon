@@ -26,6 +26,9 @@ const deployment = suggestDeployment(state, 'xuchang')!;
 const deployed = applyCommand(state, { type: 'deploy', cityId: 'xuchang', officers: [deployment.officer.id], weapon: deployment.weapon, troops: deployment.troops, food: Math.ceil(deployment.troops / 100) * 3, at: deployment.at });
 assert.ok(deployed.ok); state = deployed.state;
 const army = Object.values(state.armies)[0];
+// 许昌扩充驻将后，内政及出征各消耗一人，其余驻将仍可行动。
+assert.equal(realmOverview(state).cities.find(row => row.city.id === 'xuchang')!.ready, xuchang.ready - 2);
+for (const g of Object.values(state.game.generals)) if (g.cityId === 'xuchang') g.acted = true;
 let overview = realmOverview(state);
 assert.ok(state.game.generals[army.officers[0]].acted);
 assert.equal(overview.generals.find(row => row.general.id === army.officers[0])!.isReady, true, '出征将领按部队行动状态判断');
@@ -42,7 +45,8 @@ assert.equal(overview.generals.find(row => row.armyId === army.id)!.status, '已
 state.phase = 'ai'; army.ap = true;
 assert.ok(realmOverview(state).generals.every(row => !row.isReady), '敌军阶段不标为可行动');
 state.phase = 'player'; state.realm.ap = 5;
-const emptyCity = Object.values(state.game.cities).find(city => !Object.values(state.game.generals).some(g => g.cityId === city.id))!;
+const emptyCity = state.game.cities.qiao;
+for (const g of Object.values(state.game.generals)) if (g.cityId === emptyCity.id) g.cityId = 'luoyang';
 emptyCity.owner = state.game.playerFaction;
 assert.equal(realmOverview(state).cities.find(row => row.city.id === emptyCity.id)!.status, '无驻将');
 const future = Object.values(state.game.generals).find(g => g.debutYear > state.game.year)!;

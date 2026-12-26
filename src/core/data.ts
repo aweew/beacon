@@ -226,8 +226,8 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'chencang', name: '陈仓', kind: 'city', size: 2, owner: 'han', terrain: 'hill', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
   { id: 'hongnong', name: '潼关', kind: 'pass', size: 1, owner: 'han', terrain: 'mountain', commerce: 0, agriculture: 0, defense: 310, gold: 0, food: 0, garrison: 3200, morale: 60, population: 0 },
   // ----- 凉州、河西 -----
-  { id: 'tianshui', name: '天水', kind: 'city', size: 3, owner: 'dongzhuo', terrain: 'grass', commerce: 230, agriculture: 260, defense: 115, gold: 600, food: 1400, garrison: 6000, morale: 62, population: 62000 },
-  { id: 'wuwei', name: '武威', kind: 'city', size: 2, owner: 'dongzhuo', terrain: 'grass', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
+  { id: 'tianshui', name: '天水', kind: 'city', size: 3, owner: 'hansui', terrain: 'grass', commerce: 230, agriculture: 260, defense: 115, gold: 600, food: 1400, garrison: 6000, morale: 62, population: 62000 },
+  { id: 'wuwei', name: '武威', kind: 'city', size: 2, owner: 'mateng', terrain: 'grass', commerce: 220, agriculture: 260, defense: 110, gold: 520, food: 1300, garrison: 3800, morale: 62, population: 55000 },
   // ----- 荆襄 -----
   { id: 'wancheng', name: '宛城', kind: 'city', size: 3, owner: 'huangjin', terrain: 'plain', commerce: 280, agriculture: 300, defense: 120, gold: 800, food: 1600, garrison: 8000, morale: 55, population: 85000 },
   { id: 'xiangyang', name: '襄阳', kind: 'city', size: 4, owner: 'huangjin', terrain: 'river', commerce: 340, agriculture: 380, defense: 160, gold: 1000, food: 2200, garrison: 9000, morale: 60, population: 120000 },
@@ -491,7 +491,6 @@ export function routeTerrain(a: City, b: City): TerrainId {
 interface GenSeed {
   id: string;
   name: string;
-  faction: FactionId | null; // null = 在野
   lead: number;
   war: number;
   int: number;
@@ -503,130 +502,176 @@ interface GenSeed {
   female?: boolean; // 女将标记
 }
 
-// 武将总表：势力在编 + 在野贤才（可搜索登用）。
+// 武将总表：势力在编 + 各地文武。
 // 184 年为简化抽象：袁绍、孔融、孙坚、董卓、公孙瓒等略提前据日后根基；
 // 刘表镇江夏、士燮守交趾、公孙度开辽东，各立一镇，以成逐鹿之局。
 const GEN_SEEDS: GenSeed[] = [
   // ----- 曹操（玩家）：陈留、许昌 -----
-  { id: 'caocao', name: '曹操', faction: 'cao', lead: 96, war: 72, int: 91, pol: 94, charm: 82, skills: ['guli'] },
-  { id: 'xiahoudun', name: '夏侯惇', faction: 'cao', lead: 89, war: 90, int: 60, pol: 70, charm: 70, skills: ['fubing'] },
-  { id: 'xiahuiyuan', name: '夏侯渊', faction: 'cao', lead: 86, war: 88, int: 52, pol: 48, charm: 62, skills: [] },
-  { id: 'caoren', name: '曹仁', faction: 'cao', lead: 85, war: 84, int: 64, pol: 58, charm: 72, skills: ['fubing'] },
-  { id: 'caohong', name: '曹洪', faction: 'cao', lead: 78, war: 82, int: 54, pol: 48, charm: 60, skills: [] },
-  { id: 'caoxiu', debutYear: 190, name: '曹休', faction: 'cao', lead: 70, war: 74, int: 58, pol: 50, charm: 58, skills: [] },
-  { id: 'xunyu', debutYear: 189, name: '荀彧', faction: 'cao', lead: 62, war: 40, int: 96, pol: 98, charm: 88, skills: [] },
+  { id: 'caocao', name: '曹操', lead: 96, war: 72, int: 91, pol: 94, charm: 82, skills: ['guli'] },
+  { id: 'xiahoudun', name: '夏侯惇', lead: 89, war: 90, int: 60, pol: 70, charm: 70, skills: ['fubing'] },
+  { id: 'xiahuiyuan', name: '夏侯渊', lead: 86, war: 88, int: 52, pol: 48, charm: 62, skills: [] },
+  { id: 'caoren', name: '曹仁', lead: 85, war: 84, int: 64, pol: 58, charm: 72, skills: ['fubing'] },
+  { id: 'caohong', name: '曹洪', lead: 78, war: 82, int: 54, pol: 48, charm: 60, skills: [] },
+  { id: 'caoxiu', debutYear: 196, name: '曹休', lead: 70, war: 74, int: 58, pol: 50, charm: 58, skills: [] },
+  { id: 'xunyu', debutYear: 189, name: '荀彧', lead: 62, war: 40, int: 96, pol: 98, charm: 88, skills: [] },
   // ----- 汉室：洛阳、长安 -----
-  { id: 'luzhi', name: '卢植', faction: 'han', lead: 74, war: 58, int: 86, pol: 82, charm: 85, skills: [] },
-  { id: 'huangfusong', name: '皇甫嵩', faction: 'han', lead: 88, war: 80, int: 74, pol: 68, charm: 78, skills: [] },
-  { id: 'zhujun', name: '朱儁', faction: 'han', lead: 84, war: 86, int: 72, pol: 66, charm: 76, skills: [] },
+  { id: 'luzhi', name: '卢植', lead: 74, war: 58, int: 86, pol: 82, charm: 85, skills: [] },
+  { id: 'huangfusong', name: '皇甫嵩', lead: 88, war: 80, int: 74, pol: 68, charm: 78, skills: [] },
+  { id: 'zhujun', name: '朱儁', lead: 84, war: 86, int: 72, pol: 66, charm: 76, skills: [] },
   // ----- 黄巾：宛、襄阳 -----
-  { id: 'zhangjiao', name: '张角', faction: 'huangjin', lead: 52, war: 34, int: 92, pol: 88, charm: 90, skills: [] },
-  { id: 'zhangbao', name: '张宝', faction: 'huangjin', lead: 64, war: 66, int: 52, pol: 42, charm: 62, skills: [] },
-  { id: 'zhangliang', name: '张梁', faction: 'huangjin', lead: 66, war: 68, int: 50, pol: 40, charm: 58, skills: [] },
-  { id: 'sunzhong', name: '孙仲', faction: 'huangjin', lead: 72, war: 78, int: 54, pol: 42, charm: 55, skills: [] },
-  { id: 'bucai', name: '卜己', faction: 'huangjin', lead: 74, war: 80, int: 52, pol: 40, charm: 52, skills: [] },
-  { id: 'bocai', name: '波才', faction: 'huangjin', lead: 78, war: 82, int: 54, pol: 40, charm: 60, skills: [] },
-  { id: 'chengyuanzhi', name: '程远志', faction: 'huangjin', lead: 56, war: 64, int: 36, pol: 26, charm: 40, skills: [] },
-  { id: 'dengmao', name: '邓茂', faction: 'huangjin', lead: 54, war: 62, int: 34, pol: 24, charm: 38, skills: [] },
-  { id: 'hanzhong', name: '韩忠', faction: 'huangjin', lead: 66, war: 74, int: 50, pol: 38, charm: 50, skills: [] },
-  { id: 'zhangnan', name: '张南', faction: 'huangjin', lead: 62, war: 70, int: 46, pol: 36, charm: 48, skills: [] },
-  { id: 'zhoucang', name: '周仓', faction: 'huangjin', lead: 60, war: 72, int: 42, pol: 30, charm: 62, skills: [] },
+  { id: 'zhangjiao', name: '张角', lead: 52, war: 34, int: 92, pol: 88, charm: 90, skills: [] },
+  { id: 'zhangbao', name: '张宝', lead: 64, war: 66, int: 52, pol: 42, charm: 62, skills: [] },
+  { id: 'zhangliang', name: '张梁', lead: 66, war: 68, int: 50, pol: 40, charm: 58, skills: [] },
+  { id: 'sunzhong', name: '孙仲', lead: 72, war: 78, int: 54, pol: 42, charm: 55, skills: [] },
+  { id: 'bucai', name: '卜己', lead: 74, war: 80, int: 52, pol: 40, charm: 52, skills: [] },
+  { id: 'bocai', name: '波才', lead: 78, war: 82, int: 54, pol: 40, charm: 60, skills: [] },
+  { id: 'chengyuanzhi', name: '程远志', lead: 56, war: 64, int: 36, pol: 26, charm: 40, skills: [] },
+  { id: 'dengmao', name: '邓茂', lead: 54, war: 62, int: 34, pol: 24, charm: 38, skills: [] },
+  { id: 'hanzhong', name: '韩忠', lead: 66, war: 74, int: 50, pol: 38, charm: 50, skills: [] },
+  { id: 'zhangnan', name: '张南', lead: 62, war: 70, int: 46, pol: 36, charm: 48, skills: [] },
+  { id: 'zhoucang', name: '周仓', lead: 60, war: 72, int: 42, pol: 30, charm: 62, skills: [] },
   // ----- 袁绍 -----
-  { id: 'yuanshao', name: '袁绍', faction: 'yuan', lead: 80, war: 68, int: 70, pol: 66, charm: 84, skills: [] },
-  { id: 'yanliang', name: '颜良', faction: 'yuan', lead: 84, war: 90, int: 40, pol: 30, charm: 55, skills: [] },
-  { id: 'wenchou', name: '文丑', faction: 'yuan', lead: 78, war: 92, int: 35, pol: 25, charm: 52, skills: [] },
-  { id: 'tianfeng', debutYear: 189, name: '田丰', faction: 'yuan', lead: 68, war: 42, int: 90, pol: 88, charm: 65, skills: [] },
-  { id: 'jushou', debutYear: 189, name: '沮授', faction: 'yuan', lead: 74, war: 50, int: 88, pol: 86, charm: 76, skills: [] },
-  { id: 'chunyuqiong', name: '淳于琼', faction: 'yuan', lead: 70, war: 80, int: 40, pol: 30, charm: 45, skills: [] },
-  { id: 'shenpei', debutYear: 189, name: '审配', faction: 'yuan', lead: 70, war: 62, int: 64, pol: 66, charm: 58, skills: [] },
-  { id: 'fengji', debutYear: 189, name: '逢纪', faction: 'yuan', lead: 62, war: 40, int: 80, pol: 70, charm: 52, skills: [] },
-  { id: 'xuyou', debutYear: 184, name: '许攸', faction: 'yuan', lead: 58, war: 44, int: 84, pol: 68, charm: 55, skills: [] },
-  { id: 'guotu', debutYear: 189, name: '郭图', faction: 'yuan', lead: 60, war: 42, int: 78, pol: 62, charm: 50, skills: [] },
+  { id: 'yuanshao', name: '袁绍', lead: 80, war: 68, int: 70, pol: 66, charm: 84, skills: [] },
+  { id: 'yanliang', name: '颜良', lead: 84, war: 90, int: 40, pol: 30, charm: 55, skills: [] },
+  { id: 'wenchou', name: '文丑', lead: 78, war: 92, int: 35, pol: 25, charm: 52, skills: [] },
+  { id: 'tianfeng', debutYear: 184, name: '田丰', lead: 68, war: 42, int: 90, pol: 88, charm: 65, skills: [] },
+  { id: 'jushou', debutYear: 184, name: '沮授', lead: 74, war: 50, int: 88, pol: 86, charm: 76, skills: [] },
+  { id: 'chunyuqiong', name: '淳于琼', lead: 70, war: 80, int: 40, pol: 30, charm: 45, skills: [] },
+  { id: 'shenpei', debutYear: 184, name: '审配', lead: 70, war: 62, int: 64, pol: 66, charm: 58, skills: [] },
+  { id: 'fengji', debutYear: 184, name: '逢纪', lead: 62, war: 40, int: 80, pol: 70, charm: 52, skills: [] },
+  { id: 'xuyou', debutYear: 184, name: '许攸', lead: 58, war: 44, int: 84, pol: 68, charm: 55, skills: [] },
+  { id: 'guotu', debutYear: 184, name: '郭图', lead: 60, war: 42, int: 78, pol: 62, charm: 50, skills: [] },
   // ----- 刘备 -----
-  { id: 'liubei', name: '刘备', faction: 'liu', lead: 76, war: 72, int: 74, pol: 82, charm: 95, skills: ['guli'] },
-  { id: 'guanyu', name: '关羽', faction: 'liu', lead: 95, war: 97, int: 78, pol: 62, charm: 82, skills: ['wushuang'] },
-  { id: 'zhangfei', name: '张飞', faction: 'liu', lead: 86, war: 98, int: 42, pol: 30, charm: 42, skills: [] },
-  { id: 'jianyong', name: '简雍', faction: 'liu', lead: 58, war: 40, int: 74, pol: 70, charm: 85, skills: [] },
-  { id: 'mizhu', debutYear: 193, name: '糜竺', faction: 'liu', lead: 56, war: 46, int: 66, pol: 80, charm: 80, skills: [] },
+  { id: 'liubei', name: '刘备', lead: 76, war: 72, int: 74, pol: 82, charm: 95, skills: ['guli'] },
+  { id: 'guanyu', name: '关羽', lead: 95, war: 97, int: 78, pol: 62, charm: 82, skills: ['wushuang'] },
+  { id: 'zhangfei', name: '张飞', lead: 86, war: 98, int: 42, pol: 30, charm: 42, skills: [] },
+  { id: 'jianyong', name: '简雍', lead: 58, war: 40, int: 74, pol: 70, charm: 85, skills: [] },
+  { id: 'mizhu', debutYear: 184, name: '糜竺', lead: 56, war: 46, int: 66, pol: 80, charm: 80, skills: [] },
   // ----- 孙坚 -----
-  { id: 'sunjian', name: '孙坚', faction: 'sun', lead: 88, war: 90, int: 64, pol: 62, charm: 76, skills: ['fubing'] },
-  { id: 'sunce', debutYear: 191, name: '孙策', faction: 'sun', lead: 90, war: 92, int: 62, pol: 58, charm: 88, skills: ['wushuang'] },
-  { id: 'huanggai', name: '黄盖', faction: 'sun', lead: 80, war: 84, int: 68, pol: 60, charm: 68, skills: [] },
-  { id: 'chengpu', name: '程普', faction: 'sun', lead: 76, war: 76, int: 70, pol: 68, charm: 72, skills: [] },
-  { id: 'handang', name: '韩当', faction: 'sun', lead: 74, war: 78, int: 56, pol: 52, charm: 60, skills: [] },
-  { id: 'zhuzhi', debutYear: 188, name: '朱治', faction: 'sun', lead: 70, war: 72, int: 64, pol: 60, charm: 66, skills: [] },
+  { id: 'sunjian', name: '孙坚', lead: 88, war: 90, int: 64, pol: 62, charm: 76, skills: ['fubing'] },
+  { id: 'sunce', debutYear: 191, name: '孙策', lead: 90, war: 92, int: 62, pol: 58, charm: 88, skills: ['wushuang'] },
+  { id: 'huanggai', name: '黄盖', lead: 80, war: 84, int: 68, pol: 60, charm: 68, skills: [] },
+  { id: 'chengpu', name: '程普', lead: 76, war: 76, int: 70, pol: 68, charm: 72, skills: [] },
+  { id: 'handang', name: '韩当', lead: 74, war: 78, int: 56, pol: 52, charm: 60, skills: [] },
+  { id: 'zhuzhi', debutYear: 184, name: '朱治', lead: 70, war: 72, int: 64, pol: 60, charm: 66, skills: [] },
   // ----- 刘焉（益州）-----
-  { id: 'liuyan', name: '刘焉', faction: 'liuyan', lead: 56, war: 50, int: 78, pol: 82, charm: 74, skills: [] },
-  { id: 'liuzhang', debutYear: 194, name: '刘璋', faction: 'liuyan', lead: 40, war: 45, int: 50, pol: 58, charm: 50, skills: [] },
-  { id: 'yanyan', name: '严颜', faction: 'liuyan', lead: 78, war: 82, int: 55, pol: 45, charm: 62, skills: [] },
-  { id: 'fazheng', debutYear: 196, name: '法正', faction: 'liuyan', lead: 62, war: 35, int: 95, pol: 90, charm: 58, skills: ['huoji'] },
-  { id: 'huangquan', debutYear: 194, name: '黄权', faction: 'liuyan', lead: 76, war: 72, int: 70, pol: 66, charm: 72, skills: [] },
+  { id: 'liuyan', name: '刘焉', lead: 56, war: 50, int: 78, pol: 82, charm: 74, skills: [] },
+  { id: 'liuzhang', debutYear: 194, name: '刘璋', lead: 40, war: 45, int: 50, pol: 58, charm: 50, skills: [] },
+  { id: 'yanyan', name: '严颜', lead: 78, war: 82, int: 55, pol: 45, charm: 62, skills: [] },
+  { id: 'fazheng', debutYear: 196, name: '法正', lead: 62, war: 35, int: 95, pol: 90, charm: 58, skills: ['huoji'] },
+  { id: 'huangquan', debutYear: 184, name: '黄权', lead: 76, war: 72, int: 70, pol: 66, charm: 72, skills: [] },
   // ----- 张鲁 -----
-  { id: 'zhanglu', name: '张鲁', faction: 'zhanglu', lead: 55, war: 50, int: 70, pol: 72, charm: 76, skills: [] },
-  { id: 'yangbai', name: '杨柏', faction: 'zhanglu', lead: 60, war: 62, int: 50, pol: 40, charm: 50, skills: [] },
+  { id: 'zhanglu', name: '张鲁', lead: 55, war: 50, int: 70, pol: 72, charm: 76, skills: [] },
+  { id: 'yangbai', name: '杨柏', lead: 60, war: 62, int: 50, pol: 40, charm: 50, skills: [] },
   // ----- 孔融 -----
-  { id: 'kongrong', name: '孔融', faction: 'kong', lead: 58, war: 48, int: 72, pol: 78, charm: 88, skills: [] },
-  // ----- 在野贤才（可搜索登用）-----
+  { id: 'kongrong', name: '孔融', lead: 58, war: 48, int: 72, pol: 78, charm: 88, skills: [] },
+  // ----- 各地文武-----
   // 曹营遗贤
-  { id: 'zhangliao', debutYear: 188, name: '张辽', faction: null, lead: 92, war: 93, int: 74, pol: 70, charm: 74, skills: ['fubing'] },
-  { id: 'zhanghe', debutYear: 184, name: '张郃', faction: null, lead: 88, war: 89, int: 72, pol: 64, charm: 64, skills: [] },
-  { id: 'xuhuang', debutYear: 195, name: '徐晃', faction: null, lead: 86, war: 90, int: 58, pol: 46, charm: 70, skills: [] },
-  { id: 'yuejin', debutYear: 189, name: '乐进', faction: null, lead: 80, war: 84, int: 56, pol: 48, charm: 58, skills: [] },
-  { id: 'yujin', debutYear: 184, name: '于禁', faction: null, lead: 76, war: 78, int: 70, pol: 68, charm: 58, skills: [] },
-  { id: 'lidian', debutYear: 190, name: '李典', faction: null, lead: 78, war: 80, int: 72, pol: 66, charm: 78, skills: [] },
-  { id: 'pangde', debutYear: 190, name: '庞德', faction: null, lead: 80, war: 88, int: 52, pol: 38, charm: 60, skills: [] },
-  { id: 'dianwei', debutYear: 191, name: '典韦', faction: null, lead: 68, war: 93, int: 35, pol: 25, charm: 50, skills: [] },
-  { id: 'xuchu', debutYear: 197, name: '许褚', faction: null, lead: 70, war: 92, int: 30, pol: 20, charm: 46, skills: [] },
-  { id: 'guojia', debutYear: 196, name: '郭嘉', faction: null, lead: 46, war: 28, int: 94, pol: 62, charm: 74, skills: [] },
-  { id: 'xunyou', debutYear: 189, name: '荀攸', faction: null, lead: 60, war: 42, int: 90, pol: 86, charm: 76, skills: [] },
-  { id: 'jiaxu', name: '贾诩', faction: null, lead: 68, war: 52, int: 95, pol: 70, charm: 70, skills: [] },
-  { id: 'chengyu', debutYear: 192, name: '程昱', faction: null, lead: 64, war: 46, int: 88, pol: 76, charm: 60, skills: [] },
-  { id: 'manchong', debutYear: 190, name: '满宠', faction: null, lead: 72, war: 58, int: 80, pol: 78, charm: 70, skills: [] },
+  { id: 'zhangliao', debutYear: 187, name: '张辽', lead: 92, war: 93, int: 74, pol: 70, charm: 74, skills: ['fubing'] },
+  { id: 'zhanghe', debutYear: 184, name: '张郃', lead: 88, war: 89, int: 72, pol: 64, charm: 64, skills: [] },
+  { id: 'xuhuang', debutYear: 195, name: '徐晃', lead: 86, war: 90, int: 58, pol: 46, charm: 70, skills: [] },
+  { id: 'yuejin', debutYear: 184, name: '乐进', lead: 80, war: 84, int: 56, pol: 48, charm: 58, skills: [] },
+  { id: 'yujin', debutYear: 190, name: '于禁', lead: 76, war: 78, int: 70, pol: 68, charm: 58, skills: [] },
+  { id: 'lidian', debutYear: 190, name: '李典', lead: 78, war: 80, int: 72, pol: 66, charm: 78, skills: [] },
+  { id: 'pangde', debutYear: 184, name: '庞德', lead: 80, war: 88, int: 52, pol: 38, charm: 60, skills: [] },
+  { id: 'dianwei', debutYear: 191, name: '典韦', lead: 68, war: 93, int: 35, pol: 25, charm: 50, skills: [] },
+  { id: 'xuchu', debutYear: 193, name: '许褚', lead: 70, war: 92, int: 30, pol: 20, charm: 46, skills: [] },
+  { id: 'guojia', debutYear: 196, name: '郭嘉', lead: 46, war: 28, int: 94, pol: 62, charm: 74, skills: [] },
+  { id: 'xunyou', debutYear: 189, name: '荀攸', lead: 60, war: 42, int: 90, pol: 86, charm: 76, skills: [] },
+  { id: 'jiaxu', name: '贾诩', lead: 68, war: 52, int: 95, pol: 70, charm: 70, skills: [] },
+  { id: 'chengyu', debutYear: 184, name: '程昱', lead: 64, war: 46, int: 88, pol: 76, charm: 60, skills: [] },
+  { id: 'manchong', debutYear: 190, name: '满宠', lead: 72, war: 58, int: 80, pol: 78, charm: 70, skills: [] },
   // 荆襄湘水之才
-  { id: 'huangzhong', debutYear: 190, name: '黄忠', faction: null, lead: 88, war: 94, int: 60, pol: 50, charm: 66, skills: ['liannu'] },
-  { id: 'weiyan', debutYear: 208, name: '魏延', faction: null, lead: 84, war: 87, int: 62, pol: 44, charm: 50, skills: [] },
+  { id: 'huangzhong', debutYear: 184, name: '黄忠', lead: 88, war: 94, int: 60, pol: 50, charm: 66, skills: ['liannu'] },
+  { id: 'weiyan', debutYear: 208, name: '魏延', lead: 84, war: 87, int: 62, pol: 44, charm: 50, skills: [] },
   // ----- 刘表（江夏）-----
-  { id: 'liubiao', name: '刘表', faction: 'liubiao', lead: 62, war: 50, int: 76, pol: 80, charm: 78, skills: [] },
-  { id: 'kuailiang', name: '蒯良', faction: 'liubiao', lead: 70, war: 72, int: 66, pol: 60, charm: 68, skills: [] },
-  { id: 'kuaiyue', name: '蒯越', faction: 'liubiao', lead: 66, war: 68, int: 64, pol: 56, charm: 72, skills: [] },
-  { id: 'caimao', name: '蔡瑁', faction: 'liubiao', lead: 68, war: 55, int: 72, pol: 66, charm: 60, skills: [] },
+  { id: 'liubiao', name: '刘表', lead: 62, war: 50, int: 76, pol: 80, charm: 78, skills: [] },
+  { id: 'kuailiang', name: '蒯良', lead: 70, war: 72, int: 66, pol: 60, charm: 68, skills: [] },
+  { id: 'kuaiyue', name: '蒯越', lead: 66, war: 68, int: 64, pol: 56, charm: 72, skills: [] },
+  { id: 'caimao', name: '蔡瑁', lead: 68, war: 55, int: 72, pol: 66, charm: 60, skills: [] },
   // ----- 士燮（交趾）、公孙度（辽东）-----
-  { id: 'shixie', name: '士燮', faction: 'shixie', lead: 72, war: 60, int: 78, pol: 82, charm: 84, skills: [] },
-  { id: 'gongsundu', name: '公孙度', faction: 'gongsundu', lead: 73, war: 70, int: 65, pol: 68, charm: 58, skills: [] },
+  { id: 'shixie', name: '士燮', lead: 72, war: 60, int: 78, pol: 82, charm: 84, skills: [] },
+  { id: 'gongsundu', name: '公孙度', lead: 73, war: 70, int: 65, pol: 68, charm: 58, skills: [] },
   // 卧龙凤雏与孔明师弟
-  { id: 'zhugeliang', debutYear: 207, name: '诸葛亮', faction: null, lead: 90, war: 38, int: 98, pol: 95, charm: 90, skills: [] },
-  { id: 'pangtong', debutYear: 209, name: '庞统', faction: null, lead: 72, war: 42, int: 92, pol: 68, charm: 45, skills: [] },
-  { id: 'xushu', debutYear: 201, name: '徐庶', faction: null, lead: 60, war: 38, int: 92, pol: 72, charm: 68, skills: [] },
-  { id: 'jiangwei', debutYear: 228, name: '姜维', faction: null, lead: 86, war: 84, int: 88, pol: 70, charm: 78, skills: [] },
+  { id: 'zhugeliang', debutYear: 207, name: '诸葛亮', lead: 90, war: 38, int: 98, pol: 95, charm: 90, skills: [] },
+  { id: 'pangtong', debutYear: 209, name: '庞统', lead: 72, war: 42, int: 92, pol: 68, charm: 45, skills: [] },
+  { id: 'xushu', debutYear: 201, name: '徐庶', lead: 60, war: 38, int: 92, pol: 72, charm: 68, skills: [] },
+  { id: 'jiangwei', debutYear: 228, name: '姜维', lead: 86, war: 84, int: 88, pol: 70, charm: 78, skills: [] },
   // 江东
-  { id: 'zhouyu', debutYear: 194, name: '周瑜', faction: null, lead: 92, war: 72, int: 95, pol: 82, charm: 86, skills: ['huoji'] },
-  { id: 'lvmeng', debutYear: 198, name: '吕蒙', faction: null, lead: 84, war: 80, int: 78, pol: 62, charm: 70, skills: [] },
-  { id: 'luxun', debutYear: 203, name: '陆逊', faction: null, lead: 84, war: 58, int: 94, pol: 76, charm: 76, skills: [] },
-  { id: 'taishici', debutYear: 193, name: '太史慈', faction: null, lead: 84, war: 89, int: 60, pol: 50, charm: 72, skills: ['liannu'] },
-  { id: 'ganning', debutYear: 194, name: '甘宁', faction: null, lead: 82, war: 90, int: 58, pol: 40, charm: 58, skills: [] },
-  { id: 'zhaoyun', debutYear: 191, name: '赵云', faction: null, lead: 91, war: 95, int: 76, pol: 65, charm: 80, skills: [] },
-  { id: 'machao', debutYear: 196, name: '马超', faction: null, lead: 90, war: 96, int: 45, pol: 40, charm: 82, skills: [] },
-  // ----- 董卓（凉州系；后到的旧部按登场年以在野放出，不强复历史阵营）-----
-  { id: 'dongzhuo', name: '董卓', faction: 'dongzhuo', lead: 60, war: 80, int: 50, pol: 30, charm: 32, skills: [] },
-  { id: 'lvbu', debutYear: 189, name: '吕布', faction: null, lead: 90, war: 100, int: 30, pol: 20, charm: 55, skills: ['wushuang'] },
-  { id: 'huaxiong', debutYear: 190, name: '华雄', faction: 'dongzhuo', lead: 82, war: 88, int: 45, pol: 30, charm: 52, skills: ['liannu'] },
-  { id: 'liru', debutYear: 189, name: '李儒', faction: 'dongzhuo', lead: 50, war: 30, int: 90, pol: 88, charm: 62, skills: [] },
-  { id: 'xurong', debutYear: 189, name: '徐荣', faction: 'dongzhuo', lead: 74, war: 76, int: 55, pol: 42, charm: 66, skills: [] },
-  { id: 'gaoshun', debutYear: 196, name: '高顺', faction: null, lead: 74, war: 86, int: 46, pol: 34, charm: 62, skills: [] },
+  { id: 'zhouyu', debutYear: 194, name: '周瑜', lead: 92, war: 72, int: 95, pol: 82, charm: 86, skills: ['huoji'] },
+  { id: 'lvmeng', debutYear: 198, name: '吕蒙', lead: 84, war: 80, int: 78, pol: 62, charm: 70, skills: [] },
+  { id: 'luxun', debutYear: 203, name: '陆逊', lead: 84, war: 58, int: 94, pol: 76, charm: 76, skills: [] },
+  { id: 'taishici', debutYear: 186, name: '太史慈', lead: 84, war: 89, int: 60, pol: 50, charm: 72, skills: ['liannu'] },
+  { id: 'ganning', debutYear: 194, name: '甘宁', lead: 82, war: 90, int: 58, pol: 40, charm: 58, skills: [] },
+  { id: 'zhaoyun', debutYear: 191, name: '赵云', lead: 91, war: 95, int: 76, pol: 65, charm: 80, skills: [] },
+  { id: 'machao', debutYear: 184, name: '马超', lead: 90, war: 96, int: 45, pol: 40, charm: 82, skills: [] },
+  // ----- 董卓与并、凉诸将-----
+  { id: 'dongzhuo', name: '董卓', lead: 60, war: 80, int: 50, pol: 30, charm: 32, skills: [] },
+  { id: 'lvbu', debutYear: 184, name: '吕布', lead: 90, war: 100, int: 30, pol: 20, charm: 55, skills: ['wushuang'] },
+  { id: 'huaxiong', debutYear: 184, name: '华雄', lead: 82, war: 88, int: 45, pol: 30, charm: 52, skills: ['liannu'] },
+  { id: 'liru', debutYear: 184, name: '李儒', lead: 50, war: 30, int: 90, pol: 88, charm: 62, skills: [] },
+  { id: 'xurong', debutYear: 184, name: '徐荣', lead: 74, war: 76, int: 55, pol: 42, charm: 66, skills: [] },
+  { id: 'gaoshun', debutYear: 194, name: '高顺', lead: 74, war: 86, int: 46, pol: 34, charm: 62, skills: [] },
   // 河朔、颍川名士
-  { id: 'gongsunzan', name: '公孙瓒', faction: 'gongsunzan', lead: 82, war: 86, int: 54, pol: 46, charm: 66, skills: [] },
-  { id: 'yangang', name: '严纲', faction: 'gongsunzan', lead: 76, war: 84, int: 48, pol: 38, charm: 56, skills: [] },
-  { id: 'tiankai', name: '田楷', faction: 'gongsunzan', lead: 72, war: 74, int: 50, pol: 46, charm: 56, skills: [] },
-  { id: 'wangyun', name: '王允', faction: null, lead: 56, war: 44, int: 76, pol: 70, charm: 72, skills: [] },
-  { id: 'chengong', debutYear: 192, name: '陈宫', faction: null, lead: 64, war: 50, int: 86, pol: 58, charm: 60, skills: [] },
-  { id: 'simayi', debutYear: 208, name: '司马懿', faction: null, lead: 88, war: 60, int: 96, pol: 82, charm: 74, skills: [] },
+  { id: 'gongsunzan', name: '公孙瓒', lead: 82, war: 86, int: 54, pol: 46, charm: 66, skills: [] },
+  { id: 'yangang', name: '严纲', lead: 76, war: 84, int: 48, pol: 38, charm: 56, skills: [] },
+  { id: 'tiankai', name: '田楷', lead: 72, war: 74, int: 50, pol: 46, charm: 56, skills: [] },
+  { id: 'wangyun', name: '王允', lead: 56, war: 44, int: 76, pol: 70, charm: 72, skills: [] },
+  { id: 'chengong', debutYear: 190, name: '陈宫', lead: 64, war: 50, int: 86, pol: 58, charm: 60, skills: [] },
+  { id: 'simayi', debutYear: 208, name: '司马懿', lead: 88, war: 60, int: 96, pol: 82, charm: 74, skills: [] },
 ];
 
-// 寿春袁术、徐州陶谦各守一镇：名册中二人184年已登场，开局即在编
-const OPENING_GENERAL_FACTIONS: Record<string, FactionId> = { yuanshu: 'yuanshu', taoqian: 'taoqian' };
-GEN_SEEDS.push(...[...EXTRA_GENERALS, ...HERO_GENERALS].map((g) => ({ ...g, faction: OPENING_GENERAL_FACTIONS[g.id] ?? null })));
+GEN_SEEDS.push(...EXTRA_GENERALS, ...HERO_GENERALS);
 
-// 矿物颜料系势力色：石青、黛紫（汉室）、雌黄（黄巾）、朱砂、赭石、磁青、藤黄、铅粉
+// 两剧本共用的开局班底。驻地决定初始阵营，籍贯仅决定日后在野时的搜索位置。
+const OPENING_GARRISONS: Record<string, string[]> = {
+  chenliu: ['caocao', 'xiahuiyuan', 'caohong', 'chengyu'], // 陈留 · 曹操、夏侯渊、曹洪、程昱
+  xuchang: ['xiahoudun', 'caoren', 'caochun', 'yuejin'], // 许昌 · 夏侯惇、曹仁、曹纯、乐进
+  luoyang: ['luzhi', 'wangyun', 'liuyu', 'caiyong'], // 洛阳 · 卢植、王允、刘虞、蔡邕
+  changan: ['zhujun', 'zhongshao'], // 长安 · 朱儁、种劭
+  chencang: ['huangfusong', 'huangfuli'], // 陈仓 · 皇甫嵩、皇甫郦
+  qiao: ['xuqiu', 'liuai'], // 谯城 · 徐璆、刘艾
+  julu: ['zhangjiao', 'bucai', 'hanzhong'], // 巨鹿 · 张角、卜己、韩忠
+  puyang: ['zhangbao', 'bocai', 'zhangnan'], // 濮阳 · 张宝、波才、张南
+  wancheng: ['zhangliang', 'chengyuanzhi', 'zhoucang'], // 宛城 · 张梁、程远志、周仓
+  xiangyang: ['sunzhong', 'dengmao', 'gaosheng'], // 襄阳 · 孙仲、邓茂、高升
+  zhuo: ['yuanshao', 'chunyuqiong', 'tianfeng', 'shenpei'], // 邺城 · 袁绍、淳于琼、田丰、审配
+  pingyuan: ['yanliang', 'xuyou', 'guotu'], // 平原 · 颜良、许攸、郭图
+  nanpi: ['wenchou', 'jushou', 'fengji'], // 南皮 · 文丑、沮授、逢纪
+  xiaopei: ['liubei', 'zhangfei', 'sunqian'], // 小沛 · 刘备、张飞、孙乾
+  xiapi: ['guanyu', 'jianyong'], // 下邳 · 关羽、简雍
+  changsha: ['sunjian', 'zumao'], // 长沙 · 孙坚、祖茂
+  jianye: ['chengpu', 'zhangzhao'], // 建业 · 程普、张昭
+  wu: ['sunjing', 'wufuren'], // 吴郡 · 孙静、吴夫人
+  kuaiji: ['handang', 'yufan'], // 会稽 · 韩当、虞翻
+  chaisang: ['huanggai', 'zhuzhi'], // 柴桑 · 黄盖、朱治
+  lujiang: ['lvfan', 'sunhe_wu'], // 庐江 · 吕范、孙河
+  chengdu: ['liuyan', 'wanglei'], // 成都 · 刘焉、王累
+  weixian: ['lihui', 'lvkai'], // 建宁 · 李恢、吕凯
+  langzhong: ['zhangren', 'dengxian'], // 阆中 · 张任、邓贤
+  jiangzhou: ['yanyan', 'liugui'], // 江州 · 严颜、刘璝
+  zitong: ['lengbao', 'huangquan'], // 梓潼 · 冷苞、黄权
+  yongan: ['wuyi', 'zhangsong'], // 白帝城 · 吴懿、张松
+  hanzhong: ['zhanglu', 'yangbai', 'zhangwei', 'yanpu'], // 汉中 · 张鲁、杨柏、张卫、阎圃
+  beihai: ['kongrong', 'wuanguo', 'wangxiu', 'zongbao'], // 北海 · 孔融、武安国、王修、宗宝
+  jinyang: ['dongzhuo', 'lvbu', 'liru', 'huaxiong', 'xurong', 'lijue', 'guosi', 'zhangji'], // 晋阳 · 董卓、吕布、李儒、华雄、徐荣、李傕、郭汜、张济
+  wuwei: ['mateng', 'machao', 'madai', 'pangde', 'maxiu'], // 武威 · 马腾、马超、马岱、庞德、马休
+  tianshui: ['hansui', 'yanxing', 'chenggongying', 'mawan'], // 天水 · 韩遂、阎行、成公英、马玩
+  zhuoxian: ['gongsunzan', 'tiankai', 'gongsunyue'], // 涿县 · 公孙瓒、田楷、公孙越
+  jixian: ['yangang', 'gongsunfan', 'tianyu'], // 蓟 · 严纲、公孙范、田豫
+  jiangxia: ['liubiao', 'huangzu'], // 江夏 · 刘表、黄祖
+  jiangling: ['caimao', 'kuailiang'], // 江陵 · 蔡瑁、蒯良
+  yiling: ['wenpin', 'kuaiyue'], // 夷陵 · 文聘、蒯越
+  chibi: ['liupan', 'yiji'], // 赤壁 · 刘磐、伊籍
+  lingling: ['huangzhong', 'hanxuan'], // 零陵 · 黄忠、韩玄
+  guiyang: ['zhaofan', 'baolong'], // 桂阳 · 赵范、鲍隆
+  wuling: ['jinxuan', 'liuqi'], // 武陵 · 金旋、刘琦
+  longbian: ['shixie', 'shiyi', 'shiwu'], // 交趾 · 士燮、士壹、士武
+  xiangping: ['gongsundu', 'yangyi_liaodong', 'liuyi_liaodong'], // 襄平 · 公孙度、阳仪、柳毅
+  shouchun: ['yuanshu', 'jiling', 'zhangxun', 'qiaorui', 'yanghong', 'yanshang'], // 寿春 · 袁术、纪灵、张勋、桥蕤、杨弘、阎象
+  xuzhou: ['taoqian', 'caobao', 'mizhu', 'chendeng', 'chengui'], // 徐州 · 陶谦、曹豹、糜竺、陈登、陈珪
+};
+
 const FACTION_SEEDS: Faction[] = [
   { id: 'cao', name: '曹操军', color: '#3e6d96', isPlayer: true },
   { id: 'han', name: '汉室', color: '#6b4a7a' },
@@ -638,6 +683,8 @@ const FACTION_SEEDS: Faction[] = [
   { id: 'zhanglu', name: '张鲁军', color: '#a0862c' },
   { id: 'kong', name: '孔融军', color: '#7d8894' },
   { id: 'dongzhuo', name: '董卓军', color: '#a54a72' },
+  { id: 'mateng', name: '马腾军', color: '#b65625' },
+  { id: 'hansui', name: '韩遂军', color: '#42738a' },
   { id: 'gongsunzan', name: '公孙瓒军', color: '#367e7c' },
   { id: 'liubiao', name: '刘表军', color: '#6a994e' },
   { id: 'shixie', name: '士燮军', color: '#3aa6b9' },
@@ -719,13 +766,11 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
     treasures[defId].holder = { type: 'hidden', cityId };
   }
 
-  // 武将按势力分配到该势力城池（轮流驻守）
+  // 先建立名册，再按开局驻地授官，未编入的武将按剧本分年在野。
   const generals: Record<string, General> = {};
-  const byFaction: Record<string, string[]> = {};
   for (const g of GEN_SEEDS) {
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
     const debutYear = debutYearOf(g.id, scenario, g.debutYear ?? 184);
-    const faction = debutYear <= 184 ? g.faction : null;
     generals[g.id] = {
       id: g.id,
       name: g.name,
@@ -738,23 +783,26 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
       charm: g.charm,
       female: g.female,
       skills: skillsForGeneral(g.name),
-      faction,
+      faction: null,
       cityId: null,
       captive: false,
       loyalty: g.loyalty ?? 80,
       acted: false,
       dead: false,
-      rank: faction ? initialRankFor(g.lead) : 'common',
+      rank: 'common',
       merit: 0,
     };
-    if (faction) (byFaction[faction] ??= []).push(g.id);
   }
-  for (const [fid, gids] of Object.entries(byFaction)) {
-    const fCities = Object.values(cities).filter((c) => c.owner === fid && c.kind === 'city');
-    if (gids.length && fCities.length === 0) throw new Error(`势力 ${fid} 无城池却有待分配武将`);
-    gids.forEach((gid, i) => {
-      generals[gid].cityId = fCities[i % fCities.length].id;
-    });
+  for (const [cityId, ids] of Object.entries(OPENING_GARRISONS)) {
+    const city = cities[cityId];
+    if (city?.kind !== 'city' || !city.owner) throw new Error(`开局驻地无效：${cityId}`);
+    for (const id of ids) {
+      const g = generals[id];
+      if (!g || g.cityId || g.debutYear > 184) throw new Error(`开局驻将缺失、重复或尚未登场：${id}`);
+      g.faction = city.owner;
+      g.cityId = cityId;
+      g.rank = initialRankFor(g.lead);
+    }
   }
 
   const state: GameState = {
@@ -789,12 +837,12 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic'): G
   state.log.push(
     { year: 184, month: 7, kind: 'event', text: '中平元年七月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
     { year: 184, month: 7, kind: 'event', text: '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
-    { year: 184, month: 7, kind: 'event', text: '董卓起于凉州并州，公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
+    { year: 184, month: 7, kind: 'event', text: '马腾据武威，韩遂守天水，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
     { year: 184, month: 7, kind: 'event', text: '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
     { year: 184, month: 7, kind: 'event', text: '你奉命起于曹操军，据陈留、许昌两城。当此乱世，何以图之？' },
   );
   if (scenario === 'heroes') {
-    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：天下群英不拘年份，皆于此时在野待聘。搜索可得三国名将与后世英豪。' });
+    state.log.push({ year: 184, month: 7, kind: 'event', text: '英雄集结：在野群英分年登场，可在其籍贯所在城池搜索登用。' });
   }
   return state;
 }

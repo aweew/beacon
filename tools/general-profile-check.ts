@@ -29,6 +29,8 @@ assert.equal(aptitudesOf({ id: 'unknown', lead: 79, war: 79 }).spear, 'C');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 80, war: 0 }).spear, 'B');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 0, war: 80 }).horse, 'B');
 assert.deepEqual(aptitudesOf({ ...guanyu, faction: null }), aptitudesOf(guanyu));
+assert.equal(bioOf({ id: 'chuafeiyan' }), bioOf(game.generals.zhangyan));
+assert.equal(bioOf({ id: 'zhuji' }), bioOf(game.generals.shiji));
 assert.match(bioOf(guanyu), /斩颜良/);
 assert.match(bioOf(game.generals['zhugeliang']), /隆中对/);
 assert.ok(!Object.values(GENERAL_BIOS).some(b => /演义|游戏|正史|虚构|适性/.test(b)), '生平只叙述人物事迹，不标注来源或实力档位');

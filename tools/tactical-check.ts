@@ -423,7 +423,7 @@ check('粮道被敌控制区截断；缺粮不产生负库存', () => {
 });
 check('任免军师：所任覆盖自动推举，免职还归自动，他势力与未登场者不可任', () => {
   const s = copy(), before = serialize(s);
-  assert.equal(factionAdvisor(s.game, 'cao')?.id, 'caoren');
+  assert.equal(factionAdvisor(s.game, 'cao')?.id, 'chengyu');
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'huangfusong' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'xunyu' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'caocao' }).ok, false);
@@ -436,7 +436,7 @@ check('任免军师：所任覆盖自动推举，免职还归自动，他势力�
   const d = applyCommand(r.state, { type: 'advisor', generalId: null });
   assert.equal(d.ok, true, d.message);
   assert.equal(d.state.game.factions.cao.advisorId, undefined);
-  assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'caoren');
+  assert.equal(factionAdvisor(d.state.game, 'cao')?.id, 'chengyu');
 });
 check('新增特技进入六角规则：疾行、丛战、猛烈、坚壁、神机与燎原', () => {
   const speed = arena(), sa = Object.values(speed.armies)[0];

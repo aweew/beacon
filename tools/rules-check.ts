@@ -59,7 +59,7 @@ const assert = (cond: boolean, msg: string): void => {
   const gens = cityGenerals(s, 'chenliu').filter((g) => g.faction === 'cao');
   const expect = gens.reduce((t, g) => t + commandCapOf(g), 0);
   assert(cityCommandCap(s, 'chenliu') === expect, '陈留指挥上限 = 守将上限之和（含节制）');
-  assert(cityCommandCap(s, 'chenliu') === 28649, '陈留开局上限 28649（偏将军节制 +15% + 双校尉）');
+  assert(cityCommandCap(s, 'chenliu') === 33649, '陈留开局上限 33649（偏将军节制 +15% + 双校尉 + 都尉）');
   // 无将之城不能出兵
   for (const g of gens) g.cityId = 'xuchang';
   assert(cityCommandCap(s, 'chenliu') === 0, '无将之城指挥上限为 0');
@@ -74,8 +74,8 @@ const assert = (cond: boolean, msg: string): void => {
   assert(!bad.ok && (bad.msg ?? '').includes('指挥上限'), '越界出兵被拒并提示指挥上限');
   const good = tryAttack(s, [{ fromId: 'chenliu', troops: cap }], 'puyang', false);
   assert(good.ok && good.report?.captured === true, '上限内出兵可克城');
-  const merit = ['caocao', 'xiahuiyuan', 'caohong'].reduce((t, id) => t + s.generals[id].merit, 0);
-  assert(merit === 15, '克城之功：参战三将各 +5 功勋');
+  const merit = ['caocao', 'xiahuiyuan', 'caohong', 'chengyu'].reduce((t, id) => t + s.generals[id].merit, 0);
+  assert(merit === 20, '克城之功：参战四将各 +5 功勋');
 }
 
 // ---------- 城池等级：分级 / 征兵藏兵上限 / 器械 / 城防加成 ----------
@@ -175,7 +175,7 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(7);
   const c = s.cities.chenliu;
   const salary = citySalary(s, 'chenliu');
-  assert(salary === 11, '陈留月俸 11 钱（偏5+校3+校3）');
+  assert(salary === 12, '陈留月俸 12 钱（偏5+校3+校3+都1）');
   c.gold = 1000;
   const polSum = cityGenerals(s, 'chenliu').reduce((t, g) => t + g.pol, 0);
   const income = Math.round(c.commerce / 20 + polSum / 40);
@@ -292,7 +292,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘、主公不参与）
-  assert(factionAdvisor(s, 'cao')?.id === 'caoren', '曹操军自动推举曹仁为军师（主公曹操不参与，曹仁统85+智64与夏侯惇同分、按 id 定序）');
+  assert(factionAdvisor(s, 'cao')?.id === 'chengyu', '曹操军自动推举程昱为军师（主公曹操不参与，程昱统64+智88）');
   assert(factionAdvisor(s, 'huangjin')?.id === 'bocai', '黄巾军自动推举波才为军师（主公张角不参与）');
   assert(factionAdvisor(s, 'han')?.id === 'huangfusong', '汉室无主公武将，自动推举皇甫嵩');
 
@@ -301,11 +301,11 @@ const assert = (cond: boolean, msg: string): void => {
   const ap = actAppointAdvisor(s, 'xiahoudun');
   assert(ap.ok && factionAdvisor(s, 'cao')?.id === 'xiahoudun', '主公可任军师，覆盖自动推举');
   s.generals.xiahoudun.captive = true;
-  assert(factionAdvisor(s, 'cao')?.id === 'caoren', '所任军师被俘期间自动推举顶上');
+  assert(factionAdvisor(s, 'cao')?.id === 'chengyu', '所任军师被俘期间自动推举顶上');
   s.generals.xiahoudun.captive = false;
   assert(factionAdvisor(s, 'cao')?.id === 'xiahoudun', '所任军师复职，所任仍有效');
   const dis = actDismissAdvisor(s);
-  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'caoren', '免军师还归自动推举');
+  assert(dis.ok && !s.factions.cao.advisorId && factionAdvisor(s, 'cao')?.id === 'chengyu', '免军师还归自动推举');
   // 唯有主公可任免；未登场武将不可任
   assert(!actAppointAdvisor(s, 'huangfusong').ok, '他势力武将不得任为军师');
   assert(!actAppointAdvisor(s, 'xunyu').ok, '未登场武将不可任军师');
@@ -313,7 +313,7 @@ const assert = (cond: boolean, msg: string): void => {
 
   // 建议：搜索、寻宝成功率按军师智力提升（智力/2000）
   const s2 = createNewGame(42);
-  assert(Math.abs(advisorFavor(s2, 'cao') - 64 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（曹仁智64）');
+  assert(Math.abs(advisorFavor(s2, 'cao') - 88 / 2000) < 1e-9, '军师建议加成 = 军师智力/2000（程昱智88）');
   actAppointAdvisor(s2, 'xiahoudun');
   assert(Math.abs(advisorFavor(s2, 'cao') - 60 / 2000) < 1e-9, '所任军师变更，建议加成随之（夏侯惇智60）');
 
@@ -340,8 +340,8 @@ const assert = (cond: boolean, msg: string): void => {
   const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
   const upkeep = Math.round((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
   const agri = Math.round(c3.agriculture / 8);
-  assert(advisorProvision(s3, 'cao') === 6, '粮秣 = 智力/10 四舍五入（曹仁智64 → 6）');
-  assert(foodDelta(s3) === agri - upkeep + 6, '月结入粮含军师粮秣（+6/城）');
+  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（程昱智88 → 9）');
+  assert(foodDelta(s3) === agri - upkeep + 9, '月结入粮含军师粮秣（+9/城）');
   const s4 = isolate(7);
   actAppointAdvisor(s4, 'caohong');
   assert(advisorProvision(s4, 'cao') === 5 && foodDelta(s4) === agri - upkeep + 5, '所任军师变更粮秣（曹洪智54 → +5/城）');
@@ -434,11 +434,18 @@ const assert = (cond: boolean, msg: string): void => {
   assert(all.every((g) => GENERAL_ORIGINS[g.id] && GENERAL_ORIGINS[g.id][0] !== GENERAL_ORIGINS[g.id][1]), '三国与史诗出生城市不同');
   assert(all.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][0]), '三国剧本使用三国出生城市');
   const heroes = createGame(123, 'heroes');
+  for (const game of [s, heroes]) {
+    for (const [lordId, cityId] of [['mateng', 'wuwei'], ['hansui', 'tianshui'], ['dongzhuo', 'jinyang']]) {
+      const lord = game.generals[lordId];
+      assert(game.cities[cityId].owner === lordId && lord.faction === lordId, game.scenario + ' 西北各镇独立领城');
+      assert(lord.cityId === cityId && isFactionLord(game, lord), lord.name + ' 开局以主公身份驻守本城');
+    }
+  }
   const heroGens = Object.values(heroes.generals);
   assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
   assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
   assert(all.filter((g) => g.faction === null).every((g) => g.debutYear !== heroGens.find((h) => h.id === g.id)!.debutYear), '两套剧本的在野登场年逐人不同');
-  assert(heroGens.filter((g) => g.faction === null).length > 350, '史诗剧本将后世人物放入在野人才池');
+  assert(heroGens.filter((g) => g.faction === null).length === 334, '史诗剧本保留334名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');
@@ -618,7 +625,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(mixTotal(puyang.mix) === puyang.garrison && puyang.garrison > 0, '克城后驻军构成守恒');
   assert(puyang.mix.inf / puyang.garrison > 0.4, '克城驻军构成随联军（步居其半）');
   assert(atk.report?.lines.some((l) => l.includes('平原')), '战报载明来路地形战况');
-  assert(atk.report?.lines.some((l) => l.includes('为守')), '战报载明守地地形');
+  assert(atk.report?.lines.some((l) => /濮阳(守军)?凭平原(为守|城据守)/.test(l)), '战报载明守地地形');
 }
 
 // ---------- 模拟回归：AI 对打全程构成守恒 ----------

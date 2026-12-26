@@ -126,7 +126,7 @@ export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'class
   const s: TacticalState = { version: 5, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
-    ? '英雄集结：三国群英不拘年份，皆可在城池搜索登用。选城编队出征。'
+    ? '英雄集结：在野群英分年登场，可在籍贯所在城池搜索登用。选城编队出征。'
     : '中平元年：选城编队出征，点选武将队移动。每回合一个月，各队可移动并行动一次。');
   return s;
 };

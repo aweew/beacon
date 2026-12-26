@@ -19,6 +19,7 @@ const COURTESY_NAMES: Record<string, string> = {
   xunyu: '文若', xunyou: '公达', guojia: '奉孝', jiaxu: '文和', chengyu: '仲德',
   simayi: '仲达', simashi: '子元', simazhao: '子上', simayan: '安世', manchong: '伯宁',
   liuye: '子扬', chenqun: '长文', zhongyao: '元常', dengai: '士载', zhonghui: '士季',
+  yanxing: '彦明', wangxiu: '叔治', jinxuan: '元机',
   lvbu: '奉先', dongzhuo: '仲颖', yuanshao: '本初', yuanshu: '公路',
   liubiao: '景升', liuyan: '君郎', liuzhang: '季玉', kongrong: '文举',
   gongsunzan: '伯珪', gongsundu: '升济', shixie: '威彦', zhanglu: '公祺',
@@ -64,7 +65,7 @@ const COURTESY_NAMES: Record<string, string> = {
   zhoufang: '子鱼', zhaozi: '德度', shenheng: '仲山', fengxi: '子柔', lumao: '子璋',
   lvyin: '承先', gutan: '子默', gucheng: '子直', zhangwen: '惠恕', luotong: '公绪',
   tengyin: '承嗣', liuzan: '正明', shiji: '公绪', zhonglimu: '子干', zhuyi: '季文',
-  zhuji: '公绪',
+  zhuji: '公绪', // 旧档中施绩的别名
   // 蜀汉及荆益人物
   mifang: '子方', sunqian: '公祐', yiji: '机伯', chenzhen: '孝起', guanxing: '安国',
   zhangyi: '伯恭', zhangni: '伯岐', wangping: '子均', liaohua: '元俭', zhouqun: '仲直',
@@ -253,6 +254,11 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   mengyou: { halberd: 'B', spear: 'B' }, // 孟优
   shamoke: { halberd: 'A' }, // 沙摩柯
   gaoding: { halberd: 'B', spear: 'B' }, // 高定
+  yanxing: { horse: 'A', spear: 'A' }, // 阎行
+  maxiu: { horse: 'A' }, // 马休
+  mawan: { horse: 'A' }, // 马玩
+  wuanguo: { halberd: 'A' }, // 武安国
+  liupan: { bow: 'B', spear: 'B' }, // 刘磐
   mateng: { horse: 'S' }, // 马腾
   hansui: { horse: 'A', bow: 'B', spear: 'B' }, // 韩遂
   lijue: { horse: 'A' }, // 李傕
@@ -342,7 +348,8 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   leibo: { halberd: 'B', spear: 'B' }, // 雷薄
   guanhai: { halberd: 'A' }, // 管亥
   gaosheng: { spear: 'B' }, // 高升
-  chuafeiyan: { halberd: 'B', spear: 'B' }, // 褚飞燕
+  chuafeiyan: { halberd: 'B', spear: 'B' }, // 旧档中张燕的别名
+  chenying: { spear: 'B' }, // 陈应
   zhangniujiao: { halberd: 'B', spear: 'B' }, // 张牛角
   lile: { spear: 'B' }, // 李乐
   huzhen: { horse: 'B', halberd: 'B', spear: 'B' }, // 胡轸

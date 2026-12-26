@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { freeGenerals } from '../src/core/engine';
 import { createGame } from '../src/core/data';
 import { CITY_LOCATIONS, MAP_HEIGHT, MAP_WIDTH } from '../src/core/geography';
 
@@ -28,9 +29,47 @@ for (const scenario of ['classic', 'heroes'] as const) {
       assert.ok(city.neighbors.includes(id) && game.cities[id]?.water.includes(city.id), '水路双向且属于路网');
     }
   }
+  const generals = Object.values(game.generals);
+  const unaffiliated = generals.filter(g => !g.faction);
+  assert.equal(Object.keys(game.factions).length, 18);
+  assert.equal(generals.length - unaffiliated.length, 131);
+  assert.equal(freeGenerals(game).length, scenario === 'classic' ? 27 : 30);
+  for (const city of cities.filter(c => c.kind === 'city')) {
+    assert.ok(generals.some(g => g.cityId === city.id && g.faction === city.owner && g.rank !== 'common'), `${city.name}有在任驻将`);
+    assert.ok(unaffiliated.some(g => g.birthCityId === city.id), `${city.name}在剧本内有本地人才`);
+  }
   for (const faction of Object.values(game.factions)) {
+    assert.ok(generals.filter(g => g.faction === faction.id).length >= 3, `${faction.name}至少三人`);
     assert.ok(cities.some(c => c.kind === 'city' && c.owner === faction.id), `${faction.name}保有开局城池`);
   }
+  for (const [city, names] of Object.entries({
+    chenliu: ['曹操', '夏侯渊', '曹洪', '程昱'],
+    xuchang: ['夏侯惇', '曹仁', '曹纯', '乐进'],
+    wuwei: ['马腾', '马超', '马岱', '庞德', '马休'],
+    tianshui: ['韩遂', '阎行', '成公英', '马玩'],
+  })) {
+    assert.deepEqual(generals.filter(g => g.cityId === city).map(g => g.name).sort(), names.sort());
+  }
+  if (scenario === 'classic') {
+    for (const [id, expected] of Object.entries({
+      xunyu: [189, 'xuchang'], dianwei: [191, 'chenliu'], xuchu: [193, 'qiao'], guojia: [196, 'xuchang'],
+      zhaoyun: [191, 'julu'], zhouyu: [194, 'lujiang'], zhugeliang: [207, 'xiangyang'], jiangwei: [228, 'tianshui'],
+    })) {
+      const g = game.generals[id];
+      assert.deepEqual([g.debutYear, g.birthCityId], expected, g.name);
+    }
+  }
+  for (const g of unaffiliated) {
+    assert.equal(g.cityId, null);
+    assert.equal(g.rank, 'common');
+    if (g.debutYear > 184) {
+      game.year = g.debutYear - 1;
+      assert.ok(!freeGenerals(game).includes(g), `${g.name}不得提前招募`);
+    }
+    game.year = g.debutYear;
+    assert.ok(freeGenerals(game, g.birthCityId).includes(g), `${g.name}到年可在本城搜索`);
+  }
+  game.year = 184;
   for (const general of Object.values(game.generals)) {
     if (general.cityId !== null) {
       const city = game.cities[general.cityId];
