@@ -127,7 +127,7 @@ export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'class
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
     ? '英雄集结：三国群英不拘年份，皆可在城池搜索登用。选城编队出征。'
-    : '中平元年：选城编队出征，点选武将队移动。每旬各队可移动并行动一次，三旬结算一月。');
+    : '中平元年：选城编队出征，点选武将队移动。每回合一个月，各队可移动并行动一次。');
   return s;
 };
 

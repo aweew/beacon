@@ -101,4 +101,4 @@ click(`[data-realm-gen="${actedGeneral.general.id}"]`);
 assert.equal(root.querySelector('.art-general-treasure b')?.textContent, TREASURES[treasure.defId].name);
 assert.equal(root.querySelector('.art-general-treasure p')?.textContent, TREASURES[treasure.defId].desc);
 controller.destroy(); mock.timers.reset(); dom.window.close();
-console.log('realm-check: 己方归属、城池余量、排序、月/旬行动、零政令、空城、未登场、只读、分类切换、紧凑列表、行动后置灰与详情查看通过');
+console.log('realm-check: 己方归属、城池余量、排序、每月行动、零政令、空城、未登场、只读、分类切换、紧凑列表、行动后置灰与详情查看通过');

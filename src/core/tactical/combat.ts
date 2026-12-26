@@ -64,7 +64,7 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
 };
 /** 计略概率，预览不读取随机流；神机提高施计方成功率 */
 export const strategyChance = (s: TacticalState, a: Army, b: Army): number => Math.max(.05, Math.min(.8, Math.max(.2, .55 + (combatStats(s, a).int - combatStats(s, b).int) * .01) - (hasSkill(s, b, 'liaodi', 'advisor') ? .15 : 0) + (hasTech(s, a.faction, 'bingfa') ? .1 : 0) + (hasSkill(s, a, 'shenji', 'advisor') ? SKILLS.shenji.value : 0)));
-/** 每旬移动力：斥候与疾行各 +1，封顶 6 */
+/** 每月移动力：斥候与疾行各 +1，封顶 6 */
 export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0));
 /** 攻击预览描述使用实际规则与伤害上下限 */
 export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false): string => {
@@ -73,11 +73,11 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
   if (!b) {
     const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
     const facility = facilityAt(s, at);
-    if (facility) return `破坏耐久约 ${Math.min(facility.hp, Math.max(100, wallDamage * 3))}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
+    if (facility) return `破坏耐久约 ${Math.min(facility.hp, Math.max(100, wallDamage * 3))}，消耗本月行动${tactic ? '与 20 气力' : ''}`;
     const cityId = s.tiles[hexKey(at)]?.cityId;
     const city = cityId ? s.game.cities[cityId] : undefined;
-    if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人，消耗本旬行动${tactic ? '与 20 气力' : ''}；清空后需邻接部队入驻`;
-    return `破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本旬行动${tactic ? '与 20 气力' : ''}`;
+    if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人，消耗本月行动${tactic ? '与 20 气力' : ''}；清空后需邻接部队入驻`;
+    return `破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本月行动${tactic ? '与 20 气力' : ''}`;
   }
   const n = damage(s, a, b, tactic);
   const push = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && pushDestination(s, a, b);
@@ -101,7 +101,7 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
 };
 /** 追加有界军情 */
 export const record = (s: TacticalState, text: string): void => {
-  s.messages.push(`第 ${s.turn + 1} 旬 · ${text}`);
+  s.messages.push(`第 ${s.game.turnCount + 1} 回合 · ${text}`);
   if (s.messages.length > 120) s.messages.splice(0, s.messages.length - 120);
 };
 /** 部队损失立即守恒，撤离将领落到友城；无城则被俘于来源城 */

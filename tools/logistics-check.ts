@@ -69,7 +69,7 @@ for (const receiver of ['army', 'supply', 'depot'] as const) for (const senderFo
   const before = serialize(state);
   const preview = pendingView(state, command);
   assert.equal(preview.title, `交粮 ${amount}`, '确认卡显示实际可交接数量，而非仅显示携粮');
-  assert.ok(preview.notes.some(note => note.includes(receiver === 'depot' ? '本队本旬行动结束' : '双方本旬行动结束')), '提前告知接收部队也会结束行动');
+  assert.ok(preview.notes.some(note => note.includes(receiver === 'depot' ? '本队本月行动结束' : '双方本月行动结束')), '提前告知接收部队也会结束行动');
   assert.ok(preview.notes.some(note => note.includes(`本队余粮 ${senderFood - amount}`)));
   assert.equal(serialize(state), before, '交粮预览不得修改原局');
   const result = applyCommand(state, command);
@@ -105,8 +105,8 @@ for (const blocked of [false, true]) {
   state.phase = 'ai'; state.aiPrepared = true; state.aiArmyIds = []; state.aiIndex = 0;
   const turnBefore = serialize(state);
   const next = advanceAi(state);
-  assert.equal(serialize(state), turnBefore, '旬末结算不修改原状态');
-  assert.equal(next.armies[receiverId].food, blocked ? 0 : 50, '畅通粮站补足六旬后扣一旬，封锁时保持断粮');
+  assert.equal(serialize(state), turnBefore, '月末结算不修改原状态');
+  assert.equal(next.armies[receiverId].food, blocked ? 0 : 50, '畅通粮站补足六个月后扣一个月，封锁时保持断粮');
   assert.equal(next.armies[receiverId].hungry, blocked ? 1 : 0);
   assert.equal(next.facilities.supply.food, blocked ? 100 : 40, '被封锁粮站库存不得被远程提走');
 }
@@ -127,4 +127,4 @@ for (const morale of [0, 80]) {
   assert.equal(next.facilities.supply.food, morale ? 100 : 40);
   assert.equal(next.armies[receiverId].hungry, morale ? 1 : 0, '溃退敌军不施加控制区');
 }
-console.log('logistics-check: 交粮容量与守恒、目标一致性、粮站起点封锁及旬末补给通过');
+console.log('logistics-check: 交粮容量与守恒、目标一致性、粮站起点封锁及月末补给通过');

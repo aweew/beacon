@@ -2,7 +2,7 @@ import { factionGenerals, ownedNodes } from '../../core/engine';
 import { deployOfficers } from '../../core/tactical/world';
 import type { TacticalState } from '../../core/tactical/types';
 
-/** 汇总本势力的调度余量；城中武将按月行动，野战武将跟随部队按旬行动
+/** 汇总本势力的调度余量；城中武将按月行动，野战武将跟随部队按月行动
  * @param s 当前战局，只读取状态，不消耗政令或随机数
  */
 export const realmOverview = (s: TacticalState) => {

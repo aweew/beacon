@@ -51,7 +51,7 @@ for (const city of Object.values(winning.game.cities)) city.owner = winning.game
 winning.phase = 'ai'; winning.aiPrepared = true; winning.aiArmyIds = [];
 const won = advanceAi(winning);
 assert.equal(won.game.winner, won.game.playerFaction);
-assert.ok(won.claimedAwards.includes('unity'), '旬末胜利同样结算功业');
+assert.ok(won.claimedAwards.includes('unity'), '月末胜利同样结算功业');
 assert.equal(advanceAi(won), won, '终局不重复发奖');
 
 const fresh = createTacticalGame(42), suggestion = suggestDeployment(fresh, 'xuchang')!;
@@ -74,7 +74,7 @@ for (const prestige of [80, 100, 120]) for (const peak of [2, 7]) {
   assert.equal(captured.state.game.prestige, prestige + 30);
   assert.equal(captured.state.game.stats.captures, 2);
   const ownedCities = Object.values(captured.state.game.cities).filter(city => city.kind === 'city' && city.owner === captured.state.game.playerFaction).length;
-  assert.equal(captured.state.game.stats.maxCities, Math.max(peak, ownedCities), '占城时立即记录疆域峰值，无需等待旬末');
+  assert.equal(captured.state.game.stats.maxCities, Math.max(peak, ownedCities), '占城时立即记录疆域峰值，无需等待月末');
   assert.equal(deserialize(serialize(captured.state)).game.stats.maxCities, Math.max(peak, ownedCities), '占城后立即存档保留峰值');
   for (const city of Object.values(captured.state.game.cities)) {
     const reward = prestige === 100 && city.owner === captured.state.game.playerFaction && city.kind === 'city' ? 350 : 0;
@@ -130,4 +130,4 @@ root.querySelector<HTMLButtonElement>('[data-tab="deeds"]')!.click();
 assert.equal(root.querySelectorAll('.award.on').length, 0, '新局面板无上一局钤印');
 resumed.destroy();
 dom.window.close();
-console.log('awards-check: 功业奖励、晋封、读档去重、旧档兼容、新局重置、无效记录与旬末胜利通过');
+console.log('awards-check: 功业奖励、晋封、读档去重、旧档兼容、新局重置、无效记录与月末胜利通过');

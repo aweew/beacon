@@ -9,8 +9,8 @@ import { settleAwards } from './awards';
 import { suggestDeployment } from './world';
 import { FACILITIES, WEAPONS, type Army, type Command, type Hex, type TacticalState } from './types';
 
-/** 开局六个月休整，每月三旬；按已完成旬数计算，读档后不重新计时 */
-const AI_DEPLOYMENT_START_TURN = 6 * 3;
+/** 按已结算月数计算开局休整期，兼容旧存档的战术回合计数 */
+const AI_DEPLOYMENT_START_MONTH = 6;
 
 /** 补给路径限定六步，不穿越敌控制区、水面和敌城 */
 export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6): boolean => {
@@ -46,7 +46,7 @@ const defenses = (s: TacticalState, faction: string): void => {
     if (targets[0]) { const loss = hurt(s, targets[0], source.amount, faction); record(s, `${source.name}射击${armyName(s, targets[0])}，伤亡 ${loss}`); }
   }
 };
-/** 每月内政收入与武将行动重置，军粮已经按旬结算，不重复收费 */
+/** 每月内政收入与武将行动重置，军粮已经按月结算，不重复收费 */
 const monthly = (s: TacticalState): void => {
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner || c.kind !== 'city') continue;
@@ -54,7 +54,7 @@ const monthly = (s: TacticalState): void => {
     c.gold += Math.round((c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40) * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
     // 军师督办粮秣：月终按军师智力入粮
     c.food += advisorProvision(s.game, c.owner);
-    // 原粮收入按三旬军粮量级换算，集中在月末入库
+    // 农业产粮集中在月末入库
     c.food += Math.round(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
     const field = Object.values(s.armies).filter(a => a.home === c.id && a.faction === c.owner).flatMap(a => a.officers.map(id => s.game.generals[id]));
     const paid = [...gs, ...field];
@@ -77,7 +77,7 @@ const monthly = (s: TacticalState): void => {
   s.game.turnCount++;
   record(s, `${s.game.year}年${s.game.month}月，税粮入库、俸禄结算，驻城武将恢复内政行动，技巧值 +${income}`);
 };
-/** 旬末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
+/** 月末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
 const finishTurn = (s: TacticalState): void => {
   for (const [key, fire] of Object.entries(s.fires)) {
     const a = armyAt(s, fire);
@@ -108,14 +108,14 @@ const finishTurn = (s: TacticalState): void => {
     if (a.food < need) {
       a.hungry++; a.morale = Math.max(0, a.morale - 10);
       if (a.hungry >= 2) hurt(s, a, Math.ceil(a.troops * .02));
-      record(s, `${armyName(s, a)}断粮 ${a.hungry} 旬，士气 ${a.morale}`);
+      record(s, `${armyName(s, a)}断粮 ${a.hungry} 个月，士气 ${a.morale}`);
     } else a.hungry = 0;
     a.food = Math.max(0, a.food - need);
     if (a.morale <= 0) { a.routed++; if (a.routed >= 3) hurt(s, a, a.troops); }
     else a.routed = 0;
   }
   s.turn++;
-  if (s.turn % 3 === 0) monthly(s);
+  monthly(s);
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
     a.disrupted = Math.max(0, a.disrupted - 1); a.immunity = Math.max(0, a.immunity - 1);
@@ -179,13 +179,13 @@ export const advanceAi = (state: TacticalState): TacticalState => {
       for (const c of cities) {
         const nearbyEnemy = Object.values(s.game.cities).some(e => e.owner !== faction && distance(s.cityHex[c.id], s.cityHex[e.id]) <= 28);
         const count = Object.values(s.armies).filter(a => a.faction === faction).length;
-        const suggestion = s.turn >= AI_DEPLOYMENT_START_TURN && nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id) : null;
+        const suggestion = s.game.turnCount >= AI_DEPLOYMENT_START_MONTH && nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id) : null;
         if (suggestion && suggestion.troops >= 1000 && deployGuard(s, c.id)) {
           const food = Math.min(c.food, Math.ceil(suggestion.troops / 100) * 6);
           const result = applyCommand(s, { type: 'deploy', cityId: c.id, officers: [suggestion.officer.id], weapon: suggestion.weapon, troops: suggestion.troops, food, at: suggestion.at }, s.revision, faction);
           if (result.ok) s = result.state;
         }
-        if (s.turn % 3 === 0 && c.kind === 'city') {
+        if (c.kind === 'city') {
           const id = c.id, player = s.game.playerFaction;
           s.game.playerFaction = faction;
           const besieged = isCityBesieged(s, id);

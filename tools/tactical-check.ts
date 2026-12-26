@@ -360,9 +360,10 @@ check('未知版本存档被拒绝', () => {
   const raw = JSON.parse(serialize(base)); raw.version = 0;
   assert.throws(() => deserialize(JSON.stringify(raw)));
 });
-check('三旬完成一次月结，AI途中存档续跑完全一致', () => {
+check('每回合完成一次月结，AI途中存档续跑完全一致', () => {
   let s = deploy(copy());
-  const month = s.game.month;
+  const year = s.game.year;
+  s.game.month = 11;
   for (let turn = 0; turn < 3; turn++) {
     s = applyCommand(s, { type: 'end' }).state;
     s = advanceAi(s);
@@ -373,19 +374,17 @@ check('三旬完成一次月结，AI途中存档续跑完全一致', () => {
     for (const c of Object.values(s.game.cities)) assert.equal(Object.values(c.mix).reduce((n, x) => n + x, 0), c.garrison);
     assert.equal(new Set(Object.values(s.armies).map(hexKey)).size, Object.keys(s.armies).length);
   }
-  assert.equal(s.game.month, month + 1); assert.equal(s.turn, 3);
+  assert.equal(s.game.month, 2); assert.equal(s.game.year, year + 1); assert.equal(s.turn, 3);
 });
 check('月结俸禄只及诸将：主公忠诚不增不减', () => {
   let s = deploy(copy());
   s.game.cities.chenliu.garrison = 50000; // 重兵镇陈留，隔离战事
   const loyBefore = Object.fromEntries(['caocao', 'xiahuiyuan', 'caohong'].map((id) => [id, s.game.generals[id].loyalty]));
-  for (let turn = 0; turn < 3; turn++) {
-    s = applyCommand(s, { type: 'end' }).state;
-    s = advanceAi(s);
-    let guard = 0;
-    while (s.phase === 'ai' && guard++ < 600) s = advanceAi(s);
-    assert.ok(guard < 600, 'AI 必须结束');
-  }
+  s = applyCommand(s, { type: 'end' }).state;
+  s = advanceAi(s);
+  let guard = 0;
+  while (s.phase === 'ai' && guard++ < 600) s = advanceAi(s);
+  assert.ok(guard < 600, 'AI 必须结束');
   assert.equal(s.game.generals.caocao.loyalty, loyBefore.caocao, '月结：主公忠诚不增不减');
   assert.equal(s.game.generals.xiahuiyuan.loyalty, loyBefore.xiahuiyuan + 1, '月结：足俸诸将忠诚 +1');
   assert.equal(s.game.generals.caohong.loyalty, loyBefore.caohong + 1, '月结：足俸诸将忠诚 +1');
@@ -401,7 +400,7 @@ check('设施分次扣费、完工后禁止重复修建', () => {
   assert.equal(Object.values(r.state.facilities)[0].progress, 2); assert.equal(r.state.game.cities[a.home].gold, 600);
   r.state.armies[a.id].ap = true; assert.equal(applyCommand(r.state, command).ok, false);
 });
-check('鼓舞每目标每旬一次，扰乱必须有军师且实际消耗气力', () => {
+check('鼓舞每目标每月一次，扰乱必须有军师且实际消耗气力', () => {
   const s = arena(), a = Object.values(s.armies)[0];
   const extras = Object.values(s.game.generals).filter(g => g.faction === a.faction && !a.officers.includes(g.id)).slice(0, 2);
   assert.equal(extras.length, 2);

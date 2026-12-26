@@ -46,7 +46,7 @@ for (const wildfire of [false, true]) {
   const result = applyCommand(state, command);
   assert.ok(result.ok, result.message);
   const duration = result.state.fires['1,0'].expires - state.turn;
-  assert.ok(view.notes.join().includes(`燃烧${duration === 3 ? '三' : '两'}旬`), '火计预览应考虑军师燎原');
+  assert.ok(view.notes.join().includes(`燃烧${duration === 3 ? '三' : '两'}个月`), '火计预览应考虑军师燎原');
 }
 
 for (const weapon of ['spear', 'ram'] as const) for (const tactic of [false, true]) for (const hp of [40, 600]) {
@@ -76,7 +76,7 @@ for (const defense of [0, 5, 500]) for (const tactic of [false, true]) {
   const preview = attackPreview(state, army, command.at!, tactic);
   const view = pendingView(state, command);
   assert.equal(view.title, tactic ? `${WEAPONS[army.weapon].tactic} · ${city.name}` : `普攻 ${city.name}`, '攻城确认卡不能把战法标为普攻');
-  assert.ok(view.notes.join().includes(tactic ? '20 气力' : '消耗本旬行动'), '破城后压制守军仍须预告行动和气力成本');
+  assert.ok(view.notes.join().includes(tactic ? '20 气力' : '消耗本月行动'), '破城后压制守军仍须预告行动和气力成本');
   const result = applyCommand(state, command);
   assert.equal(result.state.armies[armyId].energy, army.energy - (tactic ? 20 : 0));
   assert.ok(result.ok, result.message);

@@ -6,7 +6,7 @@ import { armyMp } from '../src/core/tactical/combat';
 import { serialize, deserialize } from '../src/core/tactical/state';
 import type { Army, TacticalState } from '../src/core/tactical/types';
 
-/** 跳过 AI 决策，只推进真实旬末状态结算 */
+/** 跳过 AI 决策，只推进真实月末状态结算 */
 const finish = (state: TacticalState): TacticalState => {
   const next = deserialize(serialize(state));
   next.phase = 'ai'; next.aiPrepared = true; next.aiArmyIds = []; next.aiIndex = 0;
@@ -58,9 +58,9 @@ for (const playerTarget of [true, false]) for (const alreadyActed of [false, tru
   assert.equal(commandError(state, { type: 'army', armyId: affected.id, action: 'attack', at: state.armies[caster.id] }, affected.faction), null, '扰乱不禁止普通攻击');
   state = finish(state);
   assert.equal(state.armies[target.id].disrupted, 0);
-  assert.equal(state.armies[target.id].immunity, 1, '扰乱结束后保留一旬免疫');
+  assert.equal(state.armies[target.id].immunity, 1, '扰乱结束后保留一个月免疫');
   state = finish(state);
   assert.equal(state.armies[target.id].immunity, 0);
 }
 
-console.log('status-check: 玩家/敌军、已行动/未行动目标的扰乱跨旬、战法限制、普攻与免疫恢复通过');
+console.log('status-check: 玩家/敌军、已行动/未行动目标的扰乱跨月、战法限制、普攻与免疫恢复通过');

@@ -66,14 +66,13 @@ assert.equal(deployed.state.game.cities.xuchang.gold, gold - 90, '实际出征�
 deployed.state.realm.ap = 0;
 deployed.state.phase = 'ai'; deployed.state.aiPrepared = true; deployed.state.aiArmyIds = [];
 const renewed = advanceAi(deployed.state);
-assert.equal(renewed.realm.ap, 7, '旬末按科技后的上限恢复政令');
-assert.equal(renewed.armies[army.id].mp, armyMp(renewed, player, 'ram', army.officers), '旬末按科技恢复部队移动力');
+assert.equal(renewed.realm.ap, 7, '月末按科技后的上限恢复政令');
+assert.equal(renewed.armies[army.id].mp, armyMp(renewed, player, 'ram', army.officers), '月末按科技恢复部队移动力');
 for (const city of Object.values(renewed.game.cities)) city.owner = player;
 assert.equal(apMax(renewed), 12, '全图占领仍不突破政令上限');
-console.log('research-check: 完整研发、阵营隔离、器械实际扣费、旬末政令/移动力恢复及上限通过');
+console.log('research-check: 完整研发、阵营隔离、器械实际扣费、月末政令/移动力恢复及上限通过');
 
 const monthlyBase = createTacticalGame(42);
-monthlyBase.turn = 2;
 monthlyBase.phase = 'ai'; monthlyBase.aiPrepared = true; monthlyBase.aiArmyIds = [];
 for (const city of Object.values(monthlyBase.game.cities)) { city.gold = 2000; city.food = 2000; }
 const monthlyTech = cloneState(monthlyBase);
@@ -93,7 +92,7 @@ for (const city of Object.values(monthlyBase.game.cities)) {
 assert.equal(boostedMonth.game.turnCount, 1);
 assert.equal(boostedMonth.game.month, monthlyBase.game.month + 1);
 assert.deepEqual(boostedMonth.game.generals, normalMonth.game.generals, '收入科技不改变俸禄引起的忠诚、行动重置和官职结算');
-assert.equal(monthlyBase.turn, 2, '月结不修改原始输入');
+assert.equal(monthlyBase.turn, 0, '月结不修改原始输入');
 console.log('research-check: 月结金粮加成、全部据点阵营隔离及武将结算一致通过');
 
 // 同一战场和随机流比较研发前后伤亡，排除武将特技、宝物、地形与反击干扰

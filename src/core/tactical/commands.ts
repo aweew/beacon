@@ -50,7 +50,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     const weapon = WEAPONS[command.weapon];
     if (!Number.isSafeInteger(command.troops) || command.troops < 1000 || command.troops > cap || command.troops > c.mix[weapon.source]) return `至少 1,000 人，不得超过兵源和主将上限 ${cap}`;
     if (!Number.isSafeInteger(command.food) || command.food < 0 || command.food > c.food || command.food > command.troops * (command.weapon === 'supply' ? 2 : .2)) return '携粮超过库存或容量';
-    if (command.food < Math.ceil(command.troops / 100) * 3) return '至少携带三旬基础口粮';
+    if (command.food < Math.ceil(command.troops / 100) * 3) return '至少携带三个月基础口粮';
     const cost = weaponCost(s, actor, weapon.cost);
     if (c.gold < cost) return `制造器械需要 ${cost} 金`;
     if (!command.at || !Number.isInteger(command.at.q) || !Number.isInteger(command.at.r) || !deployTiles(s, c.id, command.weapon).some(h => hexKey(h) === hexKey(command.at))) return '出城格被占用或无法通行';
@@ -58,7 +58,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   }
   const a = s.armies[command.armyId];
   if (!a || a.faction !== actor) return '无法指挥此部队';
-  if (!a.ap) return '本旬已行动';
+  if (!a.ap) return '本月已行动';
   const at = command.at;
   if (command.action === 'wait') return null;
   if (!at || !Number.isInteger(at.q) || !Number.isInteger(at.r) || !s.tiles[hexKey(at)]) return '目标地格无效';
@@ -210,7 +210,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
           next.fires[hexKey(at)] = { ...at, expires: next.turn + (wildfire ? 3 : 2) };
           if (target) hurt(next, target, Math.ceil(target.troops * (wildfire ? SKILLS.liaoyuan.value : .03) * (hasSkill(next, target, 'huobei', 'advisor') ? .5 : 1)), actor);
         }
-        record(next, `${armyName(next, a)}火计${success ? `成功，地格燃烧${wildfire ? '三' : '两'}旬` : '被识破'}`);
+        record(next, `${armyName(next, a)}火计${success ? `成功，地格燃烧${wildfire ? '三' : '两'}个月` : '被识破'}`);
       } else if (command.action === 'discord') {
         a.energy -= 20;
         const target = armyAt(next, at)!;
@@ -222,7 +222,7 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
         const target = armyAt(next, at)!;
         const success = next.game.rng.chance(strategyChance(next, a, target));
         if (success) {
-          // 玩家下次行动位于旬末之后；已经行动的敌军也须跨旬保留效果
+          // 玩家下次行动位于月末之后；已经行动的敌军也须跨月保留效果
           target.disrupted = target.faction === next.game.playerFaction || !target.ap ? 2 : 1;
           target.immunity = target.disrupted + 1;
           target.mp = Math.floor(target.mp / 2);

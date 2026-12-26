@@ -63,7 +63,7 @@ for (const queue of [
 for (const aiIndex of [0, 1]) {
   const valid = JSON.parse(serialize(base));
   Object.assign(valid, { phase: 'ai', aiPrepared: true, aiArmyIds: ['gone'], aiIndex });
-  assert.equal(deserialize(JSON.stringify(valid)).aiIndex, aiIndex, '已经撤离或被消灭的队列成员仍可恢复，队尾允许等待旬末结算');
+  assert.equal(deserialize(JSON.stringify(valid)).aiIndex, aiIndex, '已经撤离或被消灭的队列成员仍可恢复，队尾允许等待月末结算');
 }
 
 for (const winner of [true, false, 1, '', 'unknown-faction', 'toString', '__proto__', {}, [], undefined]) {

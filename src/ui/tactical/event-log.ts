@@ -3,7 +3,7 @@
  * @returns 可展示的重要事件
  */
 export const visibleEvents = (messages: readonly string[]): string[] => messages.filter(message => {
-  const text = message.replace(/^第 \d+ 旬 · /, '');
+  const text = message.replace(/^第 \d+ (?:回合|旬) · /, '');
   return !/移动 \d+ 格，余 \d+ 移动力$|待命整队，气力 \d+$/.test(text)
     && !/^(我军结束行动，敌军开始调动|我军行动开始)$/.test(text)
     && !/搜索无果(?:，再作打算。)?$/.test(text);

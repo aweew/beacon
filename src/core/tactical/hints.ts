@@ -35,7 +35,7 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
   if (cost === 'water') return { ok: false, text: '这是水域，陆军过不去，得找桥或港口' };
   if (cost === 'mountain') return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}爬不上去` };
   if (facilityAt(s, h)?.kind === 'barrier') return { ok: false, text: '有障碍挡路，绕开走' };
-  // 超出本旬移动力：用更大的预算探一次真实距离，告诉玩家差多少
+  // 超出本月移动力：用更大的预算探一次真实距离，告诉玩家差多少
   const probe = reachable(s, a, a.mp + 14).get(key);
   if (probe && probe.path.length) return { ok: false, text: `这里要 ${probe.cost} 点移动力，这队还剩 ${a.mp}` };
   return { ok: false, text: '道路被阻挡，这队走不到这里' };
@@ -185,7 +185,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
   if (!at) {
     if (cmd.action === 'wait') {
       const gain = waitGain(s, a);
-      return { title: `待命整队 · 气力 +${gain.energy}`, notes: ['本旬结束，不能再走', gain.camp ? '两格内有友军营，恢复量已计入加成与上限' : '', gain.morale ? `鼓励特技，士气 +${gain.morale}` : ''].filter(Boolean), confirmLabel: '待命', tactic: null, error: null };
+      return { title: `待命整队 · 气力 +${gain.energy}`, notes: ['本队本月行动结束，不能再走', gain.camp ? '两格内有友军营，恢复量已计入加成与上限' : '', gain.morale ? `鼓励特技，士气 +${gain.morale}` : ''].filter(Boolean), confirmLabel: '待命', tactic: null, error: null };
     }
     return { ...empty, error: '这条军令没有目标' };
   }
@@ -211,12 +211,12 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     case 'fire': {
       const b = armyAt(s, at);
       const duration = hasSkill(s, a, 'liaoyuan', 'advisor') ? '三' : '两';
-      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧${duration}旬` : `点燃此处，火焰燃烧${duration}旬`);
+      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 火焰燃烧${duration}个月` : `点燃此处，火焰燃烧${duration}个月`);
       return { title: `火计 · ${b ? armyName(s, b) : '点燃地格'}`, notes, confirmLabel: '纵火', tactic: null, error: null };
     }
     case 'discord': {
       const b = armyAt(s, at)!;
-      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 20 气力与本旬行动`);
+      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 20 气力与本月行动`);
       return { title: `离间 ${armyName(s, b)}`, notes, confirmLabel: '离间', tactic: null, error: null };
     }
     case 'disrupt': {
@@ -230,12 +230,12 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       return { title: `鼓舞 ${armyName(s, b)}`, notes, confirmLabel: '鼓舞', tactic: null, error: null };
     }
     case 'extinguish':
-      return { title: '扑灭火焰', notes: ['消耗本旬行动'], confirmLabel: '灭火', tactic: null, error: null };
+      return { title: '扑灭火焰', notes: ['消耗本月行动'], confirmLabel: '灭火', tactic: null, error: null };
     case 'build': {
       const kind = cmd.facility ?? 'barrier';
       const def = FACILITIES[kind];
       const f = facilityAt(s, at);
-      notes.push(`费金 ${buildCost(s, a.faction, def.cost / def.steps).toLocaleString()} · 进度 ${f ? f.progress : 0}/${def.steps} · 消耗本旬行动`);
+      notes.push(`费金 ${buildCost(s, a.faction, def.cost / def.steps).toLocaleString()} · 进度 ${f ? f.progress : 0}/${def.steps} · 消耗本月行动`);
       return { title: `修筑${def.name} ${Math.min(def.steps, (f?.progress ?? 0) + 1)}/${def.steps}`, notes, confirmLabel: '修筑', tactic: null, error: null };
     }
     case 'transfer': {
@@ -243,7 +243,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       const target = b ?? facilityAt(s, at)!;
       const amount = transferAmount(a, target);
       notes.push(`本队余粮 ${(a.food - amount).toLocaleString()} · 交给${b ? armyName(s, b) : '粮站'}`);
-      notes.push(b ? '双方本旬行动结束，剩余移动力清零' : '本队本旬行动结束，剩余移动力清零');
+      notes.push(b ? '双方本月行动结束，剩余移动力清零' : '本队本月行动结束，剩余移动力清零');
       return { title: `交粮 ${amount.toLocaleString()}`, notes, confirmLabel: '交粮', tactic: null, error: null };
     }
     default:

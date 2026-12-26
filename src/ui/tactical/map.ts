@@ -17,7 +17,7 @@ export interface Viewport { x: number; y: number; w: number; h: number }
 /** 地图选择态：不再有所谓「移动/攻击模式」——选中己军即进入指挥态，
  *  绿格、红圈、金圈同时铺出；more 为「更多」里选定的计略/工事，approach 为点过但打不到的敌军 */
 export interface MapSelection { army: string | null; city: string | null; pending: Command | null; approach: Hex | null; more: { action: ArmyAction; facility?: FacilityKind } | null; threat: boolean }
-/** 指挥态部队：己方、我军阶段、本旬还能行动；溃退部队仍在指挥态，但不铺红圈 */
+/** 指挥态部队：己方、我军阶段、本月还能行动；溃退部队仍在指挥态，但不铺红圈 */
 export const commandArmy = (s: TacticalState, selection: MapSelection): Army | undefined => {
   const a = selection.army ? s.armies[selection.army] : undefined;
   return a && a.faction === s.game.playerFaction && s.phase === 'player' && !s.game.winner && a.ap ? a : undefined;
@@ -315,7 +315,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
       const general = s.game.generals[occupant.officers[0]];
       const surname = surnameOf(general.name);
       const routed = occupant.morale <= 0;
-      const status = ours ? (routed ? '溃退 · 只能撤' : occupant.ap ? `还能走 ${occupant.mp} · 可出击` : '本旬已行动') : routed ? '溃退' : `士气 ${occupant.morale}`;
+      const status = ours ? (routed ? '溃退 · 只能撤' : occupant.ap ? `还能走 ${occupant.mp} · 可出击` : '本月已行动') : routed ? '溃退' : `士气 ${occupant.morale}`;
       // 军阵直接落在地面，透明边界保留 34 × 35 的紧凑范围，避免伸入邻格
       entity += `<g class="tac-army${ours && !occupant.ap ? ' tac-spent' : ''}" data-army="${occupant.id}" data-general="${general.id}" transform="translate(${p.x} ${p.y})">
         <title>${ours ? '我军' : '敌军'} · ${escapeHtml(general.name)} · ${WEAPONS[occupant.weapon].name} · ${occupant.troops}人 · ${status} · 士气 ${occupant.morale}</title>

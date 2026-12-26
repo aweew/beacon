@@ -33,7 +33,7 @@ const resOf = (root: ParentNode, key: string): HTMLElement => {
 // ---- 战术模式：顶栏结构只建一次，徽记跨重绘存续 ----
 const goldB = app.querySelector('b[data-res="gold"]')!;
 const city = Object.values(state().game.cities).find((c) => c.owner === state().game.playerFaction)!;
-// 模拟每旬粮秣结算：先减粮，再触发一次顶栏重绘
+// 模拟每月粮秣结算：先减粮，再触发一次顶栏重绘
 const drop1 = Math.min(500, city.food);
 city.food -= drop1;
 click('[data-ui="threat"]');
@@ -46,7 +46,7 @@ assert.equal(app.querySelector('b[data-res="food"]')!.textContent, fmtTroops(tot
 // 核心回归：敌军行动每 180ms 一绘，徽记不能被一下抹掉
 click('[data-ui="threat"]');
 assert.equal(resOf(app, 'food').querySelector('.delta'), foodBadge, '再次重绘后徽记仍在，不被一下抹掉');
-// 同一旬第二次变化合并进同一枚徽记，文字累计、淡出顺延
+// 同一个月第二次变化合并进同一枚徽记，文字累计、淡出顺延
 const drop2 = Math.min(300, city.food);
 city.food -= drop2;
 click('[data-ui="threat"]');

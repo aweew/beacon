@@ -17,6 +17,7 @@ const click = (selector: string): void => {
 const esc = (): void => dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
 assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+assert.match(app.querySelector('.date-badge')?.textContent ?? '', /^\d+年 · [^·]+月 · [^·]+$/);
 // 底部四类互斥且可收起，右侧入口不改动战局或丢失选中对象
 assert.equal(app.querySelectorAll('.command-tabs [data-cat]').length, 4);
 click('.command-tabs [data-cat="city"]');
@@ -252,7 +253,7 @@ assert.ok(app.querySelector('.tac-deck .command-preview'), '再点同格重新�
 click(`[data-hex="${destination[0]}"]`);
 saved = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(saved.armies[army.id]), destination[0]);
-assert.equal(saved.armies[army.id].ap, true, '单纯移动不消耗本旬行动');
+assert.equal(saved.armies[army.id].ap, true, '单纯移动不消耗本月行动');
 assert.ok(app.querySelector(`[data-hex="${destination[0]}"] [data-army="${army.id}"] .tac-army-token`), '紧凑棋子随部队移动');
 assert.ok(app.querySelector('.tac-act b')?.textContent?.includes('行军'), '军令落定后给出分步演出');
 assert.ok(app.querySelector('.tac-fx-runner'), '行军演出沿路线跑一支部队');
@@ -280,9 +281,9 @@ click('[data-ui="wait"]');
 assert.ok(app.querySelector('.tac-deck .command-preview')?.textContent?.includes('待命整队'), '待命预览写明收益');
 click('[data-ui="confirm"]');
 assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
-assert.ok(app.querySelector('.tac-deck')?.textContent?.includes('本旬已行动完'), '行动完毕写明状态');
+assert.ok(app.querySelector('.tac-deck')?.textContent?.includes('本月已行动完'), '行动完毕写明状态');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
-assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本旬朱印是底栏直接子元素');
+assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
 // 手动存档槽互不覆盖，读取恢复回合与军令
 click('[data-ui="save"]'); click('[data-slot="1"]');
 assert.ok(loadGame(dom.window.localStorage, '1'));

@@ -8,15 +8,24 @@ for (const scenario of ['classic', 'heroes'] as const) {
   let state = createTacticalGame(42, scenario);
   const initialMonth = state.game.month;
   const initialCommerce = Object.values(state.game.cities).filter(c => c.owner && c.owner !== state.game.playerFaction).reduce((sum, c) => sum + c.commerce, 0);
-  for (let turn = 0; turn < 18; turn++) {
+  for (let turn = 0; turn < 6; turn++) {
     const ended = applyCommand(state, { type: 'end' });
     assert.ok(ended.ok);
     state = advanceAi(ended.state);
-    assert.equal(Object.keys(state.armies).length, 0, `第 ${turn + 1} 旬 AI 不出兵`);
+    assert.equal(Object.keys(state.armies).length, 0, `第 ${turn + 1} 个月 AI 不出兵`);
     state = advanceAi(state);
     assert.equal(state.phase, 'player');
     assert.equal(state.turn, turn + 1);
-    if (turn === 16) state = deserialize(serialize(state));
+    if (turn === 4) {
+      state = deserialize(serialize(state));
+      // 旧档已过五个月，战术计数仍可能为 17
+      const legacy = deserialize(serialize({ ...state, turn: 17 }));
+      const prepared = advanceAi(applyCommand(legacy, { type: 'end' }).state);
+      assert.equal(Object.keys(prepared.armies).length, 0, '旧档按已结算月份保留休整期');
+      const next = advanceAi(prepared);
+      assert.equal(next.game.turnCount, 6);
+      assert.equal(next.turn, 18, '保留战术计数以延续火焰等效果');
+    }
   }
   assert.equal(state.game.month, (initialMonth - 1 + 6) % 12 + 1, '完整度过六个月');
   const commerce = Object.values(state.game.cities).filter(c => c.owner && c.owner !== state.game.playerFaction).reduce((sum, c) => sum + c.commerce, 0);

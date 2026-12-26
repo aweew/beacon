@@ -17,7 +17,7 @@ for (const scenario of ['classic', 'heroes'] as const) {
     state = ended.state;
     let turnSteps = 0;
     while (state.phase === 'ai' && !state.game.winner) {
-      assert.ok(++turnSteps < 1000, 'AI 应在有限步骤内结束本旬');
+      assert.ok(++turnSteps < 1000, 'AI 应在有限步骤内结束本月');
       if (turnSteps === 2 || turnSteps % 17 === 0) {
         const restored = deserialize(serialize(state));
         assert.equal(serialize(advanceAi(restored)), serialize(advanceAi(state)), '中途恢复后下一步状态和随机流完全一致');
@@ -27,10 +27,10 @@ for (const scenario of ['classic', 'heroes'] as const) {
     }
     assert.equal(state.turn, turn);
     assert.equal(state.phase, 'player');
-    assert.equal(state.game.turnCount, Math.floor(turn / 3));
+    assert.equal(state.game.turnCount, turn);
     assert.equal(state.game.scenario, scenario);
     const saved = serialize(state);
-    assert.equal(serialize(deserialize(saved)), saved, '每旬存档满足完整结构、数值、占位和武将守恒校验');
+    assert.equal(serialize(deserialize(saved)), saved, '每月存档满足完整结构、数值、占位和武将守恒校验');
   }
-  console.log(`campaign-check: ${scenario} 6 旬、2 次月结、${steps} 个 AI 步骤及中途恢复一致性通过`);
+  console.log(`campaign-check: ${scenario} 6 个月、6 次月结、${steps} 个 AI 步骤及中途恢复一致性通过`);
 }
