@@ -1,9 +1,10 @@
-import { createNewGame, cityGenerals, commandCapOf } from '../engine';
+import { createNewGame, cityGenerals, commandCapOf, effStats } from '../engine';
 import { HAN, HUAI, MAP_HEIGHT, MAP_WIDTH, WEI, YANGTZE, YELLOW_RIVER, projectGeo } from '../geography';
 import { geographicGround, tileGeo } from './geography';
 import { HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
 import { WEAPONS, type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
-import { aptitudesOf, type AptitudeGrade } from '../general-profile';
+import { weaponAptitude } from './aptitude';
+export { weaponAptitude } from './aptitude';
 import type { FactionId, General, GameState, ScenarioId, TerrainId } from '../types';
 import { apMax } from './tech';
 
@@ -182,15 +183,6 @@ export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): H
   });
 };
 
-/** 取随军三席中当前兵装的最高适性，冲车和投石车共用器械适性 */
-export const weaponAptitude = (team: General | General[], weapon: Weapon): AptitudeGrade | null => {
-  if (weapon === 'supply') return null;
-  const type = weapon === 'ram' || weapon === 'catapult' ? 'siege' : weapon;
-  if (!Array.isArray(team)) return aptitudesOf(team)[type];
-  const grades = team.map(g => aptitudesOf(g)[type]);
-  return (['S', 'A', 'B', 'C'] as const).find(grade => grades.includes(grade)) ?? null;
-};
-
 export const BASE_ARMY_CAP = 8000;
 
 /** 主将官职决定基础上限，全队对应兵种达到 S 时只增加一次两成 */
@@ -204,7 +196,7 @@ export const deploymentCap = (team: General | General[], weapon: Weapon, limit =
 /** 自动编队建议只使用真实兵源与将领指挥上限 */
 export const suggestDeployment = (s: TacticalState, cityId: string, allowDeputy = false) => {
   const city = s.game.cities[cityId];
-  const ready = deployOfficers(s, cityId).sort((a, b) => b.lead - a.lead);
+  const ready = deployOfficers(s, cityId).sort((a, b) => effStats(s.game, b).lead - effStats(s.game, a).lead);
   const officer = ready[0];
   if (!officer) return null;
   const weapon = (['spear', 'horse', 'bow', 'ship'] as Weapon[]).filter(w => deployTiles(s, cityId, w).length).sort((a, b) => city.mix[WEAPONS[b].source] - city.mix[WEAPONS[a].source])[0];

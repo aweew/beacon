@@ -61,7 +61,7 @@ assert.ok(won.claimedAwards.includes('unity'), '月末胜利同样结算功业')
 assert.equal(advanceAi(won), won, '终局不重复发奖');
 
 const fresh = awardFixture(), suggestion = suggestDeployment(fresh, 'xuchang')!;
-let fighting = applyCommand(fresh, { type: 'deploy', cityId: 'xuchang', officers: [suggestion.officer.id], weapon: 'spear', troops: 1000, food: 100, at: suggestion.at }).state;
+let fighting = applyCommand(fresh, { type: 'deploy', cityId: 'xuchang', officers: [suggestion.officer.id], weapon: 'ram', troops: 1000, food: 100, at: suggestion.at }).state;
 const armyId = Object.keys(fighting.armies)[0];
 const enemyFaction = Object.keys(fighting.game.factions).find(id => id !== fighting.game.playerFaction)!;
 for (const prestige of [80, 100, 120]) for (const peak of [2, 7]) {
@@ -94,7 +94,7 @@ for (let count = 1; count <= 20; count++) {
   fighting.facilities.target = { id: 'target', faction: enemyFaction, kind: 'depot', q: 1, r: 0, hp: 600, progress: 2, food: 0 };
   const command = { type: 'army', armyId, action: count % 2 ? 'attack' : 'tactic', at: { q: 1, r: 0 } } as const;
   const result = applyCommand(fighting, command);
-  assert.ok(result.ok);
+  assert.ok(result.ok, result.message);
   assert.equal(result.state.game.stats.battles, count, '普攻与战法每次只累计一场主动进攻');
   assert.equal(fighting.game.stats.battles, count - 1, '事务原档统计不变');
   assert.equal(result.state.game.prestige, count < 20 ? 20 : 100, '首次进攻和第二十次进攻各领取一次功业');

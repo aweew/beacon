@@ -1,4 +1,6 @@
-import { effStats } from '../engine';
+import { earnExperience } from '../experience';
+import { creditBattle, veteranBonus } from '../battle-record';
+import { effStats, equippedTreasure } from '../engine';
 import { SKILLS } from '../skills';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { FACILITIES, WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
@@ -19,17 +21,46 @@ export const combatStats = (s: TacticalState, a: Army) => {
 };
 /** 夹击只取一次 */
 export const isFlanked = (s: TacticalState, a: Army, b: Army): boolean => Object.values(s.armies).some(ally => ally.id !== a.id && ally.faction === a.faction && ally.morale > 0 && distance(ally, b) === 1 && distance(ally, a) >= 2);
+/** 战法按实际命中对象限用，设施上有部队时优先命中部队。 */
+export const tacticTargetError = (weapon: Weapon, hasArmy: boolean): string | null => {
+  if (weapon === 'ram') return hasArmy ? '破门只能对城防或设施使用' : null;
+  if (weapon === 'catapult' || hasArmy) return null;
+  return `${WEAPONS[weapon].tactic}只能对敌方部队使用`;
+};
+/** 随军武将佩宝中某加成的最大值（名马移动、良弓射程等） */
+const treasureFieldMax = (s: TacticalState, officers: string[], field: 'move' | 'range'): number => {
+  let best = 0;
+  for (const id of officers) {
+    const g = s.game.generals[id];
+    const v = g ? equippedTreasure(s.game, g)?.[field] ?? 0 : 0;
+    if (v > best) best = v;
+  }
+  return best;
+};
+/** 部队实际射程：弩兵随军佩良弓类宝物时射程 +N，其余兵种不变 */
+export const armyRange = (s: TacticalState, a: Army): number => WEAPONS[a.weapon].max + (a.weapon === 'bow' ? treasureFieldMax(s, a.officers, 'range') : 0);
 /** 射程与地形遮挡，弩兵贴身仍可弱近战 */
 export const canAttack = (s: TacticalState, a: Army, at: Hex, tactic = false): boolean => {
   const def = WEAPONS[a.weapon], d = distance(a, at);
   if (!def.attack || !a.ap || a.morale <= 0) return false;
   if (d < def.min && !(a.weapon === 'bow' && d === 1 && !tactic)) return false;
-  if (d > def.max || d < 1 || !lineOfSight(s, a, at)) return false;
+  if (d > armyRange(s, a) || d < 1 || !lineOfSight(s, a, at)) return false;
   const enemy = armyAt(s, at), facility = facilityAt(s, at), cityId = s.tiles[hexKey(at)]?.cityId;
+  if (tactic && tacticTargetError(a.weapon, !!enemy)) return false;
   // 结算优先命中部队，再命中设施；不能借下层敌对目标绕过上层友军保护
   if (enemy) return enemy.faction !== a.faction;
   if (facility) return facility.faction !== a.faction;
   return !!cityId && s.game.cities[cityId].owner !== a.faction;
+};
+/** 围攻由选中部队先手，其他能普攻同一目标的己军按部队顺序跟进 */
+export const surroundAttackers = (s: TacticalState, leader: Army, at: Hex): Army[] => {
+  if (!canAttack(s, leader, at)) return [];
+  if (!armyAt(s, at) && !facilityAt(s, at)) {
+    const city = s.game.cities[s.tiles[hexKey(at)].cityId!];
+    if (!city.defense && !city.garrison && !city.reserve) return [];
+  }
+  return [leader, ...Object.values(s.armies).filter(a =>
+    a.id !== leader.id && a.faction === leader.faction && canAttack(s, a, at))];
 };
 /** 确定性平均伤害，随机浮动仅由提交命令追加 */
 export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): number => {
@@ -42,7 +73,7 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): numb
   if (distance(a, b) === 1 && isFlanked(s, a, b)) scale *= 1.15;
   if (tactic && hasSkill(s, a, 'menglie')) scale *= 1 + SKILLS.menglie.value;
   if (hasSkill(s, b, 'jianbi')) scale *= 1 - SKILLS.jianbi.value;
-  let bonus = 0;
+  let bonus = veteranBonus(a.officers.map(id => s.game.generals[id]));
   if (a.officers.slice(0, 2).some(id => {
     const g = s.game.generals[id];
     return g?.skills.includes('hengdao') && effStats(s.game, g).war > def.war;
@@ -87,11 +118,14 @@ export const ignitionRate = (s: TacticalState, a: Army, b: Army): number => {
   const rate = hasSkill(s, a, 'chiyan', 'advisor') ? SKILLS.chiyan.value : hasSkill(s, a, 'liaoyuan', 'advisor') ? SKILLS.liaoyuan.value : .03;
   return hasSkill(s, b, 'huobei', 'advisor') ? rate / 2 : rate;
 };
-/** 每月移动力：斥候与疾行各 +1，封顶 6 */
-export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0));
+/** 每月移动力：斥候与疾行各 +1，封顶 6；随军名马宝物再 +N，不受封顶限制 */
+export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0)) + treasureFieldMax(s, officers, 'move');
 /** 攻击预览描述使用实际规则与伤害上下限 */
 export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false): string => {
-  if (!canAttack(s, a, at, tactic)) return '目标不在合法射程内，或射线被山地遮挡';
+  if (!canAttack(s, a, at, tactic)) {
+    const reason = tactic ? tacticTargetError(a.weapon, !!armyAt(s, at)) : null;
+    return reason ?? '目标不在合法射程内，或射线被山地遮挡';
+  }
   const b = armyAt(s, at);
   if (!b) {
     const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
@@ -156,8 +190,18 @@ export const hurt = (s: TacticalState, a: Army, amount: number, captor?: string)
   }
   return loss;
 };
+/**
+ * 战果归属实际造成伤害的部队，辎重不参与兵种成长
+ */
+export const earnArmyExperience = (s: TacticalState, a: Army, amount: number): void => {
+  if (a.weapon === 'supply') return;
+  const type = a.weapon === 'ram' || a.weapon === 'catapult' ? 'siege' : a.weapon;
+  for (const id of a.officers) earnExperience(s.game.generals[id], s.game.turnCount, amount, type);
+};
+
 /** 执行攻击、位移与反击；无需 UI 参与结算 */
 export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolean): void => {
+  if (tactic && !canAttack(s, a, at, true)) return;
   const isPlayerAttack = a.faction === s.game.playerFaction;
   a.ap = false; a.mp = 0;
   if (tactic) a.energy -= 20;
@@ -165,6 +209,8 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
   if (b) {
     const extraTargets = tactic && a.weapon === 'halberd' ? neighbors(b).map(h => armyAt(s, h)).filter((x): x is Army => !!x && x.faction !== a.faction && x.id !== b.id && distance(a, x) === 1).slice(0, 2) : [];
     recordUnderAttack(s, b.faction, armyName(s, b));
+    const targets = [b, ...extraTargets];
+    const before = targets.reduce((sum, target) => sum + target.troops, 0);
     const loss = hurt(s, b, damage(s, a, b, tactic) * s.game.rng.range(.95, 1.05), a.faction);
     if (isPlayerAttack) record(s, `${armyName(s, a)}${tactic ? WEAPONS[a.weapon].tactic : '攻击'}${armyName(s, b)}，伤亡 ${loss}`);
     if (s.armies[b.id] && tactic && ['spear', 'horse', 'ship'].includes(a.weapon)) {
@@ -183,8 +229,13 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
       b.counter = false;
       const weak = ['bow', 'ram', 'catapult', 'supply'].includes(b.weapon);
       const back = hurt(s, a, damage(s, b, a) * (weak ? .2 : .5), b.faction);
+      earnArmyExperience(s, b, back);
+      if (back) creditBattle(b.officers.map(id => s.game.generals[id]), { battles: 1, victories: Number(!a.troops) });
       if (isPlayerAttack) record(s, `${armyName(s, b)}反击，${armyName(s, a)}损失 ${back}`);
     }
+    earnArmyExperience(s, a, before - targets.reduce((sum, target) => sum + target.troops, 0));
+    const victories = targets.filter(target => !target.troops).length;
+    creditBattle(a.officers.map(id => s.game.generals[id]), { battles: 1, victories });
   } else {
     const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
     const f = facilityAt(s, at);
@@ -196,9 +247,11 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
     } else {
       const c = s.game.cities[s.tiles[hexKey(at)].cityId!];
       recordUnderAttack(s, c.owner, c.name);
+      if (c.defense || c.garrison || c.reserve) creditBattle(a.officers.map(id => s.game.generals[id]), { battles: 1 });
       if (c.defense > 0) {
         const actual = Math.min(c.defense, wallDamage);
         c.defense -= actual;
+        earnArmyExperience(s, a, actual * 3);
         if (isPlayerAttack) record(s, `${armyName(s, a)}攻击${c.name}，城防 −${actual}，余 ${c.defense}`);
       } else {
         // 城防破后才攻击驻军，藏兵一次性转入步兵
@@ -207,6 +260,7 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
         let left = loss;
         for (const type of ['inf', 'cav', 'arc', 'nav'] as const) { const n = Math.min(left, c.mix[type]); c.mix[type] -= n; left -= n; }
         c.garrison -= loss;
+        earnArmyExperience(s, a, loss);
         if (isPlayerAttack) record(s, `${c.name}守军损失 ${loss}，剩余 ${c.garrison}；空城需相邻陆军入驻`);
       }
     }

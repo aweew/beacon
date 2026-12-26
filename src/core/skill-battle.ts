@@ -1,3 +1,4 @@
+import { veteranBonus } from './battle-record';
 import type { City, GameState, General, TerrainId, TroopMix, TroopTypeId } from './types';
 import { effStats } from './engine';
 import { tierOfCity } from './data';
@@ -69,7 +70,7 @@ export const armyPower = (s: GameState, c: ArmyContext, skills = true, moraleLos
     if (skills && ['plain', 'grass'].includes(c.terrain)) power *= 1 + armySkill(s, c.formation, 'jixing');
     if (skills && ['river', 'sea'].includes(c.terrain) && mix.nav >= c.troops * .5) power *= 1 + armySkill(s, c.formation, 'shuixi');
   }
-  return power;
+  return skills ? power * (1 + veteranBonus(formationMembers(s, c.formation))) : power;
 };
 
 /** 对手军师优先提供谋略防御，否则用战将最高智力 */
@@ -196,7 +197,9 @@ export const distributeLosses = (total: number, troops: number[]): number[] => {
 /** 编组技能反馈，条件不满足时明确显示，不把持有等同于触发 */
 export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
   const mix = armyMix(c);
-  return formationMembers(s, c.formation).flatMap((g) => g.skills.map((id) => {
+  const members = formationMembers(s, c.formation);
+  const bonus = veteranBonus(members);
+  const notes = members.flatMap((g) => g.skills.map((id) => {
     const skill = SKILLS[id];
     const inSeat = skill.seat === 'any' || (skill.seat === 'strategist' ? c.formation.strategist === g.id : skill.seat === 'warrior' ? [c.formation.leader, c.formation.deputy].includes(g.id) : false);
     let reason = inSeat ? '' : `需${skill.seat === 'strategist' ? '军师席' : skill.seat === 'warrior' ? '战将席' : '经营/月结'}`;
@@ -218,4 +221,6 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     const conditional = ['hengdao', 'powei', 'mingxin', 'guanxing', 'chiyan', 'wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
     return `${g.name}·${skill.name}：${reason ? `未生效（${reason}）` : conditional ? '条件触发' : '已生效'}`;
   }));
+  if (bonus) notes.push(`百战：战力 +${bonus * 100}%`);
+  return notes;
 };

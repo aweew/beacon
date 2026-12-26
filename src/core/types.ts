@@ -1,3 +1,5 @@
+import type { CombatExperience } from './experience';
+
 export type FactionId = string;
 
 /** 剧本：史实分年登场 / 英雄集结（全员开局可用） */
@@ -36,7 +38,7 @@ export type StatKey = 'lead' | 'war' | 'int' | 'pol';
 
 export type TreasureRarity = 'rare' | 'epic' | 'legend';
 
-export type TreasureKind = 'blade' | 'sword' | 'spear' | 'horse' | 'armor' | 'book' | 'tally' | 'jade' | 'vessel';
+export type TreasureKind = 'blade' | 'sword' | 'spear' | 'horse' | 'armor' | 'book' | 'tally' | 'jade' | 'vessel' | 'bow';
 
 export interface TreasureDef {
   id: string;
@@ -46,6 +48,14 @@ export interface TreasureDef {
   effects: Partial<Record<StatKey, number>>;
   desc: string; // 效果文案（配表直书）
   lore: string; // 典故一句
+  /** 详细来历：过往事件与人物关联，道具详情「来历」栏展示 */
+  story?: string;
+  /** 随军加成：所部每月移动力 +N，不受常规 6 点上限约束 */
+  move?: number;
+  /** 随军时所部获得涉水之能：视同水军适性 A，无桥可涉江河（的卢跃檀溪） */
+  wade?: boolean;
+  /** 随弩兵部队时攻击射程 +N 格 */
+  range?: number;
 }
 
 /** 宝物所在：hidden=尚未出土（藏于某城），stash=已出土入府库，held=武将在佩 */
@@ -79,6 +89,8 @@ export interface General {
   acted: boolean; // 当月已行动
   dead: boolean;
   rank: RankId; // 官职：决定指挥上限与月俸
+  experience?: CombatExperience;
+  battleRecord?: { battles: number; victories: number; captures: number };
   merit: number; // 功勋：战功/单挑/搜索劝降积功，月度结算迁转
 }
 

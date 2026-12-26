@@ -1,3 +1,4 @@
+import { marchGrades, type MarchGrades } from './aptitude';
 import type { Army, Hex, TacticalState, Tile } from './types';
 
 export const DIRECTIONS: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
@@ -39,14 +40,27 @@ export const lineOfSight = (s: TacticalState, a: Hex, b: Hex): boolean => {
   }
   return true;
 };
-/** 舟师走水格，其余部队走陆地或桥 */
-export const terrainCost = (tile: Tile | undefined, a: Army): number => {
+const MOUNTAIN_COST = { S: 2, A: 3, B: 4, C: 5 };
+const SHIP_COST = { S: 1, A: 2, B: 3, C: 4 };
+
+/** 主动行军按适性耗力。部署、迁档和推击不提供行军适性，不能借涉水进入无桥水域。 */
+export const terrainCost = (tile: Tile | undefined, a: Army, grades?: MarchGrades, from?: Tile): number => {
   if (!tile) return Infinity;
-  if (a.weapon === 'ship') return tile.ground === 'water' ? 1 : Infinity;
-  if (tile.ground === 'water' && !tile.bridge) return Infinity;
-  if (tile.road || tile.bridge) return 1;
-  if (tile.ground === 'mountain') return ['ram', 'catapult', 'supply'].includes(a.weapon) ? Infinity : a.weapon === 'horse' ? 4 : 3;
-  if (tile.ground === 'forest' || tile.ground === 'hill') return a.weapon === 'horse' || ['ram', 'catapult', 'supply'].includes(a.weapon) ? 3 : 2;
+  if (a.weapon === 'ship') return tile.ground === 'water' ? SHIP_COST[grades?.water ?? 'S'] : Infinity;
+  if (tile.bridge) return 1;
+  const isHeavy = ['ram', 'catapult', 'supply'].includes(a.weapon);
+  if (tile.ground === 'water') {
+    // 陆军只能涉过一格水，分次下令或跨月也须先上岸。
+    if (isHeavy || (from?.ground === 'water' && !from.bridge)) return Infinity;
+    return grades?.water === 'S' ? 2 : grades?.water === 'A' ? 3 : Infinity;
+  }
+  if (tile.ground === 'mountain') {
+    if (isHeavy) return tile.road ? 2 : Infinity;
+    const cost = MOUNTAIN_COST[grades?.land ?? 'A'] + (a.weapon === 'horse' ? 1 : 0);
+    return tile.road ? Math.max(2, cost - 1) : cost;
+  }
+  if (tile.road) return 1;
+  if (tile.ground === 'forest' || tile.ground === 'hill') return a.weapon === 'horse' || isHeavy ? 3 : 2;
   return 1;
 };
 /** 判断敌军是否具有近战控制能力，舟师的水域限制在目标格判断 */
@@ -67,6 +81,7 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       if (enemy.weapon !== 'ship' || s.tiles[key]?.ground === 'water') enemyZones.add(key);
     }
   }
+  const grades = marchGrades(s, a);
   const skills = s.game.generals[a.officers[0]]?.skills;
   const leaveCost = !enemyZones.has(hexKey(a)) || skills?.includes('feichi') ? 0 : skills?.includes('duanhou') ? 1 : 2;
   const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
@@ -77,6 +92,7 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
     const entry = result.get(hexKey(current.h))!;
     if (current.cost !== entry.cost) continue;
     if (entry.path.length && enemyZones.has(hexKey(current.h))) continue;
+    const from = s.tiles[hexKey(current.h)];
     for (const h of neighbors(current.h)) {
       const key = hexKey(h);
       const tile = s.tiles[key];
@@ -84,7 +100,7 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       const occupant = occupied.get(key);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = entry.path.length ? 0 : leaveCost;
-      let cost = current.cost + terrainCost(tile, a) + leave;
+      let cost = current.cost + terrainCost(tile, a, grades, from) + leave;
       if (cost > budget) continue;
       if (enemyZones.has(key)) cost = budget;
       if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;

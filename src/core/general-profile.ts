@@ -1,3 +1,4 @@
+import { trainingProgress } from './experience';
 import type { General } from './types';
 
 export type AptitudeGrade = 'S' | 'A' | 'B' | 'C';
@@ -386,11 +387,22 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
 export const courtesyNameOf = (g: Pick<General, 'id'>): string => Object.hasOwn(COURTESY_NAMES, g.id) ? COURTESY_NAMES[g.id] : '';
 
 /** 统武决定陆战基础档，智力补弩兵、政治补器械，最后按人物专长覆盖；不受宝物、阵营和存档版本影响 */
-export const aptitudesOf = (g: Pick<General, 'id' | 'lead' | 'war'> & Partial<Pick<General, 'int' | 'pol'>>): GeneralAptitudes => {
+export const baseAptitudesOf = (g: Pick<General, 'id' | 'lead' | 'war'> & Partial<Pick<General, 'int' | 'pol'>>): GeneralAptitudes => {
   const base: AptitudeGrade = Math.max(g.lead, g.war) >= 80 ? 'B' : 'C';
   return {
     horse: base, halberd: base, bow: (g.int ?? 0) >= 80 ? 'B' : base, spear: base,
     siege: (g.pol ?? 0) >= 80 ? 'B' : 'C', ship: 'C',
     ...SPECIALTIES[g.id],
   };
+};
+
+/** 各兵种独立晋级，属性成长和宝物不改变其他兵种的初始档位 */
+export const aptitudesOf = (g: Parameters<typeof baseAptitudesOf>[0] & Pick<General, 'experience'>): GeneralAptitudes => {
+  const grades = baseAptitudesOf(g);
+  if (g.experience) {
+    for (const type of Object.keys(g.experience.training) as AptitudeType[]) {
+      grades[type] = trainingProgress(grades[type], g.experience.training[type] ?? 0).grade;
+    }
+  }
+  return grades;
 };

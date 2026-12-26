@@ -54,7 +54,7 @@ export interface TacticalState {
   /** 玩家政令：行动力每月回满，内政与出征各耗 1；技巧值月入，用于研发科技 */
   realm: { ap: number; skill: number; techs: TechId[] };
 }
-export type ArmyAction = 'move' | 'attack' | 'tactic' | 'fire' | 'discord' | 'disrupt' | 'rally' | 'extinguish' | 'wait' | 'enter' | 'build' | 'transfer';
+export type ArmyAction = 'move' | 'attack' | 'surround' | 'tactic' | 'fire' | 'discord' | 'disrupt' | 'rally' | 'extinguish' | 'wait' | 'enter' | 'build' | 'transfer';
 export type Command =
   | { type: 'deploy'; cityId: string; officers: string[]; weapon: Weapon; troops: number; food: number; at: Hex }
   | { type: 'army'; armyId: string; action: ArmyAction; at?: Hex; facility?: FacilityKind }

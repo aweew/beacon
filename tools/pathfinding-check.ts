@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { marchGrades } from '../src/core/tactical/aptitude';
 import { Rng } from '../src/core/rng';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { armyAt, facilityAt, hexKey, inEnemyZone, neighbors, reachable, terrainCost, type Reach } from '../src/core/tactical/grid';
@@ -8,6 +9,7 @@ import { WEAPONS, type Army, type Ground, type Hex, type TacticalState, type Wea
 
 /** 保留优化前的扫描式寻路作为差分基线，检查等价路线而不以耗时作为通过条件 */
 const referenceReachable = (s: TacticalState, a: Army, budget = a.mp): Map<string, Reach> => {
+  const grades = marchGrades(s, a);
   const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
   const queue: { h: Hex; cost: number }[] = [{ h: a, cost: 0 }];
   while (queue.length) {
@@ -22,7 +24,7 @@ const referenceReachable = (s: TacticalState, a: Army, budget = a.mp): Map<strin
       const occupant = armyAt(s, h);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = !entry.path.length && inEnemyZone(s, a, a) ? (s.game.generals[a.officers[0]]?.skills.includes('duanhou') ? 1 : 2) : 0;
-      let cost = current.cost + terrainCost(tile, a) + leave;
+      let cost = current.cost + terrainCost(tile, a, grades, s.tiles[hexKey(current.h)]) + leave;
       if (cost > budget) continue;
       if (inEnemyZone(s, a, h)) cost = budget;
       if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;

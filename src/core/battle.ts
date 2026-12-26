@@ -1,3 +1,5 @@
+import { earnExperience } from './experience';
+import { creditBattle } from './battle-record';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan, type SiegeRound } from './siege';
 import { armyPower, armySkill, armySkillNotes, distributeLosses, evaluateClash, formationError, formationMembers, selectFormation, type ArmyContext, type Formation } from './skill-battle';
 import { skillValue } from './skills';
@@ -343,6 +345,8 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   let aLoss = siege.attackerLoss;
   let dLoss = siege.defenderLoss;
   const captured = siege.captured;
+  for (const army of armies) creditBattle(formationMembers(s, army.formation), { battles: 1, captures: Number(captured) });
+  creditBattle(formationMembers(s, defenderArmy.formation), { battles: 1, victories: Number(!captured) });
   to.defense = siege.wall;
   const losses = distributeLosses(aLoss, forces.map((f) => f.troops)).map((loss, i) => Math.round(loss * (1 - Math.min(.2, clash.attackerReduction[i] + (!captured ? armySkill(s, armies[i].formation, 'duanhou') : 0)))));
   aLoss = losses.reduce((sum, loss) => sum + loss, 0);
@@ -368,6 +372,15 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
 
   // 3) 结算：出兵按构成抽减并记录构成（克城/退兵以此继承）
   const removedComps = forces.map((f) => removeGarrisonMix(s.cities[f.fromId], f.troops));
+  // 只分摊减伤后的真实兵损，避免每路会攻都领取全额战果。
+  const kills = distributeLosses(dLoss, forces.map(f => f.troops));
+  armies.forEach((army, i) => {
+    for (const g of formationMembers(s, army.formation)) earnExperience(g, s.turnCount, kills[i], removedComps[i]);
+  });
+  const defenders = { ...to.mix, inf: to.mix.inf + to.reserve };
+  if (defTotal) {
+    for (const g of formationMembers(s, defenderArmy.formation)) earnExperience(g, s.turnCount, aLoss, defenders);
+  }
   const joined = combineMixes(removedComps); // 联军构成
   applyDefenderLosses(to, dLoss);
   // 战争伤亡折损人口：守城方损失更重，攻方主城承担己方伤亡

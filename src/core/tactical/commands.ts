@@ -1,6 +1,7 @@
+import { creditBattle } from '../battle-record';
 import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
-import { armyMp, armyName, canAttack, hasSkill, hurt, ignitionRate, record, resolveAttack, strategyChance } from './combat';
+import { armyMp, armyName, canAttack, earnArmyExperience, hasSkill, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { addPrestige } from '../awards';
@@ -74,8 +75,15 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     return null;
   }
   if (a.morale <= 0) return '部队已溃退，只能移动、入驻或待命';
+  if (command.action === 'surround') {
+    return surroundAttackers(s, a, at).length >= 2 ? null : '围攻需要至少两支能攻击同一目标的己方部队';
+  }
   if (command.action === 'attack' || command.action === 'tactic') {
-    if (command.action === 'tactic' && (a.energy < 20 || a.morale < 20 || a.disrupted > 0)) return '战法需要 20 气力、20 士气且未受扰乱';
+    if (command.action === 'tactic') {
+      const reason = tacticTargetError(a.weapon, !!armyAt(s, at));
+      if (reason) return reason;
+      if (a.energy < 20 || a.morale < 20 || a.disrupted > 0) return '战法需要 20 气力、20 士气且未受扰乱';
+    }
     return canAttack(s, a, at, command.action === 'tactic') ? null : '目标不在射程内、被遮挡或不是敌军';
   }
   if (command.action === 'build') {
@@ -163,9 +171,17 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
         if (next.fires[hexKey(h)] && !a.burned?.includes(hexKey(h))) { a.burned = [...(a.burned ?? []), hexKey(h)]; hurt(next, a, Math.ceil(a.troops * .03 * (hasSkill(next, a, 'huobei', 'advisor') ? .5 : 1))); if (!next.armies[a.id]) break; }
       }
       if (actor === next.game.playerFaction) record(next, `${armyName(next, a)}移动 ${route.path.length} 格，余 ${a.mp} 移动力`);
-    } else if (command.action === 'attack' || command.action === 'tactic') {
-      resolveAttack(next, a, at, command.action === 'tactic');
-      if (actor === next.game.playerFaction) next.game.stats.battles++;
+    } else if (command.action === 'attack' || command.action === 'tactic' || command.action === 'surround') {
+      const attackers = command.action === 'surround' ? surroundAttackers(next, a, at) : [a];
+      const target = armyAt(next, at) ?? facilityAt(next, at);
+      const city = next.game.cities[next.tiles[hexKey(at)].cityId ?? ''];
+      for (const attacker of attackers) {
+        resolveAttack(next, attacker, at, command.action === 'tactic');
+        if (actor === next.game.playerFaction) next.game.stats.battles++;
+        // 不追打同格下层目标，未出手的部队保留行动
+        if (target ? (armyAt(next, at) ?? facilityAt(next, at)) !== target
+          : !city.defense && !city.garrison && !city.reserve) break;
+      }
     } else if (command.action === 'enter') {
       const c = next.game.cities[next.tiles[hexKey(at)].cityId!];
       const captured = c.owner !== actor;
@@ -181,6 +197,7 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
           next.game.stats.maxCities = Math.max(next.game.stats.maxCities, Object.values(next.game.cities).filter(city => city.kind === 'city' && city.owner === actor).length);
           addPrestige(next.game, 30);
         }
+        creditBattle(a.officers.map(id => next.game.generals[id]), { battles: 0, captures: 1 });
         for (const gid of a.officers) addMerit(next.game, next.game.generals[gid], 5);
       }
       addGarrisonMix(c, a.troops, { inf: 0, cav: 0, arc: 0, nav: 0, [WEAPONS[a.weapon].source]: a.troops });
@@ -217,7 +234,11 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
         const wildfire = hasSkill(next, a, 'liaoyuan', 'advisor');
         if (success) {
           next.fires[hexKey(at)] = { ...at, expires: next.turn + (wildfire ? 3 : 2) };
-          if (target) hurt(next, target, Math.ceil(target.troops * ignitionRate(next, a, target)), actor);
+          if (target) {
+            const loss = hurt(next, target, Math.ceil(target.troops * ignitionRate(next, a, target)), actor);
+            if (target.faction !== actor) earnArmyExperience(next, a, loss);
+            if (target.faction !== actor) creditBattle(a.officers.map(id => next.game.generals[id]), { battles: 1, victories: Number(!target.troops) });
+          }
         }
         record(next, `${armyName(next, a)}火计${success ? `成功，地格燃烧${wildfire ? '三' : '两'}个月` : '被识破'}`);
       } else if (command.action === 'discord') {

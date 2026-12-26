@@ -1,3 +1,4 @@
+import { monthlyExperienceCap } from '../experience';
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
 import { TREASURES } from '../data';
@@ -70,6 +71,17 @@ export const deserialize = (raw: string): TacticalState => {
   if (s.game.winner !== null && s.game.winner !== 'none' && (typeof s.game.winner !== 'string' || !Object.hasOwn(s.game.factions, s.game.winner))) throw new Error('胜负状态无效');
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
+    const xp = g.experience;
+    if (xp !== undefined) {
+      if (!xp || !integer(xp.month, s.game.turnCount) || !integer(xp.earned, monthlyExperienceCap)
+        || !xp.training || typeof xp.training !== 'object' || Array.isArray(xp.training)
+        || Object.entries(xp.training).some(([type, points]) => !['horse', 'halberd', 'bow', 'spear', 'siege', 'ship'].includes(type) || !integer(points))
+      ) throw new Error('武将经验无效');
+      const total = Object.values(xp.training).reduce((sum, n) => sum + n, 0);
+      if (!integer(total) || total < xp.earned || total > xp.month * monthlyExperienceCap + xp.earned) throw new Error('武将经验累计无效');
+    }
+    const r = g.battleRecord;
+    if (r !== undefined && (!r || ![r.battles, r.victories, r.captures].every(n => integer(n, 1_000_000_000)))) throw new Error('武将战绩无效');
   }
   for (const g of Object.values(s.game.generals)) {
     // 旧档补齐出生城市后再校验引用，避免新规则让进行中的战局无法搜索

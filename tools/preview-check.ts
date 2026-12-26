@@ -57,6 +57,13 @@ for (const weapon of ['spear', 'ram'] as const) for (const tactic of [false, tru
   const command: Command = { type: 'army', armyId, action: tactic ? 'tactic' : 'attack', at: { q: 1, r: 0 } };
   const before = serialize(state), preview = attackPreview(state, army, command.at!, tactic);
   const view = pendingView(state, command);
+  if (tactic && weapon === 'spear') {
+    assert.equal(pendingView(state, { ...command, action: 'attack' }).tactic, null);
+    assert.match(view.error ?? '', /只能对敌方部队使用/);
+    assert.equal(applyCommand(state, command).ok, false);
+    assert.equal(serialize(state), before);
+    continue;
+  }
   assert.equal(view.title, tactic ? `${WEAPONS[weapon].tactic} · 粮站` : '普攻 粮站', '设施目标也必须显示实际战法与目标名');
   assert.equal(serialize(state), before);
   const result = applyCommand(state, command);
@@ -67,6 +74,7 @@ for (const weapon of ['spear', 'ram'] as const) for (const tactic of [false, tru
 
 for (const defense of [0, 5, 500]) for (const tactic of [false, true]) {
   const state = cloneState(base), army = state.armies[armyId];
+  if (tactic) army.weapon = 'ram';
   const city = state.game.cities.wancheng;
   state.tiles['1,0'].cityId = city.id;
   state.cityHex[city.id] = { q: 1, r: 0 };

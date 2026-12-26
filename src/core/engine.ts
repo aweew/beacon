@@ -1,3 +1,4 @@
+import { experienceProgress } from './experience';
 import { skillValue, SKILLS } from './skills';
 import { City, FactionId, General, GameState, LogKind, ScenarioId, StatKey, TreasureDef, TreasureState, TroopMix, TroopTypeId } from './types';
 import { createGame, initialRankFor, nextRankOf, RANKS, tierOfCity, TREASURES } from './data';
@@ -213,9 +214,15 @@ export function equippedTreasure(s: GameState, g: General): TreasureDef | null {
   return null;
 }
 
-/** 含宝物加成的实际属性 */
+/** 基础属性先叠加战斗成长，再计算宝物 */
 export function effStats(s: GameState, g: General): Record<StatKey, number> {
   const out: Record<StatKey, number> = { lead: g.lead, war: g.war, int: g.int, pol: g.pol };
+  if (g.experience) {
+    const { bonus } = experienceProgress(g);
+    out.lead += bonus.lead;
+    out.war += bonus.war;
+    out.int += bonus.int;
+  }
   const tr = equippedTreasure(s, g);
   if (tr) {
     for (const [k, v] of Object.entries(tr.effects)) out[k as StatKey] += v!;

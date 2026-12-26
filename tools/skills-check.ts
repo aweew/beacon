@@ -1,3 +1,5 @@
+import { battleProgress } from '../src/core/battle-record';
+import { battleRecordHTML } from '../src/ui/general-profile';
 import assert from 'node:assert/strict';
 import { createNewGame, actInternal, actTrain, actConscript, actSettle, endTurn, actSearch, actRecruit, actSearchTreasure, commandCapOf } from '../src/core/engine';
 import { SKILLS } from '../src/core/skills';
@@ -29,6 +31,18 @@ d.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; d.garrison = 10000; d.reserve = 
 const a: ArmyContext = { city: c, troops: 5000, terrain: 'plain', siege: true, defending: false, formation: { leader: g.id, strategist: mage.id } };
 const b: ArmyContext = { city: d, troops: 10000, terrain: 'plain', siege: false, defending: true, formation: { leader: enemy.id } };
 const basic = armyPower(s, a);
+for (const [points, level, tier] of [[0, 1, 0], [4, 1, 0], [5, 2, 1], [10, 3, 2], [19, 4, 2], [20, 5, 3], [30, 5, 3]]) {
+  g.battleRecord = { battles: points, victories: 0, captures: 0 };
+  assert.equal(battleProgress(g).level, level);
+  assert.equal(battleProgress(g).tier, tier);
+  assert.ok(Math.abs(armyPower(s, a) / basic - (1 + tier * .02)) < 1e-10);
+}
+mage.battleRecord = { battles: 10, victories: 0, captures: 0 };
+assert.ok(Math.abs(armyPower(s, a) / basic - 1.06) < 1e-10);
+assert.match(battleRecordHTML(g, 'classic', s.turnCount), /三级特技已解锁/);
+delete g.battleRecord;
+delete mage.battleRecord;
+assert.match(battleRecordHTML(g, 'tactical', s.turnCount), /还差 20 点/);
 g.skills = ['buzhen']; assert.ok(Math.abs(armyPower(s, a) / basic - 1.12) < 1e-10);
 g.skills = ['tieqi']; assert.equal(armyPower(s, a), basic);
 c.mix = { inf: 0, cav: 10000, arc: 0, nav: 0 }; assert.ok(Math.abs(armyPower(s, a) / armyPower(s, a, false) - 1.2) < 1e-10);
@@ -52,6 +66,14 @@ previewAttack(s, [{ fromId: c.id, troops: 5000 }], adjacent);
 s.rng.next = savedRng;
 assert.equal(tryAttack(s, [{ fromId: c.id, troops: .1 }], adjacent.id, false).ok, false);
 assert.equal(tryAttack(s, [{ fromId: c.id, troops: 1000 }, { fromId: adjacent.id, troops: 1000 }], adjacent.id, false).ok, false);
+
+assert.equal(g.battleRecord, undefined);
+const battle = tryAttack(s, [{ fromId: c.id, troops: 1000, formation: a.formation }], adjacent.id, false);
+assert.ok(battle.ok, battle.msg);
+assert.equal(battleProgress(g).points, battle.report?.captured ? 6 : 1);
+assert.deepEqual(mage.battleRecord, g.battleRecord);
+assert.equal(Object.values(g.experience?.training ?? {}).reduce((sum, n) => sum + n, 0), Math.min(1000, battle.report!.defenderLoss));
+assert.deepEqual(g.experience, mage.experience);
 
 // 执行类技能、上限与人口守恒
 const setup = () => {

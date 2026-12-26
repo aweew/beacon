@@ -36,6 +36,105 @@ const arena = (): TacticalState => {
   s.armies[b.id] = b;
   return s;
 };
+check('野战战法只打部队，破门只打城防和设施，抛石兼用', () => {
+  for (const weapon of ['spear', 'halberd', 'bow', 'horse', 'ship', 'ram', 'catapult'] as const) {
+    const s = arena();
+    const [a, b] = Object.values(s.armies);
+    a.weapon = weapon;
+    const at = { q: a.q + WEAPONS[weapon].min, r: a.r };
+    Object.assign(b, at);
+    const attack = { type: 'army', armyId: a.id, action: 'attack', at } as const;
+    const tactic = { ...attack, action: 'tactic' } as const;
+    const siege = weapon === 'ram' || weapon === 'catapult';
+    s.facilities.target = { ...at, id: 'target', faction: b.faction, kind: 'tower', hp: 800, progress: 2, food: 0 };
+    assert.equal(applyCommand(s, tactic).ok, weapon !== 'ram', '设施上优先命中部队');
+    delete s.armies[b.id];
+    assert.equal(applyCommand(s, tactic).ok, siege, weapon);
+    delete s.facilities.target;
+    const city = s.game.cities[b.home];
+    city.owner = b.faction;
+    city.defense = 100;
+    s.tiles[hexKey(at)].cityId = city.id;
+    s.cityHex[city.id] = at;
+    const view = pendingView(s, attack);
+    assert.equal(!!view.tactic, siege, weapon);
+    assert.ok(applyCommand(s, attack).state.game.cities[city.id].defense < 100);
+    const result = applyCommand(s, tactic);
+    assert.equal(result.ok, siege, weapon);
+    if (siege) {
+      assert.ok(result.state.game.cities[city.id].defense < 100);
+      assert.equal(result.state.armies[a.id].energy, a.energy - 20);
+    } else {
+      assert.match(result.message, /只能对敌方部队使用/);
+      assert.ok(view.notes.includes(result.message));
+      assert.equal(result.state, s);
+      city.defense = 0;
+      assert.equal(applyCommand(s, tactic).ok, false, '破城后守军仍属城池目标');
+    }
+  }
+});
+check('围攻只消耗实际出手部队的行动，目标消失立即停止', () => {
+  const s = arena();
+  const [leader, enemy] = Object.values(s.armies);
+  const cmd = { type: 'army', armyId: leader.id, at: { q: 4, r: 4 }, action: 'surround' } as const;
+  assert.equal(applyCommand(s, cmd).ok, false);
+  const ally = s.armies.ally = { ...leader, id: 'ally', q: 5 };
+  assert.equal(pendingView(s, { ...cmd, action: 'attack' }).attackers?.length, 2);
+  const result = applyCommand(s, cmd);
+  assert.ok(result.ok && !result.state.armies.ally.ap && !result.state.armies[leader.id].ap);
+  assert.equal(result.state.game.stats.battles, s.game.stats.battles + 2);
+  enemy.troops = 1;
+  const early = applyCommand(s, cmd);
+  assert.ok(early.ok && !early.state.armies.enemy && early.state.armies.ally.ap);
+  ally.ap = false;
+  assert.equal(applyCommand(s, cmd).ok, false);
+});
+
+check('围攻城池可接续破防，守军清零后不消耗后续部队行动', () => {
+  const s = arena();
+  const [leader, enemy] = Object.values(s.armies);
+  const at = { q: 4, r: 4 };
+  const city = s.game.cities[enemy.home];
+  delete s.armies[enemy.id];
+  s.tiles[hexKey(at)].cityId = city.id;
+  s.cityHex[city.id] = at;
+  city.owner = enemy.faction;
+  city.defense = 1;
+  city.reserve = 0;
+  city.garrison = 1;
+  city.mix = { inf: 1, cav: 0, arc: 0, nav: 0 };
+  s.armies.second = { ...leader, id: 'second', q: 5 };
+  s.armies.third = { ...leader, id: 'third', q: 4, r: 5 };
+  const cmd = { type: 'army', armyId: leader.id, at, action: 'surround' } as const;
+  const result = applyCommand(s, cmd);
+  assert.ok(result.ok && !result.state.armies.second.ap && result.state.armies.third.ap);
+  assert.equal(result.state.game.cities[city.id].garrison, 0);
+  assert.equal(result.state.game.cities[city.id].owner, enemy.faction);
+  assert.equal(applyCommand(result.state, { ...cmd, armyId: 'third' }).ok, false);
+});
+
+check('战绩只在实战结算，反击与击溃分别记功，百战三级提升伤害', () => {
+  const s = arena();
+  const [a, b] = Object.values(s.armies);
+  const leader = s.game.generals[a.officers[0]], enemy = s.game.generals[b.officers[0]];
+  leader.skills = [];
+  const opponent = { ...b };
+  const baseDamage = damage(s, a, opponent);
+  attackPreview(s, a, b);
+  assert.equal(leader.battleRecord, undefined);
+  assert.equal(leader.experience, undefined);
+  resolveAttack(s, a, b, false);
+  assert.equal(leader.experience?.training.spear, Math.min(1000, 3000 - b.troops));
+  assert.equal(enemy.experience?.training.spear, Math.min(1000, 3000 - a.troops));
+  assert.deepEqual(enemy.battleRecord, { battles: 1, victories: 0, captures: 0 });
+  assert.deepEqual(leader.battleRecord, enemy.battleRecord);
+  a.troops = 3000; a.morale = 80; a.ap = true;
+  b.troops = 1;
+  leader.battleRecord = { battles: 17, victories: 0, captures: 0 };
+  resolveAttack(s, a, b, false);
+  assert.deepEqual(leader.battleRecord, { battles: 18, victories: 1, captures: 0 });
+  assert.ok(Math.abs(damage(s, a, opponent) - baseDamage * 1.06) <= 1);
+});
 check('事件只提醒我方受袭，同一回合去重，第三方交火照常结算', () => {
   const s = arena();
   const [mine, enemy] = Object.values(s.armies);
@@ -131,7 +230,7 @@ check('交互提示与规则一致：移动、攻击、入驻、待确认、更�
   const mv = pendingView(s5, { type: 'army', armyId: a5.id, action: 'move', at: s5.tiles[dest[0]] });
   assert.ok(mv.title.includes('走到这里') && mv.confirmLabel === '出发', mv.title);
   const atk = pendingView(s5, { type: 'army', armyId: a5.id, action: 'attack', at: { q: 4, r: 4 } });
-  assert.ok(atk.title.includes('普攻') && atk.notes.join().includes('伤亡') && atk.confirmLabel === '出兵', atk.title);
+  assert.ok(atk.title.includes('普攻') && atk.notes.join().includes('伤亡') && atk.confirmLabel === '普通攻击', atk.title);
   const wait = pendingView(s5, { type: 'army', armyId: a5.id, action: 'wait' });
   assert.ok(wait.title.includes('待命') && wait.title.includes('气力') && wait.confirmLabel === '待命', wait.title);
   // 「更多」与 strategyTargets 逐格以 commandError 为准：无军师席时计略给出原因
@@ -170,13 +269,74 @@ check('进入控制区耗尽MP；退出控制区额外消耗；敌占格不可�
   assert.equal(range.get('3,4')?.cost, a.mp); assert.equal(range.has('4,4'), false);
   a.q = 3; assert.equal(reachable(s, a).get('2,4')?.cost, 3);
 });
-check('移动扣MP但保留攻击；占格、不可涉水与山地器械限制', () => {
+check('移动扣MP但保留攻击；占格与低水军适性须走桥', () => {
   const s = arena(), a = Object.values(s.armies)[0]; a.q = 1; a.r = 4;
   s.tiles['2,4'].ground = 'water'; assert.equal(reachable(s, a).has('2,4'), false);
   s.tiles['2,4'].bridge = true;
   const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at: { q: 2, r: 4 } });
   assert.equal(r.ok, true); assert.equal(r.state.armies[a.id].ap, true); assert.equal(r.state.armies[a.id].mp, 3);
   assert.equal(applyCommand(r.state, { type: 'army', armyId: a.id, action: 'move', at: s.armies.enemy }).ok, false);
+});
+check('平原行军最远，山地按三席最高兵装适性扣点，山路减耗且器械只走山路', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  delete s.armies.enemy;
+  a.officers = ['caocao'];
+  assert.equal(reachable(s, a).get('7,4')?.cost, 4);
+  const hill = s.tiles['4,4'];
+  hill.ground = 'mountain';
+  assert.equal(reachable(s, a).get('4,4')?.cost, 3);
+  assert.equal(reachable(s, a).has('7,4'), false);
+  a.officers.push('guanyu');
+  assert.equal(reachable(s, a).get('4,4')?.cost, 2);
+  a.weapon = 'horse';
+  assert.equal(reachable(s, a).get('4,4')?.cost, 4);
+  hill.road = true;
+  assert.equal(reachable(s, a).get('4,4')?.cost, 3);
+  a.weapon = 'catapult';
+  assert.equal(reachable(s, a).get('4,4')?.cost, 2);
+  hill.road = false;
+  assert.equal(reachable(s, a).has('4,4'), false);
+});
+check('涉水预览与结算一致，分次下令和恢复移动力都不能连续涉水', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  delete s.armies.enemy;
+  a.officers = ['caocao'];
+  const river = s.tiles['4,4'];
+  river.ground = s.tiles['5,4'].ground = 'water';
+  assert.equal(reachable(s, a).has('4,4'), false);
+  a.officers.push('guanyu');
+  assert.equal(reachable(s, a).get('4,4')?.cost, 3);
+  a.officers.push('zhouyu');
+  assert.match(moveHint(s, a, river).note ?? '', /水军适性 S/);
+  assert.equal(reachable(s, a).get('5,3')?.cost, 2, '可绕行平原时选低耗路线');
+  assert.match(moveHint(s, a, river).text, /耗 2 移动力/);
+  const result = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at: river });
+  assert.equal(result.ok, true, result.message);
+  const moved = result.state.armies[a.id];
+  assert.equal(moved.mp, 2);
+  for (const mp of [2, 4]) {
+    moved.mp = mp;
+    for (const tile of neighbors(moved)) result.state.tiles[hexKey(tile)].ground = 'water';
+    assert.equal(reachable(result.state, moved).size, 1);
+  }
+  result.state.tiles['5,4'].bridge = true;
+  assert.equal(reachable(result.state, moved).get('5,4')?.cost, 1);
+  a.weapon = 'supply';
+  assert.equal(reachable(s, a).has('4,4'), false);
+});
+check('舟师按水军适性航行且不能上岸', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  delete s.armies.enemy;
+  a.weapon = 'ship';
+  a.mp = 5;
+  for (const t of Object.values(s.tiles)) if (t.r === 4) t.ground = 'water';
+  for (const [id, cost] of [['zhouyu', 1], ['guanyu', 2], ['caocao', 3], ['xiahoudun', 4]] as const) {
+    a.officers = [id];
+    const range = reachable(s, a);
+    assert.equal(range.get('4,4')?.cost, cost);
+    assert.equal(range.has('3,5'), false);
+    assert.equal(range.has('8,4'), cost === 1);
+  }
 });
 check('伤害预览不抽随机；枪兵推击改变位置并阻止反击', () => {
   const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy, seed = s.game.rng.snapshot();
@@ -265,6 +425,17 @@ check('城防破而守军未清不能占领；空城可以占领且不搬无关�
   const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'enter', at: s.cityHex[city.id] });
   assert.equal(r.ok, true); assert.equal(r.state.game.cities.wancheng.owner, a.faction);
   assert.equal(r.state.game.cities.wancheng.garrison, 1000);
+  assert.equal(r.state.game.generals[a.officers[0]].battleRecord?.captures, 1);
+  assert.equal(s.game.generals[a.officers[0]].battleRecord, undefined);
+});
+check('战绩兼容旧档，保存后保留，异常计数拒绝读档', () => {
+  const s = copy();
+  const g = s.game.generals.caocao;
+  assert.equal(g.battleRecord, undefined);
+  g.battleRecord = { battles: 8, victories: 1, captures: 2 };
+  assert.deepEqual(deserialize(serialize(s)).game.generals.caocao.battleRecord, g.battleRecord);
+  g.battleRecord.victories = -1;
+  assert.throws(() => deserialize(serialize(s)), /战绩/);
 });
 check('完整存档随机流恢复相同；损坏兵源/重复武将被拒绝', () => {
   const s = deploy(copy()); s.game.rng.next();

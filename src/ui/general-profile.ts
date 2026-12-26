@@ -1,5 +1,7 @@
+import { experienceProgress, monthlyExperienceCap, trainingProgress } from '../core/experience';
+import { battleProgress, veteranUnlockPoints } from '../core/battle-record';
 import type { General } from '../core/types';
-import { aptitudesOf, courtesyNameOf, type AptitudeType } from '../core/general-profile';
+import { aptitudesOf, baseAptitudesOf, courtesyNameOf, type AptitudeType } from '../core/general-profile';
 import { bioOf } from '../core/general-bios';
 import { escapeHtml } from './labels';
 import type { Weapon } from '../core/tactical/types';
@@ -56,4 +58,36 @@ export const aptitudeHTML = (g: General): string => {
 export const bioHTML = (g: General): string => {
   const bio = bioOf(g);
   return bio ? `<section class="general-bio" aria-label="列传"><h2>列传</h2><p>${escapeHtml(bio)}</p></section>` : '';
+};
+
+/** 显示下一点属性成长，展开后可比较各兵种当前档位与晋级进度 */
+const experienceHTML = (g: General, turn: number, isClassic: boolean): string => {
+  const earned = g.experience?.month === turn ? g.experience.earned : 0;
+  const { total, bonus, next, needed } = experienceProgress(g);
+  const names = { lead: '统率', war: '武力', int: '智力' };
+  const base = baseAptitudesOf(g);
+  const rows = TROOPS.map(({ id, name }) => {
+    const p = trainingProgress(base[id], g.experience?.training[id] ?? 0);
+    return `<span>${name} ${p.grade}${p.next ? ` → ${p.next}　${p.points} / ${p.cost}` : '　已满级'} </span>`;
+  });
+  return `<details class="combat-experience">
+    <summary><strong>经验 ${total}</strong>${next ? `再得 ${needed} 点，${names[next]} +1` : '属性成长已满'} · 兵种熟练度</summary>
+    <div>成长累计　统率 +${bonus.lead} · 武力 +${bonus.war} · 智力 +${bonus.int}</div>
+    <div class="training-progress">${rows.join('')}</div>
+    <div>本月经验 ${earned} / ${monthlyExperienceCap}。敌军每损失 1 人得 1 点。${isClassic ? '各路按兵力分摊，步兵平分给枪戟。' : '每破坏 1 点城防得 3 点。'}换兵种保留进度。</div>
+  </details>`;
+};
+
+/** 两种模式共用战绩进度，按各自的结算口径标注收益 */
+export const battleRecordHTML = (g: General, mode: 'classic' | 'tactical', turn: number): string => {
+  const r = battleProgress(g);
+  const isClassic = mode === 'classic';
+  const effect = isClassic ? '战力' : '对部队伤害';
+  const progress = r.tier === 3 ? '三级特技已解锁' : `5 级解锁三级特技，还差 ${veteranUnlockPoints - r.points} 点`;
+  return `<section class="battle-record" aria-label="武将战绩">
+    <div><strong>战绩 ${r.level} 级 · ${r.points} 点</strong><span>${progress}</span></div>
+    <div>${isClassic ? '参战' : '交战'} ${r.battles} 次（每次 +1） · ${isClassic ? '守胜' : '击溃'} ${r.victories} 次（+2） · 占领 ${r.captures} 次（+5）</div>
+    <div><strong>百战${['', 'Ⅰ', 'Ⅱ', 'Ⅲ'][r.tier]}</strong>${r.tier ? `${effect} +${r.percent}%` : `${effect}加成未解锁`} · 2 / 3 / 5 级加成 2% / 4% / 6%，同队取最高</div>
+    ${experienceHTML(g, turn, isClassic)}
+  </section>`;
 };

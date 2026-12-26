@@ -34,6 +34,7 @@ export const KIND_LABEL: Record<string, string> = {
   tally: '符',
   jade: '玉',
   vessel: '器皿',
+  bow: '弓',
 };
 
 /** 人口展示完整数字，统一千分位分隔（实现见 core/format） */

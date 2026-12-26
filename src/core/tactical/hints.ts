@@ -1,6 +1,7 @@
+import { hasWadeTreasure, marchGrades } from './aptitude';
 import { garrisonCap } from '../engine';
-import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
-import { armyName, attackPreview, canAttack, hasSkill, ignitionRate, strategyChance } from './combat';
+import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
+import { armyName, armyRange, attackPreview, canAttack, hasSkill, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
@@ -28,25 +29,28 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
     const notes: string[] = [];
     if (inEnemyZone(s, a, h)) notes.push('进入敌控制区后会停住');
     if (entry.path.some(p => s.fires[hexKey(p)])) notes.push('途中经过火格，会受到火焰伤害');
+    const path = entry.path.map(p => s.tiles[hexKey(p)]);
+    const grades = marchGrades(s, a);
+    if (path.some(t => t.ground === 'mountain') && !['ram', 'catapult', 'supply'].includes(a.weapon)) {
+      notes.push(`山地行军 · ${WEAPONS[a.weapon].name}适性 ${grades.land}`);
+    }
+    if (a.weapon === 'ship') notes.push(`水军适性 ${grades.water}`);
+    else if (path.some(t => t.ground === 'water' && !t.bridge)) notes.push(hasWadeTreasure(s, a) ? '宝物涉水，可越江河 · 涉水后须上岸或上桥' : `水军适性 ${grades.water}，涉水后须上岸或上桥`);
     return { ok: true, text: `走到这里 · ${entry.path.length} 格 · 耗 ${cost} 移动力 · 还剩 ${Math.max(0, a.mp - cost)}`, note: notes.join('；') || undefined };
   }
   if (!tile) return { ok: false, text: '那里没有立足之地' };
-  const cost = terrainProbe(tile, a);
-  if (cost === 'water') return { ok: false, text: '这是水域，陆军过不去，得找桥或港口' };
-  if (cost === 'mountain') return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}爬不上去` };
+  const from = distance(a, h) === 1 ? s.tiles[hexKey(a)] : undefined;
+  if (!Number.isFinite(terrainCost(tile, a, marchGrades(s, a), from))) {
+    if (a.weapon === 'ship') return { ok: false, text: '舟师只能在水域行军' };
+    if (tile.ground === 'water') return { ok: false, text: from?.ground === 'water' && !from.bridge
+      ? '涉水后须先上岸或上桥' : '步骑需水军适性 A 以上才能涉水，其他部队请走桥' };
+    return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}须走山路` };
+  }
   if (facilityAt(s, h)?.kind === 'barrier') return { ok: false, text: '有障碍挡路，绕开走' };
   // 超出本月移动力：用更大的预算探一次真实距离，告诉玩家差多少
   const probe = reachable(s, a, a.mp + 14).get(key);
   if (probe && probe.path.length) return { ok: false, text: `这里要 ${probe.cost} 点移动力，这队还剩 ${a.mp}` };
   return { ok: false, text: '道路被阻挡，这队走不到这里' };
-};
-
-/**  terrainCost 的定性探测：区分水域与山地，供拒绝文案引用 */
-const terrainProbe = (tile: { ground: string; road?: boolean; bridge?: boolean }, a: Army): 'ok' | 'water' | 'mountain' => {
-  if (a.weapon === 'ship') return tile.ground === 'water' ? 'ok' : 'water';
-  if (tile.ground === 'water' && !tile.bridge) return 'water';
-  if (tile.ground === 'mountain' && !tile.road && !tile.bridge && ['ram', 'catapult', 'supply'].includes(a.weapon)) return 'mountain';
-  return 'ok';
 };
 
 /** 入驻/占领预览与拒绝原因；金圈即 ok:true */
@@ -72,12 +76,13 @@ export const enterHint = (s: TacticalState, a: Army, h: Hex): Hint => {
 export const approachHexes = (s: TacticalState, a: Army, enemy: Hex): Hex[] => {
   const def = WEAPONS[a.weapon];
   if (!def.attack || a.morale <= 0 || !a.ap) return [];
+  const maxR = armyRange(s, a);
   const reach = reachable(s, a);
   const out: Hex[] = [];
-  for (let dq = -def.max; dq <= def.max; dq++) {
-    for (let dr = Math.max(-def.max, -dq - def.max); dr <= Math.min(def.max, -dq + def.max); dr++) {
+  for (let dq = -maxR; dq <= maxR; dq++) {
+    for (let dr = Math.max(-maxR, -dq - maxR); dr <= Math.min(maxR, -dq + maxR); dr++) {
       const d = Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
-      if (d < def.min || d > def.max) continue;
+      if (d < def.min || d > maxR) continue;
       const h = { q: enemy.q + dq, r: enemy.r + dr };
       const key = hexKey(h);
       if (key === hexKey(a) || !s.tiles[key] || armyAt(s, h)) continue;
@@ -100,9 +105,10 @@ export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
   const d = distance(a, enemy);
   const approach = approachHexes(s, a, enemy);
   const suffix = approach.length ? '先走到亮格，再打他。' : '这队走不到他身边。';
+  const maxR = armyRange(s, a);
   if (a.weapon === 'bow' && d === 1) return `弩兵要隔开才能射，邻格不能射。${approach.length ? '先走到亮格，再射他。' : '这队也走不到射位。'}`;
-  if (d >= def.min && d <= def.max && !lineOfSight(s, a, enemy)) return `中间被山地挡住，射不过去。${suffix}`;
-  if (d > def.max) return `${def.name}射程 ${def.min}–${def.max} 格，现在隔 ${d} 格。${suffix}`;
+  if (d >= def.min && d <= maxR && !lineOfSight(s, a, enemy)) return `中间被山地挡住，射不过去。${suffix}`;
+  if (d > maxR) return `${def.name}射程 ${def.min}–${maxR} 格，现在隔 ${d} 格。${suffix}`;
   if (d < def.min) return `${def.name}要隔开才能打，现在太近。${suffix}`;
   return `现在打不到他。${suffix}`;
 };
@@ -160,7 +166,7 @@ export const strategyTargets = (s: TacticalState, a: Army, more: { action: ArmyA
 // ---------------------------------------------------------------------------
 
 export interface PendingTacticButton { label: string; disabled: boolean }
-export interface PendingView { title: string; notes: string[]; confirmLabel: string; tactic: PendingTacticButton | null; error: string | null }
+export interface PendingView { attackMode?: 'attack' | 'tactic'; attackers?: string[]; title: string; notes: string[]; confirmLabel: string; tactic: PendingTacticButton | null; error: string | null }
 
 /** 把一条待确认军令翻成玩家语言；error 非空时确认键禁用（战局已变化等） */
 export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
@@ -174,14 +180,16 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     if (cmd.action !== 'attack' && cmd.action !== 'tactic') return null;
     const block = tacticBlock(s, a);
     const name = WEAPONS[a.weapon].tactic;
-    if (cmd.action === 'tactic') return { label: '改为普攻', disabled: false };
+    if (cmd.action === 'tactic') return { label: '普通攻击', disabled: false };
     if (block || !canAttack(s, a, at!, true)) return null;
-    return { label: `改为${name} · 20 气力`, disabled: false };
+    return { label: `${name} · 20 气力`, disabled: false };
   };
   if (error) return { title: error, notes: [], confirmLabel: '确认', tactic: null, error };
   const notes: string[] = [];
-  const tacticNote = (cmd.action === 'attack') ? tacticBlock(s, a) : null;
-  if (cmd.action === 'attack' && tacticNote) notes.push(tacticNote);
+  if (cmd.action === 'attack' && at) {
+    const reason = tacticTargetError(a.weapon, !!armyAt(s, at)) ?? tacticBlock(s, a);
+    if (reason) notes.push(reason);
+  }
   if (!at) {
     if (cmd.action === 'wait') {
       const gain = waitGain(s, a);
@@ -195,6 +203,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       return { title: hint.text, notes: [hint.note ?? ''].filter(Boolean), confirmLabel: '出发', tactic: null, error: null };
     }
     case 'attack':
+    case 'surround':
     case 'tactic': {
       const b = armyAt(s, at);
       const facility = facilityAt(s, at);
@@ -202,7 +211,12 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       const targetName = b ? armyName(s, b) : facility ? FACILITIES[facility.kind].name : cityId ? s.game.cities[cityId].name : '目标';
       const title = cmd.action === 'tactic' ? `${WEAPONS[a.weapon].tactic} · ${targetName}` : `普攻 ${targetName}`;
       notes.unshift(attackPreview(s, a, at, cmd.action === 'tactic'));
-      return { title, notes, confirmLabel: '出兵', tactic: tacticOf(), error: null };
+      const attackers = surroundAttackers(s, a, at).map(unit => armyName(s, unit));
+      if (cmd.action === 'surround') {
+        return { title: `围攻 ${targetName}`, notes: [`${attackers.join('、')}依次普攻，各耗本月行动`], confirmLabel: '围攻', tactic: null, error: null };
+      }
+      const confirmLabel = cmd.action === 'attack' ? '普通攻击' : `${WEAPONS[a.weapon].tactic} · 20 气力`;
+      return { title, notes, confirmLabel, attackMode: cmd.action, attackers, tactic: tacticOf(), error: null };
     }
     case 'enter': {
       const hint = enterHint(s, a, at);
