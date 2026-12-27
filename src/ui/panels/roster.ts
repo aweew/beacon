@@ -10,7 +10,7 @@ import { portraitArtPending, preloadPortraitArt } from '../art/manifest';
 import { icon } from '../icons';
 
 export type GenFilter = 'mine' | 'free' | 'captive' | 'all';
-export type RosterFilter = GenFilter | 'pending';
+export type RosterFilter = GenFilter | 'pending' | 'everyone';
 
 /** 武将出生城市名，用于在野与原籍展示 */
 const birthplaceNameOf = (s: GameState, g: General): string => s.cities[g.birthCityId]?.name ?? '未知';
@@ -88,6 +88,7 @@ export function rosterList(s: GameState, view: RosterView): General[] {
   const q = view.query.trim();
   const list = Object.values(s.generals).filter((g) => {
     if (g.dead) return false;
+    if (view.filter === 'everyone') return true;
     if (q && !g.name.includes(q)) return false;
     if (view.filter === 'pending') return g.debutYear > s.year;
     if (g.debutYear > s.year) return false;
@@ -112,15 +113,18 @@ export function renderRosterPanel(
     ['captive', '俘虏'],
   ];
   body.innerHTML = `
-    <div class="filterbar roster-toolbar">
+    ${view.filter === 'everyone' ? '' : `<div class="filterbar roster-toolbar">
       <div class="roster-search">${icon('search')}<input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将" value="${escapeHtml(view.query)}" /><button type="button" class="roster-clear" aria-label="清空搜索" ${view.query ? '' : 'hidden'}>${icon('close')}</button></div>
       <div class="roster-filters" role="group" aria-label="武将归属">${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}</div>
-    </div>
+    </div>`}
     <div class="roster-table" tabindex="0" role="region" aria-label="武将排行，可滚动查看">
       <div class="roster-thead" id="roster-thead"></div>
       <div id="roster-list"></div>
     </div>
   `;
+  renderRosterList(body, s, view, onPatch);
+  genOpeners.set(body, onOpenGen);
+  if (view.filter === 'everyone') return;
   body.querySelectorAll<HTMLButtonElement>('button[data-rf]').forEach((b) => {
     b.addEventListener('click', () => {
       sfx.click();
@@ -145,8 +149,6 @@ export function renderRosterPanel(
     renderRosterList(body, s, view, onPatch);
     input.focus();
   });
-  renderRosterList(body, s, view, onPatch);
-  genOpeners.set(body, onOpenGen);
 }
 
 function renderRosterList(body: HTMLElement, s: GameState, view: RosterView, onPatch: (patch: Partial<RosterView>) => void): void {
@@ -186,7 +188,10 @@ function rosterHeadHtml(view: RosterView, count: number): string {
     const title = on ? `${c.full}：${view.sortDir === 'desc' ? '高→低' : '低→高'}（点按反向）` : `按${c.full}排行`;
     return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}${arrow}</button>`;
   };
-  return `<span class="rr-rank-h">#</span><span class="rr-name-h">武将 <span class="roster-count" id="roster-count">共 ${count} 员</span></span>${ROSTER_COLUMNS.map(cell).join('')}`;
+  const labels = view.filter === 'everyone'
+    ? ''
+    : `<span class="rr-rank-h">#</span><span class="rr-name-h">武将 <span class="roster-count" id="roster-count">共 ${count} 员</span></span>`;
+  return labels + ROSTER_COLUMNS.map(cell).join('');
 }
 
 function rosterRowHtml(s: GameState, g: General, i: number): string {

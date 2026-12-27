@@ -20,16 +20,17 @@ export function renderArmyPanel(
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .sort((a, b) => (a.f.isPlayer ? -1 : b.f.isPlayer ? 1 : b.nCity - a.nCity));
 
-  let html = `<div class="army-table-wrap" role="region" aria-label="天下势力对比" tabindex="0"><table class="army-table">
-      <caption>天下势力</caption>
-      <thead><tr><th scope="col">势力</th><th scope="col">城池</th><th scope="col">武将</th><th scope="col">兵力</th><th scope="col">人口</th></tr></thead><tbody>`;
-  for (const r of rows) {
-    html += `<tr class="${r.f.isPlayer ? 'me' : ''}">
+  const columns = [['name', '势力'], ['nCity', '城池'], ['nGen', '武将'], ['troops', '兵力'], ['pop', '人口']] as const;
+  let html = `<div class="army-table-wrap" role="region" aria-label="势力对比" tabindex="0"><table class="army-table">
+      <thead><tr>${columns.map(([, label]) => `<th scope="col"><button type="button">${label}</button></th>`).join('')}</tr></thead><tbody></tbody></table></div>`;
+
+  /** 仅更新势力行，保留表头焦点和下方城池、名册的交互状态 */
+  const renderRows = (): void => {
+    body.querySelector('.army-table tbody')!.innerHTML = rows.map((r) => `<tr class="${r.f.isPlayer ? 'me' : ''}">
       <th scope="row"><span class="dot" aria-hidden="true" style="background:${r.f.color}"></span> ${escapeHtml(r.f.name)}${r.f.isPlayer ? '<span class="army-own-label">我方</span>' : ''}</th><td>${r.nCity}</td><td>${r.nGen}</td>
       <td>${fmtTroops(r.troops)}</td><td>${fmtPop(r.pop)}</td>
-    </tr>`;
-  }
-  html += '</tbody></table></div>';
+    </tr>`).join('');
+  };
 
   const mine = factionCities(s, s.playerFaction);
   html += `<div class="section-title">我方城池（${mine.length}）</div>`;
@@ -47,6 +48,22 @@ export function renderArmyPanel(
       </button>`;
   }
   body.innerHTML = html;
+  renderRows();
+  const headers = body.querySelectorAll<HTMLTableCellElement>('.army-table thead th');
+  columns.forEach(([key], index) => {
+    const header = headers[index];
+    header.addEventListener('click', () => {
+      const current = header.getAttribute('aria-sort');
+      const isAscending = current ? current === 'descending' : key === 'name';
+      headers.forEach((cell) => cell.removeAttribute('aria-sort'));
+      header.setAttribute('aria-sort', isAscending ? 'ascending' : 'descending');
+      rows.sort((a, b) => {
+        const result = key === 'name' ? a.f.name.localeCompare(b.f.name, 'zh-CN') : a[key] - b[key];
+        return isAscending ? result : -result;
+      });
+      renderRows();
+    });
+  });
   body.querySelectorAll<HTMLElement>('.mycity-row').forEach((row) => {
     row.addEventListener('click', () => onPickCity(row.dataset.cid!));
   });

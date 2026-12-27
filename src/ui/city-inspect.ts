@@ -117,7 +117,7 @@ export function renderCityDetail(
   mode: CommandMode,
   onOpenGen: (gid: string) => void,
   onStartMove: (gid: string) => void,
-  opts?: { allowMove?: boolean },
+  opts?: { allowMove?: boolean; showNeighbors?: boolean },
 ): void {
   if (!cityId || !s.cities[cityId]) {
     body.innerHTML = '<div class="placeholder">点选舆图上的城池查阅详情。</div>';
@@ -161,7 +161,7 @@ export function renderCityDetail(
       </div>
       <div class="inspect-res">
         <span title="${tier.desc}">器械 <b>${tier.siegeName || '无'}</b>${tier.siegeBonus > 1 ? `<em>攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%</em>` : ''}</span>
-        <span>邻城 <b>${c.neighbors.map((n) => s.cities[n].name).join('、')}</b></span>
+        ${opts?.showNeighbors === false ? '' : `<span>邻城 <b>${c.neighbors.map((n) => s.cities[n].name).join('、')}</b></span>`}
       </div>
     `;
   } else {

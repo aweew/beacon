@@ -93,6 +93,9 @@ assert.equal(body.querySelector('.intel-compact-select'), null, '情报分类不
 assert.equal(body.querySelector('select'), null, '城池情报筛选不再使用下拉菜单');
 tab = 'skills';
 render();
+assert.equal(body.querySelector('[data-intel="skills"]')?.textContent, '特技');
+assert.ok(body.querySelector('[aria-label="特技分类"]'));
+assert.equal(body.querySelector('.skill-owners:not(:has(.skill-owner))'), null);
 const skillEntries = [...body.querySelectorAll('.skill-entry')];
 assert.ok(skillEntries.every(entry => !entry.textContent?.includes('百分点')));
 assert.equal(skillEntries.find(entry => entry.textContent?.includes('步阵'))?.querySelector('.is-increase')?.textContent, '+12%');
@@ -116,6 +119,21 @@ renderArmyPanel(body, state, id => { picked = id; });
 assert.equal(body.querySelectorAll('thead th[scope="col"]').length, 5);
 assert.ok(body.querySelector('tbody th[scope="row"]'));
 assert.ok(body.querySelector('tr.me .army-own-label'));
+assert.equal(body.querySelector('.army-table caption'), null);
+assert.ok(body.querySelector('tbody tr:first-child.me'));
+const headers = [...body.querySelectorAll('thead button')];
+for (const [index, header] of headers.entries()) {
+  /** 读取当前列，去掉我方标识和数字分组符 */
+  const values = () => [...body.querySelectorAll<HTMLTableRowElement>('tbody tr')].map(row =>
+    row.cells[index].textContent.trim().replace(/我方$|,/g, ''));
+  const expected = values().sort((a, b) => index === 0 ? a.localeCompare(b, 'zh-CN') : Number(b) - Number(a));
+  header.click();
+  assert.deepEqual(values(), expected);
+  assert.equal(body.querySelectorAll('th[aria-sort]').length, 1);
+  header.click();
+  assert.deepEqual(values(), expected.reverse());
+}
+assert.equal(JSON.stringify(state), before);
 const cityButton = body.querySelector<HTMLButtonElement>('button.mycity-row')!;
 cityButton.click();
 assert.equal(picked, cityButton.dataset.cid);
@@ -126,4 +144,4 @@ renderArmyPanel(body, noCities, () => {});
 assert.equal(body.querySelectorAll('.mycity-row').length, 0);
 assert.match(body.textContent!, /暂无我方城池/);
 dom.window.close();
-console.log('intel-ui-check: 城名/守将/势力搜索、交叉筛选、空态重置、焦点、战局不变、键盘分类与技能状态通过');
+console.log('intel-ui-check: 城名/守将/势力搜索、交叉筛选、空态重置、焦点、战局不变、键盘分类与特技状态通过');

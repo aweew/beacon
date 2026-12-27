@@ -43,12 +43,12 @@ try {
   view.renderDeck();
   assert.ok(!root.querySelector<HTMLButtonElement>('[data-ui="end"]')!.disabled, '返回玩家阶段及时恢复按钮');
   assert.ok(!root.querySelector('#tac-group-city.is-entering'), '阶段切换不重播已打开菜单的动画');
-  click('#tac-cat-search');
-  assert.ok(root.querySelector('#tac-group-search.is-entering'), '切换分类仍播放入场动画');
-  click('#tac-cat-search');
-  assert.ok(root.querySelector<HTMLElement>('#tac-group-search')!.hidden);
-  click('#tac-cat-search');
-  assert.ok(root.querySelector('#tac-group-search.is-entering'), '重新展开仍播放入场动画');
+  click('#tac-cat-military');
+  assert.ok(root.querySelector('#tac-group-military.is-entering'), '切换分类仍播放入场动画');
+  click('#tac-cat-military');
+  assert.ok(root.querySelector<HTMLElement>('#tac-group-military')!.hidden);
+  click('#tac-cat-military');
+  assert.ok(root.querySelector('#tac-group-military.is-entering'), '重新展开仍播放入场动画');
 } finally {
   controller.destroy();
   dom.window.close();

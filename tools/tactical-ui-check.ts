@@ -19,18 +19,28 @@ assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('
 assert.ok(app.querySelector('.tac-grid'), '近景未选军时也有棋盘');
 assert.equal(app.querySelector('.realm-heading .fac')?.textContent, app.querySelector('.realm-heading .fac b')?.textContent);
 assert.match(app.querySelector('.date-line > .fac + .date-badge')?.textContent ?? '', /^\d+年·[^·]+月$/);
-// 底部四类互斥且可收起，右侧入口不改动战局或丢失选中对象
-assert.equal(app.querySelectorAll('.command-tabs [data-cat]').length, 4);
-click('.command-tabs [data-cat="city"]');
-assert.equal(app.querySelector('#tac-cat-city')?.getAttribute('aria-expanded'), 'true');
-click('.command-tabs [data-cat="search"]');
+// 一级菜单按固定顺序排列，每项军令只在对应分类出现一次
+assert.deepEqual(Array.from(app.querySelectorAll('.command-tabs > button span'), label => label.textContent),
+  ['武将', '政务', '搜索', '军事']);
+for (const [category, actions] of Object.entries({
+  personnel: ['discoveries', 'recruit', 'advisor'],
+  search: ['search', 'treasure'],
+  city: ['commerce', 'agriculture', 'defense', 'settle'],
+  military: ['conscript', 'train', 'reserve', 'quick-deploy', 'deploy'],
+})) {
+  click('#tac-cat-' + category);
+  assert.equal(app.querySelector('#tac-cat-' + category)?.getAttribute('aria-expanded'), 'true');
+  assert.equal(app.querySelectorAll('.tac-command-sheet:not([hidden])').length, 1);
+  assert.deepEqual(Array.from(app.querySelectorAll<HTMLElement>('.tac-command-sheet:not([hidden]) button'),
+    button => button.dataset.internal ?? button.dataset.ui), actions);
+}
 assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true);
-assert.equal(app.querySelector<HTMLElement>('#tac-group-search')!.hidden, false);
-click('.command-tabs [data-cat="search"]');
-assert.equal(app.querySelector<HTMLElement>('#tac-group-search')!.hidden, true, '再次点击分类收起');
-click('.command-tabs [data-cat="personnel"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-group-military')!.hidden, false);
+click('.command-tabs [data-cat="military"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-group-military')!.hidden, true, '再次点击分类收起');
+click('.command-tabs [data-cat="city"]');
 esc();
-assert.equal(dom.window.document.activeElement?.id, 'tac-cat-personnel', 'Esc 归还分类焦点');
+assert.equal(dom.window.document.activeElement?.id, 'tac-cat-city', 'Esc 归还分类焦点');
 assert.ok(app.querySelector('.command-city b')?.textContent?.includes('许昌'), '关闭菜单保留选城');
 click('.command-tabs [data-cat="city"]');
 click('[data-hex="115,78"]');
@@ -50,6 +60,9 @@ for (const tab of ['gens', 'treasures', 'deeds', 'city']) {
   click(`[data-tab="${tab}"]`);
   assert.ok(app.querySelector(`.tabbar [data-tab="${tab}"].active`));
 }
+assert.equal(app.querySelector('.tac-side input[type="search"]'), null);
+assert.match(app.querySelector('.tac-side .inspect-res')!.textContent, /器械/);
+assert.doesNotMatch(app.querySelector('.tac-side')!.textContent, /邻城/);
 esc();
 assert.equal(dom.window.document.activeElement?.getAttribute('data-ui'), 'faction-toggle');
 click('[data-ui="faction-toggle"]');
@@ -69,14 +82,30 @@ click('[data-ui="intel-toggle"]');
 assert.ok(app.classList.contains('tac-panel-open'), '情报入口展开详情');
 assert.ok(app.querySelector('.intel-tabs [data-intel="roster"]'));
 assert.ok(app.querySelector('.intel-tabs [data-intel="treasures"]'));
+assert.ok(app.querySelector('.intel-city-entry'));
+assert.equal(app.querySelector('.intel-city-tools'), null);
+click('[data-intel="skills"]');
+assert.ok(app.querySelector('.skill-entry'));
+assert.equal(app.querySelector('[data-skill-cat]'), null);
 click('[data-intel="roster"]');
-click('[data-rf="mine"]');
+assert.equal(app.querySelector('.roster-toolbar'), null);
+assert.doesNotMatch(app.querySelector('.roster-thead')!.textContent!, /#|武将|共\s*\d+\s*员/);
+assert.equal(app.querySelectorAll('.roster-thead [data-rk]').length, 6);
+assert.ok(app.querySelector('.roster-row .rr-tag.free'));
+assert.ok(app.querySelector('.roster-row .rr-tag:not(.free, .cap)'));
 click('[data-rk="war"]');
 click('.roster-row:nth-child(2)');
 const names = app.querySelectorAll<HTMLButtonElement>('.roster-names button');
 assert.deepEqual(Array.from(names, b => b.dataset.rosterId),
-  Array.from(app.querySelectorAll<HTMLElement>('.roster-row'), row => row.dataset.gid), '名单沿用筛选和排序');
+  Array.from(app.querySelectorAll<HTMLElement>('.roster-row'), row => row.dataset.gid), '详情名单沿用全员排序');
 assert.equal(names[1].getAttribute('aria-pressed'), 'true');
+const findName = app.querySelector<HTMLInputElement>('.roster-find input')!;
+findName.value = names[0].textContent!;
+findName.dispatchEvent(new dom.window.Event('input'));
+assert.equal(names[0].hidden, false);
+assert.equal(names[1].hidden, true);
+findName.value = '';
+findName.dispatchEvent(new dom.window.Event('input'));
 click('.roster-names button:first-child');
 assert.equal(names[0].getAttribute('aria-pressed'), 'true');
 assert.equal(names[1].getAttribute('aria-pressed'), 'false');
@@ -98,8 +127,8 @@ assert.equal(app.querySelectorAll('.realm-res dd').length, 7);
 click('.tac-resources-dialog [data-ui="tech"]');
 assert.ok(app.querySelector('.tech-dialog[open] .tac-dialog-header h1')?.textContent?.includes('科技树'));
 click('.tac-dialog-header .tac-dialog-close');
-click('.command-tabs [data-cat="military"]');
-click('[data-ui="deploy"]');
+click('#tac-cat-military');
+click('#tac-group-military [data-ui="deploy"]');
 assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 180 金/);
 assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 250 金/);
 click('[data-ui="close-dialog"]');

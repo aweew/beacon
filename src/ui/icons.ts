@@ -45,15 +45,15 @@ const paths = {
   muted: '<path d="M4.2 9.2h3.4L12.4 5v14l-4.8-4.2H4.2V9.2z"/><path d="m15.2 8.4 5.4 5.4-1.6 1.6-5.4-5.4 1.6-1.6zm5.4 0-1.6-1.6-5.4 5.4 1.6 1.6 5.4-5.4z"/>',
   close: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/>',
   legend: '<path fill-rule="evenodd" d="M3.4 6.4 8.4 4.2l6.2 2.2 6-2.2v13.8l-6 2.2-6.2-2.2-5 2.2V6.4zm5-1v12.4h1.2V5.4H8.4zm6.2 2.2v12.4h1.2V7.6h-1.2z"/>',
-  /* 军令牌四枚入口：实体浮雕造型，小尺寸下轮廓依然完整 */
-  railScroll:
-    '<path fill-rule="evenodd" d="M3.4 2.4h17.2v3H3.4zM5.9 5.4h12.2v11.9H5.9zM8 7.7h8v1.5H8zm0 3.3h8v1.5H8zm0 3.3h5.4v1.5H8z"/><path d="M4.9 17.3h14.2v2.6H4.9z"/><circle cx="4.4" cy="18.6" r="1.7"/><circle cx="19.6" cy="18.6" r="1.7"/>',
+  /* 舆图题签：旌旗、帛书、编简、铜轮 */
   railBanner:
-    '<path d="M5.9.9 7.5 3.5H4.3z"/><path d="M5 3.1h1.8v19.5H5z"/><path d="M6.8 4.4h13.4l-2.3 3 2.3 3-2.3 3H6.8z"/><path d="M3.9 13.6h3.6l-.8 4.2H4.7z"/>',
+    '<path d="M4 22V6H2.8L5 1l2.2 5H6v16zM7 5C12 1 15 9 23 4l-4 6 3 4c-7 5-11-3-15 1z" fill-rule="evenodd"/><path d="M7 16c5-3 8 3 14 1-6 5-10-2-14 2z"/>',
+  railScroll:
+    '<path fill="none" stroke="currentColor" stroke-width="1.7" d="M6 4v16M18 4v16M8 8h8m-8 4h8m-8 4h5"/><path d="M2 2h20v3H2zm0 17h20v3H2z"/>',
   railSlips:
-    '<rect x="3.1" y="2.3" width="3.8" height="19.4" rx="1.2"/><rect x="7.7" y="2.3" width="3.8" height="19.4" rx="1.2"/><rect x="12.3" y="2.3" width="3.8" height="19.4" rx="1.2"/><rect x="16.9" y="2.3" width="3.8" height="19.4" rx="1.2"/><path d="M3.6 5.7h16.6v1.5H3.6zM3.6 16.4h16.6v1.5H3.6z"/>',
+    '<path d="M3 4h3v16H3zm5-2h3v20H8zm5 0h3v20h-3zm5 2h3v16h-3zM1 7h22v1.5H1zm0 8.5h22V17H1z"/>',
   railGear:
-    '<path fill-rule="evenodd" d="M10.02 5.08 10.16 1.56h3.68l.14 3.52 1.51.62 2.59-2.38 2.6 2.6-2.38 2.59.62 1.51 3.52.14v3.68l-3.52.14-.62 1.51 2.38 2.59-2.6 2.6-2.59-2.38-1.51.62-.14 3.52h-3.68l-.14-3.52-1.51-.62-2.59 2.38-2.6-2.6 2.38-2.59-.62-1.51-3.52-.14v-3.68l3.52-.14.62-1.51-2.38-2.59 2.6-2.6 2.59 2.38zM12 8.3a3.7 3.7 0 1 0 .01 0z"/>',
+    '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5"/><path stroke="currentColor" stroke-width="1.8" d="M12 2v7m0 6v7M2 12h7m6 0h7M5 5l5 5m4 4 5 5M5 19l5-5m4-4 5-5"/><path fill-rule="evenodd" d="M8 8h8v8H8zm2.5 2.5v3h3v-3z"/>',
 } as const;
 
 export type IconName = keyof typeof paths;

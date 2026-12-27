@@ -1070,10 +1070,6 @@ button.gen-row {
 .td-section h2 { margin: 0 0 4px; font-size: 1em; color: var(--ink); }
 .td-section p { margin: 0; color: var(--ink-2); line-height: 1.8; overflow-wrap: anywhere; }
 
-/* 情报中心宝物行：缩略图 + 文字纵排 */
-.intel-treasure { flex-direction: row; align-items: flex-start; gap: 10px; }
-.intel-treasure .intel-treasure-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-
 /* 出土演出：图鉴画取代文字印章 */
 .treasure-found .tf-art {
   position: relative;
@@ -1093,7 +1089,14 @@ button.gen-row {
 .army-table tr.me td { color: var(--seal); background: rgba(168, 58, 38, 0.05); }
 .army-table .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .army-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
-.army-table caption { padding: 12px 0 8px; text-align: left; color: var(--ink); font-weight: 600; }
+.army-table thead th { padding: 0; }
+.army-table thead button {
+  display: block; width: 100%; min-height: 44px; padding: 3px 6px;
+  font: inherit; text-align: inherit; color: inherit;
+  background: none; border: 0; box-shadow: none; transform: none;
+}
+.army-table thead th[aria-sort], .army-table thead button:hover { color: var(--seal); }
+.army-table thead button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .army-table th[scope=row] { white-space: nowrap; padding-block: 8px; color: var(--ink); border-bottom-color: var(--line-soft); }
 .army-table td, .army-table thead th:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .army-table tr.me th { color: var(--seal); background: rgba(168, 58, 38, 0.05); }
@@ -2387,29 +2390,36 @@ button.intel-entry { cursor: pointer; min-height: 44px; }
 details.intel-entry { display: block; }
 .intel-entry summary { cursor: pointer; min-height: 44px; }
 .intel-content { min-width: 0; }
-/* 技能目录：左侧分类、右侧内容，避免筛选挤占首屏 */
+/* 情报中心宝物行 */
+.intel-entry.intel-treasure { flex-direction: row; align-items: center; gap: 10px; padding: 8px 4px; border-bottom-color: var(--line-soft); line-height: 1.4; }
+.intel-treasure-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.intel-treasure-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.intel-treasure-heading > span { margin-left: auto; color: var(--ink-2); }
+.intel-treasure-lore { color: var(--ink-2); }
+
+/* 特技目录：左侧分类、右侧内容，避免筛选挤占首屏 */
 .intel-skills { display: grid; grid-template-columns: 94px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 12px; container-type: inline-size; }
 .intel-skills > :is(.skill-filter, .skill-list) { grid-row: 1 / -1; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .intel-skills .skill-filter { display: flex; flex-flow: column nowrap; align-items: stretch; gap: 2px; margin: 0; }
 .intel-skills .skill-filter .chip-btn { flex: none; width: 100%; height: 26px; min-height: 26px; padding: 0 4px; border: 1px solid transparent; border-radius: 4px; box-shadow: none; line-height: 1.2; text-align: left; white-space: nowrap; }
 .intel-skills .skill-filter .chip-btn.on { border-color: var(--line-soft); background: var(--paper-2); color: var(--seal); font-weight: 600; }
-.intel-entry.skill-entry { gap: 3px; padding: 6px 0; border-bottom-color: var(--line-soft); line-height: 1.5; }
+.intel-entry.skill-entry { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: 10px; padding: 9px 10px 9px 0; border-bottom-color: var(--line-soft); line-height: 1.5; }
 .skill-entry:first-child { padding-top: 0; }
-.skill-entry-heading { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 6px; }
+.skill-entry-heading { display: grid; justify-items: center; gap: 3px; color: var(--ink-3); white-space: nowrap; }
 .skill-entry-heading .skill-badge { gap: 2px; padding: 1px 5px 1px 3px; }
 .skill-entry-heading .skill-emblem { width: 16px; height: 18px; }
-.skill-entry-heading .skill-description { color: var(--ink-2); line-height: 20px; text-wrap: balance; }
+.skill-entry-body .skill-description { color: var(--ink); text-wrap: pretty; }
 .skill-value { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .skill-value.is-increase { color: #18704f; }
 .skill-value.is-decrease { color: #285f90; }
 .skill-value.is-limit { color: #905b18; }
-.skill-owners { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; color: var(--ink-2); line-height: 20px; }
+.skill-owners { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; margin-top: 4px; color: var(--ink-3); line-height: 20px; }
 .skill-owners .skill-owner { min-height: 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--ink); font: inherit; font-weight: 500; text-decoration: underline var(--line) 1px; text-underline-offset: 3px; white-space: nowrap; }
 .skill-owners .skill-owner:hover { color: var(--green); text-decoration-color: currentColor; }
 .skill-meta-label { margin-right: 6px; color: var(--ink-3); white-space: nowrap; }
-.skill-owners-pending { margin-left: auto; }
+.skill-owners-pending { min-width: 0; }
 .skill-owners-pending[open] { flex-basis: 100%; }
-.skill-owners-pending summary { width: fit-content; min-height: 0; margin-left: auto; color: var(--ink-3); white-space: nowrap; }
+.skill-owners-pending summary { width: fit-content; min-height: 0; color: var(--ink-3); white-space: nowrap; }
 .skill-owners-pending b { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .skill-owners-pending p { margin: 2px 0 0; line-height: 1.6; }
 .skill-filter button:focus-visible, .skill-entry :is(summary, .skill-owner):focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }

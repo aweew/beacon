@@ -40,12 +40,12 @@ import { realmOverview } from './realm';
 import { countUp, DeltaBadgeLayer } from '../fx';
 
 /** 底部军令分类，通用功能独立放在地图右侧 */
-type DeckCat = 'city' | 'search' | 'military' | 'personnel';
-const DECK_CATS: [DeckCat, string, 'city' | 'talent' | 'attack' | 'people'][] = [
-  ['city', '城市', 'city'],
+type DeckCat = 'personnel' | 'city' | 'search' | 'military';
+const DECK_CATS: [DeckCat, string, IconName][] = [
+  ['personnel', '武将', 'general'],
+  ['city', '政务', 'city'],
   ['search', '搜索', 'talent'],
   ['military', '军事', 'attack'],
-  ['personnel', '人事', 'people'],
 ];
 
 /** 右栏内容：独立情报中心与当前势力的四个页签 */
@@ -95,7 +95,7 @@ export class TacticalController {
   private pointerEntity: Hex | null = null;
   private pointerUi: HTMLElement | null = null;
   private tab: TacTab = 'city';
-  private rosterView: RosterView = { filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
+  private rosterView: RosterView = { filter: 'everyone', query: '', sortKey: 'power', sortDir: 'desc' };
   private intelTab: IntelTab = 'cities';
   // 城池内政军令分类默认全部收起，点选分类后才展开
   private deckCat: DeckCat | null = null;
@@ -167,8 +167,8 @@ export class TacticalController {
     </div>
       <div class="hint" id="tac-hint" role="status" aria-live="polite"></div>
       <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div id="tac-map-debug" hidden></div><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events" open><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
-        <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railScroll')}<span>情报</span></button>
         <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railBanner')}<span>势力</span></button>
+        <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railScroll')}<span>情报</span></button>
         <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
         <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
         <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
@@ -649,7 +649,7 @@ export class TacticalController {
     });
     const game = this.state.game;
     if (this.tab === 'city') {
-      renderCityDetail(this.tabbody, game, this.selection.city, 'normal', (gid) => this.openTacGen(gid), () => {}, { allowMove: false });
+      renderCityDetail(this.tabbody, game, this.selection.city, 'normal', (gid) => this.openTacGen(gid), () => {}, { allowMove: false, showNeighbors: false });
       const city = this.selection.city ? game.cities[this.selection.city] : null;
       if (city) this.tabbody.insertAdjacentHTML('afterbegin', `<div class="city-art">${cityScene(city, city.owner ? game.factions[city.owner].color : '#819078', 'art-inspect')}</div>`);
     } else if (this.tab === 'gens') {
@@ -659,7 +659,7 @@ export class TacticalController {
         if (patch.tab) this.intelTab = patch.tab;
         if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
-      }, (gid) => this.openTacGen(gid, this.intelTab === 'roster' ? rosterList(game, this.rosterView) : undefined), (cid) => this.pickCity(cid), (defId) => this.openTacTreasure(defId, Object.values(TREASURES)));
+      }, (gid) => this.openTacGen(gid, this.intelTab === 'roster' ? rosterList(game, this.rosterView) : undefined), (cid) => this.pickCity(cid), (defId) => this.openTacTreasure(defId, Object.values(TREASURES)), 'compact');
       if (this.intelTab === 'army') this.appendArmySection();
     } else if (this.tab === 'treasures') {
       renderTreasuresPanel(this.tabbody, game, (defId) => this.openTacTreasure(defId, visibleTreasures(game)));
@@ -776,26 +776,37 @@ export class TacticalController {
           return `<button data-internal="${action}" ${canAct && !error ? '' : 'disabled'} class="cmd-card${primary ? ' primary' : ''}" title="${escapeHtml(error ?? desc)}">${icon(ic)}<span class="cmd-tx"><b>${name}</b>${s.realm.ap < 1 ? '' : `<small>${escapeHtml(desc)}</small>`}</span></button>`;
         };
         const groups: Record<DeckCat, string> = {
-          city: [internal('commerce', '兴商', '商业+', 'commerce'), internal('agriculture', '屯田', '农业+', 'agriculture'), internal('defense', '修城', '城防+', 'defense'), internal('settle', '安民', '粮200', 'people')].join(''),
-          search: [internal('search', '搜索', '钱100', 'talent'), internal('treasure', '寻宝', '钱150', 'treasure'), `<button data-ui="discoveries" class="cmd-card" title="查看已发现、尚未登用的武将">${icon('people')}<span class="cmd-tx"><b>登用</b><small>待登用</small></span></button>`].join(''),
+          personnel: [
+            `<button data-ui="discoveries" class="cmd-card" title="查看已发现、尚未登用的武将">${icon('people')}<span class="cmd-tx"><b>登用</b><small>待登用</small></span></button>`,
+            internal('recruit', '劝降', '俘在押则可', 'flag'),
+            `<button data-ui="advisor" ${canAct ? '' : 'disabled'} class="cmd-card" title="任免本势力军师">${icon('book')}<span class="cmd-tx"><b>军师</b><small>任免</small></span></button>`,
+          ].join(''),
+          city: [
+            internal('commerce', '兴商', '商业+', 'commerce'),
+            internal('agriculture', '屯田', '农业+', 'agriculture'),
+            internal('defense', '修城', '城防+', 'defense'),
+            internal('settle', '安民', '粮200', 'people'),
+          ].join(''),
+          search: [
+            internal('search', '搜索', '钱100', 'talent'),
+            internal('treasure', '寻宝', '钱150', 'treasure'),
+          ].join(''),
           military: [
             internal('conscript', '募兵', '钱200·粮150', 'flag'),
             `<button data-ui="train" ${canAct ? '' : 'disabled'} class="cmd-card" title="钱100·粮100 · 改练兵种">${icon('defense')}<span class="cmd-tx"><b>训兵</b><small>改练兵种</small></span></button>`,
             internal('reserve', '藏兵', '钱150·粮150', 'people'),
             `<button data-ui="quick-deploy" ${canAct && ready ? '' : 'disabled'} class="cmd-card primary" title="按推荐武将、兵装与兵力直接出征">${icon('attack')}<span class="cmd-tx"><b>快速出征</b><small>推荐编成</small></span></button>`,
-            `<button data-ui="deploy" ${canAct && ready ? '' : 'disabled'} class="cmd-card" title="自定义主将/副将/军师与兵装">${icon('attack')}<span class="cmd-tx"><b>自定义表单</b><small>细调编成</small></span></button>`,
+            `<button data-ui="deploy" ${canAct && ready ? '' : 'disabled'} class="cmd-card" title="选择武将、兵装与兵力">${icon('attack')}<span class="cmd-tx"><b>自定义出征</b><small>手动编成</small></span></button>`,
           ].join(''),
-          personnel: [internal('recruit', '劝降', '俘在押则可', 'flag'), `<button data-ui="advisor" ${canAct ? '' : 'disabled'} class="cmd-card" title="任免本势力军师">${icon('book')}<span class="cmd-tx"><b>军师</b><small>任免</small></span></button>`].join(''),
         };
-        const tabs = DECK_CATS.map(([id, label, ic]) => `<button type="button" id="tac-cat-${id}" data-cat="${id}" aria-controls="tac-group-${id}" aria-expanded="${this.deckCat === id}" class="${this.deckCat === id ? 'active' : ''}">${icon(ic)}<span>${label}</span><span class="tac-nav-chevron" aria-hidden="true"></span></button>`).join('');
+        const tabs = DECK_CATS.map(([id, label, ic]) => `<button type="button" id="tac-cat-${id}" data-cat="${id}" aria-controls="tac-group-${id}" aria-expanded="${this.deckCat === id}" class="${this.deckCat === id ? 'active' : ''}">${icon(ic)}<span>${label}</span></button>`).join('');
         const panels = DECK_CATS.map(([id]) => `<section class="tac-command-sheet" id="tac-group-${id}" aria-labelledby="tac-cat-${id}"${this.deckCat === id ? '' : ' hidden'}><div class="command-group" data-cat="${id}"${this.deckCat === id ? '' : ' hidden'}>${groups[id]}</div></section>`).join('');
-        controls = `<div class="command-ops"><nav class="command-tabs" aria-label="军令分类">${tabs}</nav>${panels}${preview}${side}</div>`;
+        controls = `<div class="command-ops"><nav class="command-tabs" aria-label="城池军令">${tabs}</nav>${panels}${preview}${side}</div>`;
       }
     } else {
       head = `<div class="command-empty"><span class="command-seal">令</span><div><b>点一支己方部队，或点一座城</b><small>绿格是走 · 红圈是打 · 金圈是进城</small></div><button class="mini" data-ui="goto">返回己城</button></div>`;
       controls = `${preview}${side}`;
     }
-    // 结束回合朱印作为底栏直接子元素：桌面在最右垂直居中，竖屏移到城名行右侧
     const canEndTurn = s.phase === 'player' && !game.winner;
     const isApExhausted = canEndTurn && s.realm.ap < 1;
     const endTurnHint = isApExhausted ? '行动力已用尽，结束回合后回满' : '结束回合';
@@ -1052,7 +1063,7 @@ export class TacticalController {
   private openArmyDetail(id: string): void {
     const a = this.field.armies[id];
     if (!a) return;
-    this.dialog(renderArmyDetail(this.field, a), 'tac-army-dialog');
+    this.dialog(renderArmyDetail(this.field, a), 'tac-army-dialog art-profile-dialog');
   }
 
   /** 可访问模态框，浏览器原生对话框负责焦点约束 */

@@ -1,4 +1,4 @@
-import type { GameState } from '../../core/types';
+import type { City, GameState } from '../../core/types';
 import { cityGenerals } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
 import { TERRAINS } from '../../core/units';
@@ -10,9 +10,22 @@ export interface CityIntelView { query: string; filter: 'all' | 'mine' | 'other'
 
 const CITY_FILTERS: [CityIntelView['filter'], string][] = [['all', '全部'], ['mine', '我方'], ['other', '其他']];
 
+/** 渲染据点行，点击后定位到地图 */
+const renderCityRows = (list: HTMLElement, state: GameState, cities: City[], onPickCity: (id: string) => void, emptyHtml: string): void => {
+  list.innerHTML = cities.length ? cities.map(c => `<button class="intel-entry intel-city-entry" data-city="${escapeHtml(c.id)}">
+    <span class="intel-city-heading"><b>${escapeHtml(c.name)}</b><span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}</span><span class="intel-city-owner ${c.owner === state.playerFaction ? 'is-mine' : ''}">${escapeHtml(c.owner ? state.factions[c.owner].name : '无主')}</span><span class="intel-city-chevron" aria-hidden="true">›</span></span>
+    <span class="intel-city-numbers"><span title="驻军"><span class="sr-only">驻军</span>${icon('helmet')}<strong>${fmtTroops(c.garrison)}</strong></span><span title="金钱"><span class="sr-only">金钱</span>${icon('coin')}<strong>${fmtTroops(c.gold)}</strong></span><span title="粮草"><span class="sr-only">粮草</span>${icon('grain')}<strong>${fmtTroops(c.food)}</strong></span></span>
+  </button>`).join('') : emptyHtml;
+  list.querySelectorAll<HTMLButtonElement>('[data-city]').forEach(button => button.addEventListener('click', () => onPickCity(button.dataset.city!)));
+};
+
 /** 渲染城池情报；搜索与归属筛选仅更新列表，保留输入焦点与输入法状态 */
-export const renderCityIntel = (body: HTMLElement, state: GameState, onPickCity: (id: string) => void, view: CityIntelView = { query: '', filter: 'all' }): void => {
+export const renderCityIntel = (body: HTMLElement, state: GameState, onPickCity: (id: string) => void, view: CityIntelView | 'list' = { query: '', filter: 'all' }): void => {
   const cities = Object.values(state.cities);
+  if (view === 'list') {
+    renderCityRows(body, state, cities, onPickCity, '<div class="intel-empty">暂无据点</div>');
+    return;
+  }
   body.innerHTML = `<div class="intel-city-tools">
     <label class="intel-search-label" for="intel-city-search">查找据点</label>
     <div class="intel-city-search">${icon('search')}<input id="intel-city-search" class="gen-search" type="search" placeholder="搜索据点" title="按城名、势力或守将搜索" autocomplete="off" value="${escapeHtml(view.query)}" /><button type="button" class="intel-city-clear" aria-label="清空搜索" ${view.query ? '' : 'hidden'}>${icon('close')}</button></div>
@@ -36,16 +49,12 @@ export const renderCityIntel = (body: HTMLElement, state: GameState, onPickCity:
   const renderList = (): void => {
     const query = input.value.trim();
     const entries = cities.filter(city => view.filter === 'all' || (view.filter === 'mine' ? city.owner === state.playerFaction : city.owner !== null && city.owner !== state.playerFaction))
-      .map(city => ({ city, generals: cityGenerals(state, city.id).map(g => g.name).join('、'), faction: city.owner ? state.factions[city.owner].name : '无主' }))
-      .filter(({ city, generals, faction }) => !query || [city.name, generals, faction].some(text => text.includes(query)));
+      .filter(city => !query || city.name.includes(query) || (city.owner ? state.factions[city.owner].name : '无主').includes(query)
+        || cityGenerals(state, city.id).some(g => g.name.includes(query)));
     const count = body.querySelector<HTMLElement>('.intel-result-count')!;
     count.textContent = `${entries.length}/${cities.length}`;
     count.setAttribute('aria-label', `显示 ${entries.length} / ${cities.length} 处据点`);
-    list.innerHTML = entries.length ? entries.map(({ city: c, faction }) => `<button class="intel-entry intel-city-entry" data-city="${escapeHtml(c.id)}">
-      <span class="intel-city-heading"><b>${escapeHtml(c.name)}</b><span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}</span><span class="intel-city-owner ${c.owner === state.playerFaction ? 'is-mine' : ''}">${escapeHtml(faction)}</span><span class="intel-city-chevron" aria-hidden="true">›</span></span>
-      <span class="intel-city-numbers"><span title="驻军"><span class="sr-only">驻军</span>${icon('helmet')}<strong>${fmtTroops(c.garrison)}</strong></span><span title="金钱"><span class="sr-only">金钱</span>${icon('coin')}<strong>${fmtTroops(c.gold)}</strong></span><span title="粮草"><span class="sr-only">粮草</span>${icon('grain')}<strong>${fmtTroops(c.food)}</strong></span></span>
-    </button>`).join('') : '<div class="intel-empty"><b>没有符合条件的据点</b><p>尝试其他城名、势力或守将，或重置筛选。</p><button class="chip-btn" data-city-reset>重置筛选</button></div>';
-    list.querySelectorAll<HTMLButtonElement>('[data-city]').forEach(button => button.addEventListener('click', () => onPickCity(button.dataset.city!)));
+    renderCityRows(list, state, entries, onPickCity, '<div class="intel-empty"><b>没有符合条件的据点</b><p>尝试其他城名、势力或守将，或重置筛选。</p><button class="chip-btn" data-city-reset>重置筛选</button></div>');
     list.querySelector('[data-city-reset]')?.addEventListener('click', () => {
       input.value = '';
       view.query = '';
