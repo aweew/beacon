@@ -560,3 +560,39 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
   .tac-dialog.ruler-dialog { --dialog-pad:10px; }
   .ruler-option .avatar { width:32px !important; height:32px !important; line-height:32px; }
 }
+
+/* 普攻只在棋子旁反馈，战法另附纸面题签。 */
+.strike-banner {
+  position:absolute; top:8px; left:50%; transform:translateX(-50%); z-index:9; pointer-events:none;
+  display:flex; align-items:center; gap:7px; padding:2px 9px 2px 3px; white-space:nowrap;
+  font:500 13px/24px var(--font-ui); color:#42392c; background:#fbf7ecf5;
+  border:1px solid #c7b99e; border-radius:4px; animation:strike-fade var(--duration) both;
+}
+.strike-banner > svg { width:26px; height:26px; border-radius:2px; }
+.strike-banner b { padding-left:7px; border-left:1px solid #c7b99e; color:#913c2d; font-weight:600; }
+.strike-flight { animation:strike-fly var(--flight) ease-in both; }
+.strike-cut { animation:strike-cut 240ms var(--hit) ease-out both; }
+.strike-seal { animation:strike-fade 680ms var(--stamp) both; font:600 13px var(--font-ui); }
+.strike-loss {
+  font:600 16px var(--font-ui); fill:#973629; stroke:#fff6df; stroke-width:2.8px; paint-order:stroke; stroke-linejoin:round;
+  animation:strike-rise var(--rise) var(--hit) ease-out both;
+}
+@keyframes strike-fade { 0%,100% {opacity:0} 12%,82% {opacity:1} }
+@keyframes strike-fly {
+  0% {opacity:0; transform:translateX(0) scaleX(.3)}
+  35%,95% {opacity:1}
+  100% {opacity:0; transform:translateX(var(--range)) scaleX(1)}
+}
+@keyframes strike-cut { 0% {transform:scaleX(.1)} 30% {transform:scaleX(1);opacity:1} 100% {opacity:0} }
+@keyframes strike-rise {
+  0% {opacity:0; transform:translateY(3px)}
+  12%,75% {opacity:1}
+  100% {opacity:0; transform:translateY(-13px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .strike-flight, .strike-cut { display:none; }
+  .strike-banner, .strike-loss, .strike-seal { animation:none !important; }
+}
+@media (max-width:620px) {
+  .strike-banner { left:calc(50% + 60px); }
+}

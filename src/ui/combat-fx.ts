@@ -25,10 +25,36 @@ const makeLayer = (cls: string): HTMLElement => {
   return el;
 };
 
+/** 笔锋：起笔顿出钝头、行笔最重、收笔提成锐尾；上下缘同 x 对位，不自交 */
+const BLADE_D = 'M30 92 C 140 74, 240 60, 350 52 C 460 44, 560 36, 650 34'
+  + ' C 760 34, 860 36, 950 44 C 1040 50, 1120 56, 1185 64'
+  + ' C 1120 62, 1040 66, 950 72 C 860 78, 760 82, 650 84 C 560 86, 460 90, 350 92'
+  + ' C 240 96, 140 102, 36 108 Z';
+/** 飞白：纸色细笔穿在锋肚里，笔毫分叉露纸；两笔一浓一淡，不洒在刀锋外 */
+const DRY_D1 = 'M120 96 C 320 76, 520 62, 700 58 C 880 55, 1040 58, 1160 63';
+const DRY_D2 = 'M300 78 C 500 62, 700 52, 900 52 C 1020 53, 1100 56, 1170 62';
+
+let bladeSeq = 0;
+/** 一笔墨刀：附晕染残影与锋内飞白；湍流滤镜让墨边微糙不像印刷体；clip 揭示由 CSS 负责 */
+const blade = (cls: string): string => {
+  const uid = `b${++bladeSeq}`;
+  return `<svg class="cf-slash ${cls}" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">`
+    + `<defs><filter id="cf-rough-${uid}" x="-6%" y="-90%" width="112%" height="280%">`
+    + `<feTurbulence type="fractalNoise" baseFrequency="0.04 0.09" numOctaves="2" seed="11" result="n"/>`
+    + `<feDisplacementMap in="SourceGraphic" in2="n" scale="5"/>`
+    + `</filter></defs>`
+    + `<g filter="url(#cf-rough-${uid})">`
+    + `<path class="cf-bleed" d="${BLADE_D}"/>`
+    + `<path class="cf-blade" d="${BLADE_D}"/>`
+    + `<path class="cf-dry d1" d="${DRY_D1}"/>`
+    + `<path class="cf-dry d2" d="${DRY_D2}"/>`
+    + `</g></svg>`;
+};
+
 /**
- * 暴击切镜（参考三国志 11 的刀光与鼓点，压缩到 ~750ms）：
- * 白闪 + 对角刀光 + 朱色斜幅（榜书「会心一击」· 攻击者名 · 伤害）扫入扫出 + 整屏微震。
- * 减弱动效下退化为静态横幅静帧；限流窗口内退化为单道刀光。
+ * 暴击切镜（参考三国志 11 的刀光与鼓点，压缩到 ~750ms，视觉与事件横幅同族）：
+ * 暖纸白闪 + 四缘晕墨 + 两笔交叠墨刀（交点溅墨）+ 右侧竖题签「会心一击」钤印
+ * + 左侧楷体朱字伤害 + 整屏微震。减弱动效下退化为静帧；限流窗口内只留一道墨刀。
  */
 export function critCutIn(name: string, dmg: number): void {
   const now = performance.now();
@@ -44,29 +70,28 @@ export function critCutIn(name: string, dmg: number): void {
   critLayer = el;
   el.innerHTML = `
     <div class="cf-flash"></div>
-    <i class="cf-slash s1"></i>
-    <i class="cf-slash s2"></i>
-    <div class="cf-banner">
-      <span class="cf-word">会心一击</span>
-      <span class="cf-name">${escapeHtml(name)}</span>
-      <span class="cf-dmg">−${dmg}</span>
-    </div>`;
+    <div class="cf-ink"></div>
+    ${blade('s1')}
+    ${blade('s2')}
+    <i class="cf-splat p1"></i><i class="cf-splat p2"></i><i class="cf-splat p3"></i>
+    <div class="cf-slip"><span class="cf-slip-text">会心一击</span><span class="cf-slip-seal">會</span></div>
+    <div class="cf-hit"><span class="cf-name">${escapeHtml(name)}</span><b class="cf-dmg">−${dmg}</b></div>`;
   if (!still) el.classList.add('shake');
   critTimer = setTimeout(() => { el.remove(); if (critLayer === el) critLayer = null; }, 780);
 }
 
-/** 限流窗口内的轻量暴击：只闪一道刀光与白闪，250ms 自毁 */
+/** 限流窗口内的轻量暴击：只闪一道墨刀与白闪，250ms 自毁 */
 function miniSlash(): void {
   if (reducedMotion()) return;
   const el = makeLayer('cf-crit mini');
   el.innerHTML = `
     <div class="cf-flash"></div>
-    <i class="cf-slash s1"></i>`;
+    ${blade('s1')}`;
   setTimeout(() => el.remove(), 280);
 }
 
 /**
- * 终结一击斩印：暗色帷帐压屏 + 朱印大字「斬」砸落 + 战果小字。
+ * 终结一击斩印：晕墨压屏 + 朱砂圆相一笔环 + 绢色楷体「斬」砸落 + 战果小字。
  * ~850ms 自毁；不阻塞结算流程。
  */
 export function killCutIn(killer: string, fallen: string): void {
@@ -78,9 +103,14 @@ export function killCutIn(killer: string, fallen: string): void {
   el.innerHTML = `
     <div class="cf-veil"></div>
     <div class="cf-kill-body">
+      <svg class="cf-enso" viewBox="0 0 200 200" aria-hidden="true">
+        <circle class="cf-enso-ring" cx="100" cy="100" r="84"/>
+        <circle class="cf-enso-dry" cx="100" cy="100" r="91"/>
+      </svg>
       <span class="cf-kill-stamp">斬</span>
-      <span class="cf-kill-text">${escapeHtml(killer)} 阵前斩落 ${escapeHtml(fallen)}</span>
-    </div>`;
+      <i class="cf-splat k1"></i><i class="cf-splat k2"></i>
+    </div>
+    <span class="cf-kill-text">${escapeHtml(killer)} 阵前斩落 ${escapeHtml(fallen)}</span>`;
   killTimer = setTimeout(() => { el.remove(); if (killLayer === el) killLayer = null; }, 900);
 }
 

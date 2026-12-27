@@ -1,6 +1,15 @@
-/* 战斗演出特效：暴击切镜、终结斩印、伤害飘字、交锋撼动。规范见 docs/combat-fx-design.md */
+/* 战斗演出特效：水墨刀光暴击切镜、斩字圆相终结印、伤害飘字、交锋撼动。
+   视觉语言与事件横幅同族：绢底、墨色、朱砂、楷体榜书；规范见 docs/combat-fx-design.md */
 
-/* ---- 暴击切镜 ---- */
+.cf-crit,
+.cf-kill {
+  --cfx-kai: "Kaiti SC", STKaiti, KaiTi, "DFKai-SB", serif;
+  --cfx-paper: #f4eedd;
+  --cfx-ink: #262019;
+  --cfx-cinnabar: #9a4530;
+}
+
+/* ---- 暴击切镜：墨刀两叠 + 竖题签「会心一击」 ---- */
 
 .cf-crit {
   position: fixed;
@@ -10,104 +19,176 @@
   overflow: hidden;
 }
 
+/* 暖纸白闪：一瞬即收，不做长时间泛白 */
 .cf-crit .cf-flash {
   position: absolute;
   inset: 0;
-  background: #fff8e8;
+  background: #f6efdd;
   opacity: 0;
-  animation: cfFlash 0.18s ease-out;
+  animation: cfFlash 0.16s ease-out;
 }
 @keyframes cfFlash {
   0% { opacity: 0; }
-  22% { opacity: 0.85; }
+  25% { opacity: 0.7; }
   100% { opacity: 0; }
 }
 
-/* 刀光：斜置的渐变光刃，从中点向两端划开；朱心绢边，浅色绢底上也压得住 */
+/* 四缘晕墨：视野向中心收了一下，再松开 */
+.cf-crit .cf-ink {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 46%, rgba(24, 17, 10, 0.42) 100%);
+  opacity: 0;
+  animation: cfInk 0.62s ease-out forwards;
+}
+@keyframes cfInk {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 墨刀：一笔由左至右刷出（clip 揭示，不拉伸笔形）；只斩画面中部，不横贯全屏 */
 .cf-crit .cf-slash {
   position: absolute;
-  left: -20%;
-  width: 140%;
-  height: 4px;
-  border-radius: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(168, 58, 38, 0.85) 22%,
-    #f6e9c8 50%,
-    rgba(168, 58, 38, 0.85) 78%,
-    transparent 100%
-  );
-  box-shadow: 0 0 14px rgba(168, 58, 38, 0.75), 0 0 4px rgba(246, 233, 200, 0.9);
-  opacity: 0;
-  animation: cfSlash 0.36s 0.04s ease-out forwards;
+  left: 13%;
+  width: 74%;
+  height: 110px;
+  overflow: visible;
+  clip-path: inset(-30% 102% -30% -4%);
+  animation: cfDraw 0.3s 0.03s cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
 }
-.cf-crit .cf-slash.s1 { top: 30%; --cf-tilt: -22deg; --cf-origin: left center; }
-.cf-crit .cf-slash.s2 { top: 62%; --cf-tilt: 20deg; --cf-origin: right center; animation-delay: 0.14s; }
-@keyframes cfSlash {
-  0% { opacity: 0; transform: rotate(var(--cf-tilt, -22deg)) scaleX(0); transform-origin: var(--cf-origin, left center); }
-  38% { opacity: 1; transform: rotate(var(--cf-tilt, -22deg)) scaleX(1); transform-origin: var(--cf-origin, left center); }
-  100% { opacity: 0; transform: rotate(var(--cf-tilt, -22deg)) scaleX(1); transform-origin: var(--cf-origin, left center); }
+.cf-crit .cf-slash.s1 { top: 30%; transform: rotate(-14deg); }
+.cf-crit .cf-slash.s2 {
+  top: 47%;
+  transform: rotate(11deg);
+  animation-delay: 0.1s;
+  clip-path: inset(-30% -4% -30% 102%); /* 第二刀反向刷出，两刀交于画面中部 */
+}
+@keyframes cfDraw {
+  to { clip-path: inset(-30% -4% -30% -4%); }
+}
+.cf-crit .cf-blade { fill: var(--cfx-ink); }
+/* 晕染残影：主锋错位半叠，墨在绢上有渗化而非印刷边 */
+.cf-crit .cf-bleed {
+  fill: var(--cfx-ink);
+  opacity: 0.16;
+  transform: translate(4px, 6px);
+}
+.cf-crit .cf-dry {
+  fill: none;
+  stroke: var(--cfx-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 70 22 12 34;
+  opacity: 0.5;
 }
 
-.cf-crit .cf-banner {
+/* 交点墨渍：刀光相遇处溅出几粒 */
+.cf-crit .cf-splat {
   position: absolute;
-  left: -6%;
-  right: -6%;
-  top: 34%;
+  border-radius: 50%;
+  background: var(--cfx-ink);
+  opacity: 0;
+  animation: cfSplat 0.5s 0.16s ease-out forwards;
+}
+.cf-crit .cf-splat.p1 { left: 49%; top: 45%; width: 13px; height: 10px; }
+.cf-crit .cf-splat.p2 { left: 54%; top: 51%; width: 7px; height: 7px; animation-delay: 0.2s; }
+.cf-crit .cf-splat.p3 { left: 45%; top: 53%; width: 5px; height: 5px; animation-delay: 0.24s; }
+@keyframes cfSplat {
+  0% { opacity: 0; transform: scale(0.2); }
+  30% { opacity: 0.85; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+/* 竖题签：绢底窄条，榜书竖排「会心一击」，下钤朱印 */
+.cf-crit .cf-slip {
+  position: absolute;
+  right: 11%;
+  top: 14%;
   display: flex;
-  align-items: baseline;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 12px 14px;
+  background: linear-gradient(180deg, var(--cfx-paper), #e9e0c9);
+  border: 1px solid rgba(38, 32, 25, 0.55);
+  box-shadow: 3px 5px 18px rgba(24, 17, 10, 0.35);
+  writing-mode: vertical-rl;
+  opacity: 0;
+  animation: cfSlip 0.66s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+@keyframes cfSlip {
+  0% { opacity: 0; transform: translateY(-14px) rotate(-2deg); }
+  16% { opacity: 1; transform: translateY(0) rotate(-1.2deg); }
+  78% { opacity: 1; transform: translateY(0) rotate(-1.2deg); }
+  100% { opacity: 0; transform: translateY(0) rotate(-1.2deg); }
+}
+.cf-crit .cf-slip-text {
+  font-family: var(--cfx-kai);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 9px;
+  color: var(--cfx-ink);
+}
+.cf-crit .cf-slip-seal {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 14px 0 16px;
-  background: linear-gradient(100deg, rgba(122, 34, 22, 0.94), rgba(168, 58, 38, 0.92) 55%, rgba(122, 34, 22, 0.94));
-  border-top: 2px solid rgba(240, 226, 196, 0.85);
-  border-bottom: 2px solid rgba(240, 226, 196, 0.85);
-  box-shadow: 0 10px 34px rgba(30, 12, 6, 0.45);
-  transform: translateX(-120%) skewX(-10deg);
-  animation: cfBannerSweep 0.74s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+  font-family: var(--cfx-kai);
+  font-size: 15px;
+  color: var(--cfx-paper);
+  background: var(--cfx-cinnabar);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(154, 69, 48, 0.4) inset;
 }
-@keyframes cfBannerSweep {
-  0% { transform: translateX(-120%) skewX(-10deg); }
-  20% { transform: translateX(0) skewX(-4deg); }
-  28% { transform: translateX(0) skewX(-4deg); }
-  72% { transform: translateX(0) skewX(-4deg); }
-  100% { transform: translateX(120%) skewX(-10deg); }
+
+/* 攻方名与伤害：画面偏左，伤害朱字砸出 */
+.cf-crit .cf-hit {
+  position: absolute;
+  left: 11%;
+  top: 63%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: 0;
+  animation: cfHit 0.66s 0.14s ease-out forwards;
 }
-.cf-crit .cf-word {
-  font-size: 40px;
-  font-weight: 900;
-  letter-spacing: 10px;
-  color: #f7ead0;
-  text-shadow: 0 2px 0 rgba(60, 14, 6, 0.7), 0 0 18px rgba(247, 234, 208, 0.35);
+@keyframes cfHit {
+  0% { opacity: 0; transform: scale(1.4); }
+  18% { opacity: 1; transform: scale(1); }
+  78% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
 }
 .cf-crit .cf-name {
-  font-size: 20px;
-  font-weight: 700;
-  color: #f0e2c4;
+  font-family: var(--cfx-kai);
+  font-size: 17px;
   letter-spacing: 3px;
+  color: var(--cfx-ink);
+  text-shadow: 0 1px 0 rgba(246, 239, 221, 0.8);
 }
 .cf-crit .cf-dmg {
-  font-size: 30px;
-  font-weight: 900;
-  color: #ffd9a0;
-  text-shadow: 0 1px 0 rgba(60, 14, 6, 0.8);
+  font-family: var(--cfx-kai);
+  font-size: 46px;
+  font-weight: 700;
+  color: var(--cfx-cinnabar);
+  text-shadow: 0 1px 0 rgba(246, 239, 221, 0.85), 0 0 14px rgba(154, 69, 48, 0.25);
 }
 
-.cf-crit.shake { animation: cfShake 0.35s ease-out; }
+.cf-crit.shake { animation: cfShake 0.32s ease-out; }
 @keyframes cfShake {
   0%, 100% { transform: none; }
-  20% { transform: translate(-6px, 3px); }
-  40% { transform: translate(5px, -4px); }
-  60% { transform: translate(-4px, 2px); }
-  80% { transform: translate(3px, -2px); }
+  25% { transform: translate(-5px, 3px); }
+  55% { transform: translate(4px, -3px); }
+  80% { transform: translate(-2px, 1px); }
 }
 
-/* 限流窗口内的轻量版：只有白闪与一道刀光 */
-.cf-crit.mini .cf-flash { animation-duration: 0.14s; }
-.cf-crit.mini .cf-slash { animation-duration: 0.24s; animation-delay: 0s; }
+/* 限流窗口内的轻量版：只留一道墨刀与白闪 */
+.cf-crit.mini .cf-flash { animation-duration: 0.13s; }
+.cf-crit.mini .cf-slash { animation-duration: 0.22s; animation-delay: 0s; }
 
-/* ---- 终结斩印 ---- */
+/* ---- 终结斩印：圆相一环 + _paper 色「斬」 ---- */
 
 .cf-kill {
   position: fixed;
@@ -115,89 +196,135 @@
   z-index: 91;
   pointer-events: none;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 22px;
 }
 .cf-kill .cf-veil {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(20, 8, 4, 0.38), rgba(20, 8, 4, 0.72));
+  background: radial-gradient(ellipse at center, rgba(20, 13, 8, 0.42), rgba(20, 13, 8, 0.74));
   animation: cfVeil 0.9s ease-out forwards;
 }
 @keyframes cfVeil {
   0% { opacity: 0; }
   12% { opacity: 1; }
-  78% { opacity: 1; }
+  76% { opacity: 1; }
   100% { opacity: 0; }
 }
 .cf-kill .cf-kill-body {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-.cf-kill .cf-kill-stamp {
-  width: 118px;
-  height: 118px;
+  width: 210px;
+  height: 210px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 78px;
-  font-weight: 900;
-  color: #f0e2c4;
-  background: var(--seal, #a83a26);
-  border-radius: 12px;
-  box-shadow: 0 0 0 3px rgba(201, 163, 92, 0.55) inset, 0 12px 40px rgba(0, 0, 0, 0.5);
-  transform: rotate(8deg) scale(2.6);
-  opacity: 0;
-  animation: cfStampIn 0.85s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
 }
-@keyframes cfStampIn {
-  0% { transform: rotate(8deg) scale(2.6); opacity: 0; }
-  26% { transform: rotate(8deg) scale(1); opacity: 1; }
-  82% { transform: rotate(8deg) scale(1); opacity: 1; }
-  100% { transform: rotate(8deg) scale(1.04); opacity: 0; }
+/* 朱砂圆相：一笔环，留出开口，环上带枯笔 */
+.cf-kill .cf-enso {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
 }
-.cf-kill .cf-kill-text {
-  font-size: 18px;
+.cf-kill .cf-enso-ring {
+  fill: none;
+  stroke: var(--cfx-cinnabar);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 528;
+  stroke-dashoffset: 528;
+  transform: rotate(-96deg);
+  transform-origin: center;
+  animation: cfEnso 0.9s ease-out forwards;
+}
+.cf-kill .cf-enso-dry {
+  fill: none;
+  stroke: rgba(154, 69, 48, 0.5);
+  stroke-width: 3;
+  stroke-dasharray: 40 16 10 22;
+  stroke-dashoffset: 528;
+  transform: rotate(-70deg);
+  transform-origin: center;
+  animation: cfEnso 0.9s 0.06s ease-out forwards;
+}
+@keyframes cfEnso {
+  0% { stroke-dashoffset: 528; opacity: 0; }
+  10% { opacity: 1; }
+  46% { stroke-dashoffset: 88; opacity: 1; }
+  78% { stroke-dashoffset: 88; opacity: 1; }
+  100% { stroke-dashoffset: 88; opacity: 0; }
+}
+.cf-kill .cf-kill-stamp {
+  position: relative;
+  font-family: var(--cfx-kai);
+  font-size: 128px;
   font-weight: 700;
-  letter-spacing: 4px;
-  color: #f0e2c4;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  color: var(--cfx-paper);
+  text-shadow: 0 0 2px rgba(244, 238, 221, 0.5), 0 0 22px rgba(244, 238, 221, 0.22);
+  transform: rotate(-4deg) scale(1.5);
   opacity: 0;
-  animation: cfKillText 0.85s ease-out forwards;
+  animation: cfStamp 0.9s cubic-bezier(0.2, 1.2, 0.35, 1) forwards;
+}
+@keyframes cfStamp {
+  0% { transform: rotate(-4deg) scale(1.5); opacity: 0; }
+  22% { transform: rotate(-4deg) scale(1); opacity: 1; }
+  78% { transform: rotate(-4deg) scale(1); opacity: 1; }
+  100% { transform: rotate(-4deg) scale(1.03); opacity: 0; }
+}
+/* 印边墨渍 */
+.cf-kill .cf-splat {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(244, 238, 221, 0.75);
+  opacity: 0;
+  animation: cfSplat 0.6s 0.2s ease-out forwards;
+}
+.cf-kill .cf-splat.k1 { left: 12%; top: 24%; width: 7px; height: 6px; }
+.cf-kill .cf-splat.k2 { right: 16%; bottom: 20%; width: 5px; height: 5px; animation-delay: 0.26s; }
+.cf-kill .cf-kill-text {
+  position: relative;
+  font-family: var(--cfx-kai);
+  font-size: 18px;
+  letter-spacing: 4px;
+  color: #e9e0c9;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  animation: cfKillText 0.9s ease-out forwards;
 }
 @keyframes cfKillText {
-  0%, 30% { opacity: 0; transform: translateY(8px); }
-  45% { opacity: 1; transform: none; }
-  82% { opacity: 1; }
+  0%, 32% { opacity: 0; transform: translateY(6px); }
+  46% { opacity: 1; transform: none; }
+  78% { opacity: 1; }
   100% { opacity: 0; }
 }
 
-/* ---- 伤害飘字 ---- */
+/* ---- 伤害飘字：楷体朱字 ---- */
 
 .cf-dmg-float {
   position: absolute;
   left: 50%;
   top: 34%;
   transform: translateX(-50%);
-  font-size: 18px;
-  font-weight: 800;
-  color: var(--ink-2, #4a4234);
-  text-shadow: 0 1px 0 rgba(255, 250, 230, 0.8);
+  font-family: var(--cfx-kai, "Kaiti SC", STKaiti, KaiTi, serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: #5f5440;
+  text-shadow: 0 1px 0 rgba(246, 239, 221, 0.8);
   pointer-events: none;
   animation: cfDmgFloat 0.9s ease-out forwards;
 }
 .cf-dmg-float.crit {
-  font-size: 26px;
-  color: var(--seal, #a83a26);
+  font-size: 30px;
+  color: #9a4530;
 }
 @keyframes cfDmgFloat {
-  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
-  18% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
-  32% { transform: translate(-50%, 0) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+  34% { transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -32px) scale(1); }
 }
 
 /* ---- 攻城回放：战景一撼 ---- */
@@ -205,7 +332,7 @@
 #battle-scene.impact { animation: cfSceneImpact 0.32s ease-out; }
 @keyframes cfSceneImpact {
   0%, 100% { transform: none; filter: none; }
-  25% { transform: translateX(-4px) scale(1.004); filter: brightness(1.12); }
+  25% { transform: translateX(-4px) scale(1.004); filter: brightness(1.1); }
   55% { transform: translateX(3px); }
   80% { transform: translateX(-2px); }
 }
@@ -214,13 +341,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cf-crit, .cf-kill, .cf-dmg-float, #battle-scene.impact { animation: none; }
-  .cf-crit .cf-flash, .cf-crit .cf-slash { display: none; }
-  .cf-crit .cf-banner {
-    transform: skewX(-4deg);
-    animation: none;
-  }
+  .cf-crit .cf-flash, .cf-crit .cf-ink, .cf-crit .cf-splat, .cf-kill .cf-splat { display: none; }
+  .cf-crit .cf-slash { clip-path: none; animation: none; }
+  .cf-crit .cf-slip, .cf-crit .cf-hit { opacity: 1; animation: none; }
   .cf-kill .cf-veil { animation: none; opacity: 1; }
-  .cf-kill .cf-kill-stamp { transform: rotate(8deg); opacity: 1; animation: none; }
+  .cf-kill .cf-enso-ring, .cf-kill .cf-enso-dry { animation: none; stroke-dashoffset: 88; opacity: 1; }
+  .cf-kill .cf-kill-stamp { transform: rotate(-4deg); opacity: 1; animation: none; }
   .cf-kill .cf-kill-text { opacity: 1; animation: none; }
   .cf-dmg-float { animation: none; opacity: 1; }
 }

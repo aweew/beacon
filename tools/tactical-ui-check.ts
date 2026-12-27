@@ -423,6 +423,44 @@ assert.ok(unit.ap && buildingState.facilities['test-0'].hp === 100);
 delete buildingState.facilities['test-0'];
 delete buildingState.facilities['test-1'];
 unit.mp = originalMp;
+// 真实军令只在副本上结算，检查演出首帧、受击、取消和全灭。
+{
+  const { applyCommand } = await import('../src/core/tactical/commands');
+  const { cloneState } = await import('../src/core/tactical/state');
+  const { playStrike, strikeDuration } = await import('../src/ui/tactical/strike');
+  const prior = cloneState(buildingState, true);
+  const enemy = Object.values(prior.game.generals).find(g => g.faction && g.faction !== unit.faction)!;
+  const attacker = prior.armies[unit.id];
+  attacker.weapon = 'spear';
+  attacker.energy = 100;
+  prior.armies.enemy = { ...attacker, ...nearby[0], id: 'enemy', officers: [enemy.id], faction: enemy.faction!, troops: 4200, counter: true };
+  const host = dom.window.document.createElement('div');
+  dom.window.document.body.appendChild(host);
+  for (const action of ['attack', 'tactic', 'attack'] as const) {
+    const command = { type: 'army', armyId: unit.id, action, at: nearby[0] } as const;
+    const result = applyCommand(prior, command);
+    assert.ok(result.ok, result.message);
+    const remaining = result.state.armies.enemy?.troops ?? 0;
+    host.innerHTML = '<svg><g class="tac-army" data-army="enemy"><text class="tac-army-troops"></text></g></svg>';
+    const svg = host.querySelector('svg')!;
+    const token = svg.querySelector('g')!;
+    const cancel = playStrike(host, svg, prior, result.state, command, remaining ? new Map() : new Map([['enemy', token]]))!;
+    assert.equal(token.textContent, String(prior.armies.enemy.troops));
+    assert.equal(svg.querySelector('.strike-loss')?.textContent, '−' + (prior.armies.enemy.troops - remaining));
+    assert.equal(strikeDuration(prior, result.state, command), !remaining ? 1500 : action === 'tactic' ? 1200 : 800);
+    assert.equal(!!svg.querySelector('.strike-seal'), !remaining);
+    assert.equal(!!host.querySelector('.strike-banner'), action === 'tactic');
+    if (action === 'tactic') {
+      assert.equal(host.querySelector('.strike-banner b')?.textContent, '直刺推击');
+      prior.armies.enemy.troops = 1;
+    } else if (remaining) assert.match(svg.textContent!, /反击/);
+    cancel();
+    assert.equal(token.textContent, String(remaining));
+    assert.ok(!host.querySelector('.strike, .strike-banner'));
+    if (!remaining) assert.ok(!token.isConnected);
+  }
+  host.remove();
+}
 // 继续移动后点待命，仅移动立即落盘，待命仍可取消
 const onward = [...reachable(buildingState, unit)].find(([key, reach]) => reach.path.length && !armyAt(buildingState, buildingState.tiles[key]))!;
 click(`[data-hex="${onward[0]}"]`);

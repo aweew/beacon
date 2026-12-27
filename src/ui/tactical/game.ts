@@ -16,7 +16,8 @@ import { applyCommand, commandError } from '../../core/tactical/commands';
 import { armyName, canAttack } from '../../core/tactical/combat';
 import { STRATEGY_NAMES, attackHint, enterHint, moreBlock, moveHint, pendingView } from '../../core/tactical/hints';
 import { HEX_SIZE, armyAt, facilityAt, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
-import { deserialize, loadGame, saveGame, serialize } from '../../core/tactical/state';
+import { playStrike, strikeDuration } from './strike';
+import { cloneState, deserialize, loadGame, saveGame, serialize } from '../../core/tactical/state';
 import { createTacticalGame, deploymentCap, deployOfficers, deployTiles, suggestDeployment, weaponAptitude } from '../../core/tactical/world';
 import { TECHS, TECH_BRANCHES, apMax, buildCost, researchError, skillIncome, weaponCost, type TechId } from '../../core/tactical/tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type CommandResult, type FacilityKind, type Hex, type TacticalState, type Weapon } from '../../core/tactical/types';
@@ -338,6 +339,7 @@ export class TacticalController {
       this.meta.bestPrestige = Math.max(this.meta.bestPrestige, game.prestige);
       saveMeta(this.meta);
     }
+    const fallen = result.ok ? this.prepareAct(prior) : new Map<string, Element>();
     // 进入敌军阶段时仅在需要清除部队指挥范围时重绘地图
     this.render(!result.ok || command.type !== 'end' || !!this.selection.army);
     if (result.ok) {
@@ -356,7 +358,7 @@ export class TacticalController {
         timers.push(setTimeout(() => scene.reveal({ ok: true, message: result.message, highlights: [...discoveries.map(g => discoveryHighlight(g, this.state.game)), ...highlights], onEnlist: command.type === 'internal' && command.action === 'search' ? generalId => this.commit({ type: 'internal', action: 'enlist', cityId: command.cityId, generalId }) : undefined }), plan.beats.length * ACTION_BEAT_MS));
         this.actCleanup = () => { timers.forEach(clearTimeout); scene.close(); };
       } else {
-        if (!isStaged) this.playCommandAct(prior, command, result.message);
+        if (!isStaged) this.playCommandAct(prior, command, result.message, fallen);
         if (highlights.length) showHighlights(this.root, highlights);
         else if (command.type === 'end') sfx.drum();
         else sfx.confirm();
@@ -365,14 +367,27 @@ export class TacticalController {
     this.scheduleAi();
   }
 
-  /** 军令落定后补一段演出：状态已同步结算，这里只是让过程看得见 */
-  private playCommandAct(prior: TacticalState, command: Command, message: string): void {
+  /** 重绘前保留已被核心移除的棋子，供最后一次受击播放。 */
+  private prepareAct(prior: TacticalState): Map<string, Element> {
     this.clearAct();
+    const fallen = new Map<string, Element>();
+    for (const army of Object.values(prior.armies)) {
+      if (this.state.armies[army.id]) continue;
+      const token = this.svg.querySelector(`.tac-army[data-army="${army.id}"]`);
+      if (token) fallen.set(army.id, token);
+    }
+    return fallen;
+  }
+
+  /** 军令落定后补一段演出：状态已同步结算，这里只是让过程看得见 */
+  private playCommandAct(prior: TacticalState, command: Command, message: string, fallen: Map<string, Element>): void {
     const plan = planAct(prior, command, message);
     const stage = this.root.querySelector<HTMLElement>('.tac-map-stage');
     if (!stage || !this.svg) return;
-    this.actCleanup = playAct(stage, this.svg, plan);
+    const strike = playStrike(stage, this.svg, prior, this.state, command, fallen);
+    this.actCleanup = strike ?? playAct(stage, this.svg, plan);
     this.actFx = this.svg.querySelector<SVGGElement>('.tac-fx');
+    if (strike) return;
     const card = stage.querySelector<HTMLElement>('.tac-act');
     if (card && plan.at && this.view.w <= FAR_VIEW_WIDTH) {
       const p = hexPixel(plan.at);
@@ -394,13 +409,33 @@ export class TacticalController {
   }
 
   /** 分批推进敌军，回到玩家阶段或战役结束后统一存档和刷新 */
-  private scheduleAi(): void {
+  private scheduleAi(delay = 0): void {
     if (this.aiTimer || this.disposed || this.paused || this.state.phase !== 'ai' || this.state.game.winner) return;
     this.aiTimer = setTimeout(() => {
       this.aiTimer = null;
       if (this.paused || this.disposed || this.state.phase !== 'ai' || this.state.game.winner) return;
       try {
-        this.state = advanceAiBatch(this.state);
+        // 批次定时器可能早于最后一帧触发，先结束旧演出，避免覆盖月末结算后的兵数。
+        if (this.actFx?.classList.contains('strike')) this.clearAct();
+        // 只为我方受击暂停批处理，保留这一击之前的兵力和坐标。
+        const replay: { prior?: TacticalState; command?: Command } = {};
+        this.state = advanceAiBatch(this.state, 12, (draft, order) => {
+          const at = order.at;
+          if (!at || !['attack', 'tactic'].includes(order.action)) return false;
+          const player = draft.game.playerFaction;
+          const city = draft.game.cities[draft.tiles[hexKey(at)].cityId ?? ''];
+          if (armyAt(draft, at)?.faction !== player && city?.owner !== player && facilityAt(draft, at)?.faction !== player) return false;
+          replay.prior = cloneState(draft, true);
+          replay.command = { ...order, at: { q: at.q, r: at.r } };
+          return true;
+        });
+        if (replay.prior && replay.command && this.state.phase === 'ai' && !this.state.game.winner) {
+          const fallen = this.prepareAct(replay.prior);
+          this.render();
+          this.playCommandAct(replay.prior, replay.command, '', fallen);
+          this.scheduleAi(strikeDuration(replay.prior, this.state, replay.command));
+          return;
+        }
         if (this.state.phase === 'ai' && !this.state.game.winner) {
           this.scheduleAi();
           return;
@@ -411,7 +446,7 @@ export class TacticalController {
         this.save();
         this.render();
       } catch (error) { this.paused = true; this.message = `敌军行动暂停：${error instanceof Error ? error.message : '未知错误'}。可导出当前存档。`; this.render(); }
-    }, 0);
+    }, delay);
   }
 
   /** 放下部队：退出指挥态回到舆图浏览（Esc / 右键 / 棋子旁「放下」共用） */
@@ -501,10 +536,11 @@ export class TacticalController {
       )
     );
     if (!reuse) {
+      const playing = this.actFx?.parentNode === this.svg;
       this.svg.innerHTML = renderTacticalMap(this.field, this.selection, this.view, this.march?.path);
       this.renderedView = { ...this.view };
       // 演出图层独立于地图重绘：尺寸变化或再次渲染也不打断正在播放的军令
-      if (this.actFx) this.svg.appendChild(this.actFx);
+      if (playing && this.actFx) this.svg.appendChild(this.actFx);
       this.overlayEl = this.svg.querySelector('.tac-overlay');
       this.updateOverlay();
     }

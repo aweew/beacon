@@ -5,7 +5,7 @@ import { CITY_MIN_SEP, createTacticalGame, deployTiles } from '../src/core/tacti
 import { applyCommand } from '../src/core/tactical/commands';
 import { commandError } from '../src/core/tactical/commands';
 import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView, strategyTargets } from '../src/core/tactical/hints';
-import { advanceAi, supplyConnected } from '../src/core/tactical/turn';
+import { advanceAi, advanceAiBatch, supplyConnected } from '../src/core/tactical/turn';
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
 import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
 import { armyMp, attackPreview, canAttack, damage, ignitionRate, resolveAttack, strategyChance } from '../src/core/tactical/combat';
@@ -36,6 +36,22 @@ const arena = (): TacticalState => {
   s.armies[b.id] = b;
   return s;
 };
+check('敌军攻击暂停演出后，兵数、随机流与逐步结算一致', () => {
+  const s = arena();
+  s.phase = 'ai';
+  s.aiPrepared = true;
+  s.aiArmyIds = ['enemy'];
+  const original = serialize(s);
+  const single = advanceAi(s);
+  const batch = advanceAiBatch(s, 1000, (prior, command) => {
+    assert.equal(serialize(prior), original);
+    return command.action === 'attack' || command.action === 'tactic';
+  });
+  assert.equal(batch.aiIndex, 1);
+  assert.equal(serialize(batch), serialize(single));
+  assert.equal(serialize(s), original);
+});
+
 check('野战战法只打部队，破门只打城防和设施，抛石兼用', () => {
   for (const weapon of ['spear', 'halberd', 'bow', 'horse', 'ship', 'ram', 'catapult'] as const) {
     const s = arena();

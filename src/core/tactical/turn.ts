@@ -183,19 +183,22 @@ export const advanceAi = (state: TacticalState): TacticalState => {
   return s;
 };
 
+/** 让界面在指定军令执行后取回批次，回调仅读取执行前的临时状态。 */
+type YieldOrder = (draft: TacticalState, order: Extract<Command, { type: 'army' }>) => boolean;
+
 /** 在时间预算内连续结算，至少走一步；批次之间可让出主线程或从存档恢复 */
-export const advanceAiBatch = (state: TacticalState, budgetMs = 12): TacticalState => {
+export const advanceAiBatch = (state: TacticalState, budgetMs = 12, yieldOrder?: YieldOrder): TacticalState => {
   if (state.phase !== 'ai' || state.game.winner) return state;
   const deadline = performance.now() + budgetMs;
   const draft = cloneState(state, true);
   do {
-    advanceAiStep(draft);
+    if (advanceAiStep(draft, yieldOrder)) break;
   } while (draft.phase === 'ai' && !draft.game.winner && performance.now() < deadline);
   return draft;
 };
 
 /** 在当前批次副本上执行原状态机的一步，保留军令顺序、版本号和随机流 */
-const advanceAiStep = (s: TacticalState): void => {
+const advanceAiStep = (s: TacticalState, yieldOrder?: YieldOrder): boolean | void => {
   if (!s.aiPrepared) {
     const factions = Object.keys(s.game.factions).filter(f => f !== s.game.playerFaction);
     for (const faction of factions) {
@@ -228,9 +231,11 @@ const advanceAiStep = (s: TacticalState): void => {
   const a = s.armies[id];
   if (!a || !a.ap) { s.aiIndex++; s.revision++; return; }
   const command = chooseArmyCommand(s, a);
+  const pause = yieldOrder?.(s, command);
   const ok = applyAiOrder(s, command, a.faction);
   if (!ok || command.action !== 'move') s.aiIndex++;
   s.revision++;
+  return pause && ok;
 };
 /** AI 至少留下一位管理武将 */
 const deployGuard = (s: TacticalState, cityId: string): boolean => cityGenerals(s.game, cityId).filter(g => g.faction === s.game.cities[cityId].owner).length > 1;
