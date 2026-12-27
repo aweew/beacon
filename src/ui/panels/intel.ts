@@ -81,9 +81,12 @@ export function renderIntelPanel(
     }
     renderCityIntel(content, s, onPickCity, view);
   } else if (tab === 'treasures') {
+    // 旧档可能缺后增宝物的归属条目：按未出土展示，绝不让整页签渲染中断
     content.innerHTML = Object.values(TREASURES).map((tr) => {
-      const holder = s.treasures[tr.id].holder;
-      const status = holder.type === 'hidden' ? '尚未出土' : holder.type === 'stash' ? `${s.factions[holder.factionId].name}府库` : `${s.generals[holder.generalId].name}佩戴`;
+      const holder = s.treasures[tr.id]?.holder;
+      const status = !holder || holder.type === 'hidden' ? '尚未出土'
+        : holder.type === 'stash' ? `${s.factions[holder.factionId]?.name ?? '某势力'}府库`
+        : `${s.generals[holder.generalId]?.name ?? '某武将'}佩戴`;
       const text = `<span class="intel-treasure-text"><b>${tr.name} · ${RARITY[tr.rarity].label}</b><span>${tr.desc} · ${status}</span><span>${tr.lore}</span></span>`;
       return onOpenTreasure
         ? `<button type="button" class="intel-entry intel-treasure" data-treasure="${tr.id}" aria-label="查看${tr.name}详情">${treasureArtHTML(tr, 40)}${text}</button>`

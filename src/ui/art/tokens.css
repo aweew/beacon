@@ -96,10 +96,11 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
 .tactical-app .tac-army-dialog { --font-size-body: 12px; --font-size-title: 14px; }
 .tactical-app .tac-dialog p { color: var(--art-muted); }
 .tactical-app .tac-dialog-close { min-width: 44px; min-height: 44px; }
-.tactical-app .tac-road-casing { stroke: #f1f4ee; stroke-width: 3.5; opacity: .75; }
-.tactical-app .tac-road { stroke: #85918a; stroke-width: 1.2; opacity: .65; }
+.tactical-app .tac-road-casing { stroke: #fff1d2; stroke-width: 3.5; opacity: .75; }
+.tactical-app .tac-road { stroke: #886442; stroke-width: 1.2; opacity: .65; }
 .tactical-app .tac-bridge { stroke: #748679; }
-.tactical-app .tac-far-name { fill: var(--art-ink); stroke: var(--art-paper); }
+.tactical-app .tac-map :is(.tac-far-name, .wall-name) { font-family: "Kaiti SC", KaiTi, "Songti SC", STSong, serif; font-weight: 600; }
+.tactical-app .tac-far-name { fill: var(--art-ink); stroke: #f7edcf; }
 .tactical-app .art-city .city-name { font-weight: 600; paint-order: normal; stroke: none; }
 .tactical-app .art-city.selected .city-name { fill: var(--art-pine); }
 .art-city-scene { width: 100%; height: auto; display: block; }
@@ -122,8 +123,8 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .tactical-app .city-art { display: none; }
 }
 
-/* 武将档案：城楼场景贯穿两栏，右侧加深墨色以承托文字 */
-.tactical-app .tac-dialog.art-general-dialog {
+/* 武将与宝物档案：场景贯穿两栏，右侧加深底色以承托文字 */
+.tactical-app .tac-dialog.art-profile-dialog {
   --font-size-body: 14px;
   --font-size-title: 16px;
   --silk: #fff4dc;
@@ -139,12 +140,12 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   color: var(--silk);
   box-shadow: 0 24px 80px #101c1bb0;
 }
-.art-general-dialog::backdrop { background: #101e20a6; }
-.tactical-app .tac-dialog.art-general-dialog .tac-dialog-close {
+.art-profile-dialog::backdrop { background: #101e20a6; }
+.tactical-app .tac-dialog.art-profile-dialog .tac-dialog-close {
   top: 0; right: 0; z-index: 2;
   color: var(--silk);
 }
-.tactical-app .art-general-dialog .tac-dialog-close:is(:hover, :focus-visible) {
+.tactical-app .art-profile-dialog .tac-dialog-close:is(:hover, :focus-visible) {
   background: #ffffff20; outline: 1px solid var(--gold); outline-offset: -4px;
 }
 .art-general-profile {
@@ -158,7 +159,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
     linear-gradient(90deg, transparent 18%,
       color-mix(in srgb, var(--scene-ink) 33%, transparent) 34%,
       color-mix(in srgb, var(--scene-ink) 93%, transparent) 46%, var(--scene-ink)),
-    url('/art/actions/train.jpg') center / cover;
+    var(--profile-scene, url('/art/actions/train.jpg')) center / cover;
 }
 .art-general-portrait {
   position: relative;
@@ -182,11 +183,11 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   position: relative; width: 100%; padding: 56px 8% 30px;
   border: 0;
 }
-.art-general-dialog .general-bio h2 {
+.art-profile-dialog :is(.general-bio, .td-section) h2 {
   display: flex; align-items: center; gap: 12px;
   color: var(--gold); font-family: STKaiti, KaiTi, serif; letter-spacing: .18em;
 }
-.art-general-dialog .general-bio h2::after {
+.art-profile-dialog :is(.general-bio, .td-section) h2::after {
   content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--rule), transparent);
 }
 .tactical-app .art-general-dialog .general-bio p { color: var(--silk); line-height: 1.85; }
@@ -272,7 +273,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
 
 /* 矮横屏：按可用高度安排半身像，适性与指标各占一行 */
 @media (max-height: 740px), (max-width: 720px) {
-  .tactical-app .tac-dialog.art-general-dialog {
+  .tactical-app .tac-dialog.art-profile-dialog {
     --font-size-body: 12px;
     --font-size-title: 13px;
     width: min(960px, calc(100vw - 32px));
@@ -281,7 +282,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .art-general-portrait { min-height: 0; padding-top: min(26vw, 49dvh); }
   .art-general-portrait-frame { width: min(100%, 69dvh); margin: auto; }
   .art-general-dialog .general-bio { padding: 12px 6% 14px; }
-  .art-general-dialog .general-bio h2 { margin: 0 0 4px; }
+  .art-profile-dialog :is(.general-bio, .td-section) h2 { margin: 0 0 4px; }
   .tactical-app .art-general-dialog .general-bio p { line-height: 1.55; }
   .art-general-record { gap: clamp(6px, 2dvh, 14px); padding: 12px 42px 12px 12px; }
   .art-general-identity { padding: 5px 10px; gap: 4px 8px; }
@@ -326,7 +327,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .art-general-record { padding: 0 16px; gap: 8px; }
   .art-general-identity { padding: 4px 8px; }
   .art-general-radar svg { max-width: 160px; }
-  .tactical-app .tac-dialog.art-general-dialog .tac-dialog-close { background: #142421bf; }
+  .tactical-app .tac-dialog.art-profile-dialog .tac-dialog-close { background: #142421bf; }
 }
 
 /* 武将录详情：名单单独滚动，战术弹窗按视口预留稳定高度。 */
@@ -339,7 +340,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   border-radius: 4px;
 }
 .roster-detail .gen-modal { width: 100%; }
-.tactical-app .tac-dialog.art-general-dialog.roster-detail {
+.tactical-app .tac-dialog.art-profile-dialog.roster-detail {
   width: min(calc(1080px + var(--names-width)), 100vw - 24px);
   padding-left: var(--names-width);
   height: 660px;
@@ -350,7 +351,7 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .roster-detail .art-general-skills:has(> :only-child) { grid-template-rows: repeat(2, 1fr); }
 }
 @media (max-height: 740px) {
-  .tactical-app .tac-dialog.art-general-dialog.roster-detail {
+  .tactical-app .tac-dialog.art-profile-dialog.roster-detail {
     width: min(calc(960px + var(--names-width)), 100vw - 32px);
     height: 540px;
   }
@@ -451,11 +452,67 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
   .roster-detail .gen-modal .general-bio p { height: 2lh; }
 }
 @media (max-width: 600px) and (orientation: portrait) {
-  .tactical-app .tac-dialog.art-general-dialog.roster-detail { height: 780px; }
+  .tactical-app .tac-dialog.art-profile-dialog.roster-detail { height: 780px; }
   .roster-detail .art-general-profile { align-content: start; }
   /* 窄屏姓名和官职换行时，保持下方属性区起点一致。 */
   .roster-detail .art-general-identity { min-height: 64px; }
 }
 @media (max-width: 900px) {
   .roster-detail .general-bio p { height: 5lh; }
+}
+
+/* 宝物档案以寻宝图和暖褐底色区分武将档案。 */
+.art-treasure-dialog.roster-detail {
+  --names-width: clamp(88px, 11vw, 130px);
+  --treasure-wood: #301c17;
+}
+.art-treasure-dialog .roster-rail { background: var(--treasure-wood); }
+.art-treasure-dialog .treasure-detail {
+  --profile-scene: url('/art/actions/treasure.jpg');
+  --general-faction: #a05a2e;
+  --scene-ink: #492b20;
+  --scene-shadow: var(--treasure-wood);
+  font-size: clamp(12px, 1.4vw, 16px);
+  font-weight: 400;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--gold) transparent;
+  scrollbar-width: thin;
+}
+.art-treasure-dialog .td-art {
+  display: grid;
+  align-content: center;
+  gap: clamp(10px, 3dvh, 24px);
+  padding: 16px 8%;
+  background: linear-gradient(0deg, var(--scene-shadow), transparent 70%);
+}
+.art-treasure-dialog .treasure-art {
+  justify-self: center;
+  width: min(100%, 62dvh, 390px) !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  border: 2px solid var(--gold);
+  border-radius: 2px;
+  outline: 1px solid var(--rule);
+  outline-offset: 4px;
+}
+.art-treasure-dialog .td-owner {
+  align-items: baseline;
+  padding-bottom: 0.7em;
+  border-bottom: 1px solid var(--rule);
+}
+.art-treasure-dialog .td-owner span { flex: none; color: var(--gold); }
+.art-treasure-dialog .td-section ul { margin: 0; padding-left: 1.2em; }
+.art-treasure-dialog .td-section li::marker { color: var(--gold); }
+.art-treasure-dialog .td-section :is(li, p) { color: var(--silk); line-height: 1.7; }
+.art-treasure-dialog .tac-dialog-actions { margin: 0; padding-bottom: 8px; }
+@media (max-height: 360px) {
+  .art-treasure-dialog .td-section :is(li, p) { line-height: 1.5; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .tactical-app .tac-dialog.art-treasure-dialog .tac-dialog-close { background: var(--treasure-wood); }
+  .art-treasure-dialog .treasure-art { width: min(100%, 25dvh) !important; }
+  .art-treasure-dialog .td-art { padding: 32px 16px 16px; }
+  .art-treasure-dialog .art-general-record { padding-bottom: 16px; }
 }

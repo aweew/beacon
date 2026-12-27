@@ -247,6 +247,10 @@ const TREASURE_PLACEMENTS: [string, string][] = [
   ['baodiao', 'xuzhou'],
 ];
 
+/** 宝物未出土时的埋藏城市（配表直书）：旧档缺少后增宝物配表时按此补齐 */
+export const treasureBuriedCity = (defId: string): string | undefined =>
+  TREASURE_PLACEMENTS.find(([id]) => id === defId)?.[1];
+
 interface CitySeed {
   id: string;
   name: string;

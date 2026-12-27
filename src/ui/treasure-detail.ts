@@ -49,7 +49,7 @@ function effectRows(def: TreasureDef): string[] {
 }
 
 /** 详情正文（右栏）：图鉴画、名号稀有度、效果、当前所属、来历与典故 */
-export function treasureDetailHTML(s: GameState, def: TreasureDef): string {
+export function treasureDetailHTML(s: GameState, def: TreasureDef, tactical?: { canManage: boolean }): string {
   const r = RARITY[def.rarity];
   const st = treasureStatus(s, def.id);
   const owner = st.kind === 'hidden'
@@ -58,6 +58,26 @@ export function treasureDetailHTML(s: GameState, def: TreasureDef): string {
       ? st.factionId === s.playerFaction ? '存入本势力府库' : `存于${st.factionName}府库`
       : `${st.generalName} 佩带`;
   const effects = effectRows(def).map((row) => `<li>${escapeHtml(row)}</li>`).join('');
+  const story = def.story ? `<section class="td-section"><h2>来历</h2><p>${escapeHtml(def.story)}</p></section>` : '';
+  const lore = `<section class="td-section"><h2>典故</h2><p>${escapeHtml(def.lore)}</p></section>`;
+  if (tactical) {
+    const action = st.kind === 'stash' ? 'equip' : 'unequip';
+    return `<div class="treasure-detail art-general-profile">
+      <aside class="td-art">${treasureArtHTML(def, 320)}${lore}</aside>
+      <div class="art-general-record">
+        <header class="art-general-identity">
+          <div class="art-general-name-row"><h1>${escapeHtml(def.name)}</h1>
+            <span class="art-general-kicker">${KIND_LABEL[def.kind] ?? def.kind}</span>
+          </div>
+          <div class="art-general-tags"><span class="rank-tag">${r.label}</span></div>
+        </header>
+        <div class="td-owner"><span>当前所属</span>${escapeHtml(owner)}</div>
+        <section class="td-section"><h2>佩戴效果</h2><ul>${effects}</ul></section>
+        ${story}
+        ${tactical.canManage ? `<footer class="tac-dialog-actions"><button class="tac-primary" data-td="${action}">${action === 'equip' ? '佩给武将' : '卸下归库'}</button></footer>` : ''}
+      </div>
+    </div>`;
+  }
   return `<div class="treasure-detail ${r.cls}">
     <div class="td-art">${treasureArtHTML(def, 132)}</div>
     <div class="td-main">
@@ -68,8 +88,8 @@ export function treasureDetailHTML(s: GameState, def: TreasureDef): string {
       </div>
       <div class="td-owner"><span class="td-owner-k">当前所属</span><span class="td-owner-v">${escapeHtml(owner)}</span></div>
       <div class="td-effects"><span class="td-block-k">效果</span><ul>${effects}</ul></div>
-      ${def.story ? `<section class="td-section"><h2>来历</h2><p>${escapeHtml(def.story)}</p></section>` : ''}
-      <section class="td-section"><h2>典故</h2><p>${escapeHtml(def.lore)}</p></section>
+      ${story}
+      ${lore}
     </div>
   </div>`;
 }

@@ -1049,7 +1049,7 @@ button.gen-row {
 
 /* 详情档案：左图右文；弹窗宽度由 .roster-detail 统一约束 */
 .roster-detail .treasure-modal { width: 100%; }
-.treasure-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+.treasure-modal .treasure-detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
 .treasure-detail .td-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .td-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .td-head h1 { margin: 0; }
@@ -1083,15 +1083,6 @@ button.gen-row {
   animation: tfPop 0.6s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 .treasure-found .tf-art .treasure-art { box-shadow: 0 6px 24px rgba(43, 36, 24, 0.25); }
-
-/* 战术模式宝物档案弹窗：与武将档案同宽制，名录靠左 */
-.tactical-app .tac-dialog.art-treasure-dialog.roster-detail {
-  width: min(calc(720px + var(--names-width)), 100vw - 24px);
-  padding-left: var(--names-width);
-  height: 600px;
-}
-.tactical-app .treasure-detail { padding: 16px 16px 8px; }
-.tactical-app .treasure-names button { text-align: left; }
 
 /* ---- 军情页签 ---- */
 /* ---- 军情页签 ---- */

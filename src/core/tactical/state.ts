@@ -1,7 +1,7 @@
 import { monthlyExperienceCap } from '../experience';
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
-import { TREASURES } from '../data';
+import { TREASURES, treasureBuriedCity } from '../data';
 import { birthCityOf } from '../general-origins';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
@@ -69,6 +69,18 @@ export const deserialize = (raw: string): TacticalState => {
   if (!s.game.cities || !s.game.generals || !s.game.factions || !s.game.factions[s.game.playerFaction] || !s.game.treasures || !s.game.stats || !Array.isArray(s.game.log) || !integer(s.game.year) || !integer(s.game.month, 12) || s.game.month < 1) throw new Error('剧本状态无效');
   if (!integer(s.game.prestige) || !integer(s.game.turnCount) || RUN_STAT_KEYS.some(key => !integer(s.game.stats[key]))) throw new Error('威望、回合或战绩统计无效');
   if (s.game.winner !== null && s.game.winner !== 'none' && (typeof s.game.winner !== 'string' || !Object.hasOwn(s.game.factions, s.game.winner))) throw new Error('胜负状态无效');
+  // 旧档缺少后增宝物的配表条目：按配表埋藏城市补为未出土，图鉴与寻宝照常可用；
+  // 只补整体缺失的键，条目存在但损坏（如 null）仍交给下方校验拒绝
+  const missingTreasures = Object.values(TREASURES).filter(def => !Object.hasOwn(s.game.treasures, def.id));
+  let backfilled = 0;
+  for (const def of missingTreasures) {
+    const cityId = treasureBuriedCity(def.id);
+    if (cityId && s.game.cities[cityId]) {
+      s.game.treasures[def.id] = { defId: def.id, holder: { type: 'hidden', cityId } };
+      backfilled += 1;
+    }
+  }
+  if (backfilled) s.messages.push(`旧档迁移：按配表补入 ${backfilled} 件后增宝物，仍埋藏于城中待寻。`);
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
     const xp = g.experience;

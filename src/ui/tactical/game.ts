@@ -1122,7 +1122,7 @@ export class TacticalController {
       <section class="art-general-skills" aria-label="本命特技">${skills || '<p class="tac-muted">暂无本命特技</p>'}</section>
       ${tr ? `<section class="art-general-treasure" aria-label="佩戴宝物">${icon('treasure')}<div><span>佩戴宝物</span><b>${escapeHtml(tr.name)}</b><p>${escapeHtml(tr.desc)}</p></div></section>` : ''}
     </div></div>`;
-    const dialog = existing ?? this.dialog(profile, 'art-general-dialog');
+    const dialog = existing ?? this.dialog(profile, 'art-general-dialog art-profile-dialog');
     if (existing) {
       dialog.querySelector('.art-general-profile')!.outerHTML = profile;
       dialog.setAttribute('aria-label', dialog.querySelector('h1')!.textContent!);
@@ -1175,20 +1175,15 @@ export class TacticalController {
     if (!def) return;
     const st = treasureStatus(game, defId);
     const mine = st.kind === 'stash' ? st.factionId === game.playerFaction : st.kind === 'held' && game.generals[st.generalId]?.faction === game.playerFaction;
-    const content = `${treasureDetailHTML(game, def)}<footer class="tac-dialog-actions">
-      ${st.kind === 'stash' && mine ? '<button class="tac-primary" data-td="equip">佩给武将</button>' : ''}
-      ${st.kind === 'held' && mine ? '<button data-td="unequip">卸下归库</button>' : ''}
-      <button data-ui="close-dialog" class="${mine ? '' : 'tac-primary'}">关闭</button>
-    </footer>`;
-    const dialog = existing ?? this.dialog(content, 'art-treasure-dialog roster-detail');
+    const content = treasureDetailHTML(game, def, { canManage: mine });
+    const dialog = existing ?? this.dialog(content, 'art-treasure-dialog art-profile-dialog roster-detail');
     if (existing) {
-      // 名录切换时整页重绘正文，关闭按钮与吸顶结构同 dialog() 一致
-      dialog.className = 'tac-dialog art-treasure-dialog roster-detail';
-      dialog.innerHTML = `<button class="tac-dialog-close" data-ui="close-dialog" aria-label="关闭">×</button>${content}`;
+      // 保留名录的滚动位置和键盘焦点
+      dialog.querySelector('.treasure-detail')!.outerHTML = content;
       dialog.setAttribute('aria-label', def.name);
-      dialog.scrollTop = 0;
+    } else {
+      mountTreasureNames(dialog, list, defId, (id) => this.openTacTreasure(id, list, dialog));
     }
-    mountTreasureNames(dialog, list, defId, (id) => this.openTacTreasure(id, list, dialog));
     bindTreasureArt(dialog);
     dialog.querySelector<HTMLButtonElement>('[data-td="equip"]')?.addEventListener('click', () => {
       this.closeDialog();
