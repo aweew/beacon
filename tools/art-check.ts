@@ -5,7 +5,7 @@ import { hexPixel, neighbors, hexKey } from '../src/core/tactical/grid';
 import { artDefinitions, cityScene, unitArt } from '../src/ui/art/atlas';
 import { mountArtFallback } from '../src/ui/art/manifest';
 import { shorelineArt } from '../src/ui/art/terrain';
-import { renderTacticalMap, SCENERY_VIEW_WIDTH, type MapSelection } from '../src/ui/tactical/map';
+import { renderTacticalMap, SCENERY_VIEW_WIDTH, CITY_ART_MIN_LEVEL, type MapSelection } from '../src/ui/tactical/map';
 import type { TacticalState, Tile } from '../src/core/tactical/types';
 
 const state = createTacticalGame();
@@ -35,6 +35,13 @@ assert.ok(gridInk(700, 1280) > gridInk(1000, 1280));
 assert.ok(gridInk(300, 390) > 0);
 const closeView = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, w: SCENERY_VIEW_WIDTH })}</svg>`).window.document;
 assert.ok(closeView.querySelectorAll('.art-scenery use').length > 0);
+// 详细位图城池只在 13 级及以上出现，0–12 级仍用矢量母版；未写层级按最高细节档处理
+const coarse = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: 12 })}</svg>`).window.document;
+assert.ok(coarse.querySelector('.art-city use'), '12 级仍渲染矢量城池');
+assert.ok(!coarse.querySelector('.art-city image'), '12 级不出现位图城池');
+const detail = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: CITY_ART_MIN_LEVEL })}</svg>`).window.document;
+assert.ok(detail.querySelector('.art-city image'), '13 级切换为位图城池');
+assert.ok(new JSDOM(`<svg>${renderTacticalMap(state, selection, viewport)}</svg>`).window.document.querySelector('.art-city image'), '渲染工具未写层级时默认走位图分支');
 
 const dom = new JSDOM(`<main><svg>${html}</svg>${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-inspect')}${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-victory')}</main>`);
 const document = dom.window.document;

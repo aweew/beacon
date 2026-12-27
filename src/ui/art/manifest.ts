@@ -1,9 +1,9 @@
 import type { Ground } from '../../core/tactical/types';
 import { PORTRAIT_ART_GENERATED } from './portrait-art.generated';
 
-/** 暖绢石青绢本舆图基础色；远近景共用，操作状态由独立覆盖层表达 */
+/** 灰绿绢本舆图基础色；远近景共用，操作状态由独立覆盖层表达 */
 export const MAP_PALETTE: Record<Ground, string> = {
-  plain: '#eee3c6', forest: '#bec8a6', hill: '#d7c9a1', mountain: '#a5b5a1', water: '#99bdb7',
+  plain: '#e5e8d9', forest: '#b8cbb4', hill: '#d3cfb6', mountain: '#a5b5a1', water: '#99bdb7',
 };
 
 /** 原画成品必须使用本地资源，裁切后保留完整头像安全区 */

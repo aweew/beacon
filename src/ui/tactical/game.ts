@@ -470,7 +470,7 @@ export class TacticalController {
     const { level } = this.zoomScale();
     const zoom = (this.defaultViewWidth() / this.view.w * 100).toFixed(1);
     const grid = opacity > 0 ? `${(opacity * 100).toFixed(1)}%` : '隐藏';
-    this.mapDebug.textContent = `层级 ${Number(level.toFixed(2))} / ${MAX_ZOOM_LEVEL} · ${scene}\n缩放 ${zoom}% · 视野宽 ${this.view.w.toFixed(1)}\n格宽 ${cellWidth.toFixed(1)}px · 格线 ${grid}`;
+    this.mapDebug.textContent = `层级 ${Math.round(level)} / ${MAX_ZOOM_LEVEL} · ${scene}\n缩放 ${zoom}% · 视野宽 ${this.view.w.toFixed(1)}\n格宽 ${cellWidth.toFixed(1)}px · 格线 ${grid}`;
   }
 
   /** 根据当前视口绘制地图，范围层仅在本方行动时出现 */
@@ -480,10 +480,11 @@ export class TacticalController {
     if (this.disposed) return;
     const rect = this.svg.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const { overview, closest } = this.zoomScale(rect);
+      const { overview, closest, level } = this.zoomScale(rect);
       const width = Math.max(closest, Math.min(this.view.w, overview));
       this.view.x += (this.view.w - width) / 2;
       this.view.w = width;
+      this.view.level = level;
       const height = width * rect.height / rect.width;
       this.view.y += (this.view.h - height) / 2; this.view.h = height;
     }

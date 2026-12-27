@@ -75,7 +75,7 @@ assert.ok(debug.hidden);
 toggle.click();
 assert.equal(toggle.getAttribute('aria-pressed'), 'true');
 assert.ok(!debug.hidden);
-assert.match(debug.textContent!, /层级 [\d.]+ \/ 15 · 近景\n缩放 100\.0%/);
+assert.match(debug.textContent!, /层级 \d+ \/ 15 · 近景\n缩放 100\.0%/);
 const ground = svg.querySelector('.tac-ground');
 const before = svg.getAttribute('viewBox');
 pointer('pointerdown', 200);

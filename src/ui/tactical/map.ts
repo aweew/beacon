@@ -9,11 +9,12 @@ import { portraitSVG } from '../portrait';
 import { troopIconAttrs, weaponIconPaths } from '../general-profile';
 import { cityFlag } from '../art/city-flag';
 import { artDefinitions, facilityArt, structureFlagLayout, structureKey, unitArt } from '../art/atlas';
+import { CITY_ART_META, cityArt } from '../art/city-art.generated';
 import { artVariant, MAP_PALETTE } from '../art/manifest';
 import { shorelineArt, terrainArt } from '../art/terrain';
 import { settlementMarker, settlementMarkerArt } from './markers';
 
-export interface Viewport { x: number; y: number; w: number; h: number; screenWidth?: number }
+export interface Viewport { x: number; y: number; w: number; h: number; screenWidth?: number; /** 当前缩放层级 0–15，由控制器写入；渲染工具未写入时按最高细节档处理 */ level?: number }
 /** 地图选择态：不再有所谓「移动/攻击模式」——选中己军即进入指挥态，
  *  绿格、红圈、金圈同时铺出；more 为「更多」里选定的计略/工事，approach 为点过但打不到的敌军 */
 export interface MapSelection { army: string | null; city: string | null; pending: Command | null; approach: Hex | null; more: { action: ArmyAction; facility?: FacilityKind } | null; threat: boolean }
@@ -49,12 +50,42 @@ const lordSurname = (s: TacticalState, factionId: string): string => {
   return surnameOf(lord?.name ?? (factionId === 'han' ? '刘' : undefined) ?? game.factions[factionId]?.name.replace(/军$/, '') ?? '');
 };
 
-/** 城镇母版与动态旗色、主公姓、城名、驻军分层；实际点击仍绑定原地格 */
-const cityEntity = (c: City, color: string | null, selected: boolean, x: number, y: number, surname: string): string => {
+/** 城池规模 → 位图等级键；关隘、港口等暂无位图母版，仍走向量分支 */
+const cityArtTier = (c: City): string | null =>
+  c.kind === 'city' ? (c.size >= 5 ? 'mega' : c.size === 4 ? 'large' : c.size === 3 ? 'medium' : 'small') : null;
+
+/** 位图城池的最低缩放层级：13 级及以上才显示详细城图，0–12 级仍用矢量母版 */
+export const CITY_ART_MIN_LEVEL = 13;
+/** 渲染工具不写层级时按最高细节档处理，保证美术回归能覆盖位图分支 */
+const VIEW_LEVEL_FALLBACK = 15;
+
+/** 城镇母版与动态旗色、主公姓、城名、驻军分层；实际点击仍绑定原地格。
+ *  缩放层级达到 CITY_ART_MIN_LEVEL 且该等级有已验收位图时，城体改用位图并叠加势力旗与城名牌；
+ *  未登记或加载失败自动回退原矢量城。 */
+const cityEntity = (c: City, color: string | null, selected: boolean, x: number, y: number, surname: string, cellWidth: number, detailed: boolean): string => {
+  const tier = cityArtTier(c);
+  const art = tier && detailed ? cityArt(tier, c.id) : undefined;
+  const meta = tier ? CITY_ART_META[tier] : undefined;
+  if (art && meta) {
+    // 城体压住地格向邻格延展：小邑约两格宽，帝都约三格宽；名牌与驻军条仍贴在格心下方
+    const width = Math.max(84, Math.min(230, cellWidth * meta.cellFactor));
+    const height = width * art.height / art.width;
+    const top = 20 - height;
+    const n = (v: number): string => v.toFixed(1);
+    return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
+      <ellipse class="art-city-halo" cy="6" rx="${n(width * .5)}" ry="${n(width * .26)}" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
+      <image href="${art.src}" x="${n(-width / 2)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" pointer-events="none"/>
+      ${color ? `<g transform="translate(${n((meta.flagX - .5) * width)} ${n(top + meta.flagY * height)}) scale(${(width / 80).toFixed(3)})">${cityFlag(color, surname, c.id, { x: 0, y: 0, poleHeight: 29, clothScale: structureFlagLayout(c).clothScale })}</g>` : ''}
+      <rect x="-25" y="20" width="50" height="18" rx="1" fill="#fbefd1" stroke="${selected ? '#a34835' : '#826644'}" stroke-width="1"/>
+      <path d="M-23 26v-4h4M19 22h4v4M-23 32v4h4M19 36h4v-4" fill="none" stroke="#ac754c" stroke-width=".7"/>
+      <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}</text>
+      <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * ratio(c)}" height="2.5" fill="${color ?? '#82937b'}"/>
+    </g>`;
+  }
   const width = c.kind === 'city' ? 53 + c.size * 4 : 62;
   // 仅给地图上的建筑着色，保留城墙两面的明暗差。
   const tint = color ? ` style="--city-roof:${mixColor(color, '#637f75', .55)};--city-wall:${mixColor(color, '#d1d9ca', .24)};--city-wall-shade:${mixColor(color, '#a6b09a', .24)}"` : '';
-  const ratio = Math.max(0, Math.min(1, c.garrison / Math.max(1, garrisonCap(c))));
+  const bar = ratio(c);
   return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
     <ellipse class="art-city-halo" cy="8" rx="35" ry="19" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
     <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
@@ -63,9 +94,12 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
     <rect x="-25" y="20" width="50" height="18" rx="1" fill="#fbefd1" stroke="${selected ? '#a34835' : '#826644'}" stroke-width="1"/>
     <path d="M-23 26v-4h4M19 22h4v4M-23 32v4h4M19 36h4v-4" fill="none" stroke="#ac754c" stroke-width=".7"/>
     <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}</text>
-    <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * ratio}" height="2.5" fill="${color ?? '#82937b'}"/>
+    <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * bar}" height="2.5" fill="${color ?? '#82937b'}"/>
   </g>`;
 };
+
+/** 驻军占上限的比例，城名牌下进度条共用 */
+const ratio = (c: City): number => Math.max(0, Math.min(1, c.garrison / Math.max(1, garrisonCap(c))));
 
 /** 城池之间的路线：两城址直接相连的直线道路；跨桥Tiles的线段标桥面 */
 const routeLayer = (s: TacticalState): { land: string; bridge: string } => {
@@ -135,7 +169,7 @@ const sparseMountainSurface = (tile: Tile, center?: Hex): string | undefined => 
   // 交换坐标以独立于图案变体取样，平移和缩放时保留同一批山峰。
   const fade = Math.min(1, (42 - d) / 10);
   if (artVariant(tile.r, tile.q, 100) >= 65 * fade) return;
-  return tile.ground === 'mountain' ? '#ced0b6' : '#e4d8b6';
+  return tile.ground === 'mountain' ? '#c9d2c2' : '#dfdeca';
 };
 
 /** 以实际格宽决定落墨深浅，窄屏和宽屏在相同格宽下看到相同的棋盘 */
@@ -150,7 +184,7 @@ export const mapViewMetrics = (view: Viewport) => {
 const silk = `<defs>
   <filter id="map-grain" x="0" y="0" width="100%" height="100%">
     <feTurbulence type="fractalNoise" baseFrequency=".34 .65" numOctaves="3" stitchTiles="stitch"/>
-    <feColorMatrix values="0 0 0 0 .26 0 0 0 0 .16 0 0 0 0 .05 .38 0 0 0 -.11"/>
+    <feColorMatrix values="0 0 0 0 .16 0 0 0 0 .19 0 0 0 0 .14 .32 0 0 0 -.11"/>
   </filter>
   <pattern id="map-silk" patternUnits="userSpaceOnUse" width="180" height="180">
     <rect width="180" height="180" filter="url(#map-grain)"/>
@@ -296,7 +330,8 @@ const marchLine = (path: Hex[], className: string): string => {
 /** 渲染可视区地格与实体；图形只读取状态。近观逐格绘制，远观走简绘层 */
 export const renderTacticalMap = (s: TacticalState, selection: MapSelection, view: Viewport, march?: Hex[]): string => {
   if (view.w > FAR_VIEW_WIDTH) return renderFarMap(s, selection, view) + '<g class="tac-overlay"></g>';
-  const { opacity } = mapViewMetrics(view);
+  const { opacity, cellWidth } = mapViewMetrics(view);
+  const cityArtDetailed = (view.level ?? VIEW_LEVEL_FALLBACK) >= CITY_ART_MIN_LEVEL;
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
   const range = cmd && !selection.more ? reachable(s, cmd) : new Map();
@@ -342,7 +377,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     if (f) entity += `${facilityArt(f.kind, p.x, p.y, s.game.factions[f.faction].color)}<text x="${p.x}" y="${p.y + 25}" class="tac-small">${FACILITIES[f.kind].name} ${f.progress}/${FACILITIES[f.kind].steps} · ${f.hp}</text>`;
     if (tile.cityId) {
       const c = s.game.cities[tile.cityId];
-      entity += cityEntity(c, c.owner ? s.game.factions[c.owner].color : null, selection.city === c.id, p.x, p.y, c.owner ? lordSurname(s, c.owner) : '');
+      entity += cityEntity(c, c.owner ? s.game.factions[c.owner].color : null, selection.city === c.id, p.x, p.y, c.owner ? lordSurname(s, c.owner) : '', cellWidth, cityArtDetailed);
     }
     if (occupant) {
       const color = s.game.factions[occupant.faction].color, isSel = occupant.id === selection.army, ours = occupant.faction === s.game.playerFaction;
