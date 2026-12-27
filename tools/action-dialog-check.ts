@@ -78,7 +78,8 @@ assert.equal(root.querySelectorAll('.action-dialog').length, 1);
 click('[data-internal="commerce"]');
 assert.equal(loadGame(dom.window.localStorage)!.revision, initial.revision, '演出期间不重复提交命令');
 mock.timers.tick(ACTION_BEAT_MS);
-assert.equal(root.querySelector('.action-beat')!.textContent, '督民垦殖');
+assert.equal(root.querySelector('.action-steps .current')!.textContent, '督民垦殖');
+assert.match(root.querySelector('.action-beat')!.textContent!, /耕牛/);
 assert.equal(root.querySelector('.action-result'), null);
 mock.timers.tick(ACTION_BEAT_MS * 2);
 assert.match(root.querySelector('.action-result')!.textContent!, /农业/);
@@ -89,7 +90,16 @@ assert.equal(root.querySelector('.action-dialog'), null, '点击场景关闭');
 click('#tac-cat-search');
 click('[data-internal="search"]');
 assert.equal(root.querySelector('.highlight-dialog'), null, '搜索不叠加成果弹窗');
-mock.timers.tick(ACTION_BEAT_MS * 3);
+const searchSteps = Array.from(root.querySelectorAll('.action-steps li'), el => el.textContent);
+const narration = new Set<string>();
+for (let i = 0; i < 3; i++) {
+  const line = root.querySelector('.action-beat')!.textContent!;
+  assert.ok(line && !searchSteps.includes(line));
+  narration.add(line);
+  mock.timers.tick(ACTION_BEAT_MS);
+}
+assert.equal(narration.size, 3);
+assert.doesNotMatch(root.querySelector('.action-result')!.textContent!, /费钱/);
 const afterSearch = loadGame(dom.window.localStorage)!;
 assert.match(root.querySelector('.action-result')!.textContent!, /搜索/);
 const gained = Object.values(afterSearch.game.generals).filter(g => g.faction === afterSearch.game.playerFaction && initial.game.generals[g.id].faction !== afterSearch.game.playerFaction);

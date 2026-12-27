@@ -9,6 +9,8 @@
 .action-dialog::backdrop { background: #172a2c66; backdrop-filter: blur(3px); }
 .action-content { padding: 26px 30px; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .action-scene, .action-steps { flex: none; }
+/* 横屏可用高度变化时，插画让出底部旁白位置 */
+.has-narration .action-scene { flex-shrink: 1; }
 /* 画面撑满内容宽度并按 16:9 定高，场景画接近整幅可见；
  * 宽度写死是为了让高度上限只裁上下、不把画面收窄；矮视口按视口高度收，弹窗仍在一屏内 */
 .action-scene { position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: min(300px, 46vh); overflow: hidden; background: var(--art-paper); border-radius: 4px; }

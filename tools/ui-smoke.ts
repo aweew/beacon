@@ -174,7 +174,7 @@ assert(app.querySelector('.action-dialog')?.textContent?.includes('丈量田亩'
 assert(app.querySelector('.toast.show') === null, '步骤未完不结算');
 assert(app.querySelector('.city.working .city-name')?.textContent === '许昌', '行事城池标为进行中');
 const mid = await waitFor(() => {
-  const el = app.querySelector('.action-beat');
+  const el = app.querySelector('.action-steps .current');
   return el?.textContent?.includes('督民垦殖') ? el : null;
 }, 3000);
 assert(mid !== null, '屯田会从丈量推进到督民垦殖');

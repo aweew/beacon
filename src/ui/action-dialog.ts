@@ -22,6 +22,14 @@ interface ActionScene {
   art: string;
 }
 
+const actionNarration: Partial<Record<string, readonly string[]>> = {
+  search: ['晨雾初散，一行人轻骑出城。', '村口茶摊上，往来客商正谈论近事。', '暮鼓响起，城门前传来马蹄声。'],
+  commerce: ['天刚放亮，街边铺户陆续开门。', '商队牵着驮马，沿长街缓缓入市。', '日暮收摊，店家清点着铜钱。'],
+  agriculture: ['春雨过后，田埂上还沾着湿泥。', '耕牛踏过水田，新渠引来活水。', '稻穗低垂，田间响起收割声。'],
+  defense: ['晨光下，墙缝里的碎土簌簌落下。', '木架高起，夯土声响彻城头。', '守卒登上新砌的垛口，举目远望。'],
+  settle: ['城门外，携家带口的百姓排起长队。', '热粥出锅，孩子们捧着碗围了过来。', '入夜，新搭的屋舍里亮起了灯火。'],
+};
+
 const actionIcons: Record<string, IconName> = {
   commerce: 'commerce', agriculture: 'agriculture', defense: 'city',
   settle: 'people', conscript: 'flag', reserve: 'flag', train: 'attack',
@@ -43,6 +51,8 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
   const art = actionArt(scene.action);
   const dialog = document.createElement('dialog');
   dialog.className = 'action-dialog';
+  const narration = actionNarration[scene.action];
+  dialog.classList.toggle('has-narration', !!narration);
   // 城名与军令名不再在弹窗左上角重复占位，读屏仍由 aria-label 交代谁在做哪条军令
   dialog.setAttribute('aria-label', `${scene.actor} · ${scene.title}`);
   dialog.setAttribute('aria-busy', 'true');
@@ -108,7 +118,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     if (isClosed || isComplete) return;
     dialog.style.setProperty('--action-progress', String((index + 1) / scene.beats.length));
     dialog.dataset.step = String(index);
-    dialog.querySelector('.action-beat')!.textContent = scene.beats[index];
+    dialog.querySelector('.action-beat')!.textContent = narration?.[index] ?? scene.beats[index];
     dialog.querySelectorAll('.action-steps li').forEach((el, i) => {
       el.classList.toggle('done', i < index);
       el.classList.toggle('current', i === index);
