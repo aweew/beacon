@@ -74,13 +74,21 @@
   opacity: 0.16;
   transform: translate(4px, 6px);
 }
+/* 飞白：纸色露锋，穿在墨锋肚内；断续细线像笔毫分叉，不是刀锋外的碎线 */
 .cf-crit .cf-dry {
   fill: none;
-  stroke: var(--cfx-ink);
-  stroke-width: 5;
+  stroke: var(--cfx-paper);
   stroke-linecap: round;
-  stroke-dasharray: 70 22 12 34;
-  opacity: 0.5;
+}
+.cf-crit .cf-dry.d1 {
+  stroke-width: 2.6;
+  stroke-dasharray: 46 13 9 21 17 30;
+  opacity: 0.8;
+}
+.cf-crit .cf-dry.d2 {
+  stroke-width: 1.5;
+  stroke-dasharray: 24 15 10 27;
+  opacity: 0.55;
 }
 
 /* 交点墨渍：刀光相遇处溅出几粒 */
