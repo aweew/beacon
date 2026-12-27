@@ -1,4 +1,4 @@
-import { aptitudeHTML, battleRecordHTML, bioHTML, generalTitleHTML } from './general-profile';
+import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
 import { BATTLE_PLANS, resolveSiege, type BattlePlan } from '../core/siege';
@@ -802,7 +802,6 @@ export class GameController {
           <button class="mini gm-close" id="btn-close-gen">×</button>
         </div>
         ${aptitudeHTML(g)}
-        ${battleRecordHTML(g, 'classic', s.turnCount)}
         ${bioHTML(g)}
         <div class="gm-body">
           <div class="stats gm-info">

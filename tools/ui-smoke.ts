@@ -266,6 +266,7 @@ const gm = app.querySelector('.overlay .modal.gen-modal');
 assert(gm !== null && gm!.innerHTML.includes('统率'), '武将详情弹窗打开');
 assert(!gm!.querySelector('.gm-treasure') && !!gm!.querySelector('#btn-equip-gm'), '未佩宝时隐藏宝物栏并保留佩宝入口');
 assert(gm!.innerHTML.includes('身份') && gm!.innerHTML.includes('主公') && gm!.innerHTML.includes('指挥') && gm!.innerHTML.includes('俸禄'), '主公详情含身份/指挥/俸禄栏');
+assert(!/战绩|经验|兵种熟练度/.test(gm!.textContent!), '武将详情隐藏战绩和经验');
 assert(gm!.innerHTML.includes('魅力'), '武将详情含魅力属性条');
 assert(gm!.querySelector('.general-bio p')?.textContent?.length! > 20, '武将详情含生平简介');
 click(gm);

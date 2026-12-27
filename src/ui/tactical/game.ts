@@ -1,5 +1,5 @@
 import { factionLord, homeCity, rulerChoices } from './rulers';
-import { aptitudeHTML, battleRecordHTML, bioHTML, courtesyNameHTML } from '../general-profile';
+import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
 import { captureHighlights, collectHighlights, discoveryHighlight, showHighlights } from '../highlights';
 import { sfx } from '../audio';
@@ -1192,7 +1192,6 @@ export class TacticalController {
           <div><dt title="官职月俸">月俸</dt><dd>${RANKS[g.rank]?.salary ?? 0}<small>金</small></dd></div>
         </dl></header>
       ${aptitudeHTML(g)}
-      ${battleRecordHTML(g, 'tactical', game.turnCount)}
       <section class="art-general-ability" aria-label="五维能力">
         <div class="art-general-ability-body"><figure class="art-general-radar">${radarSVG({ axes })}${hasBonus ? '<figcaption><span>实线 · 实际</span><span>虚线 · 基础</span></figcaption>' : ''}</figure>
         <div class="art-general-stats">${axes.map(ax => `<div class="art-general-stat"><span>${ax.label}</span><b>${ax.value}${ax.value > ax.base ? `<em class="bonus">+${ax.value - ax.base}</em>` : ''}</b><span class="art-general-stat-track" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, ax.value))}%"></i></span></div>`).join('')}</div></div>

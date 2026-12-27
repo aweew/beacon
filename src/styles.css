@@ -2835,12 +2835,3 @@ html, body { overscroll-behavior: none; }
   .general-aptitudes { padding-block: 12px; }
   .general-bio { padding-block: 10px; }
 }
-
-.battle-record { padding-block: 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink-2); font-size: 13px; line-height: 1.75; }
-.battle-record > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.battle-record strong { color: var(--seal); margin-right: 8px; }
-.art-general-record .battle-record { padding-top: 0; color: var(--silk); border-color: var(--rule); }
-.art-general-record .battle-record strong { color: var(--gold); }
-.combat-experience { margin-top: 6px; border-top: 1px solid var(--rule, var(--line-soft)); }
-.combat-experience summary { cursor: pointer; min-height: 44px; padding-block: 11px; box-sizing: border-box; }
-.training-progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr)); gap: 4px 12px; margin-block: 6px; font-variant-numeric: tabular-nums; }

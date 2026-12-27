@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { earnExperience, experienceProgress } from '../src/core/experience';
+import { earnExperience, experienceProgress, trainingProgress } from '../src/core/experience';
 import { resolveAttack } from '../src/core/tactical/combat';
 import type { Army } from '../src/core/tactical/types';
 import type { General } from '../src/core/types';
@@ -7,7 +7,6 @@ import { effStats } from '../src/core/engine';
 import { aptitudesOf } from '../src/core/general-profile';
 import { deserialize, serialize } from '../src/core/tactical/state';
 import { createTacticalGame, deploymentCap } from '../src/core/tactical/world';
-import { battleRecordHTML } from '../src/ui/general-profile';
 
 const state = createTacticalGame(42);
 const g = state.game.generals.xiahoudun;
@@ -28,7 +27,7 @@ assert.equal(effStats(state.game, g).lead, initial.lead + 1);
 assert.equal(effStats(state.game, g).war, initial.war);
 earnExperience(g, 8, 599, 'ship');
 assert.equal(aptitudesOf(g).ship, 'C');
-assert.match(battleRecordHTML(g, 'tactical', 8), /水军 C → B.*7999 \/ 8000/);
+assert.deepEqual(trainingProgress('C', g.experience?.training.ship ?? 0), { grade: 'C', next: 'B', points: 7999, cost: 8000 });
 earnExperience(g, 8, 1, 'ship');
 assert.equal(aptitudesOf(g).ship, 'B');
 for (let month = 9; month <= 22; month++) earnExperience(g, month, 1000, 'ship');
