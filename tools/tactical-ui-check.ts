@@ -42,7 +42,7 @@ assert.equal(app.querySelector<HTMLElement>('#tac-group-military')!.hidden, true
 click('.command-tabs [data-cat="city"]');
 esc();
 assert.equal(dom.window.document.activeElement?.id, 'tac-cat-city', 'Esc 归还分类焦点');
-assert.ok(app.querySelector('.command-city b')?.textContent?.includes('许昌'), '关闭菜单保留选城');
+assert.ok(app.querySelector('[data-realm-city="xuchang"][aria-pressed="true"]'), '关闭菜单保留选城');
 click('.command-tabs [data-cat="city"]');
 click('[data-hex="115,78"]');
 assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true, '点地图关闭二级菜单');
@@ -278,9 +278,9 @@ click('[data-ui="close-dialog"]');
 esc();
 // 浏览态点城进入经营；点空地不丢选择（放下只走 Esc / 右键 / 「放下」）
 click(`[data-hex="${hexKey(saved.cityHex.xuchang)}"]`);
-assert.ok(app.querySelector('.tac-deck .command-city'), '选中城池后军令台显示城池横档');
+assert.ok(app.querySelector('.tac-deck.has-city-nav .command-tabs'), '选中城池后显示军令分类');
 assert.equal(app.querySelector('.art-city.selected .city-garrison')?.textContent, fmtNum(saved.game.cities.xuchang.garrison), '选中城池题签显示驻军');
-assert.equal(app.querySelector('.command-city > div')?.textContent, '许昌', '左下角只显示己方城名');
+assert.equal(app.querySelector('.tac-deck .command-city'), null, '左下角不重复显示己方城名');
 assert.ok(app.querySelector('.command-tabs [data-cat].active') === null, '城池四类军令默认无一展开');
 assert.ok(
   [...app.querySelectorAll<HTMLElement>('.command-group')].every(g => g.hidden),
@@ -292,7 +292,7 @@ const emptyKey = [...app.querySelectorAll('[data-hex].tac-hex')].map(el => el.ge
   return t && !t.cityId && !armyAt(saved, { q, r });
 })!;
 click(`[data-hex="${emptyKey}"]`);
-assert.ok(app.querySelector('.tac-deck .command-city'), '浏览态点空地不丢城池选择');
+assert.ok(app.querySelector('[data-realm-city="xuchang"][aria-pressed="true"]'), '浏览态点空地不丢城池选择');
 click('[data-ui="intel-toggle"]');
 click('[data-intel="army"]');
 assert.equal(app.querySelector('.tabbar [data-tab="army"]'), null, '独立军情入口已收进情报中心');
@@ -304,7 +304,7 @@ click('[data-intel="cities"]');
 assert.equal(app.querySelector('.intel-content [data-select-army]'), null, '切换情报分类后不残留部队列表');
 click('[data-intel="army"]');
 click('.intel-content .mycity-row[data-cid="xuchang"]');
-assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.includes('许昌'), '势力情报仍可选择己方城池');
+assert.ok(app.querySelector('[data-realm-city="xuchang"][aria-pressed="true"]'), '势力情报仍可选择己方城池');
 click(`[data-select-army="${army.id}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '选中部队后军令台显示部队横档');
 // 金圈与入驻判定一致：相邻己城可入驻时标金圈

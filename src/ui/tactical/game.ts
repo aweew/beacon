@@ -103,11 +103,11 @@ export class TacticalController {
   private cityPeek: string | null = null;
   /** 非法点击的原因浮层：贴在目标格旁，与底栏同一句 */
   private toast: { at: Hex; text: string } | null = null;
-  private prevTotals: Record<string, number> | null = null;
-  /** 在飞增量徽记：顶栏只建一次 DOM，徽记跨重绘存续并合并淡入淡出 */
+  private prevCityResources: Record<string, number> | null = null;
+  /** 同城增量徽记：复用资源 DOM，徽记跨重绘存续并合并淡入淡出 */
   private deltas = new DeltaBadgeLayer();
-  /** 顶栏结构所属势力：读档导入换势力时才重建 DOM，其余渲染原地改文本 */
-  private topinfoFaction: string | null = null;
+  /** 切换势力或城池时重建顶栏，隔离不同城池的数字动画 */
+  private topinfoKey: string | null = null;
   private actCleanup: (() => void) | null = null;
   private actFx: SVGGElement | null = null;
   private meta: MetaRecord = loadMeta();
@@ -614,19 +614,18 @@ export class TacticalController {
     this.renderRealm();
   }
 
-  /** 顶栏沿用旧版舆图中军帐横匾：主公身份、日期与己方钱粮人口一目了然。
-   *  结构按势力只建一次，此后原地改文本：刷新时保留增量徽记与数字滚动 */
+  /** 军令与技巧归属势力，驻军和物资跟随当前选中的城池。 */
   private renderTopinfo(): void {
     const s = this.state, game = s.game;
     const f = game.factions[game.playerFaction];
-    const mine = factionCities(game, game.playerFaction);
-    const sum = (fn: (c: (typeof mine)[number]) => number): number => mine.reduce((t, c) => t + fn(c), 0);
+    const city = this.selection.city ? game.cities[this.selection.city] : undefined;
     const lord = factionLord(game, f.id);
     const lordName = lord?.name ?? f.name.replace(/军$/, '');
     const phase = game.winner ? ' · 战役结束' : s.phase === 'player' ? '' : ' · 敌军行动中';
-    const cityTotal = Object.values(game.cities).filter((x) => x.kind === 'city').length;
-    if (this.topinfoFaction !== game.playerFaction || !this.topinfo.querySelector('b[data-res="gold"]')) {
-      this.topinfoFaction = game.playerFaction;
+    const key = `${game.playerFaction}:${city?.id ?? ''}`;
+    if (this.topinfoKey !== key) {
+      this.topinfoKey = key;
+      this.prevCityResources = null;
       this.topinfo.innerHTML = `
       <div class="realm-identity">
         <span class="lord-portrait" role="img" aria-label="主公${escapeHtml(lordName)}" style="--lord-color:${f.color}">${lord ? avatarHTML(lord, f.color, 44) : escapeHtml(lordName.slice(0, 1))}</span>
@@ -635,17 +634,17 @@ export class TacticalController {
           <span class="date-line"><span class="realm-chip" data-res="ap" title="行动力：内政、出征各耗 1，每月回满"><i>令</i><b>${s.realm.ap}/${apMax(s)}</b></span><button class="realm-chip" data-ui="tech" title="技巧值：每月入 ${skillIncome(s)}，点击研发科技"><i>技</i><b>${s.realm.skill}</b></button></span>
         </div>
       </div>
-      <div class="realm-resources" aria-label="我方资源总览">
-        <div class="resource-group" role="group" aria-label="疆域与军力">
-          <span class="res resource-compact" title="占有城池 / 天下城池"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b data-res="city">${mine.length}/${cityTotal}</b></span>
-          <span class="res resource-compact" title="总兵力"><span class="sr-only">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops">${fmtTroops(sum((c) => c.garrison))}</b></span>
+      ${city ? `<div class="realm-resources" role="group" aria-label="当前据点资源">
+        <div class="resource-group" role="group" aria-label="据点与驻军">
+          <span class="res resource-compact" title="当前据点"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b data-res="city">${escapeHtml(city.name)}</b></span>
+          <span class="res resource-compact" title="驻军"><span class="sr-only">驻军</span><i class="ri">${icon('helmet')}</i><b data-res="troops"></b></span>
         </div>
-        <div class="resource-group" role="group" aria-label="钱粮与人口">
-          <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold">${fmtTroops(sum((c) => c.gold))}</b></span>
-          <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food">${fmtTroops(sum((c) => c.food))}</b></span>
-          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop">${fmtPop(sum((c) => c.population))}</b></span>
-        </div>
-      </div>`;
+        ${city.kind === 'city' ? `<div class="resource-group" role="group" aria-label="钱粮与人口">
+          <span class="res resource-compact" title="金钱"><span class="sr-only">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold"></b></span>
+          <span class="res resource-compact" title="粮草"><span class="sr-only">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food"></b></span>
+          <span class="res resource-compact" title="人口"><span class="sr-only">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop"></b></span>
+        </div>` : ''}
+      </div>` : ''}`;
       this.deltas.clear();
     }
     const setText = (selector: string, text: string): void => {
@@ -655,16 +654,16 @@ export class TacticalController {
     setText('.date-badge', `${game.year}年·${SEASON[game.month - 1]}${game.month}月${phase}`);
     setText('.realm-chip[data-res="ap"] b', `${s.realm.ap}/${apMax(s)}`);
     setText('button[data-ui="tech"] b', `${s.realm.skill}`);
-    setText('b[data-res="city"]', `${mine.length}/${cityTotal}`);
     const techBtn = this.topinfo.querySelector<HTMLElement>('button[data-ui="tech"]');
     if (techBtn) techBtn.title = `技巧值：每月入 ${skillIncome(s)}，点击研发科技`;
     // 数字滚动 + 增减徽记：与上一次渲染相比的变化淡入淡出在原有徽记上，不被顶栏重绘抹掉
-    const now = { troops: sum((c) => c.garrison), gold: sum((c) => c.gold), food: sum((c) => c.food), pop: sum((c) => c.population) };
+    if (!city) return;
+    const now = { troops: city.garrison, gold: city.gold, food: city.food, pop: city.population };
     const fmts: Record<string, (n: number) => string> = { troops: fmtTroops, gold: fmtTroops, food: fmtTroops, pop: fmtPop };
     for (const k of Object.keys(now) as (keyof typeof now)[]) {
       const b = this.topinfo.querySelector<HTMLElement>(`b[data-res="${k}"]`);
       if (!b) continue;
-      const cur = now[k], prev = this.prevTotals?.[k];
+      const cur = now[k], prev = this.prevCityResources?.[k];
       const text = fmts[k](cur);
       if (b.textContent !== text) b.textContent = text;
       if (prev === undefined || prev === cur) continue;
@@ -672,7 +671,7 @@ export class TacticalController {
       const res = b.closest<HTMLElement>('.res');
       if (res) this.deltas.show(k, res, prev, cur, fmts[k]);
     }
-    this.prevTotals = now;
+    this.prevCityResources = now;
   }
 
   // ---------- 右栏：城池、武将、情报、宝物与功业 ----------
@@ -802,10 +801,11 @@ export class TacticalController {
       const mine = c.owner === game.playerFaction;
       const ready = deployOfficers(s, c.id).length;
       const canAct = s.phase === 'player' && !game.winner;
-      head = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${escapeHtml(c.name)}</b>${mine ? '' : '<small>敌境侦察 · 不可下令</small>'}</div></div>`;
       if (!mine || c.kind !== 'city') {
+        head = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${escapeHtml(c.name)}</b>${mine ? '' : '<small>敌境侦察 · 不可下令</small>'}</div></div>`;
         controls = `<div class="command-mode">据点驻防<small>驻军 ${c.garrison.toLocaleString()}${c.reserve > 0 ? ` + 藏兵 ${c.reserve.toLocaleString()}` : ''} · 城防 ${c.defense}</small></div>`;
       } else {
+        head = '';
         const internal = (action: 'commerce' | 'agriculture' | 'defense' | 'settle' | 'search' | 'treasure' | 'conscript' | 'reserve' | 'recruit', name: string, desc: string, ic: IconName, primary = false): string => {
           const error = commandError(s, { type: 'internal', cityId: c.id, action })
             ?? (ready === 0 ? '本城无待命武将，已行动武将下月恢复' : null);
@@ -1418,7 +1418,7 @@ export class TacticalController {
     this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
     this.cityPeek = null; this.toast = null;
-    this.hoverKey = null; this.prevTotals = null; this.deltas.clear();
+    this.hoverKey = null; this.topinfoKey = null;
     this.focusSelection();
   }
 

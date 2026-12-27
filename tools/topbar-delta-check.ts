@@ -20,19 +20,25 @@ const click = (selector: string): void => {
 };
 type TacState = import('../src/core/tactical/types').TacticalState;
 const state = (): TacState => (controller as unknown as { state: TacState }).state;
-const totalFood = (): number => {
-  const s = state();
-  return Object.values(s.game.cities).filter((c) => c.owner === s.game.playerFaction).reduce((t, c) => t + c.food, 0);
-};
 const resOf = (root: ParentNode, key: string): HTMLElement => {
   const b = root.querySelector<HTMLElement>(`b[data-res="${key}"]`);
   assert.ok(b, `missing resource ${key}`);
   return b.closest<HTMLElement>('.res')!;
 };
 
-// ---- 战术模式：顶栏结构只建一次，徽记跨重绘存续 ----
+// ---- 战术模式：资源随选城切换，同城徽记跨重绘存续 ----
+const city = state().game.cities.xuchang;
+const other = Object.values(state().game.cities).find(c => c.owner === city.owner && c.kind === 'city' && c.id !== city.id)!;
+for (const selected of [city, other, city]) {
+  click(`[data-realm-city="${selected.id}"]`);
+  assert.deepEqual(Array.from(app.querySelectorAll('.realm-resources b[data-res]'), el => el.textContent),
+    [selected.name, ...[selected.garrison, selected.gold, selected.food, selected.population].map(n => fmtTroops(n))]);
+  assert.equal(app.querySelector('.realm-resources .delta'), null, '切换城池不触发资源增减');
+}
 const goldB = app.querySelector('b[data-res="gold"]')!;
-const city = Object.values(state().game.cities).find((c) => c.owner === state().game.playerFaction)!;
+other.food += 100;
+click('[data-ui="threat"]');
+assert.equal(resOf(app, 'food').querySelector('.delta'), null, '他城粮草变化不影响当前城池');
 // 模拟每月粮秣结算：先减粮，再触发一次顶栏重绘
 const drop1 = Math.min(500, city.food);
 city.food -= drop1;
@@ -42,7 +48,7 @@ const foodBadge = resOf(app, 'food').querySelector<HTMLElement>('.delta');
 assert.ok(foodBadge, '资源减少后出现减量徽记');
 assert.equal(foodBadge!.textContent, `-${fmtTroops(drop1)}`);
 assert.ok(foodBadge!.classList.contains('down'), '减少为绿跌徽记');
-assert.equal(app.querySelector('b[data-res="food"]')!.textContent, fmtTroops(totalFood()), '数字同步写到结算后的值');
+assert.equal(app.querySelector('b[data-res="food"]')!.textContent, fmtTroops(city.food), '数字同步写到结算后的值');
 // 核心回归：敌军行动每 180ms 一绘，徽记不能被一下抹掉
 click('[data-ui="threat"]');
 assert.equal(resOf(app, 'food').querySelector('.delta'), foodBadge, '再次重绘后徽记仍在，不被一下抹掉');
@@ -71,6 +77,11 @@ assert.ok(foodBadge.classList.contains('down') && !foodBadge.classList.contains(
 // 淡出时限一到自动移除，不长期挂在资源牌上
 await new Promise((resolve) => dom.window.setTimeout(resolve, 3500));
 assert.equal(resOf(app, 'food').querySelector('.delta'), null, '徽记淡出后自动移除');
+city.gold += 100;
+click('[data-ui="threat"]');
+assert.ok(resOf(app, 'gold').querySelector('.delta'));
+click(`[data-realm-city="${other.id}"]`);
+assert.equal(app.querySelector('.realm-resources .delta'), null, '换城清除原城徽记');
 controller.destroy();
 
 // ---- 旧舆图模式：同一套原地更新与合并逻辑 ----
