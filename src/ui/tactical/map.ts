@@ -89,7 +89,6 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
     const top = 20 - height;
     const n = (v: number): string => v.toFixed(1);
     return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
-      <ellipse class="art-city-halo" cy="6" rx="${n(width * .5)}" ry="${n(width * .26)}" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
       <image href="${art.src}" x="${n(-width / 2)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" pointer-events="none"/>
       ${color ? `<g transform="translate(${n((meta.flagX - .5) * width)} ${n(top + meta.flagY * height)}) scale(${(width / 80).toFixed(3)})">${cityFlag(color, surname, c.id, { x: 0, y: 0, poleHeight: 29, clothScale: structureFlagLayout(c).clothScale })}</g>` : ''}
       ${cityPlate(c, color, selected, cellWidth)}
@@ -99,7 +98,6 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
   // 仅给地图上的建筑着色，保留城墙两面的明暗差。
   const tint = color ? ` style="--city-roof:${mixColor(color, '#637f75', .55)};--city-wall:${mixColor(color, '#d1d9ca', .24)};--city-wall-shade:${mixColor(color, '#a6b09a', .24)}"` : '';
   return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
-    <ellipse class="art-city-halo" cy="8" rx="35" ry="19" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
     <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
     ${color ? `<g transform="scale(${width / 80})">${cityFlag(color, surname, c.id, structureFlagLayout(c))}</g>` : ''}
 
