@@ -83,6 +83,8 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
   }
   const grades = marchGrades(s, a);
   const skills = s.game.generals[a.officers[0]]?.skills;
+  const woodland = ['spear', 'halberd', 'horse', 'bow'].includes(a.weapon)
+    && a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('congzhan'));
   const leaveCost = !enemyZones.has(hexKey(a)) || skills?.includes('feichi') ? 0 : skills?.includes('duanhou') ? 1 : 2;
   const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
   const queue: { h: Hex; cost: number }[] = [{ h: a, cost: 0 }];
@@ -100,7 +102,8 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       const occupant = occupied.get(key);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = entry.path.length ? 0 : leaveCost;
-      let cost = current.cost + terrainCost(tile, a, grades, from) + leave;
+      const step = woodland && ['forest', 'hill'].includes(tile.ground) ? 1 : terrainCost(tile, a, grades, from);
+      let cost = current.cost + step + leave;
       if (cost > budget) continue;
       if (enemyZones.has(key)) cost = budget;
       if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;

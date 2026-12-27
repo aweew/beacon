@@ -64,23 +64,26 @@ function computeDamage(
     return { dmg: 0, text: `${name}勒马横刀，守住架势。`, kind: 'guard' };
   }
   let base = (selfWar / 11) * s.rng.range(0.85, 1.15) * (1 + (selfWar - oppWar) / 400);
-  if (self.skills.includes('wushuang')) base *= 1.20;
+  const fearless = self.skills.includes('wushuang');
+  const riposte = tauntOnSelf && self.skills.includes('xiaoyong');
   let verb = '奋力劈砍';
   if (move === 'heavy') {
-    if (s.rng.chance(skillValue(self, 'menglie') ? .08 : .25)) {
+    if (!riposte && !self.skills.includes('menglie') && s.rng.chance(.25)) {
       return { dmg: 0, text: `${name}蓄力重击，却扑了个空！`, kind: 'miss' };
     }
-    base *= 1.9 * (1 + skillValue(self, 'menglie'));
+    base *= 1.9;
     verb = `抡兵器${skillValue(self, 'menglie') ? '猛烈' : '全力'}重击`;
   }
-  const critP = Math.min(skillValue(self, 'xiaoyong') ? .30 : .25, Math.max(0, .05 + (selfWar - oppWar) * .002 + skillValue(self, 'xiaoyong')));
-  const crit = s.rng.chance(critP);
+  const critP = Math.min(.25, Math.max(0, .05 + (selfWar - oppWar) * .002));
+  const crit = riposte || s.rng.chance(critP);
   if (crit) base *= 1.7;
-  if (oppGuarding) base *= 0.35;
-  if (tauntOnSelf) base *= 0.75;
+  if (oppGuarding && !fearless) base *= 0.35;
+  if (tauntOnSelf && !fearless && !riposte) base *= 0.75;
   const dmg = Math.max(1, Math.round(base));
   let text = `${name}拍马挺${move === 'heavy' ? '锤' : '枪'}，向${oppName}${verb}${crit ? '，趁其不备一刀砍中——暴击！' : '。'}`;
-  if (oppGuarding) text += `（被架开，伤害大减）`;
+  if (fearless && (oppGuarding || tauntOnSelf)) text += '（无双破招）';
+  else if (riposte) text += '（骁勇反击）';
+  else if (oppGuarding) text += `（被架开，伤害大减）`;
   return { dmg, text, kind: crit ? 'crit' : move === 'heavy' ? 'heavy' : 'attack' };
 }
 
@@ -92,9 +95,17 @@ export function simulateDuel(s: GameState, a: General, b: General): DuelReport {
   const maxB = Math.round(100 + warB * 0.8);
   let hpA = maxA;
   let hpB = maxB;
-  let tauntA = 0; // A 对 B 的士气压制剩余回合
-  let tauntB = 0;
   const rounds: DuelRound[] = [];
+  const protectedOnce = new Set<string>();
+  /** 每场单挑每人只能靠护卫挡下一次致命攻击 */
+  const takeHit = (target: General, hp: number, hit: ReturnType<typeof computeDamage>): number => {
+    if (hit.dmg >= hp && target.skills.includes('huwei') && !protectedOnce.has(target.id)) {
+      protectedOnce.add(target.id);
+      hit.text += '（护卫救险，保住最后一点体力）';
+      return hp - 1;
+    }
+    return Math.min(hp, hit.dmg);
+  };
 
   for (let r = 1; r <= 24 && hpA > 0 && hpB > 0; r++) {
     const mvA = pickMove(s);
@@ -103,21 +114,16 @@ export function simulateDuel(s: GameState, a: General, b: General): DuelReport {
     const aGuard = mvA === 'guard';
     const bGuard = mvB === 'guard';
 
-    if (mvA === 'taunt') tauntB = 1;
-    if (mvB === 'taunt') tauntA = 1;
-
     // A 对 B
-    const resA = computeDamage(s, a, warA, warB, b.name, mvA, bGuard, tauntB > 0);
-    if (tauntB > 0) tauntB--;
-    const dealtA = Math.min(hpB, Math.round(resA.dmg * (1 - skillValue(b, 'huwei'))));
+    const resA = computeDamage(s, a, warA, warB, b.name, mvA, bGuard, mvB === 'taunt');
+    const dealtA = takeHit(b, hpB, resA);
     hpB = Math.max(0, hpB - dealtA);
     rounds.push({ text: resA.text, hpA, hpB, event: { kind: resA.kind, side: 'A', dmg: dealtA, fatal: hpB <= 0 && dealtA > 0 } });
     if (hpA <= 0 || hpB <= 0) break;
 
     // B 对 A
-    const resB = computeDamage(s, b, warB, warA, a.name, mvB, aGuard, tauntA > 0);
-    if (tauntA > 0) tauntA--;
-    const dealtB = Math.min(hpA, Math.round(resB.dmg * (1 - skillValue(a, 'huwei'))));
+    const resB = computeDamage(s, b, warB, warA, a.name, mvB, aGuard, mvA === 'taunt');
+    const dealtB = takeHit(a, hpA, resB);
     hpA = Math.max(0, hpA - dealtB);
     rounds.push({ text: resB.text, hpA, hpB, event: { kind: resB.kind, side: 'B', dmg: dealtB, fatal: hpA <= 0 && dealtB > 0 } });
   }

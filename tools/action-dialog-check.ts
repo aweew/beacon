@@ -69,6 +69,9 @@ const click = (selector: string): void => {
   assert.ok(el, selector); el.click();
 };
 click('#tac-cat-city');
+for (const action of ['commerce', 'agriculture', 'defense']) {
+  assert.match(root.querySelector(`[data-internal="${action}"]`)!.textContent!, /钱100/);
+}
 click('[data-internal="agriculture"]');
 const initial = loadGame(dom.window.localStorage)!;
 assert.equal(root.querySelectorAll('.action-dialog').length, 1);

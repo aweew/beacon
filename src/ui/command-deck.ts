@@ -1,6 +1,6 @@
 import { icon, IconName } from './icons';
 import { GameState } from '../core/types';
-import { captivesIn, cityCommandCap, cityGenerals, garrisonCap } from '../core/engine';
+import { DEVELOPMENT_COST, developmentError, captivesIn, cityCommandCap, cityGenerals, garrisonCap } from '../core/engine';
 import { tierOfCity } from '../core/data';
 import { nextPrestigeTitle } from '../core/awards';
 import { fmtTroops } from '../core/battle';
@@ -93,9 +93,9 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
 
   const groups: Record<DeckCat, Act[]> = {
     city: [
-      { id: 'commerce', name: '兴商', desc: '商业+', enabled: ready > 0 && c.commerce < 999 },
-      { id: 'agriculture', name: '屯田', desc: '农业+', enabled: ready > 0 && c.agriculture < 999 },
-      { id: 'defense', name: '筑城', desc: `城防+·至${tier.defenseCap}`, enabled: ready > 0 && c.defense < tier.defenseCap },
+      { id: 'commerce', name: '兴商', desc: `钱${DEVELOPMENT_COST}`, hint: '商业+', enabled: ready > 0 && !developmentError(c, 'commerce') },
+      { id: 'agriculture', name: '屯田', desc: `钱${DEVELOPMENT_COST}`, hint: '农业+', enabled: ready > 0 && !developmentError(c, 'agriculture') },
+      { id: 'defense', name: '筑城', desc: `钱${DEVELOPMENT_COST}`, hint: `城防+·至${tier.defenseCap}`, enabled: ready > 0 && !developmentError(c, 'defense') },
       { id: 'settle', name: '安民', desc: '粮200', enabled: ready > 0 && c.food >= 200 },
     ],
     search: [

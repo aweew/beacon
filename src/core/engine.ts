@@ -284,15 +284,16 @@ export function actUnequip(s: GameState, generalId: string): ActionResult {
 const actionScore = (s: GameState, g: General, action: string, pref: 'pol' | 'int'): number => {
   const c = s.cities[g.cityId!]; const e = effStats(s, g);
   switch (action) {
-    case 'commerce': return Math.min(999 - c.commerce, (e.pol / 8 + 6.5 + c.size * 2) * (1 + skillValue(g, 'tongshang')));
-    case 'agriculture': return Math.min(999 - c.agriculture, (e.pol / 8 + 6.5 + c.size * 2) * (1 + skillValue(g, 'kenzhi')));
-    case 'defense': return Math.min(tierOfCity(c).defenseCap - c.defense, (e.pol / 16 + 4) * (1 + skillValue(g, 'zhulei')));
+    case 'commerce': return Math.min(999 - c.commerce, e.pol / 8 + 6.5 + c.size * 2) + skillValue(g, 'tongshang') * 3;
+    case 'agriculture': return Math.min(999 - c.agriculture, e.pol / 8 + 6.5 + c.size * 2) + skillValue(g, 'kenzhi') * 3;
+    case 'besiegedDefense': return actionScore(s, g, 'defense', pref) * (g.skills.includes('zhulei') ? 1 : .5);
+    case 'defense': return Math.min(tierOfCity(c).defenseCap - c.defense, e.pol / 16 + 4);
     case 'settle': return Math.min(popCap(c) - c.population, (2400 + e.pol * 25) * (1 + skillValue(g, 'fumin')));
     case 'conscript': return Math.min(garrisonCap(c) - c.garrison, c.population * .06, (tierOfCity(c).recruitBase + e.pol * 4 + g.charm * 3) * (1 + skillValue(g, 'muyong')));
     case 'train': return skillValue(g, 'zhengxun') || .4;
-    case 'treasure': return Math.min(.9, .25 + e.int / 250 + skillValue(g, 'chabao'));
-    case 'search': return Math.min(.95, .2 + e.int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + skillValue(g, 'qingyu')) + skillValue(g, 'nashi') / 1000;
-    case 'recruit': return (8 + e.pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian')) + skillValue(g, 'nashi') / 10 + skillValue(g, 'youlian') * 10;
+    case 'treasure': return Math.min(.9, .25 + e.int / 250) + skillValue(g, 'chabao') * .1;
+    case 'search': return Math.min(.95, .2 + e.int / 250 + g.charm / 500 + skillValue(g, 'qingyu')) + skillValue(g, 'nashi') / 1000 + skillValue(g, 'jianxian') * .1;
+    case 'recruit': return (8 + e.pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian')) + skillValue(g, 'nashi') / 10 + skillValue(g, 'youlian') * 2;
     default: return e[pref];
   }
 };
@@ -310,42 +311,61 @@ export function pickActor(s: GameState, cityId: string, pref: 'pol' | 'int', act
 
 export type InternalKind = 'commerce' | 'agriculture' | 'defense';
 
+export const DEVELOPMENT_COST = 100;
+
+/** 开发前校验城池上限与钱库，供军令入口及实际结算共用 */
+export const developmentError = (c: City, kind: InternalKind): string | null => {
+  if (kind === 'commerce' && c.commerce >= 999) return '商业已至极限';
+  if (kind === 'agriculture' && c.agriculture >= 999) return '农业已至极限';
+  if (kind === 'defense' && c.defense >= tierOfCity(c).defenseCap) {
+    return `此乃${tierOfCity(c).name}，城防已至极限（${tierOfCity(c).defenseCap}）`;
+  }
+  return c.gold < DEVELOPMENT_COST ? `钱不足（需钱${DEVELOPMENT_COST}）` : null;
+};
+
 export function actInternal(s: GameState, cityId: string, kind: InternalKind, generalId?: string, besieged = false): ActionResult {
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可经营');
   if (c.kind !== 'city') return fail('副城关隘港口非经营之地，唯城池可也');
-  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', kind);
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', besieged && kind === 'defense' ? 'besiegedDefense' : kind);
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
 
+  const error = developmentError(c, kind);
+  if (error) return fail(error);
+  const isPenalized = besieged && (kind !== 'defense' || !g.skills.includes('zhulei'));
+  const cap = kind === 'defense' ? tierOfCity(c).defenseCap : 999;
+  if (isPenalized && cap - c[kind] < 2) return fail('兵临城下，收益减半后无法继续开发');
+
+  c.gold -= DEVELOPMENT_COST;
   if (kind === 'commerce') {
-    if (c.commerce >= 999) return fail('商业已至极限');
-    const normalGain = Math.min(999 - c[kind], Math.round((effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2) * (1 + skillValue(g, 'tongshang'))));
+    const normalGain = Math.min(cap - c[kind], Math.round(effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2));
     const gain = besieged ? Math.floor(normalGain / 2) : normalGain;
     c.commerce = Math.min(999, c.commerce + gain);
+    const proceeds = g.skills.includes('tongshang') ? gain * 2 : 0;
+    c.gold += proceeds;
     g.acted = true;
-    const msg = `${g.name} 于${c.name}劝课商贾，商业 +${gain}${actionSkillNote(g, 'tongshang')}${besieged ? '（兵临城下，收益减半）' : ''}`;
+    const msg = `${g.name} 于${c.name}拓展商路，商业 +${gain}${proceeds ? `（${SKILLS.tongshang.name}，金 +${proceeds}）` : ''}${besieged ? '（兵临城下，收益减半）' : ''}`;
     logLine(s, 'internal', msg);
     return { ok: true, msg };
   }
   if (kind === 'agriculture') {
-    if (c.agriculture >= 999) return fail('农业已至极限');
-    const normalGain = Math.min(999 - c[kind], Math.round((effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2) * (1 + skillValue(g, 'kenzhi'))));
+    const normalGain = Math.min(cap - c[kind], Math.round(effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2));
     const gain = besieged ? Math.floor(normalGain / 2) : normalGain;
     c.agriculture = Math.min(999, c.agriculture + gain);
+    const proceeds = g.skills.includes('kenzhi') ? gain * 5 : 0;
+    c.food += proceeds;
     g.acted = true;
-    const msg = `${g.name} 于${c.name}垦田积粟，农业 +${gain}${actionSkillNote(g, 'kenzhi')}${besieged ? '（兵临城下，收益减半）' : ''}`;
+    const msg = `${g.name} 于${c.name}垦田积粟，农业 +${gain}${proceeds ? `（${SKILLS.kenzhi.name}，粮 +${proceeds}）` : ''}${besieged ? '（兵临城下，收益减半）' : ''}`;
     logLine(s, 'internal', msg);
     return { ok: true, msg };
   }
-  const defCap = tierOfCity(c).defenseCap;
-  if (c.defense >= defCap) return fail(`此乃${tierOfCity(c).name}，城防已至极限（${defCap}）`);
-  const normalGain = Math.min(defCap - c.defense, Math.round((effStats(s, g).pol / 16 + s.rng.range(2, 6)) * (1 + skillValue(g, 'zhulei'))));
-  const gain = besieged ? Math.floor(normalGain / 2) : normalGain;
-  c.defense = Math.min(defCap, c.defense + gain);
+  const normalGain = Math.min(cap - c.defense, Math.round(effStats(s, g).pol / 16 + s.rng.range(2, 6)));
+  const gain = isPenalized ? Math.floor(normalGain / 2) : normalGain;
+  c.defense = Math.min(cap, c.defense + gain);
   g.acted = true;
-  const msg = `${g.name} 于${c.name}修缮城防，城防 +${gain}${actionSkillNote(g, 'zhulei')}${besieged ? '（兵临城下，收益减半）' : ''}`;
+  const msg = `${g.name} 于${c.name}修缮城防，城防 +${gain}${besieged ? actionSkillNote(g, 'zhulei') : ''}${isPenalized ? '（兵临城下，收益减半）' : ''}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
@@ -474,9 +494,12 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
   c.gold -= 150;
   g.acted = true;
   // 军师在侧，按图索骥更准：成功率受军师智力加成
-  const p = Math.min(.9, .25 + effStats(s, g).int / 250 + skillValue(g, 'chabao') + advisorFavor(s, c.owner as FactionId));
+  const p = Math.min(.9, .25 + effStats(s, g).int / 250 + advisorFavor(s, c.owner as FactionId));
   if (s.rng.chance(p)) {
-    const hit = s.rng.pick(hidden);
+    const rarity = { rare: 1, epic: 2, legend: 3 };
+    const hit = g.skills.includes('chabao')
+      ? hidden.reduce((best, t) => rarity[TREASURES[t.defId].rarity] > rarity[TREASURES[best.defId].rarity] ? t : best)
+      : s.rng.pick(hidden);
     hit.holder = { type: 'stash', factionId: c.owner as FactionId };
     const def = TREASURES[hit.defId];
     if (c.owner === s.playerFaction) {
@@ -565,9 +588,13 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
   g.acted = true;
   // 智力识才、魅力招贤；本城有可发现人才时额外提高 8 个百分点
   // 军师建议（参考三国志11）：荐才准确，搜索成功率受军师智力加成
-  const p = Math.min(.95, .2 + (pool.length ? .08 : 0) + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'jianxian') + skillValue(g, 'qingyu') + advisorFavor(s, c.owner as FactionId));
+  const p = Math.min(.95, .2 + (pool.length ? .08 : 0) + effStats(s, g).int / 250 + g.charm / 500 + skillValue(g, 'qingyu') + advisorFavor(s, c.owner as FactionId));
   if (pool.length && s.rng.chance(p)) {
-    const found = s.rng.pick(pool);
+    /** 按天赋挑选，避免佩宝改变引荐顺序 */
+    const talent = (person: General): number => Math.max(person.lead, person.war, person.int, person.pol, person.charm);
+    const found = g.skills.includes('jianxian')
+      ? pool.reduce((best, person) => talent(person) > talent(best) ? person : best)
+      : s.rng.pick(pool);
     if (deferEnlist) {
       found.discovery = { factionId: c.owner as FactionId, cityId, loyalty: Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100)) };
       addMerit(s, g, 1);
@@ -641,7 +668,8 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
   g.acted = true;
   // 政治晓以利害、魅力动以恩义
   cap.loyalty = Math.max(0, cap.loyalty - Math.round((8 + effStats(s, g).pol / 8 + g.charm / 10) * (1 + skillValue(g, 'shanbian'))));
-  if (s.rng.chance(Math.min(.9, (100 - cap.loyalty) / 130 + skillValue(g, 'youlian')))) {
+  const persuaded = !cap.loyalty && g.skills.includes('youlian');
+  if (persuaded || s.rng.chance(Math.min(.9, (100 - cap.loyalty) / 130))) {
     cap.captive = false;
     cap.faction = c.owner as FactionId;
     cap.loyalty = Math.min(100, 70 + skillValue(g, 'nashi'));
@@ -653,7 +681,7 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
         t.holder = { type: 'stash', factionId: c.owner as FactionId };
       }
     }
-    const msg = `${g.name} 晓以大义，俘虏 ${cap.name} 归降！${actionSkillNote(g, 'youlian')}`;
+    const msg = `${g.name} 晓以大义，俘虏 ${cap.name} 归降！${persuaded ? '（游说生效）' : ''}`;
     logLine(s, 'event', msg);
     return { ok: true, msg };
   }

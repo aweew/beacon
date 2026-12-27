@@ -1,7 +1,7 @@
 import { hasWadeTreasure, marchGrades } from './aptitude';
 import { garrisonCap } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
-import { armyName, armyRange, attackPreview, canAttack, hasSkill, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
+import { armyName, armyRange, attackPreview, canAttack, hasSkill, knowsStrategy, fireSpread, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
 import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
@@ -107,7 +107,7 @@ export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
   const suffix = approach.length ? '先走到亮格，再打他。' : '这队走不到他身边。';
   const maxR = armyRange(s, a);
   if (a.weapon === 'bow' && d === 1) return `弩兵要隔开才能射，邻格不能射。${approach.length ? '先走到亮格，再射他。' : '这队也走不到射位。'}`;
-  if (d >= def.min && d <= maxR && !lineOfSight(s, a, enemy)) return `中间被山地挡住，射不过去。${suffix}`;
+  if (d >= def.min && d <= maxR && !lineOfSight(s, a, enemy) && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang'))) return `中间被山地挡住，射不过去。${suffix}`;
   if (d > maxR) return `${def.name}射程 ${def.min}–${maxR} 格，现在隔 ${d} 格。${suffix}`;
   if (d < def.min) return `${def.name}要隔开才能打，现在太近。${suffix}`;
   return `现在打不到他。${suffix}`;
@@ -119,9 +119,9 @@ export const moreBlock = (s: TacticalState, a: Army, action: ArmyAction): string
   const cost = STRATEGY_COST[action];
   if (cost !== undefined) {
     if (!a.officers[2]) return '这队没有军师';
-    if (action === 'fire' && !hasSkill(s, a, 'huoji', 'advisor')) return '军师没有火计';
-    if (action === 'discord' && !hasSkill(s, a, 'lijian', 'advisor')) return '军师没有离间';
-    if (action === 'disrupt' && !hasSkill(s, a, 'qimou', 'advisor')) return '军师没有奇谋';
+    if (action === 'fire' && !knowsStrategy(s, a, 'huoji')) return '军师没有火计';
+    if (action === 'discord' && !knowsStrategy(s, a, 'lijian')) return '军师没有离间';
+    if (action === 'disrupt' && !knowsStrategy(s, a, 'qimou') && !hasSkill(s, a, 'shenji', 'advisor')) return '军师没有奇谋或神机';
     if (a.disrupted > 0) return '受扰乱，计略暂时禁用';
     if (a.morale < 20) return `士气 ${a.morale} 不足 20，先待命或鼓舞`;
     if (cost > 0 && a.energy < cost) return `${STRATEGY_NAMES[action]}要 ${cost} 气力，现在 ${a.energy}。待命可以回复`;
@@ -226,17 +226,19 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       const b = armyAt(s, at);
       const duration = hasSkill(s, a, 'liaoyuan', 'advisor') ? '三' : '两';
       const rate = b ? ignitionRate(s, a, b) : 0;
-      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 初始火伤 ${Math.round(rate * 1000) / 10}% · 燃烧${duration}个月` : `点燃此处，火焰燃烧${duration}个月`);
+      notes.push(b ? `成功率 ${Math.round(strategyChance(s, a, b, cmd.action) * 100)}% · 初始火伤 ${Math.round(rate * 1000) / 10}% · 燃烧${duration}个月` : `点燃此处，火焰燃烧${duration}个月`);
+      const spread = fireSpread(s, a, at);
+      if (spread.length) notes.push(`赤焰将引燃相邻 ${spread.length} 格空地`);
       return { title: `火计 · ${b ? armyName(s, b) : '点燃地格'}`, notes, confirmLabel: '纵火', tactic: null, error: null };
     }
     case 'discord': {
       const b = armyAt(s, at)!;
-      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 20 气力与本月行动`);
+      notes.push(`成功率 ${Math.round(strategyChance(s, a, b, cmd.action) * 100)}% · 耗 20 气力与本月行动`);
       return { title: `离间 ${armyName(s, b)}`, notes, confirmLabel: '离间', tactic: null, error: null };
     }
     case 'disrupt': {
       const b = armyAt(s, at)!;
-      notes.push(`成功率 ${Math.round(strategyChance(s, a, b) * 100)}% · 耗 25 气力 · 敌军下次行动移动减半、禁用战法`);
+      notes.push(`成功率 ${Math.round(strategyChance(s, a, b, cmd.action) * 100)}% · 耗 25 气力 · 敌军下次行动移动减半、禁用战法`);
       return { title: `扰乱 ${armyName(s, b)}`, notes, confirmLabel: '扰乱', tactic: null, error: null };
     }
     case 'rally': {

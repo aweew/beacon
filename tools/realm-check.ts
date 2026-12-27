@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { TREASURES } from '../src/core/data';
+import { TREASURES, tierOfCity } from '../src/core/data';
 import { mock } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { createTacticalGame, suggestDeployment } from '../src/core/tactical/world';
@@ -16,6 +16,32 @@ assert.ok(initial.cities.every(row => row.city.owner === state.game.playerFactio
 assert.ok(initial.generals.every(row => !row.general.dead && !row.general.captive && row.general.debutYear <= state.game.year));
 const xuchang = initial.cities.find(row => row.city.id === 'xuchang')!;
 assert.equal(xuchang.orders, Math.min(xuchang.ready, state.realm.ap));
+
+// 开发失败保留原战局，成功按城池扣款一次，技能收益另计
+for (const action of ['commerce', 'agriculture', 'defense'] as const) {
+  const sample = createTacticalGame(42);
+  const c = sample.game.cities.xuchang;
+  for (const g of Object.values(sample.game.generals)) g.skills = [];
+  const command = { type: 'internal', cityId: c.id, action } as const;
+  c[action] = 50;
+  c.gold = 99;
+  const poor = applyCommand(sample, command);
+  assert.equal(poor.ok, false);
+  assert.match(poor.message, /钱不足/);
+  assert.equal(poor.state, sample);
+  c.gold = 100;
+  const paid = applyCommand(sample, command);
+  assert.ok(paid.ok, paid.message);
+  assert.equal(paid.state.game.cities[c.id].gold, 0);
+  assert.ok(paid.state.game.cities[c.id][action] > 50);
+  assert.equal(paid.state.realm.ap, sample.realm.ap - 1);
+  assert.doesNotMatch(paid.message, /费钱/);
+  c[action] = action === 'defense' ? tierOfCity(c).defenseCap : 999;
+  const capped = applyCommand(sample, command);
+  assert.equal(capped.ok, false);
+  assert.equal(capped.state, sample);
+  assert.equal(c.gold, 100);
+}
 
 const internal = applyCommand(state, { type: 'internal', cityId: 'xuchang', action: 'commerce' });
 assert.ok(internal.ok); state = internal.state;
@@ -93,6 +119,7 @@ assert.ok(root.querySelector('.art-general-dialog[open]'), '已行动武将仍�
 const profile = root.querySelector('.art-general-dialog[open]')!;
 assert.equal(profile.querySelector('.art-general-treasure'), null, '未佩宝时不渲染宝物栏');
 assert.doesNotMatch(profile.textContent!, /本月[已未]行动/, '详情不显示月度行动提示');
+assert.doesNotMatch(profile.textContent!, /战绩|经验|兵种熟练度/, '武将详情隐藏战绩和经验');
 assert.equal(profile.querySelector('.art-general-columns'), null, '详情不使用旧分栏');
 for (const sel of ['.general-aptitudes', '.general-bio', '.art-general-ability', '.art-general-skills']) {
   assert.ok(profile.querySelector(sel), `详情保留 ${sel}`);
@@ -106,4 +133,3 @@ assert.equal(root.querySelector('.art-general-treasure b')?.textContent, TREASUR
 assert.equal(root.querySelector('.art-general-treasure p')?.textContent, TREASURES[treasure.defId].desc);
 controller.destroy(); mock.timers.reset(); dom.window.close();
 console.log('realm-check: 己方归属、城池余量、排序、每月行动、零政令、空城、未登场、只读、分类切换、紧凑列表、行动后置灰与详情查看通过');
-assert.doesNotMatch(profile.textContent!, /战绩|经验|兵种熟练度/, '武将详情隐藏战绩和经验');

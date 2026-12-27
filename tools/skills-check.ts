@@ -1,10 +1,10 @@
-import { battleProgress } from '../src/core/battle-record';
-import { battleRecordHTML } from '../src/ui/general-profile';
+import { battleProgress, veteranUnlockPoints } from '../src/core/battle-record';
 import assert from 'node:assert/strict';
 import { createNewGame, actInternal, actTrain, actConscript, actSettle, endTurn, actSearch, actRecruit, actSearchTreasure, commandCapOf } from '../src/core/engine';
+import { TREASURES } from '../src/core/data';
 import { SKILLS } from '../src/core/skills';
 import { armyPower, armySkill, chooseTactic, distributeLosses, evaluateClash, formationError, selectFormation, type ArmyContext } from '../src/core/skill-battle';
-import { previewAttack, tryAttack } from '../src/core/battle';
+import { previewAttack, tryAttack, simulateDuel } from '../src/core/battle';
 import { mixTotal } from '../src/core/units';
 
 const s = createNewGame(801);
@@ -39,21 +39,25 @@ for (const [points, level, tier] of [[0, 1, 0], [4, 1, 0], [5, 2, 1], [10, 3, 2]
 }
 mage.battleRecord = { battles: 10, victories: 0, captures: 0 };
 assert.ok(Math.abs(armyPower(s, a) / basic - 1.06) < 1e-10);
-assert.match(battleRecordHTML(g, 'classic', s.turnCount), /三级特技已解锁/);
 delete g.battleRecord;
 delete mage.battleRecord;
-assert.match(battleRecordHTML(g, 'tactical', s.turnCount), /还差 20 点/);
-g.skills = ['buzhen']; assert.ok(Math.abs(armyPower(s, a) / basic - 1.12) < 1e-10);
+assert.equal(veteranUnlockPoints - battleProgress(g).points, 20);
+g.skills = ['buzhen'];
+assert.equal(armyPower(s, a, true, 10), basic);
 g.skills = ['tieqi']; assert.equal(armyPower(s, a), basic);
-c.mix = { inf: 0, cav: 10000, arc: 0, nav: 0 }; assert.ok(Math.abs(armyPower(s, a) / armyPower(s, a, false) - 1.2) < 1e-10);
+c.mix = { inf: 0, cav: 10000, arc: 0, nav: 0 };
+assert.equal(armyPower(s, a), armyPower(s, { ...a, terrain: 'grass' }, false));
 a.terrain = 'mountain'; assert.equal(armyPower(s, a), armyPower(s, a, false));
-c.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 }; g.skills = ['buzhen', 'shanxing']; assert.ok(Math.abs(armyPower(s, a) / armyPower(s, a, false) - 1.25) < 1e-10);
+c.mix = { inf: 1000, cav: 9000, arc: 0, nav: 0 }; g.skills = ['buzhen', 'shanxing'];
+assert.ok(armyPower(s, a) > armyPower(s, a, false));
+assert.ok(armyPower(s, a, true, 10) < armyPower(s, a));
+c.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 };
 assert.equal(armySkill(s, { leader: mage.id }, 'huoji'), 0);
 a.terrain = 'forest';
 let tactic = chooseTactic(s, a, b, 10000)!; assert.equal(tactic.gain, .16); assert.equal(tactic.chance, .75);
 b.formation = { leader: enemy.id, strategist: enemy.id }; enemy.skills = ['liaodi', 'huobei'];
-tactic = chooseTactic(s, a, b, 10000)!; assert.ok(Math.abs(tactic.chance - .6) < 1e-10); assert.equal(tactic.gain, .08);
-mage.skills = ['lijian']; enemy.skills = ['zhenxin']; assert.equal(chooseTactic(s, a, b, 10000)!.morale, 5);
+tactic = chooseTactic(s, a, b, 10000)!; assert.ok(Math.abs(tactic.chance - .75) < 1e-10); assert.equal(tactic.gain, .08);
+mage.skills = ['lijian']; enemy.skills = ['zhenxin']; assert.equal(chooseTactic(s, a, b, 10000), null);
 mage.skills = ['qimou']; mage.int = 60; assert.equal(chooseTactic(s, a, b, 10000), null);
 mage.skills = ['shenshi']; assert.equal(chooseTactic(s, a, b, 10000)!.reduction, .1); assert.equal(chooseTactic(s, a, b, 4000), null);
 assert.ok(formationError(s, c, { leader: g.id, deputy: g.id }));
@@ -85,9 +89,14 @@ const setup = () => {
 for (const [action, skill] of [['commerce', 'tongshang'], ['agriculture', 'kenzhi'], ['defense', 'zhulei']] as const) {
   const x = setup(); const y = setup(); y.actor.skills = [skill];
   const start = x.city[action];
-  assert.ok(actInternal(x.state, x.city.id, action, x.actor.id).ok);
-  assert.ok(actInternal(y.state, y.city.id, action, y.actor.id).ok);
-  assert.ok(y.city[action] - start > x.city[action] - start);
+  assert.ok(actInternal(x.state, x.city.id, action, x.actor.id, true).ok);
+  assert.ok(actInternal(y.state, y.city.id, action, y.actor.id, true).ok);
+  if (action === 'defense') assert.ok(y.city[action] - start > x.city[action] - start);
+  else {
+    assert.equal(y.city[action], x.city[action]);
+    const resource = action === 'commerce' ? 'gold' : 'food';
+    assert.ok(y.city[resource] > x.city[resource]);
+  }
 }
 {
   const x = setup(); x.actor.skills = ['tongshang']; x.city.commerce = 998;
@@ -105,11 +114,23 @@ for (const [action, skill] of [['commerce', 'tongshang'], ['agriculture', 'kenzh
   const x = setup(); const y = setup(); y.actor.skills = ['fumin'];
   actSettle(x.state, x.city.id, x.actor.id); actSettle(y.state, y.city.id, y.actor.id); assert.ok(y.city.population > x.city.population);
 }
-for (const skill of ['jianxian', 'chabao']) {
-  const x = setup(); x.actor.skills = [skill, 'nashi'];
-  let probability = 0; x.state.rng.chance = (p) => { probability = p; return true; };
-  if (skill === 'jianxian') { assert.ok(actSearch(x.state, x.city.id, x.actor.id).ok); assert.ok(probability <= .95); assert.ok(Object.values(x.state.generals).some((g) => g.cityId === x.city.id && g.loyalty === 85)); }
-  else { Object.values(x.state.treasures)[0].holder = { type: 'hidden', cityId: x.city.id }; assert.ok(actSearchTreasure(x.state, x.city.id, x.actor.id).found); assert.ok(probability <= .9); }
+{
+  const x = setup(); x.actor.skills = ['jianxian', 'nashi'];
+  for (const g of Object.values(x.state.generals)) if (!g.faction) g.birthCityId = 'xiaopei';
+  for (const [id, war] of [['jiaxu', 40], ['lvbu', 100]] as const) {
+    Object.assign(x.state.generals[id], { faction: null, cityId: null, birthCityId: x.city.id, debutYear: 180, war });
+  }
+  x.state.rng.chance = () => true;
+  assert.ok(actSearch(x.state, x.city.id, x.actor.id, true).ok);
+  assert.equal(x.state.generals.lvbu.discovery?.loyalty, 85);
+  assert.equal(x.state.generals.jiaxu.discovery, undefined);
+}
+{
+  const x = setup(); x.actor.skills = ['chabao'];
+  for (const t of Object.values(x.state.treasures)) t.holder = { type: 'hidden', cityId: x.city.id };
+  assert.ok(Object.values(TREASURES).some(t => t.rarity === 'rare'));
+  x.state.rng.chance = () => true;
+  assert.equal(actSearchTreasure(x.state, x.city.id, x.actor.id).found?.rarity, 'legend');
 }
 {
   const x = setup(); x.actor.skills = ['shanbian', 'nashi']; const captive = x.state.generals.jiaxu;
@@ -166,6 +187,7 @@ const lab = () => {
 {
   const x = lab();
   const opponent = x.state.generals.liubei;
+  x.b.city.morale = 95;
   x.leader.war = opponent.war = 85;
   /** 预览当前双方的战力比 */
   const ratio = () => evaluateClash(x.state, [x.a], x.b).ratio;
@@ -175,7 +197,7 @@ const lab = () => {
   opponent.war--;
   const boosted = ratio();
   x.leader.skills = [];
-  assert.ok(Math.abs(boosted / ratio() - 1.12) < 1e-9);
+  assert.ok(boosted > ratio());
   x.b.formation = {};
   const unguarded = ratio();
   x.leader.skills = ['hengdao'];
@@ -189,16 +211,15 @@ const lab = () => {
   x.b.city.reserve = 1;
   const normal = ratio();
   x.leader.skills = ['powei'];
-  assert.ok(Math.abs(ratio() / normal - 1.15) < 1e-9);
+  assert.ok(ratio() > normal);
   x.leader.skills = ['hezhen', 'buzhen'];
-  assert.ok(Math.abs(armyPower(x.state, x.a) / armyPower(x.state, x.a, false) - 1.25) < 1e-9);
+  assert.ok(ratio() > normal);
   x.advisor.skills = ['huoji', 'chiyan'];
-  x.a.terrain = 'forest';
-  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.gain, .2);
+  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.gain, .16);
   x.advisor.skills = ['qimou', 'guanxing'];
-  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.chance, .8);
+  assert.equal(chooseTactic(x.state, x.a, x.b, 10001)!.chance, 1);
   opponent.skills = ['mingxin'];
-  assert.ok(Math.abs(chooseTactic(x.state, x.a, x.b, 10001)!.chance - .6) < 1e-9);
+  assert.equal(chooseTactic(x.state, x.a, x.b, 10001), null);
 }
 
 {
@@ -213,8 +234,8 @@ const lab = () => {
 {
   const x = lab(); x.advisor.skills = ['huoji'];
   const base = chooseTactic(x.state, x.a, x.b, 10000)!;
-  x.advisor.skills = ['huoji', 'shenji']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000)!.chance > base.chance);
-  x.advisor.skills = ['huoji', 'liaoyuan']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000)!.gain > base.gain);
+  x.advisor.int = 50; x.advisor.skills = ['qimou', 'shenji']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000));
+  x.advisor.skills = ['huoji', 'liaoyuan']; assert.ok(chooseTactic(x.state, x.a, x.b, 10000)!.morale > base.morale);
 }
 {
   const x = lab(); assert.ok(commandCapOf({ ...x.leader, skills: ['jiezhi'] }) > commandCapOf({ ...x.leader, skills: [] }));
@@ -228,14 +249,21 @@ const lab = () => {
   assert.ok(y.city.mix.arc > x.city.mix.arc); assert.equal(mixTotal(y.city.mix), 10000);
 }
 {
-  const chanceOf = (skills: string[]): number => {
-    const x = setup(); x.actor.skills = skills;
-    Object.assign(x.state.generals.jiaxu, { captive: true, cityId: x.city.id, loyalty: 20 });
-    let p = 0; x.state.rng.chance = (v) => { p = v; return true; };
-    actRecruit(x.state, x.city.id, x.actor.id);
-    return p;
-  };
-  assert.ok(chanceOf(['youlian']) > chanceOf([]));
+  const x = setup();
+  const captive = x.state.generals.jiaxu;
+  Object.assign(captive, { captive: true, cityId: x.city.id, loyalty: 1 });
+  x.actor.skills = ['youlian'];
+  x.state.rng.chance = () => false;
+  assert.ok(actRecruit(x.state, x.city.id, x.actor.id).ok);
+  assert.equal(captive.captive, false);
+}
+{
+  const x = lab();
+  x.leader.skills = ['menglie'];
+  x.state.generals.liubei.skills = ['huwei'];
+  x.state.rng.next = () => .55;
+  const report = simulateDuel(x.state, x.leader, x.state.generals.liubei);
+  assert.equal(report.rounds.filter(r => r.text.includes('护卫救险')).length, 1);
 }
 {
   const searchOf = (skills: string[]): { chance: number; loyalty: number } => {

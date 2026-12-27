@@ -1,7 +1,6 @@
 import { earnExperience } from '../experience';
 import { creditBattle, veteranBonus } from '../battle-record';
-import { effStats, equippedTreasure } from '../engine';
-import { SKILLS } from '../skills';
+import { cityGenerals, effStats, equippedTreasure } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { FACILITIES, WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
 import { hasTech } from './tech';
@@ -10,6 +9,23 @@ import { hasTech } from './tech';
 export const armyName = (s: TacticalState, a: Army): string => `${s.game.generals[a.officers[0]]?.name ?? '守军'}队`;
 /** 按席位判断特技，不复用旧战力乘数 */
 export const hasSkill = (s: TacticalState, a: Army, id: string, seat: 'war' | 'advisor' | 'all' = 'war'): boolean => (seat === 'advisor' ? a.officers.slice(2, 3) : seat === 'all' ? a.officers : a.officers.slice(0, 2)).some(g => s.game.generals[g]?.skills.includes(id));
+/** 协谋只借相邻友军军师本人掌握的主动计略，不转借其他特技或连锁传递 */
+export const knowsStrategy = (s: TacticalState, a: Army, id: 'huoji' | 'lijian' | 'qimou'): boolean =>
+  hasSkill(s, a, id, 'advisor') || (hasSkill(s, a, 'xiemou', 'advisor') && Object.values(s.armies).some(ally =>
+    ally.faction === a.faction && ally.morale > 0 && !ally.disrupted && distance(a, ally) === 1 && hasSkill(s, ally, id, 'advisor')));
+
+/** 只有已登场的本方驻将提供守城效果，出征、被俘和阵亡者不计 */
+export const hasDefender = (s: TacticalState, cityId: string, skill: 'gushou' | 'xiangyong'): boolean =>
+  cityGenerals(s.game, cityId).some(g => g.faction === s.game.cities[cityId].owner && g.debutYear <= s.game.year && g.skills.includes(skill));
+
+/** 固守只消除战法对城墙的额外破坏，设施不受影响 */
+const siegeHit = (s: TacticalState, a: Army, at: Hex, tactic: boolean) => {
+  const cityId = s.tiles[hexKey(at)]?.cityId;
+  const guarded = !!(tactic && cityId && !facilityAt(s, at) && s.game.cities[cityId].defense > 0 && hasDefender(s, cityId, 'gushou'));
+  const amount = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic && !guarded ? 1.5 : 1)));
+  return { amount, guarded };
+};
+
 /** 出征前只有军官名单、尚无 Army 时的席位无关判断 */
 export const hasOfficerSkill = (s: TacticalState, officers: string[], id: string): boolean => officers.some(g => s.game.generals[g]?.skills.includes(id));
 /** 有效统武，军师不拖低战将属性 */
@@ -20,7 +36,10 @@ export const combatStats = (s: TacticalState, a: Army) => {
   return { lead: leader.lead * .8 + deputy.lead * .2, war: Math.max(leader.war, deputy.war), int: members[2] ? effStats(s.game, members[2]).int : Math.max(...members.map(g => effStats(s.game, g).int)) };
 };
 /** 夹击只取一次 */
-export const isFlanked = (s: TacticalState, a: Army, b: Army): boolean => Object.values(s.armies).some(ally => ally.id !== a.id && ally.faction === a.faction && ally.morale > 0 && distance(ally, b) === 1 && distance(ally, a) >= 2);
+export const isFlanked = (s: TacticalState, a: Army, b: Army): boolean =>
+  !hasSkill(s, b, 'jianbi') && !Object.values(s.armies).some(ally =>
+    ally.faction === b.faction && ally.morale > 0 && distance(ally, b) === 1 && hasSkill(s, ally, 'huwei'))
+  && Object.values(s.armies).some(ally => ally.id !== a.id && ally.faction === a.faction && ally.morale > 0 && distance(ally, b) === 1 && distance(ally, a) >= 2);
 /** 战法按实际命中对象限用，设施上有部队时优先命中部队。 */
 export const tacticTargetError = (weapon: Weapon, hasArmy: boolean): string | null => {
   if (weapon === 'ram') return hasArmy ? '破门只能对城防或设施使用' : null;
@@ -44,7 +63,7 @@ export const canAttack = (s: TacticalState, a: Army, at: Hex, tactic = false): b
   const def = WEAPONS[a.weapon], d = distance(a, at);
   if (!def.attack || !a.ap || a.morale <= 0) return false;
   if (d < def.min && !(a.weapon === 'bow' && d === 1 && !tactic)) return false;
-  if (d > armyRange(s, a) || d < 1 || !lineOfSight(s, a, at)) return false;
+  if (d > armyRange(s, a) || d < 1 || (!lineOfSight(s, a, at) && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang')))) return false;
   const enemy = armyAt(s, at), facility = facilityAt(s, at), cityId = s.tiles[hexKey(at)]?.cityId;
   if (tactic && tacticTargetError(a.weapon, !!enemy)) return false;
   // 结算优先命中部队，再命中设施；不能借下层敌对目标绕过上层友军保护
@@ -68,27 +87,10 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): numb
   let scale = tactic ? a.weapon === 'spear' ? 1.1 : a.weapon === 'halberd' ? .9 : 1.25 : 1;
   if (a.weapon === 'bow' && distance(a, b) === 1) scale *= .2;
   if (b.weapon === 'spear' && a.weapon === 'horse' && tactic) scale *= .75;
-  if (distance(a, b) > 1 && s.tiles[hexKey(b)]?.ground === 'forest') scale *= .8;
+  if (distance(a, b) > 1 && s.tiles[hexKey(b)]?.ground === 'forest' && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang'))) scale *= .8;
   if (distance(a, b) > 1 && s.tiles[hexKey(a)]?.ground === 'hill') scale *= 1.1;
   if (distance(a, b) === 1 && isFlanked(s, a, b)) scale *= 1.15;
-  if (tactic && hasSkill(s, a, 'menglie')) scale *= 1 + SKILLS.menglie.value;
-  if (hasSkill(s, b, 'jianbi')) scale *= 1 - SKILLS.jianbi.value;
-  let bonus = veteranBonus(a.officers.map(id => s.game.generals[id]));
-  if (a.officers.slice(0, 2).some(id => {
-    const g = s.game.generals[id];
-    return g?.skills.includes('hengdao') && effStats(s.game, g).war > def.war;
-  })) bonus += SKILLS.hengdao.value;
-  if (a.troops < b.troops && hasSkill(s, a, 'powei')) bonus += SKILLS.powei.value;
-  if (tactic && ['spear', 'halberd'].includes(a.weapon) && hasSkill(s, a, 'hezhen')) bonus += SKILLS.hezhen.value;
-  if (tactic && a.weapon === 'horse' && hasSkill(s, a, 'chitu')) bonus += SKILLS.chitu.value;
-  if (a.weapon === 'bow' && distance(a, b) >= 2 && hasSkill(s, a, 'chuanyang')) bonus += SKILLS.chuanyang.value;
-  if (a.weapon === 'ship' && hasSkill(s, a, 'jinfan')) bonus += SKILLS.jinfan.value;
-  if (['spear', 'halberd'].includes(a.weapon) && hasSkill(s, a, 'buzhen')) bonus += .1;
-  if (a.weapon === 'horse' && s.tiles[hexKey(a)]?.ground === 'plain' && hasSkill(s, a, 'tieqi')) bonus += .15;
-  if (a.weapon === 'bow' && hasSkill(s, a, 'liannu')) bonus += .12;
-  if (a.weapon === 'ship' && hasSkill(s, a, 'zhouzhan')) bonus += .1;
-  const ground = s.tiles[hexKey(a)]?.ground;
-  if (ground && ['forest', 'hill'].includes(ground) && hasSkill(s, a, 'congzhan')) bonus += SKILLS.congzhan.value;
+  const bonus = veteranBonus(a.officers.map(id => s.game.generals[id]));
   if (a.weapon === 'bow' && hasTech(s, a.faction, 'qiangnu')) scale *= 1.1;
   if (hasTech(s, b.faction, 'jinglian')) scale *= .92;
   const attack = WEAPONS[a.weapon].attack * (.6 + atk.lead / 200 + atk.war / 500);
@@ -102,21 +104,68 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
   const tile = s.tiles[hexKey(h)];
   return tile && !tile.cityId && !armyAt(s, h) && facilityAt(s, h)?.kind !== 'barrier' && Number.isFinite(terrainCost(tile, b)) ? h : null;
 };
-/** 计略概率，预览不读取随机流；神机提高施计方成功率 */
-export const strategyChance = (s: TacticalState, a: Army, b: Army): number => {
+/** 先识别明确克制，再算普通计略概率；明心优先于观星 */
+export const strategyChance = (s: TacticalState, a: Army, b: Army, action?: 'disrupt' | 'fire' | 'discord'): number => {
   const delta = combatStats(s, a).int - combatStats(s, b).int;
-  const insight = delta > 0 && hasSkill(s, a, 'guanxing', 'advisor') ? SKILLS.guanxing.value : 0;
-  const resist = (hasSkill(s, b, 'liaodi', 'advisor') ? SKILLS.liaodi.value : 0)
-    + (hasSkill(s, b, 'mingxin') ? SKILLS.mingxin.value : 0)
-    + (delta < 0 && hasSkill(s, b, 'guanxing', 'advisor') ? SKILLS.guanxing.value : 0);
-  const boost = (hasTech(s, a.faction, 'bingfa') ? .1 : 0) + (hasSkill(s, a, 'shenji', 'advisor') ? SKILLS.shenji.value : 0);
-  return Math.max(.05, Math.min(.8, Math.max(.2, .55 + delta * .01) - resist + boost + insight));
+  if (action === 'disrupt') {
+    if (hasSkill(s, b, 'mingxin') || (delta < 0 && hasSkill(s, b, 'guanxing', 'advisor'))) return 0;
+    if (!b.counter && hasSkill(s, a, 'shenji', 'advisor')) return 1;
+    if (delta > 0 && hasSkill(s, a, 'guanxing', 'advisor')) return 1;
+  }
+  if (action === 'discord' && hasSkill(s, b, 'zhenxin', 'advisor')) return 0;
+  if ((action === 'discord' || action === 'fire') && delta <= 0 && hasSkill(s, b, 'liaodi', 'advisor')) return 0;
+  const boost = hasTech(s, a.faction, 'bingfa') ? .1 : 0;
+  return Math.max(.05, Math.min(.8, Math.max(.2, .55 + delta * .01) + boost));
 };
 
-/** 火计命中当下的伤兵比例，持续燃烧仍按普通火格处理 */
-export const ignitionRate = (s: TacticalState, a: Army, b: Army): number => {
-  const rate = hasSkill(s, a, 'chiyan', 'advisor') ? SKILLS.chiyan.value : hasSkill(s, a, 'liaoyuan', 'advisor') ? SKILLS.liaoyuan.value : .03;
-  return hasSkill(s, b, 'huobei', 'advisor') ? rate / 2 : rate;
+/** 点火与持续燃烧共用火备减伤 */
+export const ignitionRate = (s: TacticalState, _a: Army, b: Army): number => hasSkill(s, b, 'huobei', 'advisor') ? .015 : .03;
+
+/** 禁止点燃水面、道路、城池和已有火势的格子 */
+export const canIgnite = (s: TacticalState, at: Hex): boolean => {
+  const tile = s.tiles[hexKey(at)];
+  return !!tile && tile.ground !== 'water' && !tile.cityId && !tile.road && !s.fires[hexKey(at)];
+};
+
+/** 赤焰只由命中敌军引燃一圈空地，不递归也不点燃设施 */
+export const fireSpread = (s: TacticalState, a: Army, at: Hex): Hex[] => {
+  const b = armyAt(s, at);
+  if (!b || b.faction === a.faction || !hasSkill(s, a, 'chiyan', 'advisor')) return [];
+  return neighbors(at).filter(h => canIgnite(s, h) && !armyAt(s, h) && !facilityAt(s, h));
+};
+
+/** 按出手前阵位和兵力一次性判定，预览与结算共享，副目标不再触发连击 */
+const attackEffects = (s: TacticalState, a: Army, b: Army, tactic: boolean) => {
+  const isMelee = distance(a, b) === 1;
+  const isPushTactic = tactic && ['spear', 'horse', 'ship'].includes(a.weapon);
+  const canShove = (a.weapon === 'ship' && hasSkill(s, a, 'jinfan'))
+    || (a.weapon === 'horse' && s.tiles[hexKey(a)].ground === 'plain' && hasSkill(s, a, 'tieqi'));
+  const formed = ['spear', 'halberd'].includes(b.weapon) && hasSkill(s, b, 'buzhen');
+  const breaksFormation = formed && isPushTactic && hasSkill(s, a, 'pozhen');
+  const holdsGround = b.troops < a.troops && hasSkill(s, b, 'shenshi', 'advisor');
+  const anchored = holdsGround || (formed && !breaksFormation);
+  const push = (isPushTactic || canShove) && !anchored ? pushDestination(s, a, b) : null;
+  const follow = push && tactic && a.weapon === 'horse' && hasSkill(s, a, 'chitu') && !s.fires[hexKey(b)]
+    && !s.tiles[hexKey(b)].cityId && !facilityAt(s, b) && Number.isFinite(terrainCost(s.tiles[hexKey(b)], a)) ? { q: b.q, r: b.r } : null;
+  const shoreRaid = a.weapon === 'ship' && s.tiles[hexKey(a)].ground === 'water'
+    && s.tiles[hexKey(b)].ground !== 'water' && hasSkill(s, a, 'shuixi');
+  const seal = shoreRaid ? '水袭' : tactic && ['spear', 'halberd'].includes(a.weapon) && hasSkill(s, a, 'hezhen') ? '喝阵'
+    : isPushTactic && !push && hasSkill(s, a, 'menglie') ? '猛烈' : '';
+  const ambush = isMelee && ['forest', 'mountain'].includes(s.tiles[hexKey(a)].ground) && hasSkill(s, a, 'fubing');
+  const evade = ambush ? '伏兵' : isMelee && a.troops < b.troops && hasSkill(s, a, 'powei') ? '破围'
+    : isMelee && a.officers.slice(0, 2).some(id => {
+      const g = s.game.generals[id];
+      return g?.skills.includes('hengdao') && effStats(s.game, g).war > combatStats(s, b).war;
+    }) ? '横刀' : '';
+  const volley = !isMelee && a.weapon === 'bow' && hasSkill(s, a, 'liannu');
+  const sweep = isMelee && !tactic && hasSkill(s, a, 'wushuang');
+  const extraTargets = sweep || volley || (tactic && a.weapon === 'halberd')
+    ? neighbors(b).map(h => armyAt(s, h)).filter((x): x is Army => !!x && x.faction !== a.faction
+      && (volley ? distance(a, x) >= 2 && canAttack(s, a, x) : distance(a, x) === 1)).slice(0, volley || sweep ? 1 : 2) : [];
+  const note = [seal && seal + '封反击', evade && evade + '避反击', follow && '驰突追位',
+    anchored && (isPushTactic || canShove) && (holdsGround ? '审势稳守' : '步阵稳守'),
+    breaksFormation && !holdsGround && '破阵', (sweep || volley) && extraTargets.length && (sweep ? '无双横扫' : '连弩波及') + armyName(s, extraTargets[0])].filter(Boolean).join(' · ');
+  return { push, follow, seal, evade, isPushTactic, extraTargets, note };
 };
 /** 每月移动力：斥候与疾行各 +1，封顶 6；随军名马宝物再 +N，不受封顶限制 */
 export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0)) + treasureFieldMax(s, officers, 'move');
@@ -128,17 +177,16 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
   }
   const b = armyAt(s, at);
   if (!b) {
-    const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
+    const { amount: wallDamage, guarded } = siegeHit(s, a, at, tactic);
     const facility = facilityAt(s, at);
     if (facility) return `破坏耐久约 ${Math.min(facility.hp, Math.max(100, wallDamage * 3))}，消耗本月行动${tactic ? '与 20 气力' : ''}`;
     const cityId = s.tiles[hexKey(at)]?.cityId;
     const city = cityId ? s.game.cities[cityId] : undefined;
     if (city && city.defense <= 0) return `城防已破，压制守军约 ${Math.min(city.garrison + city.reserve, Math.round(500 * Math.sqrt(a.troops / 3000)))} 人，消耗本月行动${tactic ? '与 20 气力' : ''}；清空后需邻接部队入驻`;
-    return `破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本月行动${tactic ? '与 20 气力' : ''}`;
+    return `${guarded ? '固守 · ' : ''}破坏耐久约 ${Math.min(city?.defense ?? wallDamage, wallDamage)}，消耗本月行动${tactic ? '与 20 气力' : ''}`;
   }
   const n = damage(s, a, b, tactic);
-  const push = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && pushDestination(s, a, b);
-  const isPushTactic = tactic && ['spear', 'horse', 'ship'].includes(a.weapon);
+  const { push, isPushTactic, seal, evade, note } = attackEffects(s, a, b, tactic);
   const hitsFire = !!push && !!s.fires[hexKey(push)];
   /** 同一军令的目标总伤亡包含主攻击后即时结算的冲撞或火伤 */
   const totalLoss = (factor: number): number => {
@@ -152,9 +200,9 @@ export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false
   const minLoss = Math.min(b.troops, Math.round(n * .95));
   const remaining = b.troops - minLoss;
   const morale = b.morale - Math.round(minLoss / b.troops * 40);
-  const collision = tactic && ['spear', 'horse', 'ship'].includes(a.weapon) && !push ? Math.min(remaining, Math.ceil(minLoss * .1)) : 0;
-  const counter = distance(a, b) === 1 && b.counter && !push && remaining > collision && morale - Math.round(collision / Math.max(1, remaining) * 40) > 0;
-  return `预计伤亡 ${totalLoss(.95)}～${totalLoss(1.05)}${distance(a, b) === 1 && isFlanked(s, a, b) ? ' · 夹击 +15%' : ''}${hitsFire ? ' · 含推入火格伤亡' : isPushTactic && !push ? ' · 含受阻冲撞伤亡' : ''}${push ? ' · 推离一格，无近战反击' : counter ? ' · 对方可能反击' : ' · 无反击'}${tactic ? ' · 气力 −20' : ''}`;
+  const collision = isPushTactic && !push ? Math.min(remaining, Math.ceil(minLoss * .1)) : 0;
+  const counter = !seal && !evade && distance(a, b) === 1 && b.counter && !push && remaining > collision && morale - Math.round(collision / Math.max(1, remaining) * 40) > 0;
+  return `预计伤亡 ${totalLoss(.95)}～${totalLoss(1.05)}${distance(a, b) === 1 && isFlanked(s, a, b) ? ' · 夹击 +15%' : ''}${hitsFire ? ' · 含推入火格伤亡' : isPushTactic && !push ? ' · 含受阻冲撞伤亡' : ''}${push ? ' · 推离一格，无近战反击' : counter ? ' · 对方可能反击' : ' · 无反击'}${note ? ' · ' + note : ''}${tactic ? hasSkill(s, a, 'xiaoyong') ? ' · 气力 −20，击溃返还' : ' · 气力 −20' : ''}${hasSkill(s, a, 'fenwei') ? ' · 击溃后封邻敌反击' : ''}`;
 };
 /** 追加有界军情 */
 export const record = (s: TacticalState, text: string, oncePerTurn = false): void => {
@@ -203,29 +251,44 @@ export const earnArmyExperience = (s: TacticalState, a: Army, amount: number): v
 export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolean): void => {
   if (tactic && !canAttack(s, a, at, true)) return;
   const isPlayerAttack = a.faction === s.game.playerFaction;
+  const b = armyAt(s, at);
+  // 连弩要按出手前的行动资格检查副目标射程。
+  const effects = b && attackEffects(s, a, b, tactic);
   a.ap = false; a.mp = 0;
   if (tactic) a.energy -= 20;
-  const b = armyAt(s, at);
-  if (b) {
-    const extraTargets = tactic && a.weapon === 'halberd' ? neighbors(b).map(h => armyAt(s, h)).filter((x): x is Army => !!x && x.faction !== a.faction && x.id !== b.id && distance(a, x) === 1).slice(0, 2) : [];
+  if (b && effects) {
+    const { push, follow, seal, evade, isPushTactic, extraTargets, note } = effects;
     recordUnderAttack(s, b.faction, armyName(s, b));
     const targets = [b, ...extraTargets];
     const before = targets.reduce((sum, target) => sum + target.troops, 0);
     const loss = hurt(s, b, damage(s, a, b, tactic) * s.game.rng.range(.95, 1.05), a.faction);
     if (isPlayerAttack) record(s, `${armyName(s, a)}${tactic ? WEAPONS[a.weapon].tactic : '攻击'}${armyName(s, b)}，伤亡 ${loss}`);
-    if (s.armies[b.id] && tactic && ['spear', 'horse', 'ship'].includes(a.weapon)) {
-      const h = pushDestination(s, a, b);
-      if (h) {
-        b.q = h.q; b.r = h.r;
+    if (note && (s.armies[b.id] || extraTargets.length) && (isPlayerAttack || b.faction === s.game.playerFaction)) record(s, `${armyName(s, a)}交锋：${note}`);
+    if (s.armies[b.id]) {
+      if (seal) b.counter = false;
+      if (push) {
+        b.q = push.q; b.r = push.r;
+        if (follow) Object.assign(a, follow);
         if (isPlayerAttack) record(s, `${armyName(s, b)}被推离阵位`);
-        if (s.fires[hexKey(h)]) hurt(s, b, Math.ceil(b.troops * .03 * (hasSkill(s, b, 'huobei', 'advisor') ? .5 : 1)), a.faction);
-      } else hurt(s, b, Math.ceil(loss * .1), a.faction);
+        if (s.fires[hexKey(push)]) hurt(s, b, Math.ceil(b.troops * ignitionRate(s, a, b)), a.faction);
+      } else if (isPushTactic) hurt(s, b, Math.ceil(loss * .1), a.faction);
     }
     for (const other of extraTargets) {
       recordUnderAttack(s, other.faction, armyName(s, other));
       hurt(s, other, damage(s, a, other) * .5, a.faction);
     }
-    if (s.armies[b.id] && b.morale > 0 && b.counter && distance(a, b) === 1) {
+    if (!s.armies[b.id]) {
+      if (tactic && hasSkill(s, a, 'xiaoyong')) {
+        a.energy += 20;
+        record(s, `${armyName(s, a)}骁勇，击溃敌军返还战法气力`);
+      }
+      if (hasSkill(s, a, 'fenwei')) {
+        const foes = Object.values(s.armies).filter(enemy => enemy.faction !== a.faction && enemy.counter && distance(a, enemy) === 1);
+        for (const enemy of foes) enemy.counter = false;
+        if (foes.length) record(s, `${armyName(s, a)}奋威，邻敌本月无法反击`);
+      }
+    }
+    if (!push && !evade && s.armies[b.id] && b.morale > 0 && b.counter && distance(a, b) === 1) {
       b.counter = false;
       const weak = ['bow', 'ram', 'catapult', 'supply'].includes(b.weapon);
       const back = hurt(s, a, damage(s, b, a) * (weak ? .2 : .5), b.faction);
@@ -237,7 +300,7 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
     const victories = targets.filter(target => !target.troops).length;
     creditBattle(a.officers.map(id => s.game.generals[id]), { battles: 1, victories });
   } else {
-    const wallDamage = Math.max(1, Math.round(WEAPONS[a.weapon].wall * Math.sqrt(a.troops / 3000) * (tactic ? 1.5 : 1)));
+    const { amount: wallDamage, guarded } = siegeHit(s, a, at, tactic);
     const f = facilityAt(s, at);
     if (f) {
       recordUnderAttack(s, f.faction, FACILITIES[f.kind].name);
@@ -251,6 +314,7 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
       if (c.defense > 0) {
         const actual = Math.min(c.defense, wallDamage);
         c.defense -= actual;
+        if (guarded) record(s, `${c.name}固守，挡下战法的额外破坏`);
         earnArmyExperience(s, a, actual * 3);
         if (isPlayerAttack) record(s, `${armyName(s, a)}攻击${c.name}，城防 −${actual}，余 ${c.defense}`);
       } else {

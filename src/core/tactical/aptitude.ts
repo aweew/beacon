@@ -24,5 +24,8 @@ export const marchGrades = (s: TacticalState, a: Army): MarchGrades => {
   let water = weaponAptitude(team, 'ship') ?? 'C';
   // 涉水宝物：随军佩之者水军适性至少为 A，陆军亦可涉江河
   if (team.some(g => equippedTreasure(s.game, g)?.wade) && water !== 'S' && water !== 'A') water = 'A';
-  return { land: weaponAptitude(team, a.weapon) ?? 'C', water };
+  const warriors = team.slice(0, 2);
+  if (a.weapon === 'ship' && warriors.some(g => g.skills.includes('zhouzhan'))) water = 'S';
+  const mountain = warriors.some(g => g.skills.includes('shanxing'));
+  return { land: mountain ? 'S' : weaponAptitude(team, a.weapon) ?? 'C', water };
 };

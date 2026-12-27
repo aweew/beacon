@@ -2,7 +2,7 @@ import { veteranBonus } from './battle-record';
 import type { City, GameState, General, TerrainId, TroopMix, TroopTypeId } from './types';
 import { effStats } from './engine';
 import { tierOfCity } from './data';
-import { TERRAIN_MATRIX, TROOP_ORDER, apportionMix } from './units';
+import { ARC_SIEGE_BONUS, TERRAIN_MATRIX, TROOP_ORDER, apportionMix } from './units';
 import { clampSkill, SKILLS, skillValue } from './skills';
 
 export interface Formation { leader?: string; deputy?: string; strategist?: string }
@@ -37,31 +37,39 @@ export const formationError = (s: GameState, city: City, f: Formation, defending
 /** 构成只按该路实际兵力折算；守城藏兵另计 */
 const armyMix = (c: ArmyContext): TroopMix => apportionMix(c.troops, c.city.mix);
 
-/** 对应兵种的加成叠加最多25% */
-const troopBonus = (s: GameState, c: ArmyContext, type: TroopTypeId): number => {
-  const has = (id: string): number => armySkill(s, c.formation, id);
-  const t = c.terrain;
-  let bonus = type === 'inf' ? has('buzhen') : type === 'arc' ? has('liannu') : 0;
-  if (type === 'inf' && !c.defending) bonus += has('hezhen');
-  if (type === 'arc') bonus += has('chuanyang');
-  if (type === 'cav') bonus += has('feichi');
-  if (type === 'cav' && ['plain', 'grass'].includes(t)) bonus += has('tieqi') + has('chitu');
-  if (type === 'nav' && ['river', 'sea'].includes(t)) bonus += has('zhouzhan') + has('jinfan');
-  if (type === 'inf' && ['mountain', 'hill'].includes(t)) bonus += has('shanxing');
-  if (['forest', 'hill'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('congzhan');
-  if (c.defending && ['mountain', 'forest'].includes(t) && ['inf', 'arc'].includes(type)) bonus += has('fubing');
-  return Math.min(.25, bonus);
-};
+interface ClashMorale { floor?: number; suppress?: boolean; shaken?: boolean }
 
 /** 不消费随机数的基础战力；技能开关用于总增益封顶 */
-export const armyPower = (s: GameState, c: ArmyContext, skills = true, moraleLoss = 0, wallReduction = 0): number => {
+export const armyPower = (s: GameState, c: ArmyContext, skills = true, moraleLoss = 0, wallReduction = 0, clash: ClashMorale = {}): number => {
   const warriors = [c.formation.leader, c.formation.deputy].flatMap((id) => id && !s.generals[id].dead ? [s.generals[id]] : []);
   const base = warriors.length ? warriors.reduce((sum, g) => { const e = effStats(s, g); return sum + e.lead * .6 + e.war * .4; }, 0) / warriors.length : c.defending ? 40 : 35;
   const mix = armyMix(c);
-  let effective = TROOP_ORDER.reduce((sum, type) => sum + mix[type] * TERRAIN_MATRIX[type][c.terrain] * (c.siege && !c.defending && type === 'arc' ? 1.15 : 1) * (1 + (skills ? troopBonus(s, c, type) : 0)), 0);
-  if (c.defending) effective += c.city.reserve * TERRAIN_MATRIX.inf[c.terrain] * (1 + (skills ? Math.min(.25, troopBonus(s, c, 'inf') + armySkill(s, c.formation, 'xiangyong')) : 0));
-  const morale = clampSkill(c.city.morale + (skills ? armySkill(s, c.formation, 'guli') - moraleLoss : 0), 5, 100);
-  let power = base / 100 * effective * (.6 + morale / 250);
+  const has = (id: string): boolean => skills && !!armySkill(s, c.formation, id);
+  const t = c.terrain;
+  const mountainPath = mix.inf && ['mountain', 'hill'].includes(t) && has('shanxing');
+  /** 地形专长只替换不利系数，不能叠乘；藏兵与普通步兵共用阵法 */
+  const strength = (type: TroopTypeId, count: number): number => {
+    if (!count) return 0;
+    let factor = TERRAIN_MATRIX[type][t];
+    if (type === 'cav' && t === 'plain' && has('tieqi')) factor = TERRAIN_MATRIX.cav.grass;
+    if ((type === 'arc' && has('chuanyang')) || (type === 'nav' && t === 'river' && has('zhouzhan'))
+      || (type === 'cav' && ['mountain', 'forest', 'hill'].includes(t) && has('feichi'))
+      || (mountainPath && (type === 'arc' || type === 'cav'))) factor = Math.max(1, factor);
+    if (type === 'arc' || type === 'inf') {
+      if (['forest', 'hill'].includes(t) && has('congzhan')) factor = Math.max(factor, TERRAIN_MATRIX[type].hill);
+      if (c.defending && ['mountain', 'forest'].includes(t) && has('fubing')) factor *= 1 + SKILLS.fubing.value;
+    }
+    if (type === 'arc' && ((c.siege && !c.defending) || has('liannu'))) factor *= ARC_SIEGE_BONUS;
+    return count * factor;
+  };
+  const infantry = strength('inf', mix.inf) + (c.defending ? strength('inf', c.city.reserve) * (1 + (skills ? armySkill(s, c.formation, 'xiangyong') : 0)) : 0);
+  const others = TROOP_ORDER.reduce((sum, type) => sum + (type === 'inf' ? 0 : strength(type, mix[type])), 0);
+  const spirit = Math.max(c.city.morale, clash.floor ?? 0);
+  const morale = clash.suppress ? Math.min(60, spirit) : spirit + (skills && !clash.shaken ? armySkill(s, c.formation, 'guli') : 0);
+  /** 喝阵直接动摇军心，步阵仅抵挡计策造成的士气损失 */
+  const resolveMorale = (loss: number): number => .6 + clampSkill(morale - (clash.shaken ? 10 : 0) - loss, 5, 100) / 250;
+  const loss = skills ? moraleLoss : 0;
+  let power = base / 100 * (infantry * resolveMorale(has('buzhen') ? 0 : loss) + others * resolveMorale(loss));
   if (c.defending) {
     power *= 1 + c.city.defense / 1000 * (1 + (skills ? armySkill(s, c.formation, 'gushou') : 0)) * (1 - (skills ? wallReduction : 0));
     power *= tierOfCity(c.city).wallBonus * (c.city.kind === 'pass' ? 1.55 : 1) * (c.city.owner === null ? .55 : 1);
@@ -81,20 +89,27 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
   const general = c.formation.strategist ? s.generals[c.formation.strategist] : undefined;
   if (!general || general.dead || c.troops + (c.defending ? c.city.reserve : 0) <= 0) return null;
   const delta = effStats(s, general).int - defenseInt(s, enemy.formation);
-  const insight = delta > 0 ? armySkill(s, c.formation, 'guanxing') : 0;
-  const resist = armySkill(s, enemy.formation, 'liaodi') + armySkill(s, enemy.formation, 'mingxin')
-    + (delta < 0 ? armySkill(s, enemy.formation, 'guanxing') : 0);
-  const chance = clampSkill(clampSkill(.55 + delta * .01 + armySkill(s, c.formation, 'shenji') + insight, .2, .8) - resist, .05, .8);
+  const normalChance = clampSkill(.55 + delta * .01, .2, .8);
+  const detected = delta <= 0 && armySkill(s, enemy.formation, 'liaodi');
   const choices: Tactic[] = [];
-  for (const id of general.skills) {
+  const canImprovise = general.skills.includes('shenji') && !general.skills.includes('qimou');
+  const available = canImprovise ? [...general.skills, 'qimou'] : general.skills;
+  for (const id of available) {
     if (selectedId && id !== selectedId) continue;
+    if (detected && (id === 'huoji' || id === 'lijian')) continue;
+    if (id === 'qimou' && (armySkill(s, enemy.formation, 'mingxin') || (delta < 0 && armySkill(s, enemy.formation, 'guanxing')))) continue;
+    if (id === 'lijian' && armySkill(s, enemy.formation, 'zhenxin')) continue;
+    const chance = id === 'qimou' && delta > 0 && armySkill(s, c.formation, 'guanxing') ? 1 : normalChance;
     let gain = 0; let morale = 0; let reduction = 0;
-    if (id === 'huoji' && !c.defending) gain = ['forest', 'river'].includes(c.terrain) ? .16 : .10;
-    else if (id === 'qimou' && delta > 0) gain = .12;
-    else if (id === 'lijian') morale = 10 * (1 - armySkill(s, enemy.formation, 'zhenxin'));
+    if (id === 'huoji' && !c.defending) {
+      gain = ['forest', 'river'].includes(c.terrain) || general.skills.includes('chiyan') ? .16 : .10;
+      if (general.skills.includes('liaoyuan')) morale = 10;
+    }
+    else if (id === 'qimou' && (delta > 0 || (!canImprovise && general.skills.includes('shenji')))) gain = .12;
+    else if (id === 'lijian') morale = 10;
     else if (id === 'shenshi' && c.troops + (c.defending ? c.city.reserve : 0) < enemyTroops) reduction = .1;
     else continue;
-    if (gain) gain = Math.min(.2, gain + support + (id === 'huoji' ? armySkill(s, c.formation, 'liaoyuan') + armySkill(s, c.formation, 'chiyan') : 0));
+    if (gain) gain = Math.min(.2, gain + support);
     if (id === 'huoji') gain *= 1 - armySkill(s, enemy.formation, 'huobei');
     choices.push({ id, chance, gain, morale, reduction, actor: general.name });
   }
@@ -122,7 +137,7 @@ export const selectFormation = (s: GameState, city: City, troops: number, terrai
       const context: ArmyContext = { city, troops, terrain, defending, siege: !defending, formation };
       const basic = armyPower(s, context);
       const intelligence = strategist ? effStats(s, strategist).int : 40;
-      const tacticWeight = strategist ? strategist.skills.reduce((v, id) => Math.max(v, ['qimou', 'huoji', 'lijian'].includes(id) ? .08 * intelligence / 100 : ['liaodi', 'shenshi', 'xiemou', 'huobei', 'zhenxin'].includes(id) ? .025 : 0), 0) : 0;
+      const tacticWeight = strategist ? strategist.skills.reduce((v, id) => Math.max(v, ['qimou', 'shenji', 'huoji', 'lijian'].includes(id) ? .08 * intelligence / 100 : ['liaodi', 'shenshi', 'xiemou', 'huobei', 'zhenxin'].includes(id) ? .025 : 0), 0) : 0;
       const value = basic * (1 + tacticWeight + (armySkill(s, formation, 'pozhen') ? .015 : 0) + armySkill(s, formation, 'duanhou') * .15);
       if (value > bestScore) { best = formation; bestScore = value; }
     }
@@ -132,20 +147,18 @@ export const selectFormation = (s: GameState, city: City, troops: number, terrai
 
 export interface ClashResult { ratio: number; attackerReduction: number[]; defenderReduction: number; lines: string[] }
 
-/** 各路独立比较兵力和战将武力，横刀只取持有者本人武力 */
-const matchupBonus = (s: GameState, side: ArmyContext, enemy: ArmyContext): number => {
+/** 按本路对手判定压阵与破围，双方只读取交锋前的兵力和士气 */
+const clashMorale = (s: GameState, side: ArmyContext, enemy: ArmyContext): ClashMorale => {
+  /** 军师不参加横刀的武力比较 */
+  const warriors = (f: Formation): General[] => formationMembers(s, { leader: f.leader, deputy: f.deputy });
+  const defenders = warriors(side.formation);
+  const strongest = Math.max(...defenders.map(g => effStats(s, g).war));
+  const suppress = !!defenders.length && warriors(enemy.formation).some(g => g.skills.includes('hengdao') && effStats(s, g).war > strongest);
+  const shaken = !enemy.defending && !!armySkill(s, enemy.formation, 'hezhen') && armyMix(enemy).inf > 0;
   const own = side.troops + (side.defending ? side.city.reserve : 0);
   const opposing = enemy.troops + (enemy.defending ? enemy.city.reserve : 0);
-  let bonus = own < opposing ? armySkill(s, side.formation, 'powei') : 0;
-  if (armySkill(s, side.formation, 'hengdao')) {
-    /** 排除军师和已离场的战将 */
-    const warriors = (f: Formation): General[] => formationMembers(s, { leader: f.leader, deputy: f.deputy });
-    const enemies = warriors(enemy.formation);
-    if (!enemies.length) return bonus;
-    const strongest = Math.max(...enemies.map(g => effStats(s, g).war));
-    if (warriors(side.formation).some(g => g.skills.includes('hengdao') && effStats(s, g).war > strongest)) bonus += SKILLS.hengdao.value;
-  }
-  return bonus;
+  const floor = own < opposing && armySkill(s, side.formation, 'powei') ? enemy.city.morale : undefined;
+  return { suppress, shaken, floor };
 };
 
 /** 预览使用计策期望值；实战传入随机源，守方多路计策共用一次随机分位 */
@@ -166,17 +179,26 @@ export const evaluateClash = (s: GameState, attackers: ArmyContext[], defender: 
     const ap = at ? random ? Number(random() < at.chance) : at.chance : 0;
     const dp = dt ? random ? Number((defenseRoll ?? 1) < dt.chance) : dt.chance : 0;
     const mix = armyMix(a);
-    const wall = a.troops > 0 && mix.inf >= a.troops * .5 ? armySkill(s, a.formation, 'pozhen') : 0;
+    const cavalry = ['plain', 'grass'].includes(a.terrain) && armySkill(s, a.formation, 'chitu') ? mix.cav : 0;
+    const fleet = ['river', 'sea'].includes(a.terrain) && armySkill(s, a.formation, 'jinfan') ? mix.nav : 0;
+    const bypass = cavalry + fleet;
+    const wall = a.troops ? Math.max(bypass / a.troops, mix.inf >= a.troops * .5 ? armySkill(s, a.formation, 'pozhen') : 0) : 0;
+    const am = clashMorale(s, a, defender), dm = clashMorale(s, defender, a);
+    if (am.suppress || dm.suppress) lines.push(`${a.city.name}一路：横刀压阵，${am.suppress ? a.city.name : defender.city.name}士气受限`);
+    if (am.floor !== undefined && am.floor > a.city.morale) lines.push(`${a.city.name}破围，稳住军心`);
+    if (dm.floor !== undefined && dm.floor > defender.city.morale) lines.push(`${defender.city.name}破围，稳住军心`);
+    if (dm.shaken) lines.push(`${a.city.name}喝阵，守军士气动摇`);
+    if (bypass && defender.city.defense) lines.push(`${a.city.name}${cavalry ? '驰突' : '锦帆'}绕过城防`);
     const baseA = armyPower(s, a, false); const baseD = armyPower(s, defender, false);
-    const actualA = armyPower(s, a, true, (dt?.morale ?? 0) * dp) * (1 + matchupBonus(s, a, defender)) * (1 + (at?.gain ?? 0) * ap);
-    const actualD = armyPower(s, defender, true, (at?.morale ?? 0) * ap, wall) * (1 + matchupBonus(s, defender, a)) * (1 + (dt?.gain ?? 0) * dp);
+    const actualA = armyPower(s, a, true, (dt?.morale ?? 0) * dp, 0, am) * (1 + (at?.gain ?? 0) * ap);
+    const actualD = armyPower(s, defender, true, (at?.morale ?? 0) * ap, wall, dm) * (1 + (dt?.gain ?? 0) * dp);
     const powerA = baseA * clampSkill((baseA ? actualA / baseA : 1) * (attackBonus > 1.12 ? attackBonus / 1.12 : 1), .8, 1.35);
     const powerD = baseD * clampSkill((baseD ? actualD / baseD : 1) * (defenseBonus > 1.12 ? defenseBonus / 1.12 : 1), .8, 1.35);
     ratio += powerA * Math.min(1.12, attackBonus) * (random ? .92 + random() * .16 : 1) / Math.max(1, powerD * Math.min(1.12, defenseBonus) * defenseVariance);
     attackerReduction.push((at?.reduction ?? 0) * ap);
     defenderReduction += (dt?.reduction ?? 0) * dp * a.troops / Math.max(1, total);
     for (const [tactic, success, side] of [[at, ap, a.city.name], [dt, dp, defender.city.name]] as const) if (tactic) {
-      lines.push(`${side} ${tactic.actor}·${SKILLS[tactic.id].name}：${random ? success ? '成功' : '失败/被抵抗' : `成功率${Math.round(tactic.chance * 100)}%`}，${tactic.gain ? `成功时战力+${Math.round(tactic.gain * 100)}%` : tactic.morale ? `成功时敌军临时士气-${tactic.morale}` : '成功时伤亡-10%'}（对${side === a.city.name ? defender.city.name : a.city.name}）`);
+      lines.push(`${side} ${tactic.actor}·${SKILLS[tactic.id].name}：${random ? success ? '成功' : '失败/被抵抗' : `成功率${Math.round(tactic.chance * 100)}%`}，${tactic.gain ? `成功时战力+${Math.round(tactic.gain * 100)}%${tactic.morale ? '、动摇军心' : ''}` : tactic.morale ? `成功时敌军临时士气-${tactic.morale}` : '成功时伤亡-10%'}（对${side === a.city.name ? defender.city.name : a.city.name}）`);
     }
   }
   return { ratio, attackerReduction, defenderReduction, lines };
@@ -203,7 +225,10 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     const skill = SKILLS[id];
     const inSeat = skill.seat === 'any' || (skill.seat === 'strategist' ? c.formation.strategist === g.id : skill.seat === 'warrior' ? [c.formation.leader, c.formation.deputy].includes(g.id) : false);
     let reason = inSeat ? '' : `需${skill.seat === 'strategist' ? '军师席' : skill.seat === 'warrior' ? '战将席' : '经营/月结'}`;
-    if (!reason && ['tieqi', 'chitu'].includes(id) && (!mix.cav || !['plain', 'grass'].includes(c.terrain))) reason = '需骑兵及平原/草地';
+    if (!reason && id === 'tieqi' && (!mix.cav || c.terrain !== 'plain')) reason = '需骑兵及平原';
+    if (!reason && id === 'chitu' && (c.defending || !mix.cav || !['plain', 'grass'].includes(c.terrain))) reason = '需骑兵在平原或草地进攻';
+    if (!reason && id === 'jinfan' && c.defending) reason = '仅进攻';
+    if (!reason && id === 'zhouzhan' && c.terrain !== 'river') reason = '仅江河';
     if (!reason && ['zhouzhan', 'jinfan'].includes(id) && (!mix.nav || !['river', 'sea'].includes(c.terrain))) reason = '需水兵及江河/水路';
     if (!reason && id === 'shanxing' && (!mix.inf || !['mountain', 'hill'].includes(c.terrain))) reason = '需步兵及山地/丘陵';
     if (!reason && ['liannu', 'chuanyang'].includes(id) && !mix.arc) reason = '无弓兵';
@@ -218,7 +243,7 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     if (!reason && ['gushou', 'xiangyong', 'jianbi'].includes(id) && !c.defending) reason = '仅防守';
     if (!reason && id === 'xiangyong' && !c.city.reserve) reason = '无藏兵';
     if (!reason && ['liaoyuan', 'chiyan'].includes(id) && !g.skills.includes('huoji')) reason = '需与火计同席';
-    const conditional = ['hengdao', 'powei', 'mingxin', 'guanxing', 'chiyan', 'wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
+    const conditional = ['buzhen', 'feichi', 'chuanyang', 'liannu', 'shanxing', 'hengdao', 'powei', 'mingxin', 'guanxing', 'chiyan', 'wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'shenji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
     return `${g.name}·${skill.name}：${reason ? `未生效（${reason}）` : conditional ? '条件触发' : '已生效'}`;
   }));
   if (bonus) notes.push(`百战：战力 +${bonus * 100}%`);

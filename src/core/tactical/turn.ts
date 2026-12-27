@@ -1,7 +1,7 @@
 import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
-import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record, recordUnderAttack } from './combat';
+import { armyMp, armyName, canAttack, damage, hasDefender, hasSkill, hurt, record, recordUnderAttack } from './combat';
 import { apMax, hasTech, skillIncome } from './tech';
 import { applyAiOrder, commandError } from './commands';
 import { cloneState } from './state';
@@ -38,13 +38,15 @@ export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6):
 /** 城防与箭楼每势力行动期一次射击，优先攻城器械 */
 const defenses = (s: TacticalState, faction: string): void => {
   const sources = [
-    ...Object.values(s.game.cities).filter(c => c.owner === faction && c.garrison + c.reserve > 0).map(c => ({ at: s.cityHex[c.id], amount: Math.min(350, 80 + Math.round(c.garrison / 40)) })),
-    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && f.progress === FACILITIES.tower.steps).map(f => ({ at: f, amount: 180 })),
+    ...Object.values(s.game.cities).filter(c => c.owner === faction && c.garrison + c.reserve > 0).map(c => ({
+      at: s.cityHex[c.id], amount: Math.min(350, 80 + Math.round(c.garrison / 40)),
+      targets: c.reserve > 0 && hasDefender(s, c.id, 'xiangyong') ? 2 : 1,
+    })),
+    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && f.progress === FACILITIES.tower.steps).map(f => ({ at: f, amount: 180, targets: 1 })),
   ];
   for (const source of sources) {
     const targets = Object.values(s.armies).filter(a => a.faction !== faction && distance(a, source.at) <= 2 && lineOfSight(s, source.at, a)).sort((a, b) => Number(['ram', 'catapult'].includes(b.weapon)) - Number(['ram', 'catapult'].includes(a.weapon)) || a.troops - b.troops);
-    const target = targets[0];
-    if (target) {
+    for (const target of targets.slice(0, source.targets)) {
       recordUnderAttack(s, target.faction, armyName(s, target));
       hurt(s, target, source.amount, faction);
     }
@@ -61,7 +63,11 @@ const monthly = (s: TacticalState, event: string): void => {
     const enough = c.gold >= salary;
     c.gold = Math.max(0, c.gold - salary);
     // 主公无忠诚一说：俸禄照支，忠诚不增不减
-    for (const g of paid) if (!isFactionLord(s.game, g)) g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
+    const reassured = !enough && gs.some(g => g.debutYear <= s.game.year && g.skills.includes('fuzhong'));
+    for (const g of paid) {
+      if (isFactionLord(s.game, g) || (reassured && g.cityId === c.id)) continue;
+      g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
+    }
     if (c.kind === 'city') c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
   }
   for (const g of Object.values(s.game.generals)) {
@@ -91,13 +97,18 @@ const finishTurn = (s: TacticalState): void => {
     if (c.kind === 'city' && s.game.month === 4) {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
       c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
+      // 春耕提前收一小季军粮，与十月的屯田科技分别结算。
+      if (gs.some(g => g.debutYear <= s.game.year && g.skills.includes('tuntian'))) c.food += Math.round(c.agriculture);
     }
     if (c.kind === 'city' && s.game.month === 10) {
       c.food += advisorProvision(s.game, c.owner);
       c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
     }
     const need = Math.ceil((c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
-    if (c.food < need) { c.morale = Math.max(0, c.morale - 5); removeGarrisonMix(c, Math.ceil(c.garrison * .01)); }
+    if (c.food < need) {
+      c.morale = Math.max(0, c.morale - 5);
+      if (!gs.some(g => g.debutYear <= s.game.year && g.skills.includes('jizhen'))) removeGarrisonMix(c, Math.ceil(c.garrison * .01));
+    }
     c.food = Math.max(0, c.food - need);
   }
   const armies = Object.values(s.armies).sort((a, b) => a.food / a.troops - b.food / b.troops || a.id.localeCompare(b.id));

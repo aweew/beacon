@@ -1,7 +1,7 @@
 import { creditBattle } from '../battle-record';
-import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
+import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
-import { armyMp, armyName, canAttack, earnArmyExperience, hasSkill, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
+import { armyMp, armyName, canAttack, canIgnite, fireSpread, earnArmyExperience, hasSkill, knowsStrategy, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { addPrestige } from '../awards';
@@ -32,7 +32,12 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   if (command.type === 'internal') {
     if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';
     const c = s.game.cities[command.cityId];
-    return !c || c.owner !== actor ? '只能经营己方城市' : c.kind !== 'city' ? '此据点不能执行内政' : null;
+    if (!c || c.owner !== actor) return '只能经营己方城市';
+    if (c.kind !== 'city') return '此据点不能执行内政';
+    if (command.action === 'commerce' || command.action === 'agriculture' || command.action === 'defense') {
+      return developmentError(c, command.action);
+    }
+    return null;
   }
   if (command.type === 'advisor') {
     if (actor !== s.game.playerFaction) return '唯有主公可任免军师';
@@ -107,12 +112,19 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   }
   if (!a.officers[2] || a.energy < (command.action === 'extinguish' ? 0 : command.action === 'disrupt' ? 25 : 20) || a.morale < 20 || a.disrupted > 0) return '计略需要军师、气力与士气，且未受扰乱';
   if (distance(a, at) > (command.action === 'extinguish' ? 1 : 2) || !lineOfSight(s, a, at)) return '计略目标超出范围或被遮挡';
-  if (command.action === 'fire') return !hasSkill(s, a, 'huoji', 'advisor') ? '军师没有火计特技' : s.tiles[hexKey(at)].ground === 'water' || s.tiles[hexKey(at)].cityId || s.tiles[hexKey(at)].road || s.fires[hexKey(at)] ? '目标不可点燃' : null;
-  if (command.action === 'extinguish') return s.fires[hexKey(at)] ? null : '此处没有火';
   const b = armyAt(s, at);
+  if (b && b.faction !== actor && (command.action === 'disrupt' || command.action === 'discord' || command.action === 'fire')
+    && !strategyChance(s, a, b, command.action)) return '敌军特技可识破此计';
+  if (command.action === 'fire') return !knowsStrategy(s, a, 'huoji') ? '军师没有火计特技' : !canIgnite(s, at) ? '目标不可点燃' : null;
+  if (command.action === 'extinguish') return s.fires[hexKey(at)] ? null : '此处没有火';
   if (command.action === 'rally') return b && b.faction === actor && b.morale < 100 && b.rallied !== s.turn ? null : '请选择士气未满的友军';
-  if (command.action === 'discord') return !hasSkill(s, a, 'lijian', 'advisor') ? '军师没有离间特技' : !b || b.faction === actor ? '请选择敌军' : null;
-  if (command.action === 'disrupt') return !hasSkill(s, a, 'qimou', 'advisor') ? '军师没有奇谋特技' : !b || b.faction === actor || b.immunity > 0 || b.disrupted > 0 ? '目标无效或正免疫扰乱' : null;
+  if (command.action === 'discord') return !knowsStrategy(s, a, 'lijian') ? '军师没有离间特技' : !b || b.faction === actor ? '请选择敌军' : null;
+  if (command.action === 'disrupt') {
+    if (!b || b.faction === actor || b.immunity > 0 || b.disrupted > 0) return '目标无效或正免疫扰乱';
+    if (knowsStrategy(s, a, 'qimou')) return null;
+    if (!hasSkill(s, a, 'shenji', 'advisor')) return '军师没有奇谋或神机特技';
+    return b.counter ? '神机须待敌军失去反击机会' : null;
+  }
   return '未知军令';
 };
 /** 原子提交单条命令；expectedRevision 防止双击与过期预览 */
@@ -230,10 +242,12 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
       } else if (command.action === 'fire') {
         a.energy -= 20;
         const target = armyAt(next, at);
-        const success = !target || next.game.rng.chance(strategyChance(next, a, target));
+        const success = !target || next.game.rng.chance(strategyChance(next, a, target, 'fire'));
         const wildfire = hasSkill(next, a, 'liaoyuan', 'advisor');
         if (success) {
-          next.fires[hexKey(at)] = { ...at, expires: next.turn + (wildfire ? 3 : 2) };
+          const spread = fireSpread(next, a, at);
+          for (const h of [at, ...spread]) next.fires[hexKey(h)] = { q: h.q, r: h.r, expires: next.turn + (wildfire ? 3 : 2) };
+          if (spread.length) record(next, `赤焰蔓延至相邻 ${spread.length} 格`);
           if (target) {
             const loss = hurt(next, target, Math.ceil(target.troops * ignitionRate(next, a, target)), actor);
             if (target.faction !== actor) earnArmyExperience(next, a, loss);
@@ -244,13 +258,13 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
       } else if (command.action === 'discord') {
         a.energy -= 20;
         const target = armyAt(next, at)!;
-        const success = next.game.rng.chance(strategyChance(next, a, target));
-        if (success) target.morale = Math.max(0, target.morale - (hasSkill(next, target, 'zhenxin', 'advisor') ? 6 : 12));
+        const success = next.game.rng.chance(strategyChance(next, a, target, 'discord'));
+        if (success) target.morale = Math.max(0, target.morale - 12);
         record(next, `${armyName(next, a)}离间${success ? '成功' : '失败'}`);
       } else if (command.action === 'disrupt') {
         a.energy -= 25;
         const target = armyAt(next, at)!;
-        const success = next.game.rng.chance(strategyChance(next, a, target));
+        const success = next.game.rng.chance(strategyChance(next, a, target, 'disrupt'));
         if (success) {
           // 玩家下次行动位于月末之后；已经行动的敌军也须跨月保留效果
           target.disrupted = target.faction === next.game.playerFaction || !target.ap ? 2 : 1;
