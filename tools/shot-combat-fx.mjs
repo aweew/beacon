@@ -67,19 +67,31 @@ await send('Page.navigate', { url: 'http://localhost:5173/tools/combat-fx-previe
 await waitFor(`typeof window.pvCrit === 'function'`);
 await sleep(600);
 
-// 暴击切镜：触发后按 260ms（白闪+刀光）/ 420ms（横幅定格）/ 700ms（扫出）取三帧
-await evaluate(`window.pvCrit(38)`);
-await sleep(260);
-await shot('combat-fx-crit-flash');
-await sleep(160);
-await shot('combat-fx-crit-banner');
-await sleep(280);
-await shot('combat-fx-crit-out');
-await sleep(800);
+// 定格取帧：暂停全部动画并拨到设计时刻，避开 CDP 截图延迟造成的相位漂移；
+// 同时桩掉切镜层自毁的长延时定时器，定格期间层不被拆走
+await evaluate(`window.__origST = window.setTimeout; window.setTimeout = (fn, ms, ...a) => (ms >= 700 ? 0 : window.__origST(fn, ms, ...a));`);
+const freezeAt = (ms) => evaluate(
+  `document.getAnimations().forEach(a => { a.pause(); a.currentTime = ${ms}; })`,
+);
 
-// 终结斩印：触发后 420ms 取「斬」印落定帧
+// 暴击切镜：180ms（白闪+刀光刷出）/ 430ms（题签定格）/ 680ms（扫出）
+await evaluate(`window.pvCrit(38)`);
+await sleep(60);
+await freezeAt(180);
+await shot('combat-fx-crit-flash');
+await freezeAt(430);
+await shot('combat-fx-crit-banner');
+await freezeAt(680);
+await shot('combat-fx-crit-out');
+await evaluate(`document.getAnimations().forEach(a => a.play())`);
+// 自毁定时器被桩掉，手动清场再拍终结，避免暴击残像入镜
+await evaluate(`window.pvClear(); document.querySelectorAll('.cf-dmg-float').forEach(el => el.remove());`);
+await sleep(300);
+
+// 终结斩印：430ms 取「斬」印落定帧
 await evaluate(`window.pvKill()`);
-await sleep(420);
+await sleep(60);
+await freezeAt(430);
 await shot('combat-fx-kill');
 await sleep(900);
 

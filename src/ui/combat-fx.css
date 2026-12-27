@@ -50,19 +50,21 @@
 /* 墨刀：一笔由左至右刷出（clip 揭示，不拉伸笔形）；只斩画面中部，不横贯全屏 */
 .cf-crit .cf-slash {
   position: absolute;
-  left: 13%;
-  width: 74%;
-  height: 110px;
+  left: 14%;
+  width: 72%;
+  height: 128px;
   overflow: visible;
   clip-path: inset(-30% 102% -30% -4%);
   animation: cfDraw 0.3s 0.03s cubic-bezier(0.3, 0.7, 0.2, 1) forwards;
 }
-.cf-crit .cf-slash.s1 { top: 30%; transform: rotate(-14deg); }
+.cf-crit .cf-slash.s1 { top: 36%; transform: rotate(-18deg); }
 .cf-crit .cf-slash.s2 {
-  top: 47%;
-  transform: rotate(11deg);
+  left: 42%;
+  width: 50%;
+  top: 35%;
+  height: 120px;
+  transform: rotate(30deg); /* 陡斜第二刀，与主刀成约五十度交角，X 形才立得住 */
   animation-delay: 0.1s;
-  clip-path: inset(-30% -4% -30% 102%); /* 第二刀反向刷出，两刀交于画面中部 */
 }
 @keyframes cfDraw {
   to { clip-path: inset(-30% -4% -30% -4%); }
@@ -81,14 +83,14 @@
   stroke-linecap: round;
 }
 .cf-crit .cf-dry.d1 {
-  stroke-width: 2.6;
-  stroke-dasharray: 46 13 9 21 17 30;
-  opacity: 0.8;
+  stroke-width: 2.2;
+  stroke-dasharray: 26 10 7 16 12 22;
+  opacity: 0.75;
 }
 .cf-crit .cf-dry.d2 {
-  stroke-width: 1.5;
-  stroke-dasharray: 24 15 10 27;
-  opacity: 0.55;
+  stroke-width: 1.4;
+  stroke-dasharray: 18 12 8 20;
+  opacity: 0.5;
 }
 
 /* 交点墨渍：刀光相遇处溅出几粒 */
@@ -99,9 +101,10 @@
   opacity: 0;
   animation: cfSplat 0.5s 0.16s ease-out forwards;
 }
-.cf-crit .cf-splat.p1 { left: 49%; top: 45%; width: 13px; height: 10px; }
-.cf-crit .cf-splat.p2 { left: 54%; top: 51%; width: 7px; height: 7px; animation-delay: 0.2s; }
-.cf-crit .cf-splat.p3 { left: 45%; top: 53%; width: 5px; height: 5px; animation-delay: 0.24s; }
+/* 溅墨落在交点四周的空白楔面，墨点压墨锋上看不见 */
+.cf-crit .cf-splat.p1 { left: 50%; top: 30%; width: 13px; height: 10px; }
+.cf-crit .cf-splat.p2 { left: 58%; top: 56%; width: 7px; height: 7px; animation-delay: 0.2s; }
+.cf-crit .cf-splat.p3 { left: 70%; top: 22%; width: 5px; height: 5px; animation-delay: 0.24s; }
 @keyframes cfSplat {
   0% { opacity: 0; transform: scale(0.2); }
   30% { opacity: 0.85; transform: scale(1.15); }

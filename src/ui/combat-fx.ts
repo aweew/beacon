@@ -25,31 +25,23 @@ const makeLayer = (cls: string): HTMLElement => {
   return el;
 };
 
-/** 笔锋：起笔顿出钝头、行笔最重、收笔提成锐尾；上下缘同 x 对位，不自交 */
-const BLADE_D = 'M30 92 C 140 74, 240 60, 350 52 C 460 44, 560 36, 650 34'
-  + ' C 760 34, 860 36, 950 44 C 1040 50, 1120 56, 1185 64'
-  + ' C 1120 62, 1040 66, 950 72 C 860 78, 760 82, 650 84 C 560 86, 460 90, 350 92'
-  + ' C 240 96, 140 102, 36 108 Z';
-/** 飞白：纸色细笔穿在锋肚里，笔毫分叉露纸；两笔一浓一淡，不洒在刀锋外 */
-const DRY_D1 = 'M120 96 C 320 76, 520 62, 700 58 C 880 55, 1040 58, 1160 63';
-const DRY_D2 = 'M300 78 C 500 62, 700 52, 900 52 C 1020 53, 1100 56, 1170 62';
+/** 笔锋：起笔斜切短头、行笔最重、收笔提成长锐尾；上下缘同 x 对位，不自交 */
+const BLADE_D = 'M98 86 C 190 70, 270 55, 370 45 C 480 34, 580 26, 670 24'
+  + ' C 780 24, 880 29, 970 39 C 1055 47, 1128 55, 1180 62'
+  + ' C 1128 63, 1055 67, 970 71 C 880 76, 780 82, 670 86 C 580 89, 480 93, 370 97'
+  + ' C 270 101, 190 103, 104 100 Z';
+/** 飞白：只落在提笔的尾段，纸色细线像笔毫分叉露纸；不洒在锋外，也不穿整条锋肚 */
+const DRY_D1 = 'M640 70 C 800 60, 960 56, 1150 61';
+const DRY_D2 = 'M760 52 C 900 46, 1020 48, 1140 57';
 
-let bladeSeq = 0;
-/** 一笔墨刀：附晕染残影与锋内飞白；湍流滤镜让墨边微糙不像印刷体；clip 揭示由 CSS 负责 */
-const blade = (cls: string): string => {
-  const uid = `b${++bladeSeq}`;
-  return `<svg class="cf-slash ${cls}" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">`
-    + `<defs><filter id="cf-rough-${uid}" x="-6%" y="-90%" width="112%" height="280%">`
-    + `<feTurbulence type="fractalNoise" baseFrequency="0.04 0.09" numOctaves="2" seed="11" result="n"/>`
-    + `<feDisplacementMap in="SourceGraphic" in2="n" scale="5"/>`
-    + `</filter></defs>`
-    + `<g filter="url(#cf-rough-${uid})">`
-    + `<path class="cf-bleed" d="${BLADE_D}"/>`
-    + `<path class="cf-blade" d="${BLADE_D}"/>`
-    + `<path class="cf-dry d1" d="${DRY_D1}"/>`
-    + `<path class="cf-dry d2" d="${DRY_D2}"/>`
-    + `</g></svg>`;
-};
+/** 一笔墨刀：实锋加晕染残影与尾段飞白；clip 揭示由 CSS 负责 */
+const blade = (cls: string): string =>
+  `<svg class="cf-slash ${cls}" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">`
+  + `<path class="cf-bleed" d="${BLADE_D}"/>`
+  + `<path class="cf-blade" d="${BLADE_D}"/>`
+  + `<path class="cf-dry d1" d="${DRY_D1}"/>`
+  + `<path class="cf-dry d2" d="${DRY_D2}"/>`
+  + `</svg>`;
 
 /**
  * 暴击切镜（参考三国志 11 的刀光与鼓点，压缩到 ~750ms，视觉与事件横幅同族）：
