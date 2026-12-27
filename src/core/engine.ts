@@ -74,10 +74,10 @@ export function advisorFavor(s: GameState, fid: FactionId): number {
   return a ? effStats(s, a).int / 2000 : 0;
 }
 
-/** 军师督办粮秣：月结时每城按军师智力入粮 */
+/** 军师督办粮秣：十月按军师智力折算全年粮秣 */
 export function advisorProvision(s: GameState, fid: FactionId): number {
   const a = factionAdvisor(s, fid);
-  return a ? Math.round(effStats(s, a).int / 10) : 0;
+  return a ? annualYield(effStats(s, a).int / 10) : 0;
 }
 
 export function garrisonCap(c: City): number {
@@ -683,7 +683,7 @@ export function actAppointAdvisor(s: GameState, generalId: string): ActionResult
   if (s.factions[g.faction].advisorId === g.id) return fail(`${g.name} 已任军师`);
   s.factions[g.faction].advisorId = g.id;
   const e = effStats(s, g);
-  const msg = `主公任 ${g.name} 为军师（统${e.lead} 智${e.int}），搜索寻宝得其助，月结诸城入粮`;
+  const msg = `主公任 ${g.name} 为军师（统${e.lead} 智${e.int}），搜索寻宝得其助，十月诸城入粮`;
   logLine(s, 'event', msg);
   return { ok: true, msg };
 }
@@ -709,19 +709,28 @@ export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {
     if (factionCities(s, fid).length === 0) continue;
     runAiTurn(s, fid);
   }
+  const event = advanceCalendar(s);
+  if (event) logLine(s, 'event', event);
   monthlyResolution(s);
-  const previousYear = s.year;
-  s.month += 1;
-  if (s.month > 12) {
-    s.month = 1;
-    s.year += 1;
-    logLine(s, 'event', `${s.year}年正月。烽火未息，逐鹿方长。`);
-  }
-  const arrivals = Object.values(s.generals).filter((g) => !g.dead && g.debutYear > previousYear && g.debutYear <= s.year);
-  if (arrivals.length) logLine(s, 'event', `贤才出世：${arrivals.map((g) => g.name).join('、')}，现可搜索登用。`);
   s.turnCount += 1;
   checkVictory(s);
 }
+
+/** 按进入的月份结算，正月只公布本年新登场的在野武将 */
+export const advanceCalendar = (s: GameState): string => {
+  s.month = s.month % 12 + 1;
+  if (s.month === 4) return '四月收金';
+  if (s.month === 10) return '十月收粮';
+  if (s.month !== 1) return '';
+  s.year++;
+  const arrivals = freeGenerals(s).filter(g => g.debutYear === s.year);
+  return arrivals.length
+    ? `贤才出世：${arrivals.map(g => g.name).join('、')}，可在籍贯所在城池搜索登用。`
+    : `${s.year}年正月。烽火未息，逐鹿方长。`;
+};
+
+/** 保留原月产量的取整规则，按收获时的城况一次入库全年产出 */
+export const annualYield = (monthly: number): number => Math.round(monthly) * 12;
 
 function monthlyResolution(s: GameState): void {
   // 统计各势力城池数：只剩最后一城的势力人心涣散
@@ -729,15 +738,26 @@ function monthlyResolution(s: GameState): void {
   for (const c of Object.values(s.cities)) {
     if (c.kind === 'city' && c.owner) cityCountByFaction[c.owner] = (cityCountByFaction[c.owner] ?? 0) + 1;
   }
-  // 军师督办粮秣：月结时每座有将之城按军师智力入粮（无将之城无饷亦无输）
-  const provisionByFaction: Record<string, number> = {};
-  for (const fid of Object.keys(s.factions)) provisionByFaction[fid] = advisorProvision(s, fid);
+  // 同主副城和港口的输送也在收获月入库，供当月支用
+  for (const c of Object.values(s.cities)) {
+    if (!c.owner) continue;
+    if (c.kind === 'fort' && c.mainId) {
+      const main = s.cities[c.mainId];
+      if (main.owner !== c.owner) continue;
+      if (s.month === 4) main.gold += annualYield(c.yieldGold ?? 0);
+      if (s.month === 10) main.food += annualYield(c.yieldFood ?? 0);
+    } else if (s.month === 4 && c.kind === 'port' && c.linkId && c.trade) {
+      const portCity = s.cities[c.linkId];
+      if (portCity.owner === c.owner) portCity.gold += annualYield(c.trade);
+    }
+  }
   const unpaidCities = new Set<string>();
   for (const c of Object.values(s.cities)) {
     if (c.kind !== 'city' || c.owner === null) continue;
     const gens = cityGenerals(s, c.id);
-    // 无将驻守的城池：军心瓦解，守军自溃
+    const upkeep = Math.ceil((c.garrison + c.reserve) / 150 * (gens.some(g => g.faction === c.owner && skillValue(g, 'jieliang')) ? .9 : 1));
     if (!gens.length) {
+      c.food = Math.max(0, c.food - upkeep);
       removeGarrisonMix(c, Math.round(c.garrison * 0.05));
       c.morale = Math.max(5, c.morale - 5);
       if (c.owner === s.playerFaction) {
@@ -745,9 +765,14 @@ function monthlyResolution(s: GameState): void {
       }
       continue;
     }
-    const polSum = gens.reduce((t, g) => t + g.pol, 0);
-    c.gold += Math.round(c.commerce / 20 + polSum / 40);
-    c.food += provisionByFaction[c.owner];
+    if (s.month === 4) {
+      const polSum = gens.reduce((t, g) => t + g.pol, 0);
+      c.gold += annualYield(c.commerce / 20 + polSum / 40);
+    }
+    if (s.month === 10) {
+      const farm = gens.some(g => g.faction === c.owner && skillValue(g, 'tuntian'));
+      c.food += annualYield(c.agriculture / 8 * (farm ? 1.2 : 1)) + advisorProvision(s, c.owner);
+    }
     // 俸禄：每月自驻城府库支给；钱不足则欠俸，诸将忠诚受损
     const salary = gens.reduce((t, g) => t + (g.faction === c.owner ? (RANKS[g.rank]?.salary ?? 0) : 0), 0);
     if (salary > 0) {
@@ -761,11 +786,10 @@ function monthlyResolution(s: GameState): void {
         if (c.owner === s.playerFaction) {
           logLine(s, 'event', `${c.name} 府库空虚，是月不能支俸（欠 ${salary - c.gold} 钱），诸将离心（忠诚 -3）`);
         }
+        c.gold = 0;
       }
     }
-    const gain = Math.round(c.agriculture / 8 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'tuntian')) ? 1.2 : 1));
-    const upkeep = Math.round((c.garrison + c.reserve) / 150 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'jieliang')) ? .9 : 1)); // 藏兵亦食粮
-    c.food += gain - upkeep;
+    c.food -= upkeep;
     if (c.food < 0) {
       c.food = 0;
       c.morale = Math.max(5, c.morale - 8);
@@ -784,20 +808,6 @@ function monthlyResolution(s: GameState): void {
       c.population = Math.min(cap, c.population + grow);
     } else {
       c.population = Math.max(5000, Math.round(c.population * 0.97));
-    }
-  }
-  // 副城输粮饷入主城、港口输贸易饷银入靠附之城：须同主方得其利
-  for (const c of Object.values(s.cities)) {
-    if (!c.owner) continue;
-    if (c.kind === 'fort' && c.mainId) {
-      const m = s.cities[c.mainId];
-      if (m.owner === c.owner) {
-        m.gold += c.yieldGold ?? 0;
-        m.food += c.yieldFood ?? 0;
-      }
-    } else if (c.kind === 'port' && c.linkId && c.trade) {
-      const l = s.cities[c.linkId];
-      if (l.owner === c.owner) l.gold += c.trade;
     }
   }
   for (const g of Object.values(s.generals)) {

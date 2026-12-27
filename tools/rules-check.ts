@@ -178,17 +178,18 @@ const assert = (cond: boolean, msg: string): void => {
   assert(salary === 12, '陈留月俸 12 钱（偏5+校3+校3+都1）');
   c.gold = 1000;
   const polSum = cityGenerals(s, 'chenliu').reduce((t, g) => t + g.pol, 0);
-  const income = Math.round(c.commerce / 20 + polSum / 40);
+  const income = Math.round(c.commerce / 20 + polSum / 40) * 12;
+  s.month = 3;
   const before = c.gold;
   endTurn(s);
-  assert(c.gold === before + income - salary, '足俸：月入之后如数支俸');
+  assert(c.gold === before + income - salary, '四月收金之后如数支俸');
 
   const s2 = createNewGame(7);
   const c2 = s2.cities.chenliu;
-  c2.gold = 0;
-  c2.commerce = 0; // 收入仅余政治补贴，不足以支俸
+  c2.gold = 5;
   const loyBefore = Object.fromEntries(cityGenerals(s2, 'chenliu').map((g) => [g.id, g.loyalty]));
   endTurn(s2);
+  assert(c2.gold === 0, '欠俸时扣完余额');
   assert(s2.log.some((l) => l.text.includes('不能支俸')), '欠俸写入军情');
   assert(
     cityGenerals(s2, 'chenliu').filter((g) => g.id !== 'caocao').every((g) => g.loyalty === loyBefore[g.id] - 3),
@@ -318,7 +319,7 @@ const assert = (cond: boolean, msg: string): void => {
   actAppointAdvisor(s2, 'xiahoudun');
   assert(Math.abs(advisorFavor(s2, 'cao') - 60 / 2000) < 1e-9, '所任军师变更，建议加成随之（夏侯惇智60）');
 
-  // 粮秣：月结每城按军师智力入粮（智力/10 四舍五入）；所任变更影响结算
+  // 粮秣：十月每城按军师智力入粮（智力/10 四舍五入）；所任变更影响结算
   const isolate = (seed: number): GameState => {
     const t = createNewGame(seed);
     // 隔离 AI 战争：非玩家城尽撤驻军，只留宛、襄阳与黄巾免触一统判定
@@ -331,6 +332,7 @@ const assert = (cond: boolean, msg: string): void => {
   };
   const foodDelta = (t: GameState): number => {
     const c = t.cities.chenliu;
+    t.month = 9;
     c.food = 5000;
     const before = c.food;
     endTurn(t);
@@ -339,13 +341,13 @@ const assert = (cond: boolean, msg: string): void => {
   const s3 = isolate(7);
   const c3 = s3.cities.chenliu;
   const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
-  const upkeep = Math.round((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
+  const upkeep = Math.ceil((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
   const agri = Math.round(c3.agriculture / 8);
-  assert(advisorProvision(s3, 'cao') === 9, '粮秣 = 智力/10 四舍五入（卢植智86 → 9）');
-  assert(foodDelta(s3) === agri - upkeep + 9, '月结入粮含军师粮秣（+9/城）');
+  assert(advisorProvision(s3, 'cao') === 108, '粮秣 = 智力/10 四舍五入（卢植智86 → 9 × 12）');
+  assert(foodDelta(s3) === (agri + 9) * 12 - upkeep, '十月入粮含军师粮秣（+108/城）');
   const s4 = isolate(7);
   actAppointAdvisor(s4, 'caohong');
-  assert(advisorProvision(s4, 'cao') === 5 && foodDelta(s4) === agri - upkeep + 5, '所任军师变更粮秣（曹洪智54 → +5/城）');
+  assert(advisorProvision(s4, 'cao') === 60 && foodDelta(s4) === (agri + 5) * 12 - upkeep, '所任军师变更粮秣（曹洪智54 → +60/城）');
 }
 
 // ---------- 武将录：综合战力与排行 ----------

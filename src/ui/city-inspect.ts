@@ -1,6 +1,7 @@
 import { rankBadge, skillBadge } from './general-badges';
 import { City, GameState, General } from '../core/types';
 import {
+  annualYield,
   captivesIn,
   cityGenerals,
   citySalary,
@@ -173,14 +174,14 @@ export function renderCityDetail(
     html += `<div class="inspect-bars inspect-military">${rows.join('')}</div><div class="inspect-res">`;
     if (c.kind === 'fort') {
       html += `<span>主城 ${s.cities[c.mainId ?? '']?.name ?? '?'}</span>`;
-      html += `<span>月输 粮 ${fmtTroops(c.yieldFood ?? 0)}、钱 ${fmtTroops(c.yieldGold ?? 0)}</span>`;
+      html += `<span>四月输金 ${fmtTroops(annualYield(c.yieldGold ?? 0))}、十月输粮 ${fmtTroops(annualYield(c.yieldFood ?? 0))}</span>`;
     }
     if (c.kind === 'pass') {
       html += `<span>扼路 ${c.neighbors.map((n) => s.cities[n].name).join('、')}</span>`;
     }
     if (c.kind === 'port') {
       html += `<span>靠附 ${s.cities[c.linkId ?? '']?.name ?? '?'}</span>`;
-      html += `<span>贸易 钱 ${fmtTroops(c.trade ?? 0)} / 月</span>`;
+      html += `<span>四月贸易 钱 ${fmtTroops(annualYield(c.trade ?? 0))}</span>`;
       html += `<span>水程 ${c.water.map((n) => s.cities[n].name).join('、') || '无'}</span>`;
     }
     html += '</div>';

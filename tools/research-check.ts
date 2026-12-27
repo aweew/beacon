@@ -76,24 +76,27 @@ console.log('research-check: 完整研发、阵营隔离、器械实际扣费、
 const monthlyBase = createTacticalGame(42);
 monthlyBase.phase = 'ai'; monthlyBase.aiPrepared = true; monthlyBase.aiArmyIds = [];
 for (const city of Object.values(monthlyBase.game.cities)) { city.gold = 2000; city.food = 2000; }
-const monthlyTech = cloneState(monthlyBase);
-monthlyTech.realm.techs = ['tuntian', 'junshu'];
-const normalMonth = advanceAi(monthlyBase), boostedMonth = advanceAi(monthlyTech);
-for (const city of Object.values(monthlyBase.game.cities)) {
-  let goldGain = 0, foodGain = 0;
-  if (city.kind === 'city' && city.owner === monthlyBase.game.playerFaction) {
-    const officers = cityGenerals(monthlyBase.game, city.id).filter(g => g.faction === city.owner);
-    const income = city.commerce / 20 + officers.reduce((sum, general) => sum + general.pol, 0) / 40;
-    goldGain = Math.round(income * 1.2) - Math.round(income);
-    foodGain = Math.round(city.agriculture / 2 * 1.2) - Math.round(city.agriculture / 2);
+for (const month of [4, 8, 10]) {
+  monthlyBase.game.month = month - 1;
+  const monthlyTech = cloneState(monthlyBase);
+  monthlyTech.realm.techs = ['tuntian', 'junshu'];
+  const normalMonth = advanceAi(monthlyBase), boostedMonth = advanceAi(monthlyTech);
+  for (const city of Object.values(monthlyBase.game.cities)) {
+    let goldGain = 0, foodGain = 0;
+    if (city.kind === 'city' && city.owner === monthlyBase.game.playerFaction) {
+      const officers = cityGenerals(monthlyBase.game, city.id).filter(g => g.faction === city.owner);
+      const income = city.commerce / 20 + officers.reduce((sum, general) => sum + general.pol, 0) / 40;
+      if (month === 4) goldGain = (Math.round(income * 1.2) - Math.round(income)) * 12;
+      if (month === 10) foodGain = (Math.round(city.agriculture / 2 * 1.2) - Math.round(city.agriculture / 2)) * 12;
+    }
+    assert.equal(boostedMonth.game.cities[city.id].gold - normalMonth.game.cities[city.id].gold, goldGain, `${city.id} 均输仅加成玩家城市四月收入`);
+    assert.equal(boostedMonth.game.cities[city.id].food - normalMonth.game.cities[city.id].food, foodGain, `${city.id} 屯田仅加成玩家城市农业粮收入`);
   }
-  assert.equal(boostedMonth.game.cities[city.id].gold - normalMonth.game.cities[city.id].gold, goldGain, `${city.id} 均输仅加成玩家城市月收入`);
-  assert.equal(boostedMonth.game.cities[city.id].food - normalMonth.game.cities[city.id].food, foodGain, `${city.id} 屯田仅加成玩家城市农业粮收入`);
+  assert.equal(boostedMonth.game.turnCount, 1);
+  assert.equal(boostedMonth.game.month, monthlyBase.game.month + 1);
+  assert.deepEqual(boostedMonth.game.generals, normalMonth.game.generals, '收入科技不改变俸禄引起的忠诚、行动重置和官职结算');
+  assert.equal(monthlyBase.turn, 0, '月结不修改原始输入');
 }
-assert.equal(boostedMonth.game.turnCount, 1);
-assert.equal(boostedMonth.game.month, monthlyBase.game.month + 1);
-assert.deepEqual(boostedMonth.game.generals, normalMonth.game.generals, '收入科技不改变俸禄引起的忠诚、行动重置和官职结算');
-assert.equal(monthlyBase.turn, 0, '月结不修改原始输入');
 console.log('research-check: 月结金粮加成、全部据点阵营隔离及武将结算一致通过');
 
 // 同一战场和随机流比较研发前后伤亡，排除武将特技、宝物、地形与反击干扰

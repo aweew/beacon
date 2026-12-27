@@ -10,8 +10,8 @@ export const TECH_BRANCHES: [TechBranch, string][] = [['civil', '民政'], ['mil
 
 /** 每支三阶，须按阶研发；效果只作用于玩家势力 */
 export const TECHS: Record<TechId, TechDef> = {
-  tuntian: { id: 'tuntian', branch: 'civil', tier: 1, name: '屯田制', cost: 20, requires: null, desc: '月末城池粮草收入 +20%' },
-  junshu: { id: 'junshu', branch: 'civil', tier: 2, name: '均输法', cost: 45, requires: 'tuntian', desc: '月末城池金钱收入 +20%' },
+  tuntian: { id: 'tuntian', branch: 'civil', tier: 1, name: '屯田制', cost: 20, requires: null, desc: '十月城池农业收入 +20%' },
+  junshu: { id: 'junshu', branch: 'civil', tier: 2, name: '均输法', cost: 45, requires: 'tuntian', desc: '四月城池金钱收入 +20%' },
   shangshu: { id: 'shangshu', branch: 'civil', tier: 3, name: '尚书台', cost: 80, requires: 'junshu', desc: '行动力上限 +2' },
   qiangnu: { id: 'qiangnu', branch: 'military', tier: 1, name: '强弩', cost: 20, requires: null, desc: '弩兵伤害 +10%' },
   jinglian: { id: 'jinglian', branch: 'military', tier: 2, name: '精练', cost: 45, requires: 'qiangnu', desc: '我军部队所受伤害 -8%' },

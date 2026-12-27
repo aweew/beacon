@@ -1319,7 +1319,7 @@ export class TacticalController {
         const ea = effStats(game, a), eb = effStats(game, b);
         return eb.lead + eb.int - (ea.lead + ea.int) || a.id.localeCompare(b.id);
       });
-    const dialog = this.dialog(`<h1>势力军师</h1><p>现行军师：${cur ? `${cur.name}（${appointed === cur.id ? '所任' : '自动推举'}）` : '无'}。军师建议使搜索、寻宝成功率 +${(advisorFavor(game, fid) * 100).toFixed(1)}%，月结每城依军师智力入粮 +${advisorProvision(game, fid)}。任的新军师即覆盖自动推举；免职还归自动。主公不可任为军师，亦不参与推举。</p><div class="tac-slot-list">${cands.map((g) => {
+    const dialog = this.dialog(`<h1>势力军师</h1><p>现行军师：${cur ? `${cur.name}（${appointed === cur.id ? '所任' : '自动推举'}）` : '无'}。军师建议使搜索、寻宝成功率 +${(advisorFavor(game, fid) * 100).toFixed(1)}%，十月每城依军师智力入粮 +${advisorProvision(game, fid)}。任的新军师即覆盖自动推举；免职还归自动。主公不可任为军师，亦不参与推举。</p><div class="tac-slot-list">${cands.map((g) => {
       const e = effStats(game, g);
       return `<button data-advisor="${g.id}" ${appointed === g.id ? 'disabled' : ''}>${g.name} · 统${e.lead} 智${e.int}${cur?.id === g.id ? ' · 现行' : ''}</button>`;
     }).join('')}</div>${appointed ? '<button data-advisor-dismiss>免军师（还归自动推举）</button>' : ''}`);
@@ -1625,7 +1625,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；移动随下一步操作生效，其他军令再点目标或按 Enter 确认；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点撤回、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，月末结算税粮和俸禄；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；移动随下一步操作生效，其他军令再点目标或按 Enter 确认；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点撤回、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，正月在野武将按登场年份出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；火计需要火计特技，扰乱需要奇谋。</p>'); break;
     }
   };
 

@@ -267,10 +267,10 @@ interface CitySeed {
   morale: number;
   population: number;
   mainId?: string; // 副城：所属主城
-  yieldGold?: number; // 副城：每月输饷入主城
+  yieldGold?: number; // 副城：月均产量，同主时四月输金、十月输粮入主城
   yieldFood?: number;
   linkId?: string; // 港口：靠附之城
-  trade?: number; // 港口：每月贸易饷银
+  trade?: number; // 港口：四月贸易饷银（月均值）
 }
 
 // 名城筛选与典故依据见 docs/city-roster.md；采用跨时期通称，不复原单一年份行政区划

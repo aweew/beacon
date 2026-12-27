@@ -1,4 +1,4 @@
-import { actConscript, actInternal, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
+import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasSkill, hurt, record, recordUnderAttack } from './combat';
@@ -50,16 +50,11 @@ const defenses = (s: TacticalState, faction: string): void => {
     }
   }
 };
-/** 每月内政收入与武将行动重置，军粮已经按月结算，不重复收费 */
-const monthly = (s: TacticalState): void => {
+/** 月末支俸、人口增长与行动重置 */
+const monthly = (s: TacticalState, event: string): void => {
   for (const c of Object.values(s.game.cities)) {
-    if (!c.owner || c.kind !== 'city') continue;
+    if (!c.owner) continue;
     const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
-    c.gold += Math.round((c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40) * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
-    // 军师督办粮秣：月终按军师智力入粮
-    c.food += advisorProvision(s.game, c.owner);
-    // 农业产粮集中在月末入库
-    c.food += Math.round(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
     const field = Object.values(s.armies).filter(a => a.home === c.id && a.faction === c.owner).flatMap(a => a.officers.map(id => s.game.generals[id]));
     const paid = [...gs, ...field];
     const salary = paid.reduce((n, g) => n + (RANKS[g.rank]?.salary ?? 0), 0);
@@ -67,7 +62,7 @@ const monthly = (s: TacticalState): void => {
     c.gold = Math.max(0, c.gold - salary);
     // 主公无忠诚一说：俸禄照支，忠诚不增不减
     for (const g of paid) if (!isFactionLord(s.game, g)) g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
-    c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
+    if (c.kind === 'city') c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
   }
   for (const g of Object.values(s.game.generals)) {
     g.acted = false;
@@ -76,10 +71,9 @@ const monthly = (s: TacticalState): void => {
   }
   const income = skillIncome(s);
   s.realm.skill += income;
-  s.game.month++;
-  if (s.game.month > 12) { s.game.month = 1; s.game.year++; }
   s.game.turnCount++;
-  record(s, `${s.game.year}年${s.game.month}月，税粮入库、俸禄结算，驻城武将恢复内政行动，技巧值 +${income}`);
+  record(s, `${s.game.year}年${s.game.month}月 · 月结，技巧值 +${income}`);
+  if (event) record(s, event);
 };
 /** 月末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
 const finishTurn = (s: TacticalState): void => {
@@ -90,9 +84,19 @@ const finishTurn = (s: TacticalState): void => {
     if (f) { f.hp -= 80; if (f.hp <= 0) delete s.facilities[f.id]; }
     if (fire.expires <= s.turn + 1) delete s.fires[key];
   }
+  const event = advanceCalendar(s.game);
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner) continue;
-    const need = Math.ceil((c.garrison + c.reserve) / 100 * (cityGenerals(s.game, c.id).some(g => g.faction === c.owner && g.skills.includes('jieliang')) ? .9 : 1));
+    const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
+    if (c.kind === 'city' && s.game.month === 4) {
+      const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
+      c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
+    }
+    if (c.kind === 'city' && s.game.month === 10) {
+      c.food += advisorProvision(s.game, c.owner);
+      c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
+    }
+    const need = Math.ceil((c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
     if (c.food < need) { c.morale = Math.max(0, c.morale - 5); removeGarrisonMix(c, Math.ceil(c.garrison * .01)); }
     c.food = Math.max(0, c.food - need);
   }
@@ -119,7 +123,7 @@ const finishTurn = (s: TacticalState): void => {
     else a.routed = 0;
   }
   s.turn++;
-  monthly(s);
+  monthly(s, event);
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
     a.disrupted = Math.max(0, a.disrupted - 1); a.immunity = Math.max(0, a.immunity - 1);

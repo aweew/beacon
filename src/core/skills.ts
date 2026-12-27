@@ -61,7 +61,7 @@ export const SKILLS: Record<string, SkillDef> = Object.fromEntries([
   define('shenji', '神机', 2, 'strategist', .10, '担任军师时，主动施计的成功率 +10%，最高80%'),
   define('liaoyuan', '燎原', 2, 'strategist', .05, '本人使用火计时，城市战中战力额外 +5%，最高20%。六角战中，燃烧持续3个月，点火时伤害从目标兵力的3%提高到5%'),
   define('jianbi', '坚壁', 3, 'warrior', .10, '城市战中，守军伤亡 -10%。六角战中，本队受到的敌军攻击伤害 -10%'),
-  define('tuntian', '屯田', 4, 'city', .20, '城市战中，驻城时，本城每月农业产粮 +20%，多人持有只生效一次'),
+  define('tuntian', '屯田', 4, 'city', .20, '城市战中，驻城时，本城十月农业产粮 +20%，多人持有只生效一次'),
   define('xunliang', '训良', 4, 'action', .10, '训兵时，单次可改练的驻军比例 +10%。兼有整训时，最多可改练60%的驻军'),
   define('jizhen', '赈济', 4, 'city', .50, '城市战中，所在城池断粮时，驻军逃兵人数减半，多人持有只生效一次'),
   define('youlian', '游说', 5, 'action', .10, '劝降时，俘虏归降的概率 +10%，最高90%'),

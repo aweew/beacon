@@ -145,11 +145,11 @@ export interface City {
   population: number; // 人口（口）：征兵之源，安民可聚
   // --- 副城 ---
   mainId?: string; // 所属主城
-  yieldGold?: number; // 每月输粮饷入主城（与主城同主时）
+  yieldGold?: number; // 月均产量，同主时四月输金、十月输粮入主城
   yieldFood?: number;
   // --- 港口 ---
   linkId?: string; // 靠附之城（贸易饷银所入）
-  trade?: number; // 每月贸易饷银（与靠附之城同主时）
+  trade?: number; // 月均贸易额，同主时四月入库
 }
 
 /** 据点类型：城池 / 副城 / 关隘 / 港口（参考三国志11的城塞体系） */

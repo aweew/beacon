@@ -255,8 +255,8 @@ const lab = () => {
   assert.ok(honored.chance > plain.chance && honored.loyalty > plain.loyalty);
 }
 {
-  const monthlyFood = (skill: string[]): number => {
-    const x = setup(); x.city.food = 10000; x.city.agriculture = 500;
+  const harvestFood = (skill: string[]): number => {
+    const x = setup(); x.city.food = 10000; x.city.agriculture = 500; x.state.month = 9;
     for (const g of Object.values(x.state.generals)) {
       if (g.cityId === x.city.id) g.skills = g.id === x.actor.id ? skill : [];
       if (g.faction !== x.state.playerFaction) g.acted = true;
@@ -264,7 +264,7 @@ const lab = () => {
     endTurn(x.state);
     return x.city.food;
   };
-  assert.ok(monthlyFood(['tuntian']) > monthlyFood([]));
+  assert.ok(harvestFood(['tuntian']) > harvestFood([]));
 }
 {
   const starvedGarrison = (skill: string[]): number => {
