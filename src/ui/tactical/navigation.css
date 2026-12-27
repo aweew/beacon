@@ -3,7 +3,7 @@
 .tactical-app .tac-map-area { position: relative; flex: 1; flex-direction: column; width: 100%; }
 .tactical-app .tac-side { display: none; }
 .tactical-app.tac-panel-open .tac-side {
-  position: absolute; z-index: 20; inset: 8px 72px 8px auto;
+  position: absolute; z-index: 20; inset: 8px 88px 8px auto;
   display: flex; flex-direction: column; width: min(400px, calc(100% - 88px)); height: auto;
   border: 1px solid var(--art-line); border-radius: 8px; background: var(--art-paper-raised);
   box-shadow: 0 8px 28px #293c3224;
@@ -146,20 +146,113 @@
 .tactical-app .tac-deck .tac-command-sheet .cmd-card.primary:hover:not(:disabled) { background: var(--art-paper-muted); color: var(--art-ink); }
 .tactical-app .tac-deck .tac-command-sheet .cmd-card:disabled { opacity: .65; }
 
-/* 右侧只有三枚入口。功能内复用地图工具，设置复用原存档及全屏入口。 */
+/* 右侧军令牌：一块竖向悬挂的铜牌底板，四个功能嵌于同一牌面。
+   暖檀弧面受光 + 古铜包边，凹槽承载入口；功能内复用地图工具，设置复用原存档及全屏入口。 */
 .tactical-app .tac-events { width: min(320px, calc(100% - 80px)); left: max(8px, env(safe-area-inset-left)); }
-.tac-rail { position: absolute; z-index: 15; top: 12px; right: max(12px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 6px; }
+.tactical-app .tac-rail {
+  --rail-edge: #2e2212;
+  --rail-frame: #6f5731;
+  --rail-frame-hi: #a8894f;
+  --rail-gold: #c8a76b;
+  --rail-gold-hi: #ecd39a;
+  --rail-text: #d9c9a4;
+  --rail-text-hi: #f2e4c0;
+  position: absolute; z-index: 15; top: 20px; right: max(14px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; gap: 5px; width: 66px; padding: 13px 6px 15px;
+  border: 1px solid var(--rail-edge); border-radius: 5px;
+  /* 四角铆钉带高光与投影 + 双层木纹 + 斜向高光 + 上明下暗 + 横向弧面渐变，模拟微凸受光铜牌 */
+  background:
+    radial-gradient(circle 2.7px at 7px 7px, #f4e0ac 0 1px, #c9a76a 1.5px, #7a5f34 2.1px, #2e2210 2.6px, #00000000 2.8px),
+    radial-gradient(circle 3.4px at 7.5px 8.2px, #00000052 0 1.8px, #00000000 3.4px),
+    radial-gradient(circle 2.7px at calc(100% - 7px) 7px, #f4e0ac 0 1px, #c9a76a 1.5px, #7a5f34 2.1px, #2e2210 2.6px, #00000000 2.8px),
+    radial-gradient(circle 3.4px at calc(100% - 6.5px) 8.2px, #00000052 0 1.8px, #00000000 3.4px),
+    radial-gradient(circle 2.7px at 7px calc(100% - 7px), #f4e0ac 0 1px, #c9a76a 1.5px, #7a5f34 2.1px, #2e2210 2.6px, #00000000 2.8px),
+    radial-gradient(circle 3.4px at 7.5px calc(100% - 5.8px), #00000052 0 1.8px, #00000000 3.4px),
+    radial-gradient(circle 2.7px at calc(100% - 7px) calc(100% - 7px), #f4e0ac 0 1px, #c9a76a 1.5px, #7a5f34 2.1px, #2e2210 2.6px, #00000000 2.8px),
+    radial-gradient(circle 3.4px at calc(100% - 6.5px) calc(100% - 5.8px), #00000052 0 1.8px, #00000000 3.4px),
+    repeating-linear-gradient(93deg, #241a0c2e 0 1px, #00000000 1px 5px),
+    repeating-linear-gradient(87deg, #f4e3c209 0 2px, #00000000 2px 11px),
+    linear-gradient(100deg, #ffffff26, #ffffff08 24%, #00000000 44%),
+    linear-gradient(180deg, #ffffff17, #00000000 15%, #00000000 74%, #0000002b),
+    linear-gradient(90deg, #382a17, #55422b 18%, #5f4b31 48%, #4c3a23 80%, #362916);
+  box-shadow:
+    inset 0 0 0 1px #c9a76a45,
+    inset 0 2px 0 #f4e3c233,
+    inset 0 -2px 0 #0000003d,
+    inset 0 12px 18px #ffffff0d,
+    inset 0 -14px 22px #00000047,
+    0 2px 3px #00000047,
+    0 12px 26px #0000005c;
+}
+/* 顶部吊环与吊绳：牌面悬挂于环下 */
+.tactical-app .tac-rail::before {
+  content: ""; position: absolute; left: 50%; top: -14px; translate: -50% 0; width: 14px; height: 15px;
+  pointer-events: none; filter: drop-shadow(0 1px 1px #00000099);
+  background:
+    radial-gradient(circle 6px at 50% 6px, #00000000 2.5px, #8a6c3c 2.9px, #4e3a1c 5.2px, #00000000 6px),
+    linear-gradient(#7a5f34, #55411f) 50% 100% / 3px 6px no-repeat;
+}
+/* 底部铜冒与朱砂流苏：收尾悬挂形制 */
+.tactical-app .tac-rail::after {
+  content: ""; position: absolute; left: 50%; bottom: -13px; translate: -50% 0; width: 18px; height: 13px;
+  pointer-events: none; filter: drop-shadow(0 1px 1px #00000099);
+  background:
+    linear-gradient(180deg, #8a6c3c, #4e3a1c) 50% 0 / 18px 4px no-repeat,
+    repeating-linear-gradient(90deg, #93402d 0 1.6px, #00000000 1.6px 4.4px) 50% 100% / 11px 8px no-repeat;
+}
 .tac-rail-button, .tactical-app .tac-rail-menu > summary {
+  position: relative;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  width: 48px; height: 52px; min-height: 44px; padding: 4px; list-style: none; cursor: pointer;
-  border: 1px solid var(--art-line); border-radius: 6px; background: var(--art-paper-raised); color: var(--art-ink); box-shadow: 0 2px 8px #293c3210; line-height: 1.3;
+  width: 100%; height: 58px; min-height: 44px; padding: 4px 2px; list-style: none; cursor: pointer;
+  border: 1px solid #6a5330; border-radius: 4px;
+  /* 凹槽：深口投影 + 槽底反光，槽口下缘一线受光显出刻痕 */
+  background:
+    radial-gradient(130% 80% at 50% -10%, #f4e3c229, #00000000 55%),
+    linear-gradient(180deg, #2b2010, #372916 60%, #3e2f19 86%, #493a21);
+  color: var(--rail-text); line-height: 1.2;
+  box-shadow: inset 0 3px 7px #0000008a, inset 0 -1px 0 #f4e3c22b, 0 1px 0 #f4e3c21f;
+  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.tac-rail-button > span, .tac-rail-menu > summary > span {
+  font-family: "Kaiti SC", STKaiti, KaiTi, serif; font-size: 12px; letter-spacing: 2px; margin-right: -2px;
+  text-shadow: 0 1px 1px #00000099;
 }
 .tac-rail-menu > summary::-webkit-details-marker { display: none; }
-.tac-rail .ui-icon { width: 19px; height: 19px; }
-.tac-rail-button[aria-expanded=true], .tac-rail-menu[open] > summary { color: var(--art-pine); background: var(--art-paper-muted); border-color: var(--art-pine); }
+.tac-rail .ui-icon {
+  width: 26px; height: 26px; color: var(--rail-gold);
+  /* 浮雕：下缘投影 + 上缘微光 */
+  filter: drop-shadow(0 1px 0 #00000080) drop-shadow(0 -1px 0 #f2e4c026);
+  transition: color 140ms ease-out;
+}
+/* 悬停：包边与浮雕图标微微提亮 */
+@media (hover: hover) {
+  .tactical-app .tac-rail > :is(.tac-rail-button, .tac-rail-menu) > :is(button, summary):hover { border-color: var(--rail-frame-hi); }
+  .tactical-app .tac-rail > :is(.tac-rail-button, .tac-rail-menu) > :is(button, summary):hover .ui-icon { color: var(--rail-gold-hi); }
+}
+/* 按压：凹槽加深一档，反馈克制 */
+.tactical-app .tac-rail > .tac-rail-button:active, .tactical-app .tac-rail > .tac-rail-menu > summary:active {
+  transform: translateY(1px); box-shadow: inset 0 3px 8px #0000009e;
+}
+/* 选中：槽底提亮、金边增强、图标带柔和高光，底部一线朱砂为记 */
+.tac-rail-button[aria-expanded=true], .tac-rail-menu[open] > summary {
+  border-color: var(--rail-frame-hi);
+  background:
+    radial-gradient(130% 90% at 50% -10%, #f4e3c238, #00000000 60%),
+    linear-gradient(180deg, #57431f, #63502a 60%, #6b5731 86%, #77633c);
+  box-shadow: inset 0 2px 6px #00000070, inset 0 0 14px #c8a76b40, inset 0 -1px 0 #f4e3c233, 0 1px 0 #f4e3c226, 0 0 0 1px #c8a76b40;
+  color: var(--rail-text-hi);
+}
+.tac-rail-button[aria-expanded=true] .ui-icon, .tac-rail-menu[open] > summary .ui-icon {
+  color: var(--rail-gold-hi);
+  filter: drop-shadow(0 1px 0 #00000080) drop-shadow(0 -1px 0 #f2e4c02e) drop-shadow(0 0 4px #e8cd8f73);
+}
+.tac-rail-button[aria-expanded=true]::after, .tac-rail-menu[open] > summary::after {
+  content: ""; position: absolute; left: 50%; bottom: 3px; translate: -50% 0; width: 14px; height: 2px;
+  border-radius: 1px; background: #a34835; box-shadow: 0 0 3px #a3483599;
+}
 .tac-rail-menu { position: static; }
 .tac-function-sheet, .tac-rail .top-menu {
-  position: absolute; inset: 0 58px auto auto; max-height: calc(100dvh - 208px); overflow: auto; overscroll-behavior: contain;
+  position: absolute; inset: 0 78px auto auto; max-height: calc(100dvh - 208px); overflow: auto; overscroll-behavior: contain;
   padding: 0; border: 1px solid var(--art-line); border-radius: 8px; background: var(--art-paper-raised); color: var(--art-ink); box-shadow: 0 8px 28px #293c3224;
 }
 .tac-function-sheet { width: min(320px, calc(100vw - 88px)); }
@@ -175,9 +268,9 @@
 .tac-function-sheet .tac-map-key { position: static; max-width: none; padding: 8px; border-top: 1px solid var(--art-line-soft); }
 .tac-function-sheet .tac-map-key > summary { min-height: 44px; width: 100%; border: 0; }
 .tac-function-sheet .tac-key-body { position: static; width: auto; max-width: none; max-height: none; border: 0; padding: 8px; box-shadow: none; }
-.tactical-app .tac-deck button:focus-visible, .tac-rail :is(button, summary, a):focus-visible { outline: 2px solid var(--art-pine); outline-offset: -3px; }
+.tactical-app .tac-deck button:focus-visible, .tac-rail :is(button, summary, a):focus-visible { outline: 2px solid var(--rail-gold); outline-offset: -3px; }
 @media (hover: hover) {
-  .tactical-app .tac-deck .command-tabs button:hover, .tac-rail :is(button, summary, a):hover, .tac-sheet-heading button:hover { background: var(--art-paper-muted); color: var(--art-pine); }
+  .tactical-app .tac-deck .command-tabs button:hover, .tac-rail .top-menu :is(button, summary, a):hover, .tac-sheet-heading button:hover { background: var(--art-paper-muted); color: var(--art-pine); }
 }
 @keyframes tac-sheet-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -189,10 +282,12 @@
   .tactical-app .tac-deck .command-city small, .tactical-app .tac-deck .command-seal { display: none; }
   .tactical-app .tac-deck .command-tabs button { gap: 5px; padding: 0 6px; }
   .tac-nav-chevron { margin-left: 2px; }
-  .tac-rail { top: 8px; right: max(8px, env(safe-area-inset-right)); gap: 4px; }
-  .tac-rail-button, .tactical-app .tac-rail-menu > summary { width: 44px; height: 48px; }
-  .tactical-app.tac-panel-open .tac-side { right: max(60px, calc(env(safe-area-inset-right) + 52px)); width: min(400px, calc(100% - 76px)); }
-  .tac-function-sheet, .tac-rail .top-menu { right: 52px; }
+  .tactical-app .tac-rail { top: 14px; right: max(12px, env(safe-area-inset-right)); gap: 4px; width: 58px; padding: 11px 5px 13px; }
+  .tac-rail-button, .tactical-app .tac-rail-menu > summary { height: 50px; }
+  .tac-rail .ui-icon { width: 24px; height: 24px; }
+  .tac-rail-button > span, .tac-rail-menu > summary > span { font-size: 11px; letter-spacing: 1px; margin-right: -1px; }
+  .tactical-app.tac-panel-open .tac-side { right: max(72px, calc(env(safe-area-inset-right) + 62px)); width: min(400px, calc(100% - 88px)); }
+  .tac-function-sheet, .tac-rail .top-menu { right: 70px; }
   .tac-command-sheet { right: auto; }
   .tactical-app .tac-deck .command-preview button.mini, .tactical-app .tac-deck .tac-cmd-row button { min-height: 44px; }
   .tactical-app .tac-deck .command-preview { flex-wrap: wrap; }
@@ -338,9 +433,9 @@
 .tactical-app .realm-row.active { box-shadow: inset 2px 0 var(--art-pine); background: var(--art-pine-soft); }
 .tac-events > summary { gap: 6px; padding: 3px 8px; }
 .tac-events > summary > .ui-icon { width: 16px; height: 16px; flex: none; color: var(--art-ochre); }
-.tac-rail-button > .ui-icon { color: var(--art-water); }
-.tac-rail-menu > summary > .ui-icon { color: var(--art-pine); }
-.tac-rail .top-more > summary > .ui-icon { color: var(--art-ochre); }
+/* 军令牌图标统一为古铜金，不再按入口分色 */
+.tac-rail > .tac-rail-button > .ui-icon,
+.tac-rail > .tac-rail-menu > summary > .ui-icon { color: var(--rail-gold); }
 .tac-function-links button { background: transparent; }
 .tac-function-links .ui-icon { box-sizing: content-box; padding: 5px; border-radius: 5px; color: var(--art-pine); background: var(--art-pine-soft); }
 .tac-function-links [data-ui=resources] .ui-icon { color: var(--art-ochre); background: var(--art-ochre-soft); }

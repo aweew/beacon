@@ -16,7 +16,7 @@ const click = (selector: string): void => {
 };
 const esc = (): void => dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('[data-hex]').length > 0);
-assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+assert.ok(app.querySelector('.tac-grid'), '近景未选军时也有棋盘');
 assert.equal(app.querySelector('.realm-heading .fac')?.textContent, app.querySelector('.realm-heading .fac b')?.textContent);
 assert.match(app.querySelector('.date-line > .fac + .date-badge')?.textContent ?? '', /^\d+年·[^·]+月$/);
 // 底部四类互斥且可收起，右侧入口不改动战局或丢失选中对象
@@ -214,9 +214,10 @@ for (const neighbor of neighbors(army)) {
   const point = hexPixel(neighbor);
   assert.ok(Math.abs(point.x - armyPoint.x) > tokenWidth || Math.abs(point.y - armyPoint.y) > tokenHeight, '含选中描边的棋子与六个相邻格棋子均不重叠');
 }
-assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '0.24');
+const selectedGrid = app.querySelector('.tac-grid')?.getAttribute('stroke-opacity');
+assert.ok(selectedGrid);
 esc();
-assert.equal(app.querySelector('.tac-ground')?.getAttribute('stroke-opacity'), '1');
+assert.equal(app.querySelector('.tac-grid')?.getAttribute('stroke-opacity'), selectedGrid, '取消选军不改变同一缩放下的棋盘');
 assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '放下后武将仍在地图');
 // 浏览态底栏：只记四句话的入口指引
 assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes('点一支己方部队'), '浏览态底栏指引点部队或城');

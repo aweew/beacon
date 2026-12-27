@@ -33,7 +33,7 @@ import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
 import { bindTreasureArt, mountTreasureNames, treasureDetailHTML, treasureStatus, visibleTreasures } from '../treasure-detail';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
-import { FAR_VIEW_WIDTH, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
+import { FAR_VIEW_WIDTH, SCENERY_VIEW_WIDTH, mapViewMetrics, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
 import { playAct, planAct } from './act';
 import { settlementLegend, settlementMarker, settlementMarkerArt } from './markers';
 import { realmOverview } from './realm';
@@ -62,6 +62,9 @@ const pendingButtons = (view: ReturnType<typeof pendingView>, mini = false): str
   const alternate = view.tactic ? `<button${style} data-ui="pending-tactic">${escapeHtml(view.tactic.label)}</button>` : '';
   return view.attackMode === 'attack' ? primary + surround + alternate : alternate + surround + primary;
 };
+
+/** 天下全图为 0 级，单格放至最大时为 15 级 */
+const MAX_ZOOM_LEVEL = 15;
 
 /** 战术模式控制器：命令提交后保存与绘图，界面不结算伤亡；
  *  右栏与底栏沿用旧版舆图的页签侧栏、军令台与军情实录设计 */
@@ -109,6 +112,7 @@ export class TacticalController {
   private meta: MetaRecord = loadMeta();
   private logDom: string[] = [];
   private svg!: SVGSVGElement;
+  private mapDebug!: HTMLElement;
   private topinfo!: HTMLElement;
   private hint!: HTMLElement;
   private deck!: HTMLElement;
@@ -146,11 +150,10 @@ export class TacticalController {
     else this.scheduleAi();
   }
 
-  /** 默认视野宽度：以短边判断紧凑视口，横屏旋转后无需重载即按新取向取默认值。
-   *  取值偏宽——格子在屏幕上更小、一屏容纳更多可操作地格；想细看用滚轮/＋放大。 */
+  /** 按单格屏幕宽度设置初始视野，宽屏仍保留山林细节 */
   private defaultViewWidth(): number {
-    if (Math.min(window.innerWidth, window.innerHeight) >= 520) return 1400;
-    return window.innerWidth > window.innerHeight ? 870 : 560;
+    const cellPixels = Math.min(window.innerWidth, window.innerHeight) < 520 ? 36 : 44;
+    return Math.min(SCENERY_VIEW_WIDTH, window.innerWidth * Math.sqrt(3) * HEX_SIZE / cellPixels);
   }
 
   /** 挂载旧版舆图顶栏、持久 SVG、页签侧栏与军令台，重绘不会累积监听器 */
@@ -163,10 +166,10 @@ export class TacticalController {
       </div>
     </div>
       <div class="hint" id="tac-hint" role="status" aria-live="polite"></div>
-      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events" open><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
-        <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('book')}<span>情报</span></button>
-        <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('flag')}<span>势力</span></button>
-        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('panel')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
+      <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div id="tac-map-debug" hidden></div><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events" open><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
+        <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railScroll')}<span>情报</span></button>
+        <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railBanner')}<span>势力</span></button>
+        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
         <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
         <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
           <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}<span>放大</span></button>
@@ -177,9 +180,10 @@ export class TacticalController {
           <button data-ui="overview" aria-label="天下" title="天下全览">${icon('expand')}<span>天下</span></button>
         </div>
         <button class="tac-threat-toggle" data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">${icon('locate')}<span>敌射界</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
+        <button data-ui="map-debug" aria-controls="tac-map-debug" aria-pressed="false">${icon('legend')}<span>显示地图层级</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
       </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格预选落点，下一步完成移动。其他军令再点目标确认。</p></div></details></div></details>
         <details class="top-more tac-rail-menu" id="tac-top-more">
-          <summary title="设置与存档" aria-label="设置">${icon('settings')}<span>设置</span></summary>
+          <summary title="设置与存档" aria-label="设置">${icon('railGear')}<span>设置</span></summary>
           <div class="top-menu">
             <div class="title">烽火逐鹿</div>
             <button data-ui="sound" aria-pressed="${!sfx.isMuted}">${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span></button><button data-ui="save">${icon('save')}<span>保存</span></button>
@@ -193,6 +197,7 @@ export class TacticalController {
         </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><div class="tabbar" role="group" aria-label="当前势力"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
     this.svg = this.root.querySelector('.tac-map')!;
+    this.mapDebug = this.root.querySelector<HTMLElement>('#tac-map-debug')!;
     this.topinfo = this.root.querySelector('#tac-topinfo')!;
     this.hint = this.root.querySelector('#tac-hint')!;
     this.deck = this.root.querySelector('.tac-deck')!;
@@ -432,8 +437,7 @@ export class TacticalController {
   }
 
   /** 按实际地图尺寸和屏幕比例容纳全国，兼容旧档 */
-  private overviewWidth(): number {
-    const rect = this.svg.getBoundingClientRect();
+  private overviewWidth(rect = this.svg.getBoundingClientRect()): number {
     const ratio = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.5;
     return Math.max(this.state.width * Math.sqrt(3) * HEX_SIZE + 120, (this.state.height * 1.5 * HEX_SIZE + 120) * ratio);
   }
@@ -449,6 +453,26 @@ export class TacticalController {
   /** 聚焦实体所在坐标 */
   private focus(h: Hex): void { const p = hexPixel(h); this.view.x = p.x - this.view.w / 2; this.view.y = p.y - this.view.h / 2; }
 
+  /** 14 级保持原来的 64px 格宽，15 级沿用同一倍率再放大一档 */
+  private zoomScale(rect = this.svg.getBoundingClientRect()) {
+    const overview = this.overviewWidth(rect);
+    const referenceWidth = (rect.width || window.innerWidth) * Math.sqrt(3) * HEX_SIZE / 64;
+    const step = Math.max(1, overview / referenceWidth) ** (1 / (MAX_ZOOM_LEVEL - 1));
+    const closest = Math.min(overview, referenceWidth / step);
+    const level = step > 1 ? Math.log(overview / this.view.w) / Math.log(step) : 0;
+    return { overview, closest, step, level: Math.max(0, Math.min(MAX_ZOOM_LEVEL, level)) };
+  }
+
+  /** 与地图共用分层阈值，定位时的视野为 100% */
+  private renderMapDebug(): void {
+    if (this.mapDebug.hidden) return;
+    const { scene, cellWidth, opacity } = mapViewMetrics(this.view);
+    const { level } = this.zoomScale();
+    const zoom = (this.defaultViewWidth() / this.view.w * 100).toFixed(1);
+    const grid = opacity > 0 ? `${(opacity * 100).toFixed(1)}%` : '隐藏';
+    this.mapDebug.textContent = `层级 ${Number(level.toFixed(2))} / ${MAX_ZOOM_LEVEL} · ${scene}\n缩放 ${zoom}% · 视野宽 ${this.view.w.toFixed(1)}\n格宽 ${cellWidth.toFixed(1)}px · 格线 ${grid}`;
+  }
+
   /** 根据当前视口绘制地图，范围层仅在本方行动时出现 */
   private renderMap(force = true): void {
     if (this.mapFrame !== null) window.cancelAnimationFrame(this.mapFrame);
@@ -456,9 +480,15 @@ export class TacticalController {
     if (this.disposed) return;
     const rect = this.svg.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      const height = this.view.w * rect.height / rect.width;
+      const { overview, closest } = this.zoomScale(rect);
+      const width = Math.max(closest, Math.min(this.view.w, overview));
+      this.view.x += (this.view.w - width) / 2;
+      this.view.w = width;
+      const height = width * rect.height / rect.width;
       this.view.y += (this.view.h - height) / 2; this.view.h = height;
     }
+    this.view.screenWidth = rect.width || undefined;
+    this.renderMapDebug();
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
     const previous = this.renderedView;
     // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。
@@ -1560,10 +1590,15 @@ export class TacticalController {
       case 'goto': this.selection.city = homeCity(this.state.game)?.id ?? null; this.selection.army = null; this.focusSelection(); this.render(); break;
       case 'tab-gens': this.tab = 'gens'; this.setPanelOpen(true); break;
       case 'tab-treasures': this.tab = 'treasures'; this.setPanelOpen(true); break;
-      case 'zoom-in': this.zoom(.8); break;
-      case 'zoom-out': this.zoom(1.25); break;
+      case 'zoom-in': this.zoom(1 / this.zoomScale().step); break;
+      case 'zoom-out': this.zoom(this.zoomScale().step); break;
       case 'overview': this.showOverview(); break;
       case 'focus': this.view.w = this.defaultViewWidth(); this.view.h = 760; this.focusSelection(); this.renderMap(); break;
+      case 'map-debug':
+        this.mapDebug.hidden = !this.mapDebug.hidden;
+        button.setAttribute('aria-pressed', String(!this.mapDebug.hidden));
+        this.renderMapDebug();
+        break;
       case 'threat': this.selection.threat = !this.selection.threat; this.render(); break;
       case 'save': this.slots(false); break;
       case 'load': this.slots(true); break;
@@ -1584,14 +1619,20 @@ export class TacticalController {
 
   /** 缩放保持当前中心 */
   private zoom(factor: number, schedule = false): void {
-    const width = Math.max(260, Math.min(this.overviewWidth(), this.view.w * factor)), ratio = width / this.view.w;
+    const { overview, closest } = this.zoomScale();
+    const width = Math.max(closest, Math.min(overview, this.view.w * factor)), ratio = width / this.view.w;
     this.view.x += (this.view.w - width) / 2; this.view.y += (this.view.h - this.view.h * ratio) / 2;
     this.view.w = width; this.view.h *= ratio;
     if (schedule) this.scheduleMapRender();
     else this.renderMap();
   }
   /** 滚轮只在战场内拦截 */
-  private wheel = (event: WheelEvent): void => { event.preventDefault(); this.zoom(event.deltaY > 0 ? 1.12 : .89, true); };
+  private wheel = (event: WheelEvent): void => {
+    event.preventDefault();
+    if (!event.deltaY) return;
+    const { step } = this.zoomScale();
+    this.zoom(event.deltaY > 0 ? step : 1 / step, true);
+  };
   /** 拖拽阈值区分选格和平移 */
   private pointerDown = (event: PointerEvent): void => {
     if (event.button !== 0) return;

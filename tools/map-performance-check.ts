@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createTacticalGame } from '../src/core/tactical/world';
-import { hexKey, hexPixel } from '../src/core/tactical/grid';
+import { HEX_SIZE, hexKey, hexPixel } from '../src/core/tactical/grid';
 import { renderTacticalMap, visibleMapTiles, type MapSelection, type Viewport } from '../src/ui/tactical/map';
 
 const state = createTacticalGame();
@@ -25,6 +25,17 @@ for (const view of views) {
     return p.x >= view.x - 110 && p.x <= view.x + view.w + 110 && p.y >= view.y - 110 && p.y <= view.y + view.h + 110;
   });
   assert.deepEqual(visibleMapTiles(state, view).map(hexKey), expected.map(hexKey), '视口裁剪不能漏格或改变绘制顺序');
+}
+// 成都近景和中景均减少山丘装饰，保留全部交互格。
+const chengdu = hexPixel(state.cityHex.chengdu);
+for (const w of [1250, 2000]) {
+  const view = { x: chengdu.x - w / 2, y: chengdu.y - w * .3, w, h: w * .6 };
+  const visible = visibleMapTiles(state, view);
+  const hills = visible.filter(t => !t.cityId && (t.ground === 'mountain' || t.ground === 'hill'));
+  const svg = renderTacticalMap(state, selection, view);
+  const count = svg.match(/href="#art-(?:mountain|hill)-|fill="url\(#wash-(?:mountain|hill)/g)?.length ?? 0;
+  assert.ok(count > hills.length * .25 && count < hills.length * .55, '成都周边应保留部分山脉轮廓并减少近半以上装饰');
+  assert.equal(svg.match(/class="tac-hex"/g)?.length, visible.length, '抽稀山丘不能移除地格');
 }
 const far = { ...views[0], w: 6000 };
 const initial = renderTacticalMap(state, selection, far);
@@ -58,6 +69,13 @@ const pointer = (type: string, x: number): void => {
   Object.defineProperty(event, 'pointerId', { value: 1 });
   svg.dispatchEvent(event);
 };
+const debug = app.querySelector<HTMLElement>('#tac-map-debug')!;
+const toggle = app.querySelector<HTMLButtonElement>('[data-ui="map-debug"]')!;
+assert.ok(debug.hidden);
+toggle.click();
+assert.equal(toggle.getAttribute('aria-pressed'), 'true');
+assert.ok(!debug.hidden);
+assert.match(debug.textContent!, /层级 [\d.]+ \/ 15 · 近景\n缩放 100\.0%/);
 const ground = svg.querySelector('.tac-ground');
 const before = svg.getAttribute('viewBox');
 pointer('pointerdown', 200);
@@ -72,21 +90,46 @@ pointer('pointermove', 500);
 pointer('pointerup', 500);
 assert.equal(frames.size, 0, '抬手刷新最后位置并取消旧帧');
 assert.notEqual(svg.querySelector('.tac-ground'), ground, '移出预绘范围后补齐新地格');
-const w = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+const startLevel = Number(debug.textContent!.split(' ')[1]);
 for (let i = 0; i < 3; i++) svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: 100, cancelable: true }));
 assert.equal(frames.size, 1, '连续滚轮合并绘制但保留全部缩放增量');
 flushFrame();
-assert.ok(Math.abs(Number(svg.getAttribute('viewBox')!.split(' ')[2]) - w * 1.12 ** 3) < .0001);
+assert.ok(Math.abs(Number(debug.textContent!.split(' ')[1]) - (startLevel - 3)) < .001);
 app.querySelector('[data-ui="overview"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+assert.match(debug.textContent!, /层级 0 \/ 15 · 远景\n.*\n.*格线 隐藏/);
 const farNode = svg.firstElementChild;
 pointer('pointerdown', 200);
 pointer('pointermove', 500);
 flushFrame();
 assert.equal(svg.firstElementChild, farNode, '全国平移复用整图节点');
 pointer('pointerup', 500);
+svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
+flushFrame();
+assert.ok(debug.textContent!.startsWith('层级 1 / 15'));
+svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: 100 }));
+flushFrame();
+assert.ok(debug.textContent!.startsWith('层级 0 / 15'));
+app.querySelector<HTMLButtonElement>('[data-ui="zoom-in"]')!.click();
+assert.ok(debug.textContent!.startsWith('层级 1 / 15'));
+app.querySelector<HTMLButtonElement>('[data-ui="zoom-out"]')!.click();
+assert.ok(debug.textContent!.startsWith('层级 0 / 15'));
 app.querySelector('[data-ui="focus"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 assert.ok(svg.querySelector('.tac-ground'), '从全国定位后恢复近景地格');
 assert.ok(svg.querySelector('symbol#art-city-capital'), '恢复近景时重新接入美术母版');
+// 新上限比 64px 更大，缩小一档回到原来的最近视野
+for (let i = 0; i < 20; i++) svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
+flushFrame();
+assert.match(debug.textContent!, /^层级 15 \/ 15 ·/);
+const closestWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+assert.ok(1250 * Math.sqrt(3) * HEX_SIZE / closestWidth > 64);
+app.querySelector<HTMLButtonElement>('[data-ui="zoom-out"]')!.click();
+assert.ok(debug.textContent!.startsWith('层级 14 / 15'));
+assert.match(debug.textContent!, /格宽 64\.0px · 格线 38\.0%/);
+const referenceWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
+assert.ok(Math.abs(1250 * Math.sqrt(3) * HEX_SIZE / referenceWidth - 64) < .001);
+toggle.click();
+assert.ok(debug.hidden);
+assert.equal(toggle.getAttribute('aria-pressed'), 'false');
 svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
 app.querySelector('[data-ui="threat"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 assert.equal(frames.size, 0, '同步选择态刷新取消旧手势帧');

@@ -9,11 +9,11 @@ import { portraitSVG } from '../portrait';
 import { troopIconAttrs, weaponIconPaths } from '../general-profile';
 import { cityFlag } from '../art/city-flag';
 import { artDefinitions, facilityArt, structureFlagLayout, structureKey, unitArt } from '../art/atlas';
-import { MAP_PALETTE } from '../art/manifest';
+import { artVariant, MAP_PALETTE } from '../art/manifest';
 import { shorelineArt, terrainArt } from '../art/terrain';
 import { settlementMarker, settlementMarkerArt } from './markers';
 
-export interface Viewport { x: number; y: number; w: number; h: number }
+export interface Viewport { x: number; y: number; w: number; h: number; screenWidth?: number }
 /** 地图选择态：不再有所谓「移动/攻击模式」——选中己军即进入指挥态，
  *  绿格、红圈、金圈同时铺出；more 为「更多」里选定的计略/工事，approach 为点过但打不到的敌军 */
 export interface MapSelection { army: string | null; city: string | null; pending: Command | null; approach: Hex | null; more: { action: ArmyAction; facility?: FacilityKind } | null; threat: boolean }
@@ -60,9 +60,10 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
     <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
     ${color ? `<g transform="scale(${width / 80})">${cityFlag(color, surname, c.id, structureFlagLayout(c))}</g>` : ''}
 
-    <rect x="-25" y="20" width="50" height="18" rx="2" fill="#f5f8f3" stroke="#a9b8ac" stroke-width=".65"/>
-    <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:#344c3e">${escapeHtml(c.name)}</text>
-    <rect x="-25" y="38" width="50" height="2.5" fill="#cbd6cd"/><rect x="-25" y="38" width="${50 * ratio}" height="2.5" fill="${color ?? '#82937b'}"/>
+    <rect x="-25" y="20" width="50" height="18" rx="1" fill="#fbefd1" stroke="${selected ? '#a34835' : '#826644'}" stroke-width="1"/>
+    <path d="M-23 26v-4h4M19 22h4v4M-23 32v4h4M19 36h4v-4" fill="none" stroke="#ac754c" stroke-width=".7"/>
+    <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}</text>
+    <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * ratio}" height="2.5" fill="${color ?? '#82937b'}"/>
   </g>`;
 };
 
@@ -122,10 +123,39 @@ export const FAR_VIEW_WIDTH = 2200;
 /** 再放大一档才显示山林草木，地表与水岸继续提供通行信息 */
 export const SCENERY_VIEW_WIDTH = FAR_VIEW_WIDTH * .8;
 
-/** 远观纹理淡出区间：视野宽越过 START 后单格纹理渐次淡出，至 FULL 只剩区域底色；
- *  纹理格缩到十余像素以下即沦为满屏噪点，底色仍保有州域地理轮廓与水系 */
-const FAR_TEXTURE_FADE_START = 4000;
-const FAR_TEXTURE_FADE_FULL = 7600;
+/** 成都周边以浅色地表替代部分山丘图案，保留山路，外围十格逐渐恢复原密度。
+ * @param tile 当前地格
+ * @param center 成都城址，缺失时沿用完整地形
+ * @returns 省略图案时使用的地表颜色
+ */
+const sparseMountainSurface = (tile: Tile, center?: Hex): string | undefined => {
+  if (!center || tile.road || tile.cityId || (tile.ground !== 'mountain' && tile.ground !== 'hill')) return;
+  const d = distance(tile, center);
+  if (d >= 42) return;
+  // 交换坐标以独立于图案变体取样，平移和缩放时保留同一批山峰。
+  const fade = Math.min(1, (42 - d) / 10);
+  if (artVariant(tile.r, tile.q, 100) >= 65 * fade) return;
+  return tile.ground === 'mountain' ? '#ced0b6' : '#e4d8b6';
+};
+
+/** 以实际格宽决定落墨深浅，窄屏和宽屏在相同格宽下看到相同的棋盘 */
+export const mapViewMetrics = (view: Viewport) => {
+  const cellWidth = Math.sqrt(3) * HEX_SIZE * (view.screenWidth ?? 1200) / view.w;
+  const scene = view.w > FAR_VIEW_WIDTH ? '远景' : view.w > SCENERY_VIEW_WIDTH ? '中景' : '近景';
+  const opacity = view.w > FAR_VIEW_WIDTH ? 0 : Math.min(.38, Math.max(0, (cellWidth - 38) / 26) * .38);
+  return { scene, cellWidth, opacity };
+};
+
+/** 绢面沿地图坐标平铺，缩放拖动时纹理与山河保持相对静止 */
+const silk = `<defs>
+  <filter id="map-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".34 .65" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix values="0 0 0 0 .26 0 0 0 0 .16 0 0 0 0 .05 .38 0 0 0 -.11"/>
+  </filter>
+  <pattern id="map-silk" patternUnits="userSpaceOnUse" width="180" height="180">
+    <rect width="180" height="180" filter="url(#map-grain)"/>
+  </pattern>
+</defs><rect x="-200" y="-200" width="20000" height="20000" fill="url(#map-silk)" pointer-events="none"/>`;
 
 const routeCache = new WeakMap<TacticalState, { land: string; bridge: string; sea: string }>();
 // 全国 SVG 体积较大，只保留最近一次结果，避免缩放和改选累积整图副本
@@ -157,28 +187,22 @@ const hexOutline = (p: { x: number; y: number }): string => {
   return `M${Math.round(p.x + w)} ${Math.round(p.y - h)}L${Math.round(p.x)} ${Math.round(p.y - 24)}L${Math.round(p.x - w)} ${Math.round(p.y - h)}L${Math.round(p.x - w)} ${Math.round(p.y + h)}L${Math.round(p.x)} ${Math.round(p.y + 24)}L${Math.round(p.x + w)} ${Math.round(p.y + h)}Z`;
 };
 
-/** 远观地形分两层缓存：底色层（区域底色与全部水域）与纹理层（异于区域底色的单格），
- *  同类子路径合并，地形生成后不变，整局缓存 */
-interface FarTerrainLayers { base: Record<Ground, string>; variant: Record<Ground, string> }
-const farTerrainCache = new WeakMap<TacticalState, FarTerrainLayers>();
-
-const farTerrainLayers = (s: TacticalState): FarTerrainLayers => {
-  let layers = farTerrainCache.get(s);
-  if (!layers) {
-    const baseAcc: Record<Ground, string[]> = { plain: [], forest: [], hill: [], mountain: [], water: [] };
-    const variantAcc: Record<Ground, string[]> = { plain: [], forest: [], hill: [], mountain: [], water: [] };
-    for (const t of Object.values(s.tiles)) {
-      const outline = hexOutline(hexPixel(t));
-      // 水域恒随底色层；纹理层只收陆地中异于区域底色的地格
-      const base = t.ground === 'water' ? 'water' : t.base ?? t.ground;
-      baseAcc[base].push(outline);
-      if (t.ground !== base) variantAcc[t.ground].push(outline);
-    }
-    const merged = (acc: Record<Ground, string[]>): Record<Ground, string> => ({ plain: acc.plain.join(''), forest: acc.forest.join(''), hill: acc.hill.join(''), mountain: acc.mountain.join(''), water: acc.water.join('') });
-    layers = { base: merged(baseAcc), variant: merged(variantAcc) };
-    farTerrainCache.set(s, layers);
+/** 远观只画连片地貌和真实水系，省去零散地格的六角色块 */
+const farTerrainCache = new WeakMap<TacticalState, string>();
+const farTerrain = (s: TacticalState): string => {
+  const cached = farTerrainCache.get(s);
+  if (cached) return cached;
+  const regions: Record<Ground, string[]> = { plain: [], forest: [], hill: [], mountain: [], water: [] };
+  for (const tile of Object.values(s.tiles)) {
+    const ground = tile.ground === 'water' ? 'water' : tile.base ?? tile.ground;
+    if (ground !== 'plain') regions[ground].push(hexOutline(hexPixel(tile)));
   }
-  return layers;
+  let result = `<rect x="-200" y="-200" width="20000" height="20000" fill="${MAP_PALETTE.plain}"/>`;
+  for (const ground of ['forest', 'hill', 'mountain', 'water'] as const) {
+    if (regions[ground].length) result += `<path d="${regions[ground].join('')}" fill="${GROUND_COLORS[ground]}" stroke="${GROUND_COLORS[ground]}"/>`;
+  }
+  farTerrainCache.set(s, result);
+  return result;
 };
 
 /** 道路与航路按战局状态缓存，远近景共用 */
@@ -233,14 +257,7 @@ const renderFarMap = (s: TacticalState, selection: MapSelection, view: Viewport)
   const cache = farCache.get(s);
   let result = cache?.key === key ? cache.html : undefined;
   if (!result) {
-    const terrain = farTerrainLayers(s);
-    result = `<rect x="${-200}" y="${-200}" width="20000" height="20000" fill="${MAP_PALETTE.plain}"/>`;
-    // 单格纹理随视野拉远淡出，露出其下的区域底色；中近距离纹理层全不透明，与逐格设色一致
-    const fade = Math.max(0, Math.min(1, (view.w - FAR_TEXTURE_FADE_START) / (FAR_TEXTURE_FADE_FULL - FAR_TEXTURE_FADE_START)));
-    for (const ground of ['plain', 'forest', 'hill', 'mountain', 'water'] as Ground[]) {
-      if (terrain.base[ground]) result += `<path d="${terrain.base[ground]}" fill="${GROUND_COLORS[ground]}"/>`;
-      if (terrain.variant[ground] && fade < 1) result += `<path d="${terrain.variant[ground]}" fill="${GROUND_COLORS[ground]}"${fade > 0 ? ` opacity="${(1 - fade).toFixed(2)}"` : ''}/>`;
-    }
+    result = farTerrain(s) + silk;
     const routes = farRoutes(s);
     // 线宽随视野拉远收细：天下视野下一格仅余数像素，定宽 5px 的路桥会粗过地格、糊成蛛网
     const k = Math.max(.32, Math.min(1, 2600 / view.w));
@@ -279,7 +296,7 @@ const marchLine = (path: Hex[], className: string): string => {
 /** 渲染可视区地格与实体；图形只读取状态。近观逐格绘制，远观走简绘层 */
 export const renderTacticalMap = (s: TacticalState, selection: MapSelection, view: Viewport, march?: Hex[]): string => {
   if (view.w > FAR_VIEW_WIDTH) return renderFarMap(s, selection, view) + '<g class="tac-overlay"></g>';
-  const selected = selection.army ? s.armies[selection.army] : undefined;
+  const { opacity } = mapViewMetrics(view);
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
   const range = cmd && !selection.more ? reachable(s, cmd) : new Map();
@@ -295,25 +312,31 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   const visible = visibleMapTiles(s, view);
   const colors = GROUND_COLORS;
   let result = `${artDefinitions()}<rect x="${view.x - 200}" y="${view.y - 200}" width="${view.w + 400}" height="${view.h + 400}" fill="${MAP_PALETTE.plain}"/>`;
-  let objects = '', scenery = '', shores = '', markings = '';
+  let grid = '', objects = '', scenery = '', shores = '', markings = '';
   for (const tile of visible) {
     const key = hexKey(tile), p = hexPixel(tile), occupant = occupants.get(key), f = facilities.get(key);
-    // 近景用地物轮廓表达陆地类型，统一绢底避免每棵树背后一块六角贴纸
-    const surface = view.w > SCENERY_VIEW_WIDTH ? colors[tile.ground] : tile.ground === 'water' ? colors.water : colors.plain;
+    const sparseSurface = sparseMountainSurface(tile, s.cityHex.chengdu);
+    const surface = sparseSurface ?? (tile.ground === 'water' ? colors.water : colors.plain);
+    const points = polygon(tile);
+    // 每格只描连续三条边，邻格补齐另三条，避免共边重复着墨
+    if (opacity > 0) grid += 'M' + points.split(' ', 4).join(' ');
+    if (!sparseSurface && view.w > SCENERY_VIEW_WIDTH && tile.ground !== 'plain' && tile.ground !== 'water') {
+      scenery += `<ellipse cx="${p.x}" cy="${p.y}" rx="38" ry="30" fill="url(#wash-${tile.ground})"/>`;
+    }
     const moving = range.has(key) && range.get(key)?.path.length && !occupant && !approachSet.has(key);
     const attacking = !!cmd && !selection.more && !approachSet.has(key) && canAttack(s, cmd, tile, false);
     const gold = !!cmd && !selection.more && !!tile.cityId && enterHint(s, cmd, tile).ok;
     const threat = selection.threat && enemies.some(e => distance(e, tile) <= armyRange(s, e));
-    result += `<g data-hex="${key}" class="tac-hex" tabindex="0" role="button" aria-label="${GROUND_NAMES[tile.ground]} ${tile.q},${tile.r}${tile.cityId ? ` ${escapeHtml(s.game.cities[tile.cityId].name)}` : ''}${occupant ? ` ${escapeHtml(armyName(s, occupant))} ${occupant.troops}人` : ''}"><polygon points="${polygon(tile)}" fill="${surface}" class="tac-ground" stroke="${selected ? '#78846a' : surface}" stroke-opacity="${selected ? .24 : 1}" stroke-width="1"/>`;
+    result += `<g data-hex="${key}" class="tac-hex" tabindex="0" role="button" aria-label="${GROUND_NAMES[tile.ground]} ${tile.q},${tile.r}${tile.cityId ? ` ${escapeHtml(s.game.cities[tile.cityId].name)}` : ''}${occupant ? ` ${escapeHtml(armyName(s, occupant))} ${occupant.troops}人` : ''}"><polygon points="${points}" fill="${surface}" class="tac-ground" stroke="${surface}" stroke-width="1"/>`;
     result += '</g>';
-    if (view.w <= SCENERY_VIEW_WIDTH) scenery += terrainArt(tile);
+    if (!sparseSurface && view.w <= SCENERY_VIEW_WIDTH) scenery += terrainArt(tile);
     shores += shorelineArt(s, tile);
-    if (moving) markings += `<polygon class="tac-move" points="${polygon(tile)}" fill="#477a66" fill-opacity=".2" stroke="#386a58" stroke-opacity=".7" stroke-dasharray="3 3"/><text x="${p.x}" y="${p.y + 4}" class="tac-cost">${range.get(key)!.cost}</text>`;
-    if (approachSet.has(key)) markings += `<polygon class="tac-approach" points="${polygon(tile)}" fill="#3a7f8c" fill-opacity=".2" stroke="#2d6470" stroke-opacity=".85" stroke-dasharray="4 3"/>`;
-    if (moreTargets.has(key)) markings += `<polygon class="tac-more-target" points="${polygon(tile)}" fill="#6b5b95" fill-opacity=".18" stroke="#5b4b85" stroke-opacity=".8" stroke-width="1.6"/>`;
-    if (attacking || threat) markings += `<polygon class="${attacking ? 'tac-attack' : 'tac-threat'}" points="${polygon(tile)}" fill="#b24634" fill-opacity=".17" stroke="#a13f30" stroke-dasharray="${attacking ? '0' : '5 4'}"/>`;
-    if (gold) markings += `<polygon class="tac-gold" points="${polygon(tile)}" fill="#d9a441" fill-opacity=".14" stroke="#b8862d" stroke-width="2.6"/>`;
-    if (approachKey === key) markings += `<polygon class="tac-approach-mark" points="${polygon(tile)}" fill="none" stroke="#7d7d6d" stroke-width="2.4" stroke-dasharray="2 3"/>`;
+    if (moving) markings += `<polygon class="tac-move" points="${points}" fill="#477a66" fill-opacity=".2" stroke="#386a58" stroke-opacity=".7" stroke-dasharray="3 3"/><text x="${p.x}" y="${p.y + 4}" class="tac-cost">${range.get(key)!.cost}</text>`;
+    if (approachSet.has(key)) markings += `<polygon class="tac-approach" points="${points}" fill="#3a7f8c" fill-opacity=".2" stroke="#2d6470" stroke-opacity=".85" stroke-dasharray="4 3"/>`;
+    if (moreTargets.has(key)) markings += `<polygon class="tac-more-target" points="${points}" fill="#6b5b95" fill-opacity=".18" stroke="#5b4b85" stroke-opacity=".8" stroke-width="1.6"/>`;
+    if (attacking || threat) markings += `<polygon class="${attacking ? 'tac-attack' : 'tac-threat'}" points="${points}" fill="#b24634" fill-opacity=".17" stroke="#a13f30" stroke-dasharray="${attacking ? '0' : '5 4'}"/>`;
+    if (gold) markings += `<polygon class="tac-gold" points="${points}" fill="#d9a441" fill-opacity=".14" stroke="#b8862d" stroke-width="2.6"/>`;
+    if (approachKey === key) markings += `<polygon class="tac-approach-mark" points="${points}" fill="none" stroke="#7d7d6d" stroke-width="2.4" stroke-dasharray="2 3"/>`;
     let entity = '';
     if (s.fires[key]) entity += `<g class="art-fire" transform="translate(${p.x} ${p.y})" pointer-events="none"><path d="M-8 10Q-15 0-4-13Q-6-3 1-5Q8-14 8-19Q23 3 11 13Z" fill="#b95b36"/><path d="M-2 10Q-5 3 2-5Q12 7 4 13Z" fill="#edbc77"/><text x="0" y="27" text-anchor="middle" font-size="9" fill="#8c3e2b">火</text></g>`;
     if (f) entity += `${facilityArt(f.kind, p.x, p.y, s.game.factions[f.faction].color)}<text x="${p.x}" y="${p.y + 25}" class="tac-small">${FACILITIES[f.kind].name} ${f.progress}/${FACILITIES[f.kind].steps} · ${f.hp}</text>`;
@@ -365,6 +388,13 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   }
   // 道路层垫在地格之上、实体之下：先浅描边，桥梁压上桥面，最后深色路面保持连贯；
   // 海程航路最后叠上，与沿海岸的陆路栈道区分
+  if (view.w > SCENERY_VIEW_WIDTH) {
+    for (const ground of ['forest', 'hill', 'mountain'] as const) {
+      result += `<radialGradient id="wash-${ground}"><stop stop-color="${colors[ground]}"/><stop offset="1" stop-color="${colors[ground]}" stop-opacity="0"/></radialGradient>`;
+    }
+  }
+  result += silk;
+  if (grid) result += `<path class="tac-grid" d="${grid}" stroke="#5d5036" stroke-opacity="${opacity}" vector-effect="non-scaling-stroke" fill="none" pointer-events="none"/>`;
   result += `<g class="art-scenery" pointer-events="none">${scenery}${shores}</g><g class="art-ranges" pointer-events="none">${markings}</g>`;
   const routes = farRoutes(s);
   result += '<g pointer-events="none">';

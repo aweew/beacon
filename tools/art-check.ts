@@ -22,6 +22,17 @@ const middle = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewpo
 assert.equal(middle.querySelectorAll('.art-scenery use').length, 0);
 assert.ok(middle.querySelector('.tac-hex'));
 assert.ok(middle.querySelector('.art-city'));
+assert.equal(middle.querySelector('.tac-grid'), null);
+/** 以相同地图中心核对棋盘在不同设备上的显隐和浓度 */
+const gridInk = (w: number, screenWidth: number): number => {
+  const svg = renderTacticalMap(state, selection, { ...viewport, w, screenWidth });
+  return Number(svg.match(/class="tac-grid"[^>]*stroke-opacity="([\d.]+)"/)?.[1] ?? 0);
+};
+assert.equal(gridInk(3000, 1280), 0);
+assert.equal(gridInk(1000, 390), 0);
+assert.ok(gridInk(1000, 1280) > 0);
+assert.ok(gridInk(700, 1280) > gridInk(1000, 1280));
+assert.ok(gridInk(300, 390) > 0);
 const closeView = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, w: SCENERY_VIEW_WIDTH })}</svg>`).window.document;
 assert.ok(closeView.querySelectorAll('.art-scenery use').length > 0);
 
