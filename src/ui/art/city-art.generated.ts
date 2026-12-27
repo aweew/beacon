@@ -13,10 +13,10 @@ export interface CityArtVariant {
 
 /** 城池等级 → 已验收变体列表；每等暂定 1 张母版，补变体后在此追加 */
 export const CITY_ART: Readonly<Record<string, readonly CityArtVariant[]>> = {
-  small: [{ src: 'art/cities/small-2.webp', width: 900, height: 691 }],
-  medium: [{ src: 'art/cities/medium-2.webp', width: 900, height: 737 }],
-  large: [{ src: 'art/cities/large-2.webp', width: 900, height: 735 }],
-  mega: [{ src: 'art/cities/mega-2.webp', width: 900, height: 691 }],
+  small: [{ src: 'art/cities/small-3.webp', width: 900, height: 619 }],
+  medium: [{ src: 'art/cities/medium-3.webp', width: 900, height: 680 }],
+  large: [{ src: 'art/cities/large-3.webp', width: 900, height: 622 }],
+  mega: [{ src: 'art/cities/mega-3.webp', width: 900, height: 687 }],
 };
 
 /** 各等级的挂载元数据：显示宽相对格宽的倍数，与势力旗杆在成品图上的落点（宽/高比例）。
@@ -30,10 +30,10 @@ export interface CityArtMeta {
 }
 
 export const CITY_ART_META: Readonly<Record<string, CityArtMeta>> = {
-  small: { cellFactor: 1.9, flagX: .5, flagY: .26 },
-  medium: { cellFactor: 2.2, flagX: .5, flagY: .34 },
-  large: { cellFactor: 2.6, flagX: .55, flagY: .2 },
-  mega: { cellFactor: 3, flagX: .5, flagY: .26 },
+  small: { cellFactor: 1.9, flagX: .46, flagY: .21 },
+  medium: { cellFactor: 2.2, flagX: .5, flagY: .27 },
+  large: { cellFactor: 2.6, flagX: .6, flagY: .21 },
+  mega: { cellFactor: 3, flagX: .52, flagY: .18 },
 };
 
 const unavailable = new Set<string>();
