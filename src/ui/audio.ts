@@ -159,6 +159,37 @@ class Sfx {
   whoosh(): void {
     this.tone({ f: 300, t: 'sawtooth', dur: 0.25, gain: 0.025, to: 90 });
   }
+
+  /** 兵刃交击：高频脆响 + 低频体感；heavy 版更低更沉 */
+  clash(heavy = false): void {
+    const base = heavy ? 1300 : 1750;
+    this.tone({ f: base, t: 'triangle', dur: 0.09, gain: heavy ? 0.05 : 0.04, to: base * 0.55 });
+    this.tone({ f: base * 1.5, t: 'triangle', dur: 0.06, gain: 0.022, at: 0.01 });
+    this.tone({ f: heavy ? 110 : 140, t: 'sine', dur: 0.14, gain: heavy ? 0.09 : 0.055, to: 55 });
+  }
+
+  /** 暴击：交击之上再叠上扬 Sting 与鼓点，配合切镜起音 */
+  critSting(): void {
+    this.clash();
+    this.tone({ f: 380, t: 'sawtooth', dur: 0.16, gain: 0.045, to: 1500 });
+    this.tone({ f: 3100, t: 'sine', dur: 0.22, gain: 0.02, at: 0.05, to: 2400 });
+    this.tone({ f: 150, t: 'sine', dur: 0.2, gain: 0.1, to: 60 });
+    this.tone({ f: 150, t: 'sine', dur: 0.22, gain: 0.08, to: 55, at: 0.16 });
+  }
+
+  /** 格挡：短促双金音 */
+  guardPing(): void {
+    this.tone({ f: 900, t: 'triangle', dur: 0.07, gain: 0.035 });
+    this.tone({ f: 1350, t: 'sine', dur: 0.09, gain: 0.025, at: 0.03 });
+  }
+
+  /** 终结一击：沉鼓砸落 + 锣尾 + 割裂声 */
+  killStamp(): void {
+    this.tone({ f: 110, t: 'sine', dur: 0.42, gain: 0.14, to: 38 });
+    this.tone({ f: 2200, t: 'sawtooth', dur: 0.09, gain: 0.03, to: 300 });
+    this.tone({ f: 196, t: 'sine', dur: 0.7, gain: 0.05, at: 0.1, to: 180 });
+    this.tone({ f: 392, t: 'sine', dur: 0.5, gain: 0.03, at: 0.12 });
+  }
 }
 
 export const sfx = new Sfx();

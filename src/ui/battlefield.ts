@@ -4,6 +4,8 @@ import { fmtNum } from '../core/format';
 import type { GameState } from '../core/types';
 import { escapeHtml } from './labels';
 import { bindBackdropDismiss, focusDialog } from './dialog-focus';
+import { retriggerAnim } from './fx';
+import { sfx } from './audio';
 
 /** 以军阵、箭线、城垣和旗帜呈现当前真实战斗快照 */
 const fieldSVG = (attacking: number, defending: number, wall: number, breached: boolean): string => {
@@ -77,6 +79,12 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
       if (cursor < report.rounds.length - 1) cursor++;
       if (cursor >= report.rounds.length - 1) paused = true;
       render(); schedule();
+      // 回合推进即一次交锋：战景轻撼 + 远雷般的交击声（减弱动效与静音自然降级）
+      const scene = overlay.querySelector('#battle-scene');
+      if (scene) {
+        retriggerAnim(scene, 'impact');
+        sfx.clash();
+      }
     }, 1300 / speed);
   };
   pauseButton.onclick = () => { paused = !paused; render(); schedule(); };

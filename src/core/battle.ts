@@ -11,10 +11,21 @@ import { fmtNum } from './format';
 
 // ---------- 单挑 ----------
 
+/** 单挑回合的结构化事件：供 UI 演出（暴击切镜、终结斩印、音效分派），文本仍是唯一战报来源 */
+export interface DuelEvent {
+  kind: 'attack' | 'heavy' | 'crit' | 'guard' | 'taunt' | 'miss';
+  side: 'A' | 'B';
+  /** 实际造成的伤害（含护卫减伤后），0 表示未伤及 */
+  dmg: number;
+  /** 该击是否将对方打至力竭（终结一击） */
+  fatal?: boolean;
+}
+
 export interface DuelRound {
   text: string;
   hpA: number;
   hpB: number;
+  event?: DuelEvent;
 }
 
 export interface DuelReport {
@@ -44,20 +55,20 @@ function computeDamage(
   move: Move,
   oppGuarding: boolean,
   tauntOnSelf: boolean,
-): { dmg: number; text: string } {
+): { dmg: number; text: string; kind: DuelEvent['kind'] } {
   const name = self.name;
   if (move === 'taunt') {
-    return { dmg: 0, text: `${name}阵前纵马搦战，厉声斥骂，${oppName}军心动摇！` };
+    return { dmg: 0, text: `${name}阵前纵马搦战，厉声斥骂，${oppName}军心动摇！`, kind: 'taunt' };
   }
   if (move === 'guard') {
-    return { dmg: 0, text: `${name}勒马横刀，守住架势。` };
+    return { dmg: 0, text: `${name}勒马横刀，守住架势。`, kind: 'guard' };
   }
   let base = (selfWar / 11) * s.rng.range(0.85, 1.15) * (1 + (selfWar - oppWar) / 400);
   if (self.skills.includes('wushuang')) base *= 1.20;
   let verb = '奋力劈砍';
   if (move === 'heavy') {
     if (s.rng.chance(skillValue(self, 'menglie') ? .08 : .25)) {
-      return { dmg: 0, text: `${name}蓄力重击，却扑了个空！` };
+      return { dmg: 0, text: `${name}蓄力重击，却扑了个空！`, kind: 'miss' };
     }
     base *= 1.9 * (1 + skillValue(self, 'menglie'));
     verb = `抡兵器${skillValue(self, 'menglie') ? '猛烈' : '全力'}重击`;
@@ -70,7 +81,7 @@ function computeDamage(
   const dmg = Math.max(1, Math.round(base));
   let text = `${name}拍马挺${move === 'heavy' ? '锤' : '枪'}，向${oppName}${verb}${crit ? '，趁其不备一刀砍中——暴击！' : '。'}`;
   if (oppGuarding) text += `（被架开，伤害大减）`;
-  return { dmg, text };
+  return { dmg, text, kind: crit ? 'crit' : move === 'heavy' ? 'heavy' : 'attack' };
 }
 
 /** 模拟一场单挑，返回完整回合记录供 UI 演出 */
@@ -98,15 +109,17 @@ export function simulateDuel(s: GameState, a: General, b: General): DuelReport {
     // A 对 B
     const resA = computeDamage(s, a, warA, warB, b.name, mvA, bGuard, tauntB > 0);
     if (tauntB > 0) tauntB--;
-    hpB = Math.max(0, hpB - Math.round(resA.dmg * (1 - skillValue(b, 'huwei'))));
-    rounds.push({ text: resA.text, hpA, hpB });
+    const dealtA = Math.min(hpB, Math.round(resA.dmg * (1 - skillValue(b, 'huwei'))));
+    hpB = Math.max(0, hpB - dealtA);
+    rounds.push({ text: resA.text, hpA, hpB, event: { kind: resA.kind, side: 'A', dmg: dealtA, fatal: hpB <= 0 && dealtA > 0 } });
     if (hpA <= 0 || hpB <= 0) break;
 
     // B 对 A
     const resB = computeDamage(s, b, warB, warA, a.name, mvB, aGuard, tauntA > 0);
     if (tauntA > 0) tauntA--;
-    hpA = Math.max(0, hpA - Math.round(resB.dmg * (1 - skillValue(a, 'huwei'))));
-    rounds.push({ text: resB.text, hpA, hpB });
+    const dealtB = Math.min(hpA, Math.round(resB.dmg * (1 - skillValue(a, 'huwei'))));
+    hpA = Math.max(0, hpA - dealtB);
+    rounds.push({ text: resB.text, hpA, hpB, event: { kind: resB.kind, side: 'B', dmg: dealtB, fatal: hpA <= 0 && dealtB > 0 } });
   }
 
   let winner: 'A' | 'B' | 'draw';

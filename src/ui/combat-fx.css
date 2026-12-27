@@ -1,0 +1,226 @@
+/* 战斗演出特效：暴击切镜、终结斩印、伤害飘字、交锋撼动。规范见 docs/combat-fx-design.md */
+
+/* ---- 暴击切镜 ---- */
+
+.cf-crit {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cf-crit .cf-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff8e8;
+  opacity: 0;
+  animation: cfFlash 0.18s ease-out;
+}
+@keyframes cfFlash {
+  0% { opacity: 0; }
+  22% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+/* 刀光：斜置的渐变光刃，从中点向两端划开；朱心绢边，浅色绢底上也压得住 */
+.cf-crit .cf-slash {
+  position: absolute;
+  left: -20%;
+  width: 140%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(168, 58, 38, 0.85) 22%,
+    #f6e9c8 50%,
+    rgba(168, 58, 38, 0.85) 78%,
+    transparent 100%
+  );
+  box-shadow: 0 0 14px rgba(168, 58, 38, 0.75), 0 0 4px rgba(246, 233, 200, 0.9);
+  opacity: 0;
+  animation: cfSlash 0.36s 0.04s ease-out forwards;
+}
+.cf-crit .cf-slash.s1 { top: 30%; --cf-tilt: -22deg; --cf-origin: left center; }
+.cf-crit .cf-slash.s2 { top: 62%; --cf-tilt: 20deg; --cf-origin: right center; animation-delay: 0.14s; }
+@keyframes cfSlash {
+  0% { opacity: 0; transform: rotate(var(--cf-tilt, -22deg)) scaleX(0); transform-origin: var(--cf-origin, left center); }
+  38% { opacity: 1; transform: rotate(var(--cf-tilt, -22deg)) scaleX(1); transform-origin: var(--cf-origin, left center); }
+  100% { opacity: 0; transform: rotate(var(--cf-tilt, -22deg)) scaleX(1); transform-origin: var(--cf-origin, left center); }
+}
+
+.cf-crit .cf-banner {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  top: 34%;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 18px;
+  padding: 14px 0 16px;
+  background: linear-gradient(100deg, rgba(122, 34, 22, 0.94), rgba(168, 58, 38, 0.92) 55%, rgba(122, 34, 22, 0.94));
+  border-top: 2px solid rgba(240, 226, 196, 0.85);
+  border-bottom: 2px solid rgba(240, 226, 196, 0.85);
+  box-shadow: 0 10px 34px rgba(30, 12, 6, 0.45);
+  transform: translateX(-120%) skewX(-10deg);
+  animation: cfBannerSweep 0.74s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+@keyframes cfBannerSweep {
+  0% { transform: translateX(-120%) skewX(-10deg); }
+  20% { transform: translateX(0) skewX(-4deg); }
+  28% { transform: translateX(0) skewX(-4deg); }
+  72% { transform: translateX(0) skewX(-4deg); }
+  100% { transform: translateX(120%) skewX(-10deg); }
+}
+.cf-crit .cf-word {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: 10px;
+  color: #f7ead0;
+  text-shadow: 0 2px 0 rgba(60, 14, 6, 0.7), 0 0 18px rgba(247, 234, 208, 0.35);
+}
+.cf-crit .cf-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #f0e2c4;
+  letter-spacing: 3px;
+}
+.cf-crit .cf-dmg {
+  font-size: 30px;
+  font-weight: 900;
+  color: #ffd9a0;
+  text-shadow: 0 1px 0 rgba(60, 14, 6, 0.8);
+}
+
+.cf-crit.shake { animation: cfShake 0.35s ease-out; }
+@keyframes cfShake {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-6px, 3px); }
+  40% { transform: translate(5px, -4px); }
+  60% { transform: translate(-4px, 2px); }
+  80% { transform: translate(3px, -2px); }
+}
+
+/* 限流窗口内的轻量版：只有白闪与一道刀光 */
+.cf-crit.mini .cf-flash { animation-duration: 0.14s; }
+.cf-crit.mini .cf-slash { animation-duration: 0.24s; animation-delay: 0s; }
+
+/* ---- 终结斩印 ---- */
+
+.cf-kill {
+  position: fixed;
+  inset: 0;
+  z-index: 91;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cf-kill .cf-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(20, 8, 4, 0.38), rgba(20, 8, 4, 0.72));
+  animation: cfVeil 0.9s ease-out forwards;
+}
+@keyframes cfVeil {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.cf-kill .cf-kill-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.cf-kill .cf-kill-stamp {
+  width: 118px;
+  height: 118px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 78px;
+  font-weight: 900;
+  color: #f0e2c4;
+  background: var(--seal, #a83a26);
+  border-radius: 12px;
+  box-shadow: 0 0 0 3px rgba(201, 163, 92, 0.55) inset, 0 12px 40px rgba(0, 0, 0, 0.5);
+  transform: rotate(8deg) scale(2.6);
+  opacity: 0;
+  animation: cfStampIn 0.85s cubic-bezier(0.2, 1.3, 0.35, 1) forwards;
+}
+@keyframes cfStampIn {
+  0% { transform: rotate(8deg) scale(2.6); opacity: 0; }
+  26% { transform: rotate(8deg) scale(1); opacity: 1; }
+  82% { transform: rotate(8deg) scale(1); opacity: 1; }
+  100% { transform: rotate(8deg) scale(1.04); opacity: 0; }
+}
+.cf-kill .cf-kill-text {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: #f0e2c4;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  animation: cfKillText 0.85s ease-out forwards;
+}
+@keyframes cfKillText {
+  0%, 30% { opacity: 0; transform: translateY(8px); }
+  45% { opacity: 1; transform: none; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---- 伤害飘字 ---- */
+
+.cf-dmg-float {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink-2, #4a4234);
+  text-shadow: 0 1px 0 rgba(255, 250, 230, 0.8);
+  pointer-events: none;
+  animation: cfDmgFloat 0.9s ease-out forwards;
+}
+.cf-dmg-float.crit {
+  font-size: 26px;
+  color: var(--seal, #a83a26);
+}
+@keyframes cfDmgFloat {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.7); }
+  18% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  32% { transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -34px) scale(1); }
+}
+
+/* ---- 攻城回放：战景一撼 ---- */
+
+#battle-scene.impact { animation: cfSceneImpact 0.32s ease-out; }
+@keyframes cfSceneImpact {
+  0%, 100% { transform: none; filter: none; }
+  25% { transform: translateX(-4px) scale(1.004); filter: brightness(1.12); }
+  55% { transform: translateX(3px); }
+  80% { transform: translateX(-2px); }
+}
+
+/* ---- 减弱动效：全部压成静帧，只留可读信息 ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .cf-crit, .cf-kill, .cf-dmg-float, #battle-scene.impact { animation: none; }
+  .cf-crit .cf-flash, .cf-crit .cf-slash { display: none; }
+  .cf-crit .cf-banner {
+    transform: skewX(-4deg);
+    animation: none;
+  }
+  .cf-kill .cf-veil { animation: none; opacity: 1; }
+  .cf-kill .cf-kill-stamp { transform: rotate(8deg); opacity: 1; animation: none; }
+  .cf-kill .cf-kill-text { opacity: 1; animation: none; }
+  .cf-dmg-float { animation: none; opacity: 1; }
+}

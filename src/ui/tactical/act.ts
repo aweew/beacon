@@ -4,6 +4,7 @@ import { TECHS } from '../../core/tactical/tech';
 import { FACILITIES, WEAPONS, type ArmyAction, type Command, type Hex, type TacticalState } from '../../core/tactical/types';
 import { escapeHtml } from '../labels';
 import { pickActor } from '../../core/engine';
+import { sfx } from '../audio';
 
 /** 军令演出的种类：行军、交锋、作业、内政、回合 */
 type ActKind = 'move' | 'clash' | 'work' | 'civic' | 'turn';
@@ -140,6 +141,10 @@ export function playAct(host: HTMLElement, svg: SVGSVGElement, plan: ActPlan): (
       marksEl.innerHTML = marks(i, plan.beats.length);
     }, i * 420));
   });
+  // 交锋类军令在「两军交锋」一拍落一声兵刃交击（静音与 jsdom 下自然静默）
+  if (plan.kind === 'clash') {
+    timers.push(setTimeout(() => sfx.clash(), 420));
+  }
   const clear = (): void => {
     for (const t of timers) clearTimeout(t);
     card.remove();

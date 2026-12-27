@@ -49,6 +49,7 @@ import { ROSTER_COLUMNS, RosterSortDir, RosterSortKey, generalPower, sortRoster 
 import { AWARDS, PRESTIGE_TITLES, addPrestige, newAwards, nextPrestigeTitle } from '../core/awards';
 import { EventDef, rollEvent } from '../core/events';
 import { countUp, DeltaBadgeLayer, floatAt, quake, retriggerAnim, sealToast, turnBanner } from './fx';
+import { critCutIn, floatDamage, killCutIn } from './combat-fx';
 import { sfx } from './audio';
 import { ACTION_BEAT_MS, createActionDialog, type ActionOutcome } from './action-dialog';
 import { cityScene } from './art/atlas';
@@ -1703,14 +1704,30 @@ export class GameController {
       let prevA = maxA;
       let prevB = maxB;
 
-      /** 一回合适放：攻方纵马突刺，守方受击撼动，兵刃处闪光 */
+      /** 一回合适放：攻方纵马突刺，守方受击撼动，兵刃处闪光；
+       *  结构化事件驱动加重演出——暴击切镜、终结斩印、落空风声、格挡金音（规范见 docs/combat-fx-design.md） */
       const playRound = (r: DuelRound): void => {
-        const atkIsA = r.text.startsWith(a.name);
-        retriggerAnim(atkIsA ? cardA : cardB, atkIsA ? 'lunge-r' : 'lunge-l');
+        const ev = r.event;
+        const atkIsA = ev ? ev.side === 'A' : r.text.startsWith(a.name);
+        const atkCard = atkIsA ? cardA : cardB;
+        const defCard = atkIsA ? cardB : cardA;
+        const atkName = atkIsA ? a.name : b.name;
+        const defName = atkIsA ? b.name : a.name;
+        retriggerAnim(atkCard, atkIsA ? 'lunge-r' : 'lunge-l');
         const dmg = atkIsA ? prevB - r.hpB : prevA - r.hpA;
+        const kind = ev?.kind ?? (dmg > 0 ? 'attack' : 'guard');
         if (dmg > 0) {
-          retriggerAnim(atkIsA ? cardB : cardA, 'hit');
+          retriggerAnim(defCard, 'hit');
           retriggerAnim(spark, 'spark');
+          floatDamage(defCard, dmg, kind === 'crit' || ev?.fatal);
+          if (kind === 'crit') critCutIn(atkName, dmg);
+          else if (kind === 'heavy') sfx.clash(true);
+          else sfx.clash();
+          if (ev?.fatal) killCutIn(atkName, defName);
+        } else if (kind === 'miss') {
+          sfx.whoosh();
+        } else if (kind === 'guard') {
+          sfx.guardPing();
         }
         prevA = r.hpA;
         prevB = r.hpB;
@@ -1718,6 +1735,9 @@ export class GameController {
         setHp(0, r.hpA, maxA);
         setHp(1, r.hpB, maxB);
       };
+
+      /** 回合停顿：普通不额外加拍；暴击与终结只多停一瞬让切镜可读，不做长过场 */
+      const roundPause = (r: DuelRound): number => (r.event?.fatal ? 760 : r.event?.kind === 'crit' ? 640 : 520);
 
       const finish = (): void => {
         const outcome = document.createElement('div');
@@ -1763,7 +1783,7 @@ export class GameController {
           const r = d.rounds[i];
           playRound(r);
           i++;
-          await delay(520);
+          await delay(roundPause(r));
         }
         finish();
       };
