@@ -1,3 +1,4 @@
+import { generalArchetype } from './general-profile';
 import { experienceProgress } from './experience';
 import { skillValue, SKILLS } from './skills';
 import { City, FactionId, General, GameState, LogKind, ScenarioId, StatKey, TreasureDef, TreasureState, TroopMix, TroopTypeId } from './types';
@@ -501,7 +502,7 @@ export const enlistActor = (s: GameState, cityId: string): General | null => cit
 
 /** 搜索未发现人才时结算乡野事件，资源变化受库存与人口上限约束 */
 const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => {
-  // 未发现人才后的事件权重：收益 92%、损失 5%、无发现 3%
+  // 未发现人才后的事件权重：收益 96%（含遇匪 18%）、损失 1%、无发现 3%
   const event = s.rng.int(0, 99);
   let detail = '遍访乡野，未有发现';
   if (event < 14) {
@@ -517,10 +518,17 @@ const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => 
   } else if (event < 52) {
     const gain = s.rng.int(100, 220); c.gold += gain;
     detail = `乡民感念德政，献金助军，钱 +${gain}`;
-  } else if (event < 66) {
-    const gain = Math.max(0, Math.min(garrisonCap(c) - c.garrison, s.rng.int(100, 300)));
-    addGarrisonMix(c, gain, recruitBias(c));
-    detail = gain ? `击败乡间土匪，收编愿降之众，驻军 +${gain}` : '击败乡间土匪，驻军已满，遣散降众归乡';
+  } else if (event < 66 || (event >= 92 && event < 96)) {
+    const role = generalArchetype(g);
+    if (role === 'champion' || role === 'warrior') {
+      const gain = s.rng.int(120, 180);
+      c.gold += gain;
+      detail = `击败盗匪，缴获钱财，钱 +${gain}`;
+    } else {
+      const gain = Math.max(0, Math.min(garrisonCap(c) - c.garrison, s.rng.int(100, 200)));
+      addGarrisonMix(c, gain, recruitBias(c));
+      detail = gain ? `说服盗匪加入我军，驻军 +${gain}` : '说服盗匪归降，驻军已满，遣其归乡';
+    }
   } else if (event < 76) {
     const gain = Math.max(0, Math.min(999 - c.commerce, s.rng.int(4, 10)));
     c.commerce += gain;
@@ -535,9 +543,9 @@ const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => 
     detail = gain ? `寻得一批旧兵器，修整守城器具，城防 +${gain}` : '寻得旧兵器，守城器具已齐备，城防已至上限';
   } else if (event < 97) {
     const loss = Math.min(c.gold, s.rng.int(20, 60)); c.gold -= loss;
-    detail = `途中遭遇盗匪，损失盘缠，钱 -${loss}`;
+    if (loss) detail = `途中遗失盘缠，钱 -${loss}`;
   }
-  const msg = `${g.name} 搜索：${detail}（搜索费钱100）`;
+  const msg = `${g.name} 搜索：${detail}`;
   logLine(s, 'event', msg);
   return { ok: true, msg };
 };

@@ -76,6 +76,7 @@ for (const full of [false, true]) {
     const c = state.game.cities[city.id];
     const g = state.game.generals[actor.id]; g.acted = false;
     for (const free of freeGenerals(state.game, city.id)) { free.faction = c.owner; delete free.discovery; }
+    g.war = 30; g.int = 95;
     c.gold = full ? 100 : 1000;
     c.commerce = c.agriculture = full ? 999 : 100;
     c.population = full ? popCap(c) + 1 : 1000;
@@ -88,15 +89,36 @@ for (const full of [false, true]) {
     assert.equal(result.ok, true, result.msg);
     assert.ok(g.acted);
     assert.equal(state.game.stats.recruits, recruits);
-    const goldGain = event < 14 ? 120 : event >= 42 && event < 52 ? 100 : event >= 92 && event < 97 && !full ? -20 : 0;
+    const goldGain = event < 14 ? 120 : event >= 42 && event < 52 ? 100 : event === 96 && !full ? -20 : 0;
+    assert.doesNotMatch(result.msg, /费钱|钱 -0/);
+    const bandits = (event >= 52 && event < 66) || (event >= 92 && event < 96);
+    if (bandits) assert.match(result.msg, full ? /驻军已满/ : /说服盗匪加入我军/);
     assert.equal(c.gold, before.gold - 100 + goldGain);
     assert.equal(c.food, before.food + (event >= 14 && event < 28 ? 200 : 0));
     assert.equal(c.population, before.population + (!full && event >= 28 && event < 42 ? 300 : 0));
-    assert.equal(c.garrison, before.garrison + (!full && event >= 52 && event < 66 ? 100 : 0));
+    assert.equal(c.garrison, before.garrison + (!full && bandits ? 100 : 0));
     assert.equal(Object.values(c.mix).reduce((sum, count) => sum + count, 0), c.garrison);
     assert.equal(c.commerce, before.commerce + (!full && event >= 66 && event < 76 ? 4 : 0));
     assert.equal(c.agriculture, before.agriculture + (!full && event >= 76 && event < 86 ? 4 : 0));
     assert.equal(c.defense, before.defense + (!full && event >= 86 && event < 92 ? 3 : 0));
+  }
+}
+// 两段遇匪权重都区分文武，满编前仅补足空位
+for (const event of [52, 65, 92, 95]) {
+  for (const war of [30, 80, 95]) {
+    const state = deserialize(serialize(s)).game;
+    const c = state.cities[city.id], g = state.generals[actor.id];
+    Object.assign(g, { acted: false, war, lead: 90, int: 90 });
+    c.gold = 100;
+    const initial = c.garrison = garrisonCap(c) - 7;
+    c.mix = { inf: initial, cav: 0, arc: 0, nav: 0 };
+    state.rng.chance = () => false;
+    state.rng.int = (min, max) => min === 0 && max === 99 ? event : max;
+    const result = actSearch(state, c.id, g.id, true);
+    assert.match(result.msg, war === 30 ? /说服盗匪.*驻军 \+7/ : /击败盗匪.*钱 \+180/);
+    assert.equal(c.gold, war === 30 ? 0 : 180);
+    assert.equal(c.garrison, initial + (war === 30 ? 7 : 0));
+    assert.equal(Object.values(c.mix).reduce((sum, n) => sum + n, 0), c.garrison);
   }
 }
 // 本城人才的发现加成保留 95% 上限，交涉概率不变

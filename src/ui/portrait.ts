@@ -1,3 +1,4 @@
+import { generalArchetype, type GeneralArchetype as Arch } from '../core/general-profile';
 import { General } from '../core/types';
 import { portraitAsset } from './art/manifest';
 import { escapeHtml } from './labels';
@@ -131,19 +132,6 @@ function hash(str: string): number {
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
-}
-
-type Arch = 'champion' | 'warrior' | 'strategist' | 'civil';
-
-function archOf(g: General): Arch {
-  if (g.war >= 88 && g.lead >= 85) return 'champion';
-  if (g.war >= 80) return 'warrior';
-  if (g.int >= 82) return 'strategist';
-  if (g.pol >= 78 && g.war < 70) return 'civil';
-  if (g.lead >= 82) return 'champion';
-  if (g.war >= 65) return 'warrior';
-  if (g.int >= 65) return 'strategist';
-  return 'civil';
 }
 
 export type BeardKind = 'none' | 'mustache' | 'goatee' | 'long' | 'bushy' | 'sideburns' | 'three';
@@ -500,7 +488,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
   const art = opts.art ? portraitAsset(g.id) : undefined;
   const h = hash(`${g.id}:${g.name}`);
   const sig = SIGNATURES[g.id] ?? {};
-  const arch = archOf(g);
+  const arch = generalArchetype(g);
   const mood = opts.mood ?? 'normal';
   const female = g.female === true;
   const skin = sig.skin ?? SKINS[(h >>> 6) % SKINS.length];

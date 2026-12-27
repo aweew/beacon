@@ -1,6 +1,20 @@
 import { trainingProgress } from './experience';
 import type { General } from './types';
 
+export type GeneralArchetype = 'champion' | 'warrior' | 'strategist' | 'civil';
+
+/** 按人物基础属性判定文武原型，供头像和搜索事件共用 */
+export const generalArchetype = (g: General): GeneralArchetype => {
+  if (g.war >= 88 && g.lead >= 85) return 'champion';
+  if (g.war >= 80) return 'warrior';
+  if (g.int >= 82) return 'strategist';
+  if (g.pol >= 78 && g.war < 70) return 'civil';
+  if (g.lead >= 82) return 'champion';
+  if (g.war >= 65) return 'warrior';
+  if (g.int >= 65) return 'strategist';
+  return 'civil';
+};
+
 export type AptitudeGrade = 'S' | 'A' | 'B' | 'C';
 export type AptitudeType = 'horse' | 'halberd' | 'bow' | 'spear' | 'siege' | 'ship';
 export type GeneralAptitudes = Record<AptitudeType, AptitudeGrade>;
