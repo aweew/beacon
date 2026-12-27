@@ -1,4 +1,5 @@
 import { garrisonCap, isFactionLord } from '../../core/engine';
+import { fmtNum } from '../../core/format';
 import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
 import { armyName, armyRange, canAttack } from '../../core/tactical/combat';
 import { approachHexes, enterHint, strategyTargets } from '../../core/tactical/hints';
@@ -59,6 +60,21 @@ export const CITY_ART_MIN_LEVEL = 13;
 /** 渲染工具不写层级时按最高细节档处理，保证美术回归能覆盖位图分支 */
 const VIEW_LEVEL_FALLBACK = 15;
 
+/** 两种城图共用题签，按城名和驻军数字长度留出边距，进度条与题签等宽。 */
+const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: number): string => {
+  const troops = fmtNum(c.garrison);
+  const width = Math.max(50, c.name.length * 12 + troops.length * 7 + 22);
+  const edge = width / 2;
+  // 以城门下沿为锚点，近距离放大时限制题签字号，避免伸入事件栏。
+  const scale = Math.min(1, 13 * Math.sqrt(3) * HEX_SIZE / (12 * cellWidth));
+  return `<g transform="translate(0 20) scale(${scale}) translate(0 -20)" aria-label="${escapeHtml(c.name)}，驻军 ${troops}">
+    <rect x="${-edge}" y="20" width="${width}" height="18" rx="2" fill="#fff8e7" stroke="${selected ? '#a34835' : '#826644'}"/>
+    <text class="city-name wall-name" y="33" style="font:600 12px var(--font-ui);fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}<tspan class="city-garrison" dx="6" fill="#39342f">${troops}</tspan></text>
+    <rect x="${-edge}" y="38" width="${width}" height="2.5" fill="#c8b995"/>
+    <rect x="${-edge}" y="38" width="${width * ratio(c)}" height="2.5" fill="${color ?? '#82937b'}"/>
+  </g>`;
+};
+
 /** 城镇母版与动态旗色、主公姓、城名、驻军分层；实际点击仍绑定原地格。
  *  缩放层级达到 CITY_ART_MIN_LEVEL 且该等级有已验收位图时，城体改用位图并叠加势力旗与城名牌；
  *  未登记或加载失败自动回退原矢量城。 */
@@ -76,25 +92,18 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
       <ellipse class="art-city-halo" cy="6" rx="${n(width * .5)}" ry="${n(width * .26)}" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
       <image href="${art.src}" x="${n(-width / 2)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" pointer-events="none"/>
       ${color ? `<g transform="translate(${n((meta.flagX - .5) * width)} ${n(top + meta.flagY * height)}) scale(${(width / 80).toFixed(3)})">${cityFlag(color, surname, c.id, { x: 0, y: 0, poleHeight: 29, clothScale: structureFlagLayout(c).clothScale })}</g>` : ''}
-      <rect x="-25" y="20" width="50" height="18" rx="1" fill="#fbefd1" stroke="${selected ? '#a34835' : '#826644'}" stroke-width="1"/>
-      <path d="M-23 26v-4h4M19 22h4v4M-23 32v4h4M19 36h4v-4" fill="none" stroke="#ac754c" stroke-width=".7"/>
-      <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}</text>
-      <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * ratio(c)}" height="2.5" fill="${color ?? '#82937b'}"/>
+      ${cityPlate(c, color, selected, cellWidth)}
     </g>`;
   }
   const width = c.kind === 'city' ? 53 + c.size * 4 : 62;
   // 仅给地图上的建筑着色，保留城墙两面的明暗差。
   const tint = color ? ` style="--city-roof:${mixColor(color, '#637f75', .55)};--city-wall:${mixColor(color, '#d1d9ca', .24)};--city-wall-shade:${mixColor(color, '#a6b09a', .24)}"` : '';
-  const bar = ratio(c);
   return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
     <ellipse class="art-city-halo" cy="8" rx="35" ry="19" fill="none" stroke="${selected ? '#375d50' : 'none'}" stroke-width="1.7"/>
     <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
     ${color ? `<g transform="scale(${width / 80})">${cityFlag(color, surname, c.id, structureFlagLayout(c))}</g>` : ''}
 
-    <rect x="-25" y="20" width="50" height="18" rx="1" fill="#fbefd1" stroke="${selected ? '#a34835' : '#826644'}" stroke-width="1"/>
-    <path d="M-23 26v-4h4M19 22h4v4M-23 32v4h4M19 36h4v-4" fill="none" stroke="#ac754c" stroke-width=".7"/>
-    <text class="city-name wall-name" x="0" y="33" style="font-size:12px;fill:${selected ? '#993d29' : '#392f23'}">${escapeHtml(c.name)}</text>
-    <rect x="-25" y="38" width="50" height="2.5" fill="#c8b995"/><rect x="-25" y="38" width="${50 * bar}" height="2.5" fill="${color ?? '#82937b'}"/>
+    ${cityPlate(c, color, selected, cellWidth)}
   </g>`;
 };
 
@@ -260,7 +269,9 @@ const farLabels = (s: TacticalState, selection: MapSelection, u: number): FarLab
     const p = hexPixel(h);
     const pri = selection.city === c.id ? 0 : c.owner === s.game.playerFaction ? 10 + (6 - c.size) : 30 + (6 - c.size);
     const marker = settlementMarker(c), padding = selection.city === c.id ? 5 : 2;
-    cand.push({ pri, hex: hexKey(h), x: p.x, y: p.y, text: c.name, kind: 'city', font: 11, halfWidth: marker.width + padding, halfHeight: marker.height + padding, labelOffset: marker.height + padding + 15 });
+    // 天下全览只在选中城池旁显示驻军，完整题签参与避让。
+    const text = selection.city === c.id ? `${c.name} ${fmtNum(c.garrison)}` : c.name;
+    cand.push({ pri, hex: hexKey(h), x: p.x, y: p.y, text, kind: 'city', font: 11, halfWidth: marker.width + padding, halfHeight: marker.height + padding, labelOffset: marker.height + padding + 15 });
   }
   for (const a of Object.values(s.armies)) {
     const p = hexPixel(a);

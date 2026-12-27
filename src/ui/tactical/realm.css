@@ -1,17 +1,14 @@
-/* 左上调度、左下事件各占独立区域，底部渐隐仅作用于滚动区外的留白 */
-.tac-map-stage { --realm-width: 152px; --events-height: 128px; --events-summary-height: 28px; }
+/* 调度名单按内容收缩，长列表滚动时固定分类 */
+.tac-map-stage { --realm-width: 200px; --events-height: 128px; --events-summary-height: 36px; }
 .tac-realm {
   position: absolute; z-index: 6; top: 12px; left: 12px; width: var(--realm-width);
-  --realm-fade: 12px;
-  height: 208px; max-height: calc(100% - var(--events-height) - 36px);
-  padding-bottom: var(--realm-fade); overflow: hidden;
-  border: 1px solid var(--art-line); border-radius: 5px; background: var(--art-paper-raised);
-  box-shadow: 0 3px 12px #293c3214; color: var(--art-ink);
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--realm-fade)), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--realm-fade)), transparent);
+  display: flex; flex-direction: column; overflow: hidden;
+  max-height: min(360px, calc(100% - var(--events-height) - 36px));
+  border-radius: 8px; background: var(--map-paper); color: var(--art-ink);
+  box-shadow: var(--map-shadow);
 }
 .tac-realm:has(+ .tac-events:not([open])) { --events-height: var(--events-summary-height); }
-.tac-realm-body { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.tac-realm-body { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .tac-realm-body::-webkit-scrollbar { display: none; }
 .realm-section > summary {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -22,7 +19,7 @@
 .realm-section > summary::after { content: '+'; color: var(--art-muted); }
 .realm-section[open] > summary::after { content: '−'; }
 .realm-section > summary span { margin-left: auto; }
-.realm-switch { display: flex; gap: 2px; padding: 2px; border-bottom: 1px solid var(--art-line-soft); }
+.realm-switch { position: sticky; top: 0; z-index: 1; background: #fffdf8; display: flex; gap: 2px; padding: 2px; border-bottom: 1px solid var(--art-line-soft); }
 .tactical-app .realm-switch button {
   flex: none; width: auto; min-width: 0; min-height: 24px; padding: 2px 8px; margin: 0;
   border: 0; border-radius: 3px; box-shadow: none;
@@ -70,7 +67,7 @@
 .tac-map-key { left: auto; right: 12px; bottom: 12px; }
 .tac-map-key[open] { z-index: 7; }
 @media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
-  .tac-map-stage { --realm-width: min(152px, calc(100% - 128px)); --events-height: 128px; }
+  .tac-map-stage { --realm-width: min(184px, calc(100% - 128px)); --events-height: 128px; }
   .tac-realm { top: 8px; left: 8px; max-height: calc(100% - var(--events-height) - 24px); }
   .tactical-app .realm-row { gap: 3px 4px; }
   .tac-events { left: 8px; bottom: 8px; width: calc(100% - 128px); }

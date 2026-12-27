@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { fmtNum } from '../src/core/format';
 import { loadGame } from '../src/core/tactical/state';
 import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, neighbors, reachable } from '../src/core/tactical/grid';
 import { enterHint, moveHint } from '../src/core/tactical/hints';
@@ -278,6 +279,8 @@ esc();
 // 浏览态点城进入经营；点空地不丢选择（放下只走 Esc / 右键 / 「放下」）
 click(`[data-hex="${hexKey(saved.cityHex.xuchang)}"]`);
 assert.ok(app.querySelector('.tac-deck .command-city'), '选中城池后军令台显示城池横档');
+assert.equal(app.querySelector('.art-city.selected .city-garrison')?.textContent, fmtNum(saved.game.cities.xuchang.garrison), '选中城池题签显示驻军');
+assert.equal(app.querySelector('.command-city > div')?.textContent, '许昌', '左下角只显示己方城名');
 assert.ok(app.querySelector('.command-tabs [data-cat].active') === null, '城池四类军令默认无一展开');
 assert.ok(
   [...app.querySelectorAll<HTMLElement>('.command-group')].every(g => g.hidden),

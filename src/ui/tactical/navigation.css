@@ -110,11 +110,11 @@
 .tactical-app .tac-deck .command-tabs { display: grid; width: 100%; margin: 0; overflow: visible; }
 .tactical-app .tac-deck .command-tabs button {
   position: relative; display: flex; justify-content: center; align-items: center; gap: 8px;
-  height: 44px; min-height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px;
+  height: 32px; min-height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--art-muted); white-space: nowrap; box-shadow: none;
   transition: background 160ms ease-out, color 160ms ease-out;
 }
-.tactical-app .tac-deck .command-tabs button::after { content: none; }
+.tactical-app .tac-deck .command-tabs button::after { content: ""; position: absolute; inset: -7px 0; }
 .tactical-app .tac-deck .command-tabs .ui-icon { display: block; width: 18px; height: 18px; }
 .tactical-app .tac-deck > .endturn { order: 3; flex: none; display: flex; justify-content: center; gap: 6px; position: relative; width: auto; height: 32px; min-width: 44px; min-height: 32px; padding: 0 12px; margin: 0 0 0 auto; border-radius: 8px; white-space: nowrap; box-shadow: none; }
 .tactical-app .tac-deck > .endturn .ui-icon { width: 22px; height: 22px; }
@@ -140,7 +140,7 @@
 .tac-sheet-heading .ui-icon { width: 18px; height: 18px; }
 .tactical-app .tac-deck .tac-command-sheet .command-group { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(88px, max-content); gap: 0; padding: 4px; min-width: 0; overflow: auto; }
 .tactical-app .tac-deck .tac-command-sheet .command-group[hidden] { display: none; }
-.tactical-app .tac-deck .tac-command-sheet .cmd-card { width: 100%; min-width: 0; max-width: none; height: auto; min-height: 44px; gap: 6px; padding: 4px 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; }
+.tactical-app .tac-deck .tac-command-sheet .cmd-card { width: 100%; min-width: 0; max-width: none; height: auto; min-height: 36px; gap: 6px; padding: 2px 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; }
 .tactical-app .tac-deck .tac-command-sheet .cmd-card > .ui-icon { width: 20px; height: 20px; flex: none; color: var(--art-pine); }
 .tactical-app .tac-deck .tac-command-sheet .cmd-tx b { font-weight: 500; }
 .tactical-app .tac-deck .tac-command-sheet .cmd-tx small { display: block; max-width: none; white-space: nowrap; line-height: 1.5; }
@@ -151,54 +151,39 @@
 
 /* 战场快捷入口：上方查看战局，下方操作工具与设置。 */
 .tactical-app .tac-events { width: min(320px, calc(100% - 80px)); left: max(8px, env(safe-area-inset-left)); }
-/* 绢本题签：上下木轴、双线界栏，展开的入口盖朱印。 */
+/* 暖白纸面，朱砂标出当前操作 */
+.tactical-app {
+  --map-ink: #39342f;
+  --map-blue: #516e90;
+  --map-paper: #fffcf6f7;
+  --map-line: #ded6c7;
+  --map-wash: #f7ead9;
+  --map-shadow: 0 2px 7px #5743231a, 0 0 0 1px #826c493d;
+}
 .tactical-app .tac-rail {
-  position: absolute; z-index: 15; top: 16px; right: max(14px, env(safe-area-inset-right));
-  display: flex; flex-direction: column; gap: 7px; width: 60px; padding: 8px 4px;
-  border-inline: 1px solid #87683e;
-  background:
-    repeating-linear-gradient(0deg, #835c2510 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, #dfc99d, #faf0d6 14%, #f6e8c7 86%, #d6bd8e);
-  box-shadow: inset 0 0 0 3px #f4e4bf, inset 0 0 0 4px #ac8e59, 0 3px 8px #41301938;
+  position: absolute; z-index: 15; top: 12px; right: max(12px, env(safe-area-inset-right));
+  display: flex; flex-direction: column; width: 56px; padding: 4px;
+  background: var(--map-paper); border-radius: 8px; box-shadow: var(--map-shadow);
 }
-.tactical-app .tac-rail::before, .tactical-app .tac-rail::after {
-  content: ""; position: absolute; inset-inline: -5px; height: 7px; border-radius: 2px;
-  background:
-    linear-gradient(90deg, transparent 4px, #c49c58 4px 6px, transparent 6px calc(100% - 6px), #c49c58 calc(100% - 6px) calc(100% - 4px), transparent calc(100% - 4px)),
-    linear-gradient(#563921, #946b40 35%, #4c3221 90%);
-  box-shadow: 0 1px 2px #49331b55; pointer-events: none;
-}
-.tactical-app .tac-rail::before { top: -4px; }
-.tactical-app .tac-rail::after { bottom: -4px; }
 .tactical-app .tac-rail-button, .tactical-app .tac-rail-menu > summary {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  width: 100%; height: 54px; min-height: 44px; padding: 0; list-style: none; cursor: pointer;
-  border: 0; border-radius: 0; background: transparent; color: #383120;
-  font: 600 15px/1.2 "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: clamp(44px, 11.5dvh, 50px); min-height: 44px; padding: 0; list-style: none; cursor: pointer;
+  border: 0; border-radius: 6px; background: transparent; color: var(--map-ink);
+  font: 500 12px/1.2 var(--font-ui);
 }
-.tac-rail-button > span, .tac-rail-menu > summary > span { letter-spacing: 2px; padding-left: 2px; }
 .tac-rail-menu > summary::-webkit-details-marker { display: none; }
 .tac-rail > .tac-rail-button > .ui-icon, .tac-rail-menu > summary > .ui-icon {
-  width: 24px; height: 24px; color: var(--art-ink);
+  width: 17px; height: 17px; color: var(--map-blue);
 }
-.tac-rail-button + .tac-rail-button::before, .tac-rail-menu > summary::before {
-  content: ""; position: absolute; top: -4px; width: 80%; height: 1px;
-  background: linear-gradient(90deg, transparent, #96733d 30% 70%, transparent);
+.tac-rail > [data-ui=faction-toggle] > .ui-icon { color: var(--art-cinnabar); }
+.tac-rail-menu > summary > .ui-icon { color: var(--art-ochre); }
+.tac-rail-menu:last-child > summary > .ui-icon { color: #716d69; }
+.tactical-app .tac-rail-button:is(:active, [aria-expanded=true]),
+.tactical-app .tac-rail-menu:is(:active, [open]) > summary {
+  background: var(--map-wash); color: var(--art-cinnabar);
 }
 @media (hover: hover) {
-  .tactical-app .tac-rail-button:hover, .tactical-app .tac-rail-menu > summary:hover {
-    background: #9b68221a; color: var(--art-cinnabar);
-  }
-}
-.tactical-app .tac-rail-button:active, .tactical-app .tac-rail-menu > summary:active {
-  background: #9b682231;
-}
-.tactical-app .tac-rail-button[aria-expanded=true], .tactical-app .tac-rail-menu[open] > summary {
-  color: #fff2d4; background: var(--art-cinnabar);
-  box-shadow: inset 0 0 0 2px var(--art-cinnabar), inset 0 0 0 3px #f1d5a5;
-}
-.tac-rail > .tac-rail-button[aria-expanded=true] > .ui-icon, .tac-rail-menu[open] > summary > .ui-icon {
-  color: inherit;
+  .tactical-app .tac-rail-button:hover, .tactical-app .tac-rail-menu > summary:hover { background: var(--map-wash); }
 }
 .tac-rail-menu { position: static; }
 .tac-function-sheet, .tac-rail .top-menu {
@@ -231,9 +216,7 @@
   .tactical-app .tac-deck .command-city { flex-basis: 90px; }
   .tactical-app .tac-deck .command-city small, .tactical-app .tac-deck .command-seal { display: none; }
   .tactical-app .tac-deck .command-tabs button { gap: 5px; padding: 0 6px; }
-  .tactical-app .tac-rail { top: 9px; width: 54px; padding-block: 6px; }
-  .tactical-app .tac-rail-button, .tactical-app .tac-rail-menu > summary { height: 44px; gap: 1px; font-size: 13px; }
-  .tac-rail > .tac-rail-button > .ui-icon, .tac-rail-menu > summary > .ui-icon { width: 20px; height: 20px; }
+  .tactical-app .tac-rail { top: 8px; width: 54px; }
   .tactical-app.tac-panel-open .tac-side { right: max(72px, calc(env(safe-area-inset-right) + 62px)); width: min(400px, calc(100% - 88px)); }
   .tac-function-sheet, .tac-rail .top-menu { right: 70px; }
   .tac-command-sheet { right: auto; }
@@ -291,12 +274,17 @@
 }
 .tactical-app .tac-deck:not(.has-city-nav) > .endturn:hover:not(:disabled) { background: var(--art-paper-muted); color: var(--art-pine); }
 .tactical-app .tac-deck > .endturn .ui-icon { width: 16px; height: 16px; }
-.tactical-app .realm-switch { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 4px; gap: 0; }
-.tactical-app .realm-switch button { position: relative; min-height: 28px; padding: 0 4px; border-radius: 0; }
-.tactical-app .realm-switch button[aria-pressed=true] { background: transparent; color: var(--art-pine); font-weight: 600; }
-.tactical-app .realm-switch button[aria-pressed=true]::after { content: ''; position: absolute; bottom: 0; left: 10px; right: 10px; height: 2px; background: var(--art-pine); }
-.tactical-app .realm-row { min-height: 22px; padding: 2px 6px; line-height: 16px; }
-.tactical-app .realm-row.active { background: var(--art-paper-muted); box-shadow: none; }
+.tactical-app .realm-switch { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0; border: 0; }
+.tactical-app .realm-switch button {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 32px; font: 500 12px/1.25 var(--font-ui); padding: 0; color: #675f55; border-radius: 0;
+}
+.tactical-app .realm-switch button[aria-pressed=true] {
+  background: transparent; color: var(--art-cinnabar); box-shadow: inset 0 -2px currentColor;
+}
+.tactical-app .realm-row { min-height: 32px; padding: 2px 10px; font: 400 12px/1.3 var(--font-ui); font-variant-numeric: tabular-nums; }
+.tactical-app .realm-row:last-child { border-bottom: 0; }
+.tactical-app .realm-row.active { box-shadow: inset 3px 0 var(--art-cinnabar); background: var(--map-wash); }
 .tactical-app .realm-row.is-unavailable, .tactical-app .realm-row.is-unavailable small { color: var(--art-muted); }
 .tactical-app .tac-dialog .tac-dialog-close { border: 0; background: transparent; border-radius: 4px; width: 44px; height: 44px; }
 @media (hover: none) {
@@ -335,38 +323,44 @@
 .tactical-app .topbar { padding-top: max(8px, env(safe-area-inset-top)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
 .tactical-app .tac-realm { left: max(8px, env(safe-area-inset-left)); }
 
-/* 纸面信息层：收紧容器留白，用语义淡彩区分资源与功能。 */
-.tactical-app .topbar { padding-bottom: 6px; }
-.tactical-app .topinfo { gap: 16px; }
+/* 顶栏将君主与可用军令放在一起，资源图标沿用各自语义色。 */
+.tactical-app .topbar { padding-bottom: 8px; background: #fffdf8; border-bottom: 1px solid var(--map-line); }
+.tactical-app .topbtns .icon-btn { color: var(--map-blue); }
+.tactical-app .topbtns .icon-btn:hover { background: var(--map-wash); }
+.tactical-app .topinfo { gap: 16px; align-items: center; }
+.tactical-app .topinfo b { color: var(--map-ink); }
+.tactical-app .topinfo .date-badge { color: #736858; }
+.tactical-app .topinfo .fac b { font: 600 15px/1.25 var(--font-ui); }
+.tactical-app .lord-portrait { border-color: var(--map-line); background: var(--map-paper); border-radius: 8px; }
 .tactical-app .realm-heading { gap: 2px; }
-@media (min-width: 1024px) {
-  .tactical-app .topinfo { align-items: center; }
-  .tactical-app .realm-resources { align-self: center; padding-bottom: 0; }
+@media (min-width: 760px) {
   .tactical-app .realm-heading { display: flex; align-items: center; gap: 16px; }
+  .tactical-app .realm-chip { min-height: 30px; padding-inline: 9px; }
 }
-.tactical-app .realm-resources { gap: 12px; }
+.tactical-app .realm-resources { align-self: center; gap: 16px; padding-bottom: 0; border-color: var(--map-line); }
 .tactical-app .resource-group,
-.tactical-app .resource-group + .resource-group { gap: 12px; padding-left: 12px; }
-.tactical-app .topinfo .resource-compact { gap: 5px; }
+.tactical-app .resource-group + .resource-group { gap: 16px; padding-left: 16px; border-color: var(--map-line); }
+.tactical-app .topinfo .resource-compact { gap: 6px; }
 .tactical-app .topinfo .ri {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 24px; height: 24px; border-radius: 5px; flex: none;
-  color: var(--art-water); background: var(--art-water-soft);
+  width: 20px; height: 24px; flex: none; color: var(--map-blue); background: transparent;
 }
-.tactical-app .topinfo .ri.gold { color: var(--art-ochre); background: var(--art-ochre-soft); }
-.tactical-app .topinfo .ri.food { color: var(--art-pine); background: var(--art-pine-soft); }
-.tactical-app .topinfo .ri .ui-icon { width: 15px; height: 15px; }
-.tactical-app .topinfo .res b { font-variant-numeric: tabular-nums; }
-.tactical-app .realm-chip { border-radius: 5px; background: var(--art-pine-soft); border-color: var(--art-line-soft); }
-.tactical-app button.realm-chip { color: var(--art-ochre); background: var(--art-ochre-soft); }
+.tactical-app .topinfo .ri.gold { color: #996421; }
+.tactical-app .topinfo .ri.food { color: var(--art-pine); }
+.tactical-app .topinfo .ri .ui-icon { width: 18px; height: 18px; }
+.tactical-app .topinfo .res b { font-variant-numeric: tabular-nums; font-size: 14px; }
+.tactical-app .realm-chip { color: var(--map-blue); border-radius: 6px; background: #e9eff5; border-color: transparent; }
+.tactical-app button.realm-chip { background: #f9efdc; color: #996421; }
+.tactical-app button.realm-chip:hover { background: #f1dfbd; }
+.tactical-app .realm-chip i { opacity: 1; }
 .tactical-app .hint:empty { display: none; }
 .tactical-app .hint .tac-save-status:only-child { display: block; margin-left: 0; }
 .tactical-app .hint { padding-block: 4px; gap: 4px 12px; }
-.tactical-app .realm-switch { padding: 2px; }
-.tactical-app .realm-switch button { display: flex; align-items: center; justify-content: center; gap: 3px; min-height: 28px; }
-.realm-switch .ui-icon { width: 13px; height: 13px; flex: none; }
-.tactical-app .realm-row.active { box-shadow: inset 2px 0 var(--art-pine); background: var(--art-pine-soft); }
-.tac-events > summary { gap: 6px; padding: 3px 8px; }
+.realm-switch .ui-icon { width: 14px; height: 14px; flex: none; }
+.tac-events { box-shadow: var(--map-shadow); border-radius: 8px; }
+.tac-events > summary { gap: 8px; padding: 4px 10px; background: var(--map-paper); border: 0; border-radius: 8px; }
+.tac-events > summary::after { content: ""; width: 6px; height: 6px; border: solid var(--art-muted); border-width: 1px 1px 0 0; transform: rotate(-45deg); }
+.tac-events[open] > summary::after { transform: rotate(135deg); }
 .tac-events > summary > .ui-icon { width: 16px; height: 16px; flex: none; color: var(--art-ochre); }
 .tac-function-links button { background: transparent; }
 .tac-function-links .ui-icon { box-sizing: content-box; padding: 5px; border-radius: 5px; color: var(--art-pine); background: var(--art-pine-soft); }
@@ -391,9 +385,7 @@
   .tactical-app .topinfo .ri { width: 17px; height: 20px; }
   .tactical-app .tac-deck .command-tabs button { gap: 4px; padding-inline: 4px; }
 }
-@media (pointer: coarse) {
-  .tactical-app .realm-switch button, .tactical-app .realm-row { min-height: 28px; }
-}
+
 
 /* 详情滚动区止于军令台上方，底部操作始终保持可见。 */
 .tactical-app.tac-panel-open .tac-side { bottom: calc(62px + env(safe-area-inset-bottom)); }
@@ -403,6 +395,14 @@
 }
 @media (pointer: coarse) {
   .tactical-app.tac-panel-open .tac-side { margin-bottom: 12px; }
+}
+
+/* 矮横屏按收窄后的事件栏定位，右侧避开快捷入口。 */
+@media (min-width: 641px) and (orientation: landscape) and (max-height: 500px) {
+  .tactical-app .tac-command-sheet {
+    --command-sheet-left: calc(max(8px, env(safe-area-inset-left)) + 292px);
+    max-width: min(640px, calc(100% - var(--command-sheet-left) - max(12px, env(safe-area-inset-right)) - 66px));
+  }
 }
 
 /* 窄屏右侧不足以容纳操作项时，菜单悬浮在事件上方；事件本身始终固定。 */
@@ -424,98 +424,59 @@
   .tac-command-sheet { bottom: 100%; max-height: max(72px, 100dvh - 208px); }
 }
 /* 地图延伸至悬浮军令下方，调度与事件仍在军令上方。 */
-.tac-map-area:has(> .has-city-nav) { --dock-height: calc(78px + env(safe-area-inset-bottom)); }
+.tac-map-area:has(> .has-city-nav) { --dock-height: calc(52px + env(safe-area-inset-bottom)); }
 .tac-map-stage > svg.tac-map { height: calc(100% + var(--dock-height, 0px)); }
 .tactical-app .tac-deck.has-city-nav {
-  --seal-size: 62px;
-  --seal-ring: inset 0 0 0 2px #f9e4b4, inset 0 0 0 4px #68442099, inset 0 0 0 5px #edd5a476, 0 2px 4px #4532174d;
-  z-index: 16; display: grid; grid-template-columns: minmax(0, 1fr) min(55%, 412px) minmax(0, 1fr);
-  height: var(--dock-height); gap: 0; padding-block: 5px calc(11px + env(safe-area-inset-bottom));
+  z-index: 16; display: grid; grid-template-columns: minmax(0, 1fr) min(54%, 292px) minmax(0, 1fr);
+  height: var(--dock-height); gap: 8px; padding-block: 4px calc(12px + env(safe-area-inset-bottom));
   background: none; border: 0; box-shadow: none; pointer-events: none;
-  font-family: "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
 }
 .tactical-app .has-city-nav :is(button, .tac-command-sheet) { pointer-events: auto; }
 .tactical-app .tac-deck.has-city-nav .command-city {
-  justify-self: start; max-width: 100%; padding: 6px 14px; border: 1px solid #977347; border-radius: 3px;
-  background: #fbefd3; box-shadow: inset 0 0 0 2px #fffaea, inset 0 0 0 3px #b08b537a, 0 2px 4px #45321730;
+  justify-self: start; max-width: 100%; min-height: 36px; padding: 2px 10px;
+  border: 0; border-radius: 8px; background: var(--map-paper); box-shadow: var(--map-shadow);
 }
-.tactical-app .tac-deck.has-city-nav .command-city b { font: 600 17px/1.3 "Kaiti SC", STKaiti, KaiTi, serif; }
-.tactical-app .tac-deck.has-city-nav .command-seal,
-.tactical-app .tac-deck.has-city-nav .endturn .ui-icon { display: none; }
-.tactical-app .tac-deck.has-city-nav .command-ops { min-width: 0; width: 100%; }
-
-/* 两枚圆印压住同一段绢面，圆印的外圈与中间按钮共用边界。 */
+.tactical-app .tac-deck.has-city-nav .command-city b { font: 600 14px/1.2 var(--font-ui); color: var(--map-ink); }
+.tactical-app .tac-deck.has-city-nav .command-city small { display: block; margin: 0; font: 400 11px/1.2 var(--font-ui); color: var(--art-muted); white-space: nowrap; }
+.tactical-app .tac-deck.has-city-nav .command-seal { display: none; }
+.tactical-app .tac-deck.has-city-nav .command-ops { min-width: 0; width: 100%; grid-area: 1 / 2; }
 .tactical-app .tac-deck .command-tabs {
-  position: relative; grid-template-columns: var(--seal-size) 1fr 1fr var(--seal-size);
-  gap: 0; align-items: center; isolation: isolate;
-}
-.tactical-app .tac-deck .command-tabs::before {
-  content: ""; position: absolute; z-index: -1; inset: 8px calc(var(--seal-size) / 2);
-  border-block: 1px solid #846439;
-  background: repeating-linear-gradient(0deg, #835c250a 0 1px, transparent 1px 3px), linear-gradient(#f1deb4, #fff5db 24%, #f7eacb 76%, #e3c995);
-  box-shadow: inset 0 2px #fff3ce, inset 0 -2px #fff3ce, inset 0 3px #bc9963, inset 0 -3px #bc9963, 0 3px 5px #45321740;
-}
-.tactical-app .tac-deck .command-tabs::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
-  transform: translate(-50%, -50%) rotate(45deg); background: #957342; outline: 1px solid #f8edce;
+  grid-template-columns: repeat(4, 1fr); padding: 2px; gap: 0;
+  background: var(--map-paper); border-radius: 8px; box-shadow: var(--map-shadow);
 }
 .tactical-app .tac-deck .command-tabs button {
-  width: 100%; min-width: 0; height: 46px; padding: 0; gap: 7px; border: 0; border-radius: 0;
-  font: 600 18px/1.1 "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif; color: var(--art-ink);
+  font: 500 14px/1.25 var(--font-ui); color: var(--map-ink); padding: 0;
 }
-.tactical-app .tac-deck .command-tabs [data-cat=search]::before {
-  content: ""; position: absolute; inset: 16% auto 16% 0; width: 1px;
-  background: linear-gradient(transparent, #997747 28% 72%, transparent);
+.tactical-app .tac-deck .command-tabs .ui-icon { width: 17px; height: 17px; color: var(--map-blue); }
+.tactical-app .command-tabs [data-cat=city] .ui-icon { color: var(--art-pine); }
+.tactical-app .command-tabs [data-cat=search] .ui-icon { color: #a47431; }
+.tactical-app .command-tabs [data-cat=military] .ui-icon { color: var(--art-cinnabar); }
+.tactical-app .tac-deck .command-tabs button + button::before {
+  content: ""; position: absolute; left: -1px; width: 1px; height: 18px; background: var(--map-line);
 }
-.tactical-app .tac-deck .command-tabs .ui-icon { width: 23px; height: 23px; color: var(--art-pine); }
-.tactical-app .tac-deck .command-tabs button:is(:first-child, :last-child),
+.tactical-app .tac-deck .command-tabs button.active,
+.tactical-app .tac-deck .command-tabs button:hover:not(:disabled) { background: var(--map-wash); color: var(--art-cinnabar); }
 .tactical-app .tac-deck.has-city-nav > .endturn {
-  width: var(--seal-size); height: var(--seal-size); padding: 0; margin: 0; border-radius: 50%;
-  display: flex; flex-direction: column; gap: 1px; align-items: center; justify-content: center;
-  font: 600 15px/1.1 "Kaiti SC", STKaiti, KaiTi, "Songti SC", serif;
-  border: 1px solid #694e29; box-shadow: var(--seal-ring); color: #fff3d3;
-  background: linear-gradient(#47765f, #234a3d);
+  grid-area: 1 / 3; height: 36px; padding-inline: 12px; border: 0; border-radius: 7px;
+  background: var(--art-cinnabar); color: white; box-shadow: var(--map-shadow);
+  font: 500 14px/1.2 var(--font-ui);
 }
-.tactical-app .tac-deck .command-tabs button:last-child { background: linear-gradient(#354f4a, #172e2b); }
-.tactical-app .tac-deck .command-tabs button:is(:first-child, :last-child) .ui-icon { color: inherit; }
-.tactical-app .tac-deck.has-city-nav > .endturn {
-  justify-self: end; background: linear-gradient(#be5036, #8c2d20); font-size: 17px;
-}
-.tactical-app .tac-deck.has-city-nav > .endturn span { width: 2em; white-space: normal; }
-.tactical-app .tac-deck.has-city-nav > .endturn::after { content: none; }
-.tactical-app .tac-deck .command-tabs button.active { color: var(--art-cinnabar); background: linear-gradient(transparent, #bc4a2421, transparent); }
-.tactical-app .tac-deck .command-tabs button.active .ui-icon { color: inherit; }
-.tactical-app .tac-deck .command-tabs button.active:is(:first-child, :last-child) {
-  color: #fff3d3; background: var(--art-cinnabar);
-}
-.tactical-app .tac-deck .command-tabs button:focus-visible { outline: 2px solid var(--art-cinnabar); outline-offset: 2px; }
-@media (hover: hover) {
-  .tactical-app .has-city-nav :is(.command-tabs button, .endturn):hover:not(:disabled) { filter: brightness(1.12); }
-}
-@media (max-width: 900px), (max-height: 500px) {
+.tactical-app .tac-deck.has-city-nav > .endturn:hover:not(:disabled) { background: #903522; }
+.tactical-app .tac-deck.has-city-nav > .endturn::after { inset: -4px 0; }
+.tactical-app .tac-deck.has-city-nav > .endturn .ui-icon { display: block; width: 16px; height: 16px; }
+@media (max-width: 760px) {
   .tactical-app .tac-deck.has-city-nav .command-city small { display: none; }
-}
-@media (max-width: 640px) {
-  .tactical-app .tac-deck.has-city-nav { --seal-size: 54px; }
-  .tactical-app .tac-deck.has-city-nav .command-ops { grid-column: 2; grid-row: 1; }
-  .tactical-app .tac-deck.has-city-nav > .endturn { grid-column: 3; grid-row: 1; }
-  .tactical-app .tac-deck.has-city-nav .command-city { grid-column: 1; grid-row: 1; padding-inline: 8px; }
-  .tactical-app .tac-deck .command-tabs::before { inset-block: 5px; }
-  .tactical-app .tac-deck .command-tabs button { gap: 2px; font-size: 15px; }
-  .tactical-app .tac-deck .command-tabs button:is(:first-child, :last-child) { font-size: 14px; }
-  .tactical-app .tac-deck.has-city-nav > .endturn { font-size: 15px; }
-}
-/* 矮横屏的设置卷轴延伸到底部，回合印向内避让。 */
-@media (min-width: 501px) and (max-height: 380px) {
-  .tactical-app .tac-deck.has-city-nav { padding-right: calc(80px + env(safe-area-inset-right)); }
+  .tactical-app .tac-deck.has-city-nav .command-city { padding-inline: 10px; }
+  .tactical-app .tac-deck.has-city-nav > .endturn { padding-inline: 10px; font-size: 14px; }
+  .tactical-app .tac-deck.has-city-nav > .endturn .ui-icon { display: none; }
+  .tactical-app .tac-deck .command-tabs button { gap: 4px; font-size: 14px; }
 }
 @media (max-width: 500px) {
-  .tac-map-area:has(> .has-city-nav) { --dock-height: calc(126px + env(safe-area-inset-bottom)); }
-  .tactical-app .tac-deck.has-city-nav { grid-template-columns: 1fr 54px; gap: 4px; }
-  .tactical-app .tac-deck.has-city-nav .command-ops { grid-column: 1 / -1; grid-row: 2; }
+  .tac-map-area:has(> .has-city-nav) { --dock-height: calc(94px + env(safe-area-inset-bottom)); }
+  .tactical-app .tac-deck.has-city-nav { grid-template-columns: 1fr auto; gap: 6px; }
+  .tactical-app .tac-deck.has-city-nav .command-ops { grid-area: 2 / 1 / 3 / -1; max-width: 292px; justify-self: center; }
   .tactical-app .tac-deck.has-city-nav > .endturn { grid-column: 2; }
-  .tactical-app .tac-deck.has-city-nav .command-city > div { display: flex; align-items: center; gap: 6px; }
-  .tactical-app .tac-deck.has-city-nav .command-city small { display: block; margin: 0; }
+  .tactical-app .tac-deck.has-city-nav .command-city small { display: block; }
 }
 .tactical-app .tac-command-sheet {
   border-radius: 3px;
@@ -523,11 +484,11 @@
   background: color-mix(in srgb, var(--art-paper-raised) 78%, var(--art-ochre-soft));
   box-shadow: 0 4px 12px #293c3218;
 }
-.tactical-app .tac-deck .tac-command-sheet .command-group { padding: 5px; }
+.tactical-app .tac-deck .tac-command-sheet .command-group { padding: 3px; }
 .tactical-app .tac-deck .tac-command-sheet .cmd-card {
   position: relative;
-  min-height: 48px;
-  padding: 5px 12px;
+  min-height: 36px;
+  padding: 2px 10px;
   gap: 8px;
   border-radius: 2px;
   transition: background 160ms ease-out;
@@ -701,4 +662,13 @@
 /* 横向滚动会裁掉资源行外的内容，为增减数字预留一行 */
 @media (max-width: 700px), (orientation: landscape) and (max-height: 500px) {
   .tactical-app .realm-resources { padding-top: 16px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .tactical-app .realm-resources { margin-block: -8px; padding-bottom: 16px; }
+}
+@media (max-width: 700px) {
+  .tactical-app .topinfo .res b { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .tactical-app .tac-deck.has-city-nav { padding-right: calc(76px + env(safe-area-inset-right)); }
 }

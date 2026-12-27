@@ -766,7 +766,7 @@ export class TacticalController {
       const mine = c.owner === game.playerFaction;
       const ready = deployOfficers(s, c.id).length;
       const canAct = s.phase === 'player' && !game.winner;
-      head = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${escapeHtml(c.name)}</b><small>${mine ? `待命 ${ready} 将 · 驻军 ${c.garrison.toLocaleString()}` : '敌境侦察 · 不可下令'}</small></div></div>`;
+      head = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${escapeHtml(c.name)}</b>${mine ? '' : '<small>敌境侦察 · 不可下令</small>'}</div></div>`;
       if (!mine || c.kind !== 'city') {
         controls = `<div class="command-mode">据点驻防<small>驻军 ${c.garrison.toLocaleString()}${c.reserve > 0 ? ` + 藏兵 ${c.reserve.toLocaleString()}` : ''} · 城防 ${c.defense}</small></div>`;
       } else {
