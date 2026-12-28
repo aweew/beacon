@@ -189,7 +189,7 @@ export class TacticalController {
         </div>
         <button class="tac-threat-toggle" data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">${icon('locate')}<span>敌射界</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
         <button data-ui="map-debug" aria-controls="tac-map-debug" aria-pressed="false">${icon('legend')}<span>显示地图层级</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
-      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格预选落点，下一步完成移动。其他军令再点目标确认。</p></div></details></div></details>
+      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格移动，再选攻击、计略或待命。下令前可点「撤销移动」返回原位。</p></div></details></div></details>
         <details class="top-more tac-rail-menu" id="tac-top-more">
           <summary title="设置与存档" aria-label="设置">${icon('railGear')}<span>设置</span></summary>
           <div class="top-menu">
@@ -289,7 +289,7 @@ export class TacticalController {
     this.selection.pending = null; this.selection.approach = null;
     this.cityPeek = null; this.toast = null; this.hoverKey = null;
     this.clearAct();
-    this.message = result.state.armies[a.id] ? message + ' · 下一步完成移动' : '途中火势将使本队全军覆没，可撤回移动';
+    this.message = result.state.armies[a.id] ? message + ' · 请选择军令或待命' : '途中火势将使本队全军覆没，可撤销移动';
     this.render();
   }
 
@@ -311,7 +311,7 @@ export class TacticalController {
   private undoMarch(): void {
     this.march = null; this.toast = null; this.hoverKey = null;
     this.selection.approach = null; this.cityPeek = null;
-    this.message = '已撤回移动';
+    this.message = '已撤销移动';
     this.render();
   }
 
@@ -332,9 +332,10 @@ export class TacticalController {
       this.cityPeek = null; this.toast = null;
       // 回合切换通常只在月末落盘，刚领取的功业和晋封奖励仍须即时保存
       if (command.type !== 'end' || prior.claimedAwards.length !== this.state.claimedAwards.length) this.save();
-      // 走完后还能再走就提示继续；行动完毕且还有可行动部队，提示切换下一队
+      // 行动结束时退出指挥，预选移动仍保留后续军令和撤销入口
       if (command.type === 'army') {
         const acted = this.state.armies[command.armyId];
+        if (!acted?.ap && this.selection.army === command.armyId) this.selection.army = null;
         if (acted?.ap) this.message += this.attackTargets(acted).length ? '。可点攻击或红色目标' : acted.mp ? '。可继续移动' : '。暂无攻击目标，可待命';
         else if (acted && !acted.ap && Object.values(this.state.armies).some(x => x.faction === this.state.game.playerFaction && x.ap)) this.message += '。Tab 可指挥下一队';
       }
@@ -453,7 +454,7 @@ export class TacticalController {
     }, delay);
   }
 
-  /** 放下部队：退出指挥态回到舆图浏览（Esc / 右键 / 棋子旁「放下」共用） */
+  /** 退出指挥，回到舆图浏览 */
   private clearSelection(): void {
     if (!this.finishMarch()) return;
     this.deckCat = null;
@@ -463,11 +464,11 @@ export class TacticalController {
     this.render();
   }
 
-  /** 改选一支部队（地图、势力情报、下一队、出征后共用） */
+  /** 重新点选本队时保留预选落点，切换部队才结算移动 */
   private selectArmy(id: string, focus = false): void {
-    if (!this.finishMarch()) return;
+    if (id !== this.selection.army && !this.finishMarch()) return;
     this.deckCat = null;
-    const a = this.state.armies[id];
+    const a = this.field.armies[id];
     if (!a) return;
     this.selection.army = id; this.selection.city = null; this.selection.pending = null;
     this.selection.approach = null; this.selection.more = null;
@@ -795,10 +796,10 @@ export class TacticalController {
 
     let head: string, controls: string;
     if (this.march && !a) {
-      head = '<div class="command-city"><b>行军将全军覆没</b><button class="mini" data-ui="undo-march">撤回</button><button class="mini" data-ui="deselect">放下</button></div>';
+      head = '<div class="command-city"><b>行军将全军覆没</b><button class="mini" data-ui="undo-march">撤销移动</button><button class="mini" data-ui="confirm-loss">继续行军</button></div>';
       controls = '';
     } else if (a) {
-      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `${a.mp ? `移动力 ${a.mp}` : '移动力已用完'}` : '本月已行动完'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">${icon('book')}详情</button><button class="mini" data-ui="deselect">${icon('close')}放下</button>${this.march ? '<button class="mini" data-ui="undo-march">撤回</button>' : ''}</div>` : '';
+      head = own ? `<div class="command-city command-army"><span class="command-seal">军</span><div><b>${escapeHtml(armyName(s, a))}</b><small class="tac-army-status">${a.morale <= 0 ? '溃退 · 只能撤' : a.ap ? `${a.mp ? `移动力 ${a.mp}` : '移动力已用完'}` : '本月已行动完'} · 士气 ${a.morale}</small></div><button class="mini" data-ui="army-detail">${icon('book')}详情</button>${this.march ? '<button class="mini" data-ui="undo-march">撤销移动</button>' : ''}</div>` : '';
       if (!own) {
         controls = side;
       } else {
@@ -859,7 +860,7 @@ export class TacticalController {
         controls = `<div class="command-ops"><nav class="command-tabs" aria-label="城池军令">${tabs}</nav>${panels}${preview}${side}</div>`;
       }
     } else {
-      head = `<div class="command-empty"><span class="command-seal">令</span><div><b>点一支己方部队，或点一座城</b><small>绿格是走 · 红圈是打 · 金圈是进城</small></div><button class="mini" data-ui="goto">返回己城</button></div>`;
+      head = '<button class="mini tac-home" data-ui="goto">返回己城</button>';
       controls = `${preview}${side}`;
     }
     const canEndTurn = s.phase === 'player' && !game.winner;
@@ -1075,7 +1076,6 @@ export class TacticalController {
         if (!error) { this.preview(command); return; }
         this.reject(h, error); return;
       }
-      if (other && other.id === cmd.id) { this.openArmyDetail(other.id); return; }
       if (other && other.faction === cmd.faction) { this.selectArmy(other.id); this.render(); return; }
       if (other) {
         // 敌军：射程内直接进攻击确认；打不到就亮出走近格，不先生成一条会失败的军令
@@ -1100,7 +1100,7 @@ export class TacticalController {
         this.cancelPending();
         return;
       }
-      // 空地：绿格即移动；否则说明原因，退出指挥只走「放下」、Esc 或右键
+      // 空地：绿格即移动，否则说明原因
       const hint = moveHint(s, cmd, h);
       if (hint.ok) this.stageMarch(cmd, h, [hint.text, hint.note].filter(Boolean).join(' · '));
       else { this.selection.pending = null; this.selection.approach = null; this.reject(h, hint.text); }
@@ -1658,16 +1658,15 @@ export class TacticalController {
         break;
       }
       case 'attack': this.previewAttack(); break;
-      // 待命没有地图目标：点了直接出预览，确认即整队
+      // 待命无需选择目标，直接结算并退出指挥
       case 'wait': {
         const cmd = commandArmy(this.state, this.selection);
-        if (cmd) this.preview({ type: 'army', armyId: cmd.id, action: 'wait' });
+        if (cmd) this.commit({ type: 'army', armyId: cmd.id, action: 'wait' });
         break;
       }
-      // 改看此城：才放下部队、改选城池；误触城池不会再把内政打开
+      // 明确选择「改看此城」后再切换到城池内政
       case 'peek-city': if (this.cityPeek) this.pickCity(this.cityPeek); break;
-      // 棋子旁的「放下」：手机没有右键，这是退出指挥态的常驻入口
-      case 'deselect': this.clearSelection(); break;
+      case 'confirm-loss': if (this.march && this.selection.army && !this.field.armies[this.selection.army]) this.finishMarch(); break;
       case 'deploy': this.deployDialog(); break;
       case 'advisor': this.advisorDialog(); break;
       case 'resources': this.resourcesDialog(); break;
@@ -1705,7 +1704,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>只记四句话：点自己的部队；绿格是走，红圈是打，金圈是进城；移动随下一步操作生效，其他军令再点目标或按 Enter 确认；点空地、点城池都不会把部队弄丢，要放下用「放下」、Esc 或右键。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点撤回、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>待命回气力；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，正月在野武将按登场年份出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机可扰乱已失去反击机会的敌军。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>点未行动的己方部队直接下令。绿格移动，红圈攻击，金圈进城。移动后可攻击、使用战法或计略，也可直接待命。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点「撤销移动」、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>点待命立即恢复气力并结束本队行动；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，正月在野武将按登场年份出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机可扰乱已失去反击机会的敌军。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
     }
   };
 
@@ -1732,7 +1731,7 @@ export class TacticalController {
     const hit = event.target instanceof Element ? event.target.closest<SVGElement>('.tac-entity, .tac-far-city, .tac-hex') : null;
     const key = hit?.dataset.hex;
     this.pointerEntity = key ? { q: Number(key.split(',')[0]), r: Number(key.split(',')[1]) } : null;
-    // 棋子旁的「放下」等 SVG 内按钮：触摸没有 hover 与右键，抬起时按按钮处理
+    // 触摸 SVG 内的按钮时，在抬起时处理
     this.pointerUi = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ui]') : null;
     this.svg.setPointerCapture?.(event.pointerId);
     this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -1798,7 +1797,7 @@ export class TacticalController {
     this.render();
   };
 
-  /** 右键与 Esc 相同：先取消待确认军令，再取消目标选择，最后放下部队 */
+  /** 右键与 Esc 相同：先取消待确认军令，再取消目标选择，最后退出指挥 */
   private contextMenu = (event: MouseEvent): void => {
     event.preventDefault();
     if (this.march) { this.undoMarch(); return; }
@@ -1837,7 +1836,7 @@ export class TacticalController {
     }
     if (event.key === ' ') {
       const cmd = commandArmy(this.state, this.selection);
-      if (cmd) { event.preventDefault(); this.preview({ type: 'army', armyId: cmd.id, action: 'wait' }); }
+      if (cmd) { event.preventDefault(); this.commit({ type: 'army', armyId: cmd.id, action: 'wait' }); }
     }
   };
 }

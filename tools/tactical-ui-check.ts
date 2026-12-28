@@ -246,7 +246,10 @@ for (const button of app.querySelectorAll('.tac-deck.has-army button')) {
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
 assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('移动力'), '指挥栏写出剩余移动力与能否出击');
 assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '出城后地图显示紧凑部队棋子');
-assert.ok(app.querySelector('[data-ui="deselect"]'), '放下按钮移入指挥栏后仍可操作');
+assert.equal(app.querySelector('[data-ui="deselect"]'), null);
+click(`[data-army="${army.id}"] .tac-army-token`);
+assert.equal(app.querySelector('.tac-army-dialog[open]'), null, '重复点未行动的己军保持指挥');
+assert.ok(app.querySelector('[data-ui="wait"]'));
 const token = app.querySelector<SVGRectElement>(`[data-army="${army.id}"] .tac-army-token`)!;
 /** 重新定位军令执行后重绘的行动印 */
 const seal = () => app.querySelector(`[data-army="${army.id}"] .tac-army-action-seal`);
@@ -267,9 +270,9 @@ const selectedGrid = app.querySelector('.tac-grid')?.getAttribute('stroke-opacit
 assert.ok(selectedGrid);
 esc();
 assert.equal(app.querySelector('.tac-grid')?.getAttribute('stroke-opacity'), selectedGrid, '取消选军不改变同一缩放下的棋盘');
-assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '放下后武将仍在地图');
-// 浏览态底栏：只记四句话的入口指引
-assert.ok(app.querySelector('.tac-deck .command-empty b')?.textContent?.includes('点一支己方部队'), '浏览态底栏指引点部队或城');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '退出指挥后武将仍在地图');
+assert.equal(app.querySelector('.tac-deck')?.textContent?.replace(/\s/g, ''), '返回己城结束回合');
+assert.ok(loadGame(dom.window.localStorage)!.armies[army.id].ap, '退出指挥保留本队行动机会');
 // 默认开局没有野外敌军，临时将已出征队伍作为敌方情报样本
 const liveState = (controller as unknown as { state: typeof saved }).state;
 const enemy = liveState.armies[army.id];
@@ -295,7 +298,7 @@ assert.ok(!app.textContent?.includes('先点自己的部队，再点它'), '移�
 enemy.faction = originalFaction;
 click('[data-ui="close-dialog"]');
 esc();
-// 浏览态点城进入经营；点空地不丢选择（放下只走 Esc / 右键 / 「放下」）
+// 浏览态点城进入经营；点空地不丢选择（Esc 或右键退出指挥）
 click(`[data-hex="${hexKey(saved.cityHex.xuchang)}"]`);
 assert.ok(app.querySelector('.tac-deck.has-city-nav .command-tabs'), '选中城池后显示军令分类');
 assert.equal(app.querySelector('.art-city.selected .city-garrison')?.textContent, fmtNum(saved.game.cities.xuchang.garrison), '选中城池题签显示驻军');
@@ -379,6 +382,10 @@ click(targetHex);
 esc();
 assert.ok(!app.querySelector(atTarget));
 click(targetHex);
+click(atTarget);
+assert.equal(app.querySelector('.tac-army-dialog[open], [data-ui="deselect"]'), null);
+assert.ok(app.querySelector('[data-ui="attack"]') && app.querySelector('[data-ui="wait"]'));
+assert.equal(app.querySelector('[data-ui="undo-march"]')?.textContent, '撤销移动');
 click('[data-ui="undo-march"]');
 assert.ok(!app.querySelector(atTarget));
 // 落点旁放置敌方军营，攻击从新位置发起。取消攻击不回滚已完成的行军。
@@ -480,21 +487,20 @@ unit.mp = originalMp;
   }
   host.remove();
 }
-// 继续移动后点待命，仅移动立即落盘，待命仍可取消
+// 继续移动后点待命，一次点击完成移动和整队，自动退出指挥
 const onward = [...reachable(buildingState, unit)].find(([key, reach]) => reach.path.length && !armyAt(buildingState, buildingState.tiles[key]))!;
 click(`[data-hex="${onward[0]}"]`);
 assert.ok(app.querySelector('.tac-march-route'));
 click('[data-ui="wait"]');
 const afterMarch = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(afterMarch.armies[army.id]), onward[0]);
-assert.equal(afterMarch.revision, buildingState.revision + 1);
-assert.ok(afterMarch.armies[army.id].ap);
-assert.ok(app.querySelector('.tac-deck .command-preview')?.textContent?.includes('待命整队'), '待命预览写明收益');
-click('[data-ui="confirm"]');
-assert.equal(loadGame(dom.window.localStorage)!.armies[army.id].ap, false);
+assert.equal(afterMarch.revision, buildingState.revision + 2);
+assert.equal(afterMarch.armies[army.id].ap, false);
+assert.equal(app.querySelector('.tac-deck .command-preview'), null);
+assert.equal(app.querySelector('[data-ui="deselect"]'), null);
+assert.ok(app.querySelector('.tac-deck [data-ui="goto"]'), '待命后直接回到浏览态');
 assert.equal(seal()?.textContent?.trim(), '完');
 assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
-assert.ok(app.querySelector('.tac-deck')?.textContent?.includes('本月已行动完'), '行动完毕写明状态');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
 assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
 // 手动存档槽互不覆盖，读取恢复回合与军令

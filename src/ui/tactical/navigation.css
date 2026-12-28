@@ -112,6 +112,19 @@
 .tactical-app .tac-deck > .endturn .ui-icon { width: 22px; height: 22px; }
 /* 缩小按钮外观，触控热区仍保留 44px 高度。 */
 .tactical-app .tac-deck .endturn::after { content: ""; position: absolute; inset: -6px 0; }
+
+/* 浏览态两项操作并排靠右，触控区只向上下扩展。 */
+.tactical-app .tac-deck > .tac-home,
+.tactical-app .tac-deck > .tac-home + .endturn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  height: 32px; min-height: 32px; padding: 0 10px; border-radius: 6px;
+  font: 400 12px/1 var(--font-ui); white-space: nowrap;
+}
+.tactical-app .tac-deck > .tac-home::after,
+.tactical-app .tac-deck > .tac-home + .endturn::after { content: ""; position: absolute; inset: -7px 0; }
+.tactical-app .tac-deck > .tac-home { margin-left: auto; }
+.tactical-app .tac-deck > .tac-home + .endturn { margin-left: 0; }
+.tactical-app .tac-deck > .tac-home + .endturn .ui-icon { display: none; }
 .tactical-app .tac-deck .tac-deck-side button { min-height: 44px; }
 .tactical-app .tac-deck .tac-deck-side button::after { content: none; }
 
