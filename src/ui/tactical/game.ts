@@ -200,7 +200,6 @@ export class TacticalController {
             <label class="tac-import">${icon('upload')}<span>导入存档</span><input type="file" id="tac-import" accept="application/json,.json"/></label>
             <button data-ui="help">${icon('book')}<span>操作说明</span></button>
             <button data-ui="new">${icon('flag')}<span>新战役</span></button>
-            <a data-scenario-switch href="?${this.state.game.scenario === 'heroes' ? '' : 'scenario=heroes'}">${icon('refresh')}<span>${this.state.game.scenario === 'heroes' ? '史实剧本' : '英雄集结'}</span></a>
           </div>
         </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><div class="tabbar" role="group" aria-label="当前势力"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
@@ -607,10 +606,6 @@ export class TacticalController {
   /** 绘制顶栏、即时军情、页签侧栏、军令台与军情实录 */
   private render(redrawMap = true): void {
     const s = this.state, game = s.game;
-    const heroes = game.scenario === 'heroes';
-    const scenarioSwitch = this.root.querySelector('[data-scenario-switch]')!;
-    scenarioSwitch.setAttribute('href', heroes ? '?' : '?scenario=heroes');
-    scenarioSwitch.innerHTML = `${icon('refresh')}<span>${heroes ? '史实剧本' : '英雄集结'}</span>`;
     if (this.selection.army && !s.armies[this.selection.army]) this.selection.army = null;
     this.renderTopinfo();
     const feedback = this.message ? `<span class="tac-feedback">${escapeHtml(this.message)}</span>` : '';
@@ -1402,12 +1397,17 @@ export class TacticalController {
 
   /** 首次进入和重新开局共用选择器，确认前保留原战局和自动档。 */
   private chooseRuler = (initial: boolean, previousScenario?: ScenarioId): void => {
-    const { scenario, playerFaction } = this.state.game;
+    const { playerFaction } = this.state.game;
+    let scenario = this.state.game.scenario;
     const preview = initial ? this.state.game : createNewGame(undefined, scenario);
     const warning = this.saveMessage.startsWith('未读取') ? '自动档读取失败，开局将尝试覆盖原档。'
       : previousScenario ? '开局将替换另一剧本的自动档。' : initial ? '' : '开局将替换自动档，请先手动存档或导出。';
     const back = previousScenario ? `<a href="${previousScenario === 'heroes' ? '?scenario=heroes' : '?'}">返回原战局</a>` : '';
-    const dialog = this.dialog(`<h1>选择君主 · ${scenario === 'heroes' ? '英雄集结' : '黄巾之乱'}</h1>
+    const dialog = this.dialog(`<h1>新战役 · 选择君主</h1>
+      <div class="scenario-options" role="radiogroup" aria-label="剧本">
+        <label><input type="radio" name="scenario" value="classic" ${scenario === 'classic' ? 'checked' : ''}>史诗剧本</label>
+        <label><input type="radio" name="scenario" value="heroes" ${scenario === 'heroes' ? 'checked' : ''}>英雄集结</label>
+      </div>
       <div class="ruler-list" role="radiogroup" aria-label="君主">${rulerChoices(preview, playerFaction)}</div>
       <footer class="tac-dialog-actions">${warning ? `<small>${warning}</small>` : ''}
         ${initial ? back : '<button data-ui="close-dialog">取消</button>'}
@@ -1430,6 +1430,17 @@ export class TacticalController {
       this.resetBattleView();
       this.deckCat = this.selection.city ? 'city' : null;
       this.paused = false;
+    const list = dialog.querySelector<HTMLElement>('.ruler-list')!;
+    const options = dialog.querySelector('.scenario-options')!;
+    dialog.querySelector('h1')!.after(options);
+    options.addEventListener('change', event => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || (input.value !== 'classic' && input.value !== 'heroes')) return;
+      scenario = input.value;
+      const selected = list.querySelector<HTMLInputElement>('input:checked')?.value ?? playerFaction;
+      list.innerHTML = rulerChoices(createNewGame(undefined, scenario), selected);
+      list.scrollTop = 0;
+    });
       this.message = '';
       this.save();
       dialog.oncancel = null;
@@ -1445,6 +1456,12 @@ export class TacticalController {
     this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
     this.cityPeek = null; this.toast = null;
+      // 刷新时按新剧本续玩，保留其他查询参数。
+      const url = new URL(window.location.href);
+      url.searchParams.delete('heroes');
+      if (scenario === 'heroes') url.searchParams.set('scenario', scenario);
+      else url.searchParams.delete('scenario');
+      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
     this.hoverKey = null; this.topinfoKey = null;
     this.focusSelection();
   }

@@ -539,7 +539,12 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 @media (max-width: 600px) {
   .art-general-profile.tac-army-profile { grid-template-columns: 100%; }
   .tac-army-profile .art-general-portrait { display: block; }
+.ruler-list:has(> :nth-child(21)) { grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); }
   .tac-army-profile .art-general-portrait-frame { position: static; width: 100%; aspect-ratio: auto; mask-image: none; }
+@media (orientation:landscape) and (max-height:500px) {
+  .ruler-list { row-gap:6px; }
+  .ruler-option { padding-block:5px; }
+}
   .tac-army-profile .art-general-portrait .avatar, .tac-army-scene { max-width: min(240px, 30dvh); margin: auto; aspect-ratio: 1; }
   .tac-army-leader { position: absolute; inset: auto 0 0; padding-bottom: 10px; }
   .tac-army-profile .art-general-record { min-height: 0; padding: 12px 16px 20px; gap: 16px; }
@@ -547,7 +552,26 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 
 /* 开局选将：只滚动君主列表，横屏时仍可直接确认。 */
 .tac-dialog.ruler-dialog[open] { width:840px; display:flex; flex-direction:column; }
-.ruler-dialog .tac-dialog-header { flex:none; min-height:44px; }
+.ruler-dialog .tac-dialog-header {
+  flex:none; display:grid; grid-template-columns:1fr auto 1fr; min-height:44px; padding-block:0;
+}
+.ruler-dialog .tac-dialog-close { justify-self:end; }
+.scenario-options { display:flex; gap:12px; }
+.scenario-options label {
+  position:relative; display:grid; place-items:center; height:44px; padding:0 12px;
+  font:14px var(--font-ui); color:var(--art-muted); cursor:pointer;
+}
+.scenario-options input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.scenario-options label:has(:checked) { color:var(--art-cinnabar); font-weight:600; }
+.scenario-options label:has(:checked)::after {
+  content:""; position:absolute; bottom:-1px; width:3em; height:3px; background:currentColor; border-radius:2px;
+}
+.scenario-options label:has(:focus-visible) { outline:2px solid var(--art-cinnabar); outline-offset:-4px; }
+@media (max-width:520px) {
+  .ruler-dialog .tac-dialog-header { grid-template-columns:1fr auto auto; }
+  .scenario-options { gap:0; }
+  .scenario-options label { padding:0 6px; font-size:13px; }
+}
 .ruler-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,168px),1fr)); gap:8px; overflow:auto; padding:2px; }
 .ruler-option { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--art-line); border-radius:6px; cursor:pointer; }
 .ruler-option:has(:checked) { background:var(--art-ochre-soft); }
