@@ -80,26 +80,28 @@
   white-space: nowrap; color: #fff6dc; font: 400 1em/1.2 "Beacon WenKai", var(--font-ui);
 }
 .tactical-app .realm-resources {
-  flex: 1; min-width: 0; align-self: center; gap: 0;
+  flex: 1; min-width: 0; align-self: center; gap: 0; justify-content: safe flex-end;
   overflow-x: auto; scrollbar-width: none; padding: 15px 0; margin-block: -15px; border: none;
 }
 .tactical-app .resource-group, .tactical-app .resource-group + .resource-group {
-  padding: 0; border: none; gap: 0; flex: 2 0 auto; justify-content: space-around;
+  padding: 0; border: none; gap: 0; flex: none;
 }
-.tactical-app .resource-group + .resource-group { flex-grow: 3; }
 .tactical-app .topinfo .realm-chip, .tactical-app .topinfo .resource-compact {
   display: inline-flex; align-items: center; justify-content: center; gap: .32em;
   padding: 0; background: transparent; border: 0; color: #705438; font: inherit;
 }
 .tactical-app .topinfo button.realm-chip { position: relative; min-height: 44px; }
 .tactical-app .topinfo button.realm-chip:hover { color: var(--art-cinnabar); }
-.tactical-app .topinfo .resource-compact { flex: 1 0 auto; padding-inline: .55em; border-left: 1px solid #b4945c63; }
+.tactical-app .topinfo .resource-compact { flex: none; padding-inline: .55em; border-left: 1px solid #b4945c63; }
+.tactical-app .resource-group:last-child .resource-compact:last-child {
+  padding-inline-end: 0;
+}
 .tactical-app .topinfo .ri { order: -1; width: auto; height: auto; }
 .tactical-app .topinfo .ui-icon, .tactical-app .topinfo .ri .ui-icon, .tactical-app .topbtns .icon-btn {
-  color: #a07131; width: 1.45em; height: 1.45em; filter: drop-shadow(0 1px #fff8d4);
+  color: var(--resource-icon); width: 1.45em; height: 1.45em; filter: drop-shadow(0 1px #fff8d4);
 }
 .tactical-app .topinfo b, .tactical-app .topinfo .res b {
-  font: 400 1em/1.22 var(--font-ui); font-variant-numeric: tabular-nums; color: #473421;
+  font: 400 1em/1.22 var(--font-ui); font-variant-numeric: tabular-nums; color: var(--resource-value);
 }
 .tactical-app .topinfo .res b[data-res="city"] { font-family: var(--hud-title); }
 .tactical-app .topinfo .delta { right: 10%; }
@@ -162,7 +164,12 @@
   background: #e9ce9e; color: #664629; border-radius: 3px;
 }
 .tactical-app .realm-row small { font-size: max(11px, .88em); }
-.tactical-app .realm-garrison { display: flex; align-items: center; gap: 3px; color: #503922; }
+#realm-city-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 4px; }
+#realm-city-list .realm-row { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.tactical-app .realm-garrison {
+  display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  font-variant-numeric: tabular-nums; color: #503922;
+}
 .realm-garrison .ui-icon { width: 1.3em; height: 1.3em; color: #875f36; }
 .tactical-app .tac-events > summary { padding: 4px 12px; font-size: max(11px, var(--hud-type) - 1px); }
 

@@ -1,3 +1,7 @@
+/** 长枪步阵的单支枪与单名甲士，沿用图标稿的 64 × 64 坐标 */
+const spear = '<path d="M0 0L5 12 2 15V41H-2V15L-5 12Z"/>';
+const soldier = '<path d="M-10 11L-8 8Q-7 4-2 3L0 0 2 3Q7 4 8 8L10 11Z M-6 13H6L4 19H-4Z M-10 32V25L-5 21 0 24 5 21 10 25V32Z"/>';
+
 /** 军令与导航图标：用三国策略游戏常见的实物剪影，小尺寸仍能认出铜钱、麦穗、人群、文士、头盔与持矛士兵 */
 const paths = {
   save: '<path fill-rule="evenodd" d="M6.2 3.4h11.6v17.2H6.2V3.4zm2.2 3.8h7.2v1.5H8.4V7.2zm0 3.4h7.2v1.5H8.4v-1.5zm0 3.4h4.8v1.5H8.4V14z"/><circle cx="16.2" cy="16.6" r="2.2"/><circle cx="16.2" cy="16.6" r=".75" fill="none" stroke="currentColor" stroke-width="1.1"/>',
@@ -13,6 +17,14 @@ const paths = {
   city: '<path fill-rule="evenodd" d="M3.2 20.6V10.2h2.2V7.6h2.6v2.6h2.2V6.8h3.6v3.4h2.2V7.6h2.6v2.6H20.8v10.4H3.2zm7 0v-5.6h3.6v5.6h-3.6z"/><path d="M9.4 6.8V4.4h5.2v2.4H9.4z"/><path d="M11.2 4.4V2.6h1.6v1.8h-1.6z"/>',
   people: '<circle cx="9" cy="7.4" r="3"/><path d="M3.2 20.6v-2.4A5.8 5.8 0 0 1 14.8 17.8v2.8H3.2z"/><circle cx="16.6" cy="8.2" r="2.3"/><path d="M15.2 20.6v-2.1a4.4 4.4 0 0 1 5.6-4.1v6.2h-5.6z"/>',
   pop: '<circle cx="12" cy="6.5" r="3"/><circle cx="4.5" cy="9" r="2.4"/><circle cx="19.5" cy="9" r="2.4"/><path d="M7.2 20.5v-4.3a4.8 4.8 0 0 1 9.6 0v4.3H7.2zM1 19v-3a3.5 3.5 0 0 1 5.6-2.8 6.4 6.4 0 0 0-1 3.4V19H1zM23 19v-3a3.5 3.5 0 0 0-5.6-2.8 6.4 6.4 0 0 1 1 3.4V19H23z"/>',
+  troops: `<g transform="scale(.375)">
+    <g transform="translate(21 4) scale(.78)">${spear}</g>
+    <g transform="translate(32 0) scale(.6)">${spear}</g>
+    <g transform="translate(43 4) scale(.78)">${spear}</g>
+    <g transform="translate(10 25) scale(.98)">${soldier}</g>
+    <g transform="translate(32 25) scale(.98)">${soldier}</g>
+    <g transform="translate(54 25) scale(.98)">${soldier}</g>
+  </g>`,
   helmet: '<path d="M4.6 12.2c0-4.8 3.3-8 7.4-8s7.4 3.2 7.4 8H4.6z"/><path d="M2.4 12h19.2v2.5H2.4z"/><path d="M4.8 14.5h3.5v6.4c-2.1-.7-3.5-2.6-3.5-4.8v-1.6z"/><path d="M15.7 14.5h3.5v1.6c0 2.2-1.4 4.1-3.5 4.8v-6.4z"/><path d="M11.2 2.2h1.6v3.2h-1.6z"/>',
   general: '<path d="M11.2 6.4 12 3.4l.8 3c2.6.5 4.4 2.6 4.4 5.2H6.8c0-2.6 1.8-4.7 4.4-5.2z"/><path d="M6.2 11.4h11.6v1.8H6.2z"/><circle cx="12" cy="15.4" r="2.6"/><path d="M4.4 21.2c.8-3.4 3.8-5.2 7.6-5.2s6.8 1.8 7.6 5.2H4.4z"/>',
   energy: '<path fill-rule="evenodd" d="M12.4 2.4c.4 3.2 3.8 4.8 4.8 8.2.8 2.8-.6 6.2-3.6 7.6-3.4 1.6-7.2-.4-7.8-3.8-.5-2.8 1.2-5 2.8-6.8.3 2.2 1.4 3.2 2.6 3.2.3-2.6-.2-5.2 1.2-8.4zM12 13.4c1.3 1.2 1.3 2.8 0 4-1.3-1.2-1.3-2.8 0-4z"/>',

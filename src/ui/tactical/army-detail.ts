@@ -35,7 +35,7 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
   </header>
   <div class="tac-army-weapon-line"><strong>${weapon.name}</strong>${weapon.tactic}</div>
   <dl class="tac-army-stats">
-    <div><dt>${icon('helmet')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
+    <div><dt>${icon('troops')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
     <div><dt>${icon('grain')}携粮</dt><dd>${army.food.toLocaleString()}</dd></div>
   </dl>
   <div class="tac-army-meters">${meters.map(([label, value, symbol]) => `<div class="tac-army-meter${label === '士气' && routed ? ' is-routed' : ''}"><div><span>${icon(symbol)}${label}</span><strong>${value}<small> / 100</small></strong></div><meter min="0" max="100" value="${Math.max(0, Math.min(100, value))}" aria-label="${label}">${value} / 100</meter></div>`).join('')}</div>

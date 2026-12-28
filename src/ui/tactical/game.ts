@@ -650,7 +650,7 @@ export class TacticalController {
       ${city ? `<div class="realm-resources" role="group" aria-label="当前据点资源">
         <div class="resource-group" role="group" aria-label="据点与驻军">
           <span class="res resource-compact" title="当前据点"><span class="sr-only">城池</span><i class="ri">${icon('city')}</i><b data-res="city">${escapeHtml(city.name)}</b></span>
-          <span class="res resource-compact" title="驻军"><span class="res-label">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops"></b></span>
+          <span class="res resource-compact" title="驻军"><span class="res-label">兵力</span><i class="ri">${icon('troops')}</i><b data-res="troops"></b></span>
         </div>
         ${city.kind === 'city' ? `<div class="resource-group" role="group" aria-label="钱粮与人口">
           <span class="res resource-compact" title="金钱"><span class="res-label">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold"></b></span>
@@ -953,7 +953,7 @@ export class TacticalController {
           <b>${escapeHtml(city.name)}</b><span class="realm-rank">${rank}</span>
           <small class="realm-city-count">${ready}/${total}</small>
         </span>
-        <small class="realm-garrison">${icon('helmet')}${fmtTroops(city.garrison)}</small>
+        <small class="realm-garrison">${icon('troops')}${fmtTroops(city.garrison)}</small>
       </button>`;
     }).join('')
       : '<p class="realm-empty">暂无城池，可指挥部队夺城。</p>';

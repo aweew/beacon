@@ -13,8 +13,18 @@ const CITY_FILTERS: [CityIntelView['filter'], string][] = [['all', '全部'], ['
 /** 渲染据点行，点击后定位到地图 */
 const renderCityRows = (list: HTMLElement, state: GameState, cities: City[], onPickCity: (id: string) => void, emptyHtml: string): void => {
   list.innerHTML = cities.length ? cities.map(c => `<button class="intel-entry intel-city-entry" data-city="${escapeHtml(c.id)}">
-    <span class="intel-city-heading"><b>${escapeHtml(c.name)}</b><span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}</span><span class="intel-city-owner ${c.owner === state.playerFaction ? 'is-mine' : ''}">${escapeHtml(c.owner ? state.factions[c.owner].name : '无主')}</span><span class="intel-city-chevron" aria-hidden="true">›</span></span>
-    <span class="intel-city-numbers"><span title="驻军"><span class="sr-only">驻军</span>${icon('helmet')}<strong>${fmtTroops(c.garrison)}</strong></span><span title="金钱"><span class="sr-only">金钱</span>${icon('coin')}<strong>${fmtTroops(c.gold)}</strong></span><span title="粮草"><span class="sr-only">粮草</span>${icon('grain')}<strong>${fmtTroops(c.food)}</strong></span></span>
+    <span class="intel-city-heading"${c.owner ? ` style="--city-owner-color:${escapeHtml(state.factions[c.owner].color)}"` : ''}>
+      <b>${escapeHtml(c.name)}</b>
+      <span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}</span>
+      <span class="intel-city-owner ${c.owner === state.playerFaction ? 'is-mine' : ''}">${c.owner ? icon('flag') + escapeHtml(state.factions[c.owner].name) : '无主'}</span>
+      <span class="intel-city-chevron" aria-hidden="true">›</span>
+    </span>
+    <span class="intel-city-numbers">
+      <span title="武将"><span class="sr-only">武将</span>${icon('general')}<strong>${c.owner ? cityGenerals(state, c.id).filter(g => g.faction === c.owner && g.debutYear <= state.year).length : 0}</strong></span>
+      <span title="驻军"><span class="sr-only">驻军</span>${icon('troops')}<strong>${fmtTroops(c.garrison)}</strong></span>
+      <span title="金钱"><span class="sr-only">金钱</span>${icon('coin')}<strong>${fmtTroops(c.gold)}</strong></span>
+      <span title="粮草"><span class="sr-only">粮草</span>${icon('grain')}<strong>${fmtTroops(c.food)}</strong></span>
+    </span>
   </button>`).join('') : emptyHtml;
   list.querySelectorAll<HTMLButtonElement>('[data-city]').forEach(button => button.addEventListener('click', () => onPickCity(button.dataset.city!)));
 };
