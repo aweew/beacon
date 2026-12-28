@@ -151,11 +151,11 @@ export class TacticalController {
     else this.scheduleAi();
   }
 
-  /** 按单格屏幕宽度设置初始视野，宽屏仍保留山林细节 */
-  private defaultViewWidth(): number {
-    const cellPixels = Math.min(window.innerWidth, window.innerHeight) < 520 ? 36 : 44;
+  /** 横屏初始取景兼顾相邻据点，超宽屏保留近景山林 */
+  private defaultViewWidth = (): number => {
+    const cellPixels = Math.min(64, Math.max(23, Math.min(window.innerWidth / 24, window.innerHeight / 11.8)));
     return Math.min(SCENERY_VIEW_WIDTH, window.innerWidth * Math.sqrt(3) * HEX_SIZE / cellPixels);
-  }
+  };
 
   /** 挂载旧版舆图顶栏、持久 SVG、页签侧栏与军令台，重绘不会累积监听器 */
   private mount(): void {
@@ -485,8 +485,14 @@ export class TacticalController {
     this.renderMap();
   }
 
-  /** 聚焦实体所在坐标 */
-  private focus(h: Hex): void { const p = hexPixel(h); this.view.x = p.x - this.view.w / 2; this.view.y = p.y - this.view.h / 2; }
+  /** 定位时从战场中心让出底部两排军令占用的高度，手动拖动仍使用原始坐标 */
+  private focus = (h: Hex): void => {
+    const p = hexPixel(h);
+    const { width, height } = this.svg.getBoundingClientRect();
+    const inset = width && height ? Math.min(52, height * .14) * this.view.w / width : 0;
+    this.view.x = p.x - this.view.w / 2;
+    this.view.y = p.y - this.view.h / 2 + (this.selection.city ? inset : 0);
+  };
 
   /** 14 级保持原来的 64px 格宽，15 级沿用同一倍率再放大一档 */
   private zoomScale(rect = this.svg.getBoundingClientRect()) {
@@ -525,6 +531,10 @@ export class TacticalController {
     }
     this.view.screenWidth = rect.width || undefined;
     this.renderMapDebug();
+    // 远山只随观察位置缓慢移动，独立于地格命中与 SVG 预绘缓存。
+    this.root.classList.toggle('is-atlas', this.view.w > SCENERY_VIEW_WIDTH);
+    const panoramaX = (this.view.x + this.view.w / 2) / (this.state.width * Math.sqrt(3) * HEX_SIZE);
+    this.root.style.setProperty('--panorama-x', `${Math.max(0, Math.min(100, panoramaX * 100)).toFixed(2)}%`);
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
     const previous = this.renderedView;
     // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。

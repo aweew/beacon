@@ -3,7 +3,7 @@ import { PORTRAIT_ART_GENERATED } from './portrait-art.generated';
 
 /** 灰绿绢本舆图基础色；远近景共用，操作状态由独立覆盖层表达 */
 export const MAP_PALETTE: Record<Ground, string> = {
-  plain: '#e5e8d9', forest: '#b8cbb4', hill: '#d3cfb6', mountain: '#a5b5a1', water: '#99bdb7',
+  plain: '#e5e8d9', forest: '#b8cbb4', hill: '#d3cfb6', mountain: '#a5b5a1', water: '#a0cbd0',
 };
 
 /** 原画成品必须使用本地资源，裁切后保留完整头像安全区 */
@@ -59,11 +59,17 @@ export const preloadPortraitArt = (id: string): Promise<void> => {
   return promise;
 };
 
-/** 捕获动态 SVG 图片失败，移去覆盖图后露出已渲染的回退肖像 */
+/** 捕获动态 SVG 图片失败，移去覆盖图后露出矢量地形或回退肖像 */
 export const mountArtFallback = (root: HTMLElement): void => {
   root.addEventListener('error', event => {
     const target = event.target;
-    if (!(target instanceof Element) || !target.matches('image[data-portrait-art]')) return;
+    if (!(target instanceof Element)) return;
+    if (target.matches('image[data-terrain-art], img[data-city-thumbnail], image[data-city-art]')) {
+      if (target.matches('image')) target.nextElementSibling?.removeAttribute('display');
+      target.remove();
+      return;
+    }
+    if (!target.matches('image[data-portrait-art]')) return;
     const src = target.getAttribute('href');
     if (src) unavailable.add(src);
     target.remove();

@@ -99,10 +99,10 @@ dialog:is(.tac-dialog, .action-dialog, .highlight-dialog, .display-help)::backdr
 .tactical-app .tac-road-casing { stroke: #fff1d2; stroke-width: 3.5; opacity: .75; }
 .tactical-app .tac-road { stroke: #886442; stroke-width: 1.2; opacity: .65; }
 .tactical-app .tac-bridge { stroke: #748679; }
-.tactical-app .tac-map :is(.tac-far-name, .wall-name) { font-family: "Kaiti SC", KaiTi, "Songti SC", STSong, serif; font-weight: 600; }
+.tactical-app .tac-map :is(.tac-far-name, .wall-name, .flag-name, .tac-army-banner text) { font-family: var(--hud-title); font-weight: 400; }
 .tactical-app .tac-far-name { fill: var(--art-ink); stroke: #f7edcf; }
-.tactical-app .art-city .city-name { font-weight: 600; paint-order: normal; stroke: none; }
-.tactical-app .art-city.selected .city-name { fill: var(--art-pine); }
+.tactical-app .art-city .city-name { font-size: 12px; fill: #fff8df; paint-order: normal; stroke: none; }
+.tactical-app .art-city .city-garrison { font: 400 11px var(--font-ui); font-variant-numeric: tabular-nums; }
 .art-city-scene { width: 100%; height: auto; display: block; }
 .tactical-app .city-art { margin: -8px -14px 12px; border-bottom: 1px solid var(--art-line-soft); background: #eaf0eb; }
 .tactical-app .city-art .art-city-scene { max-height: 106px; }

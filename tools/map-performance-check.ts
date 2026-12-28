@@ -97,6 +97,7 @@ flushFrame();
 assert.ok(Math.abs(Number(debug.textContent!.split(' ')[1]) - (startLevel - 3)) < .001);
 app.querySelector('[data-ui="overview"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 assert.match(debug.textContent!, /层级 0 \/ 15 · 远景\n.*\n.*格线 隐藏/);
+assert.ok(app.classList.contains('is-atlas'), '全国视野以绢面填充两侧留白');
 const farNode = svg.firstElementChild;
 pointer('pointerdown', 200);
 pointer('pointermove', 500);
@@ -115,6 +116,7 @@ app.querySelector<HTMLButtonElement>('[data-ui="zoom-out"]')!.click();
 assert.ok(debug.textContent!.startsWith('层级 0 / 15'));
 app.querySelector('[data-ui="focus"]')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
 assert.ok(svg.querySelector('.tac-ground'), '从全国定位后恢复近景地格');
+assert.ok(!app.classList.contains('is-atlas'), '定位后恢复战区山水');
 assert.ok(svg.querySelector('symbol#art-city-capital'), '恢复近景时重新接入美术母版');
 // 新上限比 64px 更大，缩小一档回到原来的最近视野
 for (let i = 0; i < 20; i++) svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));

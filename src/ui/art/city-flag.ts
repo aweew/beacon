@@ -65,7 +65,7 @@ export const cityFlag = (color: string, surname: string, seed: string, layout: S
         <svg width="${number(sliceWidth)}" height="${HEIGHT}" viewBox="${number(x)} 0 ${number(sliceWidth)} ${HEIGHT}" overflow="hidden">
           <rect width="${width}" height="${HEIGHT}" fill="${escapeHtml(color)}"/>
           <path d="M0 .4H${width}M0 ${HEIGHT - .4}H${width}M${width - .4} 0V${HEIGHT}" fill="none" stroke="#f2e9d2" stroke-opacity=".7" stroke-width=".55"/>
-          <text class="flag-name" x="${width / 2}" y="11.7" style="font-size:11.5px;stroke-width:.35px">${escapeHtml(surname)}</text>
+          <text class="flag-name" x="${width / 2}" y="11.2" style="font-size:10.5px;stroke:none">${escapeHtml(surname)}</text>
           <rect width="${width}" height="${HEIGHT}" fill="#18251e" opacity="${shades[0]}">${animation('opacity', shades)}</rect>
         </svg>
       </g>

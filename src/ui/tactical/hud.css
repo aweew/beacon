@@ -1,0 +1,51 @@
+/* 题签只收录汉字，数字和正文沿用系统界面字体。 */
+@font-face {
+  font-family: "Beacon WenKai";
+  src: url('/fonts/wenkai-hud.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+/* 山河舆图。山谷远景留在视窗边缘，田畴、地形和战术标记由 SVG 随镜头移动。 */
+#app.tactical-app {
+  --art-paper: #f3ebdd;
+  --art-paper-raised: #fff9eb;
+  --art-paper-muted: #e9dfc9;
+  --art-ink: #514334;
+  --art-muted: #70604b;
+  --art-line: #c9ac7d;
+  --art-line-soft: #dccba9;
+  --art-cinnabar: #a94336;
+  --art-ochre: #855825;
+  --map-wash: #ecd4af80;
+  --map-paper: #fff5e1f5;
+  --map-shadow: 0 2px 5px #41291635, 0 1px 1px #67401f70;
+  --rim: #b4945c;
+  --gilt: #f5d49a;
+  --paper-grain: url('../art/hud/fibre.webp');
+  --parchment: var(--paper-grain), linear-gradient(108deg, #f3e2c6f7, #fff6e4f5 48%, #f1dfbff7);
+  --lacquer: var(--paper-grain), linear-gradient(#664934, #463124 68%, #513726);
+  --red-lacquer: var(--paper-grain), linear-gradient(165deg, #bd4c35, #982f24 68%, #b6402d);
+  --inlay: inset 0 0 0 1px #744322, inset 0 0 0 2px #edc589;
+  --command-height: clamp(36px, 5.8dvh, 52px);
+  --command-width: clamp(290px, 42vw, 620px);
+  --edge: clamp(9px, 1.5vw, 24px);
+  --face: clamp(40px, min(10dvh, 11vw), 64px);
+  --hud-title: "Beacon WenKai", "Kaiti SC", KaiTi, "Songti SC", var(--font-ui);
+  --hud-type: clamp(12px, 1.25vw, 15px);
+  background: #f2ebd9 url('/art/landscape/valley.webp') var(--panorama-x, 50%) top / 106% 100% no-repeat;
+  min-height: 0;
+}
+.tactical-app :is(.topinfo, .tac-realm, .tac-rail, .tac-deck, .tac-events, .tac-map) {
+  font-synthesis-weight: none;
+}
+#app.tactical-app.is-atlas { background: var(--paper-grain), #e5e8d9; }
+.tactical-app .tac-map-area { background: transparent; }
+[data-city-thumbnail] + .realm-city-icon { display: none; }
+.tactical-app .tac-road-casing { stroke: #fff4d2; stroke-width: 4px; opacity: .88; }
+.tactical-app .tac-road { stroke: #b6884d; stroke-width: 1.65px; opacity: .92; }
+.tac-map .tac-cost { paint-order: stroke; stroke: #fffae9; stroke-width: 3px; font-weight: 400; }
+.tactical-app .art-city > image { filter: drop-shadow(0 2px 1.5px #402e1c55); }
+/* 指挥时地格、军阵和行动消耗优先于城池原画。 */
+.tac-map:has(.art-ranges .tac-move) .art-city { opacity: .75; }

@@ -35,12 +35,12 @@ assert.ok(gridInk(700, 1280) > gridInk(1000, 1280));
 assert.ok(gridInk(300, 390) > 0);
 const closeView = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, w: SCENERY_VIEW_WIDTH })}</svg>`).window.document;
 assert.ok(closeView.querySelectorAll('.art-scenery use').length > 0);
-// 详细位图城池只在 13 级及以上出现，0–12 级仍用矢量母版；未写层级按最高细节档处理
-const coarse = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: 12 })}</svg>`).window.document;
-assert.ok(coarse.querySelector('.art-city use'), '12 级仍渲染矢量城池');
-assert.ok(!coarse.querySelector('.art-city image'), '12 级不出现位图城池');
+// 详细位图按缩放阈值切换；未写层级按最高细节档处理
+const coarse = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: CITY_ART_MIN_LEVEL - 1 })}</svg>`).window.document;
+assert.ok(coarse.querySelector('.art-city use'), '低于阈值时仍渲染矢量城池');
+assert.ok(!coarse.querySelector('.art-city image'), '低于阈值时不出现位图城池');
 const detail = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: CITY_ART_MIN_LEVEL })}</svg>`).window.document;
-assert.ok(detail.querySelector('.art-city image'), '13 级切换为位图城池');
+assert.ok(detail.querySelector('.art-city image'), '达到阈值时切换为位图城池');
 assert.ok(new JSDOM(`<svg>${renderTacticalMap(state, selection, viewport)}</svg>`).window.document.querySelector('.art-city image'), '渲染工具未写层级时默认走位图分支');
 
 const dom = new JSDOM(`<main><svg>${html}</svg>${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-inspect')}${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-victory')}</main>`);
@@ -93,6 +93,15 @@ assert.equal(shorelineArt({ ...state, tiles: allWater }, water), '', '连续水�
 (globalThis as Record<string, unknown>).Element = dom.window.Element;
 const root = document.querySelector('main')!;
 mountArtFallback(root);
+assert.equal(root.querySelectorAll('image[data-terrain-art]').length, 9, '山林三类地形各有三个变体');
+assert.equal(middle.querySelector('image[data-terrain-art]'), null, '中景不加载近景山林');
+for (const selector of ['image[data-terrain-art]', 'image[data-city-art]']) {
+  const painting = root.querySelector(selector)!;
+  const fallback = painting.nextElementSibling!;
+  assert.equal(fallback.getAttribute('display'), 'none', '位图正常时不重复显示矢量图');
+  painting.dispatchEvent(new dom.window.Event('error'));
+  assert.ok(!painting.isConnected && fallback.isConnected && !fallback.hasAttribute('display'), '位图失败后保留矢量图');
+}
 root.insertAdjacentHTML('beforeend', '<svg id="fallback-check"><g class="fallback-face"></g><image data-portrait-art="test" href="/missing.webp"/><text>囚</text></svg>');
 root.querySelector('#fallback-check image')!.dispatchEvent(new dom.window.Event('error'));
 assert.equal(root.querySelector('#fallback-check image'), null);
