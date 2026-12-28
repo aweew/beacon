@@ -817,10 +817,16 @@ export class TacticalController {
         controls = `<div class="command-mode">据点驻防<small>驻军 ${c.garrison.toLocaleString()}${c.reserve > 0 ? ` + 藏兵 ${c.reserve.toLocaleString()}` : ''} · 城防 ${c.defense}</small></div>`;
       } else {
         head = '';
-        const internal = (action: 'commerce' | 'agriculture' | 'defense' | 'settle' | 'search' | 'treasure' | 'conscript' | 'reserve' | 'recruit', name: string, desc: string, ic: IconName, primary = false): string => {
+        const internal = (action: 'commerce' | 'agriculture' | 'defense' | 'settle' | 'search' | 'treasure' | 'conscript' | 'reserve' | 'recruit', name: string, cost: string | { resource: 'gold' | 'food'; amount: number }, ic: IconName): string => {
+          const desc = typeof cost === 'string' ? cost : `${cost.resource === 'gold' ? '钱' : '粮'}${cost.amount}`;
+          const shortage = typeof cost !== 'string' && c[cost.resource] < cost.amount ? cost.resource : null;
           const error = commandError(s, { type: 'internal', cityId: c.id, action })
             ?? (ready === 0 ? '本城无待命武将，已行动武将下月恢复' : null);
-          return `<button data-internal="${action}" ${canAct && !error ? '' : 'disabled'} class="cmd-card${primary ? ' primary' : ''}" title="${escapeHtml(error ?? desc)}">${icon(ic)}<span class="cmd-tx"><b>${name}</b>${s.realm.ap < 1 ? '' : `<small>${escapeHtml(desc)}</small>`}</span></button>`;
+          // 缺资源时保留点击反馈，实际军令仍由核心校验。
+          const canClick = canAct && ready > 0 && s.realm.ap > 0 && (!error || shortage);
+          const hint = error ?? (shortage ? `${shortage === 'gold' ? '钱' : '粮'}不足（需${desc}）` : desc);
+          const detail = s.realm.ap < 1 ? '' : `<small${shortage ? ` data-shortage="${shortage}"` : ''}>${escapeHtml(desc)}</small>`;
+          return `<button data-internal="${action}" ${canClick ? '' : 'disabled'} class="cmd-card" title="${escapeHtml(hint)}">${icon(ic)}<span class="cmd-tx"><b>${name}</b>${detail}</span></button>`;
         };
         const groups: Record<DeckCat, string> = {
           personnel: [
@@ -829,14 +835,14 @@ export class TacticalController {
             `<button data-ui="advisor" ${canAct ? '' : 'disabled'} class="cmd-card" title="任免本势力军师">${icon('book')}<span class="cmd-tx"><b>军师</b><small>任免</small></span></button>`,
           ].join(''),
           city: [
-            internal('commerce', '兴商', `钱${DEVELOPMENT_COST}`, 'market'),
-            internal('agriculture', '屯田', `钱${DEVELOPMENT_COST}`, 'grain'),
-            internal('defense', '修城', `钱${DEVELOPMENT_COST}`, 'shield'),
-            internal('settle', '安民', '粮200', 'people'),
+            internal('commerce', '兴商', { resource: 'gold', amount: DEVELOPMENT_COST }, 'market'),
+            internal('agriculture', '屯田', { resource: 'gold', amount: DEVELOPMENT_COST }, 'grain'),
+            internal('defense', '修城', { resource: 'gold', amount: DEVELOPMENT_COST }, 'shield'),
+            internal('settle', '安民', { resource: 'food', amount: 200 }, 'people'),
           ].join(''),
           search: [
-            internal('search', '搜索', '钱100', 'talent'),
-            internal('treasure', '寻宝', '钱150', 'treasure'),
+            internal('search', '搜索', { resource: 'gold', amount: 100 }, 'talent'),
+            internal('treasure', '寻宝', { resource: 'gold', amount: 150 }, 'treasure'),
           ].join(''),
           military: [
             internal('conscript', '募兵', '钱200·粮150', 'flag'),
@@ -1604,7 +1610,20 @@ export class TacticalController {
     }
     const internal = el.closest<HTMLButtonElement>('[data-internal]');
     if (internal?.disabled) return;
-    if (internal && this.selection.city) { this.commit({ type: 'internal', cityId: this.selection.city, action: internal.dataset.internal as 'commerce' }); return; }
+    if (internal && this.selection.city) {
+      const shortage = internal.querySelector<HTMLElement>('[data-shortage]')?.dataset.shortage;
+      this.commit({ type: 'internal', cityId: this.selection.city, action: internal.dataset.internal as 'commerce' });
+      if (shortage) {
+        const resource = this.topinfo.querySelector(`[data-res="${shortage}"]`)?.closest('.res');
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        resource?.animate?.([
+          { backgroundColor: 'transparent', transform: 'none' },
+          { backgroundColor: 'rgba(190, 73, 52, .2)', transform: reduced ? 'none' : 'translateY(-4px)', offset: .4 },
+          { backgroundColor: 'transparent', transform: 'none' },
+        ], { duration: 320, easing: 'ease-out' });
+      }
+      return;
+    }
     const button = el.closest<HTMLElement>('[data-ui]');
     if (button) this.handleUiButton(button);
   };

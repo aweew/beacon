@@ -238,6 +238,7 @@
 .tactical-app .tac-deck .tac-command-sheet .cmd-tx { gap: 1px; }
 .tactical-app .tac-deck .tac-command-sheet .cmd-tx b { font-size: var(--hud-type); line-height: 1.2; }
 .tactical-app .tac-deck .tac-command-sheet .cmd-tx small { font-size: max(11px, var(--hud-type) - 2px); line-height: 1.25; }
+.tactical-app .tac-deck .tac-command-sheet .cmd-card .cmd-tx small[data-shortage] { color: var(--art-cinnabar); }
 .tactical-app .tac-deck .tac-command-sheet .cmd-card + .cmd-card::before { background: #ba8d556e; }
 .tactical-app .tac-deck > .endturn:not(:disabled):hover { filter: brightness(1.09); }
 .tactical-app .tac-deck.has-city-nav > .endturn {
