@@ -45,6 +45,11 @@ const paths = {
   muted: '<path d="M4.2 9.2h3.4L12.4 5v14l-4.8-4.2H4.2V9.2z"/><path d="m15.2 8.4 5.4 5.4-1.6 1.6-5.4-5.4 1.6-1.6zm5.4 0-1.6-1.6-5.4 5.4 1.6 1.6 5.4-5.4z"/>',
   close: '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/>',
   legend: '<path fill-rule="evenodd" d="M3.4 6.4 8.4 4.2l6.2 2.2 6-2.2v13.8l-6 2.2-6.2-2.2-5 2.2V6.4zm5-1v12.4h1.2V5.4H8.4zm6.2 2.2v12.4h1.2V7.6h-1.2z"/>',
+  /* 战场军令：重檐、交剑、铺面与包铜盾 */
+  pavilion: '<path d="M11 1h2v2q3 3 9 3l-2 2H4L2 6q6 0 9-3zM5 9h14l3 3H2zm0 4h3v6H5zm5 0h4v6h-4zm6 0h3v6h-3zM3 20h18l2 2H1z"/>',
+  swords: '<path d="m2 2 4 1 12 13-2 2L3 6zm12 17 5-5 1.4 1.4-5 5zm3.6 0L19 17.6l3.8 3.8-1.4 1.4zM22 2l-1 4-6 6-3-3 6-6zM9 12l3 3-4 3-2-2zM4 15.4 5.4 14l5 5L9 20.4zm-3 6 4-4L6.5 19l-4 4z"/>',
+  market: '<path fill-rule="evenodd" d="M2 3q10 2 20 0l-2 3H4zm3 4h14l4 5q-2 3-5 0-2 3-4 0-2 3-4 0-2 3-4 0-3 3-5 0zm-2 7h3v5h3v-4h6v4h3v-5h3v6h2v2H1v-2h2z"/>',
+  shield: '<path fill-rule="evenodd" d="M12 1q5 3 10 3v7q0 8-10 12Q2 19 2 11V4q5 0 10-3zm0 3Q8 6 5 6v5q0 6 7 9 7-3 7-9V6q-3 0-7-2zm0 1v14q-6-3-6-8V7z"/>',
   /* 舆图题签：旌旗、帛书、编简、铜轮 */
   railBanner:
     '<path d="M4 22V6H2.8L5 1l2.2 5H6v16zM7 5C12 1 15 9 23 4l-4 6 3 4c-7 5-11-3-15 1z" fill-rule="evenodd"/><path d="M7 16c5-3 8 3 14 1-6 5-10-2-14 2z"/>',

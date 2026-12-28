@@ -294,3 +294,12 @@ src/ui/art/tokens.css           统一语义色、字体、间距与状态
 ### 验证
 
 `npx tsc --noEmit`、`pnpm build` 通过；`.shot/event-banner-check.ts`（jsdom）结构与结算断言全部通过；无头 Chrome 实拍（demo 页 `.shot/demo-light.png` 与三事件同框 `.shot/event-banner-static-new.png`）目检题字、诗句、钤印、角饰、题签、抉择区排布正确。
+
+## 15. 横屏山河舆图与军令台
+
+- 主界面以暖白宣纸、朱砂印、铜边漆器为主。主公圆框和武将详情使用已登记肖像，调度名册继续用轻量头像。回合沿用战报的计数口径，驻军、铜钱、粮草和人口随选城切换。城池等级按小、中、大、特大四档依次标为 1 至 4 级。
+- `public/art/landscape/` 第一版包含山谷全景、田畴纹理和山地、丘陵、树林各三幅。使用 h3y-image 的 Qwen-Image 2.1 根据原创文字描述生成，分别合成调色、裁切去底并转成 WebP。未取用参考游戏画面。外部服务的商用授权条件尚未单独核验。
+- 远山与村落烘托战区环境，军事地形以格位、河岸和行动范围为准。田畴与山林跟随地图坐标，山林或城图加载失败时回退矢量。近景城图从第 10 档开始显示。天下视野仅保留简化舆图与绢面留白。
+- `src/ui/art/hud/` 收录本次绘制的角纹、印记、悬饰、兵符 SVG 和程序生成的纸纹。文字及状态由界面绘制，视觉规则集中在 `src/ui/tactical/hud.css`。新开或自动续玩进入己方主城时展开政务，事件记录与二级军令互斥。
+- 题签使用霞鹜文楷常规体，数字、费用与战报正文用系统无衬线体。956×440 下页签和城名 12px，近景城名上限 13px。用朱砂底和留白表现主次，保持 400 字重及原有触控区域。
+- `public/fonts/wenkai-hud.woff2` 为 LXGW WenKai v1.250 Regular 的网页子集，来源为 [lxgw-wenkai-webfont 1.7.0](https://www.npmjs.com/package/lxgw-wenkai-webfont/v/1.7.0)，许可见 [SIL OFL 1.1](../public/fonts/OFL.txt)。按主界面短标题、地名、势力及人物姓名提取 610 个汉字，内部名为 Beacon WenKai。新增用字、李譔的「譔」等字库未覆盖的字形按系统楷体、宋体和界面字体顺序回退。
