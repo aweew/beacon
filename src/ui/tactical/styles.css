@@ -65,11 +65,15 @@
 .tac-map-tools .ui-icon { width:14px; height:14px; }
 .tactical-app .tac-map-tools .tac-panel-toggle { display:none; }
 .tactical-app .tac-map-tools .tac-threat-toggle { width:auto; gap:3px; padding:0 4px; white-space:nowrap; color:var(--art-ink); }
+.tac-function-links [data-ui="roster-all"] { grid-column:1 / -1; justify-content:space-between; font-family:var(--font-ui); }
+@media (max-height: 360px) {
+  .tactical-app .tac-function-links button { min-height:36px; padding-block:4px; }
+}
 .tac-tool-switch { display:block; width:22px; height:14px; padding:2px; border-radius:7px; background:var(--art-muted); }
 .tac-tool-switch::before { content:""; display:block; width:10px; height:10px; border-radius:50%; background:var(--art-paper-raised); transition:transform 150ms ease-out; }
 .tactical-app .tac-map-tools [aria-pressed=true] { background:var(--art-paper-muted); color:var(--art-pine); }
-.tac-map-tools [aria-pressed=true] .tac-tool-switch { background:var(--art-pine); }
-.tac-map-tools [aria-pressed=true] .tac-tool-switch::before { transform:translateX(8px); }
+.tac-function-sheet [aria-pressed=true] .tac-tool-switch { background:var(--art-pine); }
+.tac-function-sheet [aria-pressed=true] .tac-tool-switch::before { transform:translateX(8px); }
 @media (max-width:640px), (orientation:landscape) and (max-height:500px) {
   .tac-map-tools { top:8px; right:8px; max-width:calc(100% - 16px); gap:0; }
   .tac-map-tool-group { padding-right:0; }

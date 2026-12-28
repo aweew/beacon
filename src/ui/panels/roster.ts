@@ -16,7 +16,7 @@ export type RosterFilter = GenFilter | 'pending' | 'everyone';
 const birthplaceNameOf = (s: GameState, g: General): string => s.cities[g.birthCityId]?.name ?? '未知';
 
 /** 武将录视图态（筛选 + 搜索 + 排序） */
-export interface RosterView { filter: RosterFilter; query: string; sortKey: RosterSortKey; sortDir: RosterSortDir }
+export interface RosterView { isCompact?: boolean; filter: RosterFilter; query: string; sortKey: RosterSortKey; sortDir: RosterSortDir }
 
 /**
  * 两份名录共用归属筛选，在野武将仅在“在野”中显示。
@@ -113,7 +113,7 @@ export function renderRosterPanel(
     ['captive', '俘虏'],
   ];
   body.innerHTML = `
-    ${view.filter === 'everyone' ? '' : `<div class="filterbar roster-toolbar">
+    ${view.isCompact ? '' : `<div class="filterbar roster-toolbar">
       <div class="roster-search">${icon('search')}<input class="gen-search" type="search" aria-label="搜索武将" placeholder="搜索武将" value="${escapeHtml(view.query)}" /><button type="button" class="roster-clear" aria-label="清空搜索" ${view.query ? '' : 'hidden'}>${icon('close')}</button></div>
       <div class="roster-filters" role="group" aria-label="武将归属">${chips.map(([f, label]) => `<button class="chip-btn ${view.filter === f ? 'on' : ''}" data-rf="${f}" aria-pressed="${view.filter === f}">${label}</button>`).join('')}</div>
     </div>`}
@@ -124,7 +124,7 @@ export function renderRosterPanel(
   `;
   renderRosterList(body, s, view, onPatch);
   genOpeners.set(body, onOpenGen);
-  if (view.filter === 'everyone') return;
+  if (view.isCompact) return;
   body.querySelectorAll<HTMLButtonElement>('button[data-rf]').forEach((b) => {
     b.addEventListener('click', () => {
       sfx.click();
@@ -188,7 +188,7 @@ function rosterHeadHtml(view: RosterView, count: number): string {
     const title = on ? `${c.full}：${view.sortDir === 'desc' ? '高→低' : '低→高'}（点按反向）` : `按${c.full}排行`;
     return `<button class="rr-sort ${on ? 'on' : ''}" data-rk="${c.key}" title="${title}">${c.short}${arrow}</button>`;
   };
-  const labels = view.filter === 'everyone'
+  const labels = view.isCompact
     ? ''
     : `<span class="rr-rank-h">#</span><span class="rr-name-h">武将 <span class="roster-count" id="roster-count">共 ${count} 员</span></span>`;
   return labels + ROSTER_COLUMNS.map(cell).join('');

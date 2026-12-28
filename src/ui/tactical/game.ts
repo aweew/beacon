@@ -100,7 +100,7 @@ export class TacticalController {
   private pointerEntity: Hex | null = null;
   private pointerUi: HTMLElement | null = null;
   private tab: TacTab = 'city';
-  private rosterView: RosterView = { filter: 'everyone', query: '', sortKey: 'power', sortDir: 'desc' };
+  private rosterView: RosterView = { isCompact: true, filter: 'all', query: '', sortKey: 'power', sortDir: 'desc' };
   private intelTab: IntelTab = 'cities';
   // 城池内政军令分类默认全部收起，点选分类后才展开
   private deckCat: DeckCat | null = null;
@@ -175,7 +175,9 @@ export class TacticalController {
       <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div id="tac-map-debug" hidden></div><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events"><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
         <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railBanner')}<span>势力</span></button>
         <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railScroll')}<span>情报</span></button>
-        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button></div><div class="tac-map-tools" role="group" aria-label="地图工具">
+        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button>
+        <button data-ui="roster-all" aria-pressed="${this.rosterView.filter === 'everyone'}">武将录显示在野和未登场武将<span class="tac-tool-switch" aria-hidden="true"></span></button>
+      </div><div class="tac-map-tools" role="group" aria-label="地图工具">
         <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
         <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
           <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}<span>放大</span></button>
@@ -236,7 +238,7 @@ export class TacticalController {
   private handleMenuClick = (event: MouseEvent): void => {
     const target = event.target as Element;
     this.root.querySelectorAll<HTMLDetailsElement>('.tac-rail-menu').forEach(menu => {
-      if (!menu.contains(target) || target.closest('[data-ui]:not([data-ui="threat"]):not([data-ui="zoom-in"]):not([data-ui="zoom-out"])')) menu.open = false;
+      if (!menu.contains(target) || target.closest('[data-ui]:not([data-ui="roster-all"]):not([data-ui="threat"]):not([data-ui="zoom-in"]):not([data-ui="zoom-out"])')) menu.open = false;
     });
     if (target.closest('.tac-events > summary')) this.closeDeck();
     if (target.closest('.tac-rail-menu > summary')) {
@@ -1640,6 +1642,10 @@ export class TacticalController {
         this.setPanelOpen(open); break;
       }
       case 'discoveries': this.openDiscoveries(); break;
+      case 'roster-all':
+        this.rosterView.filter = this.rosterView.filter === 'everyone' ? 'all' : 'everyone';
+        button.setAttribute('aria-pressed', String(this.rosterView.filter === 'everyone'));
+        break;
       case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;
       case 'cancel': this.cancelPending(); break;
