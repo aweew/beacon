@@ -389,7 +389,6 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
   .tactical-app .topbar { padding:6px 10px 8px; gap:6px 10px; }
   .tactical-app .realm-identity { gap:8px; }
   .tactical-app .lord-portrait { width:36px; height:36px; border-radius:10px; }
-  .tactical-app .lord-portrait .avatar { width:34px !important; height:34px !important; }
   .tactical-app .realm-heading { gap:2px; }
   .tactical-app .realm-identity small { margin-left:5px; }
   .tactical-app .date-line { flex-wrap:wrap; gap:5px; }

@@ -63,7 +63,7 @@ const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: 
   const width = Math.max(50, c.name.length * 12 + troops.length * 6.5 + 21);
   const edge = width / 2;
   // 以城门下沿为锚点，近距离放大时限制题签字号，避免伸入事件栏。
-  const fontSize = Math.min(13, Math.max(12, cellWidth * .3));
+  const fontSize = Math.min(12, Math.max(11, cellWidth * .3 - 1));
   const scale = Math.min(1.75, fontSize * Math.sqrt(3) * HEX_SIZE / (12 * cellWidth));
   return `<g transform="translate(0 20) scale(${scale}) translate(0 -20)" aria-label="${escapeHtml(c.name)}，驻军 ${troops}">
     <path d="M${5 - edge} 20H${edge - 5}l5 9-5 9H${5 - edge}l-5-9Z" fill="${selected ? '#a13a2c' : '#594734'}" stroke="#f0cd8c" stroke-width="1.1"/>
