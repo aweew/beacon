@@ -22,7 +22,7 @@ export const TECHS: Record<TechId, TechDef> = {
   chihou: { id: 'chihou', branch: 'strategy', tier: 1, name: '斥候', cost: 20, requires: null, desc: '月移动力 +1（上限 6）' },
   bingfa: { id: 'bingfa', branch: 'strategy', tier: 2, name: '兵法', cost: 45, requires: 'chihou', desc: '火计/离间/扰乱成功率+10%' },
   yingzhai: { id: 'yingzhai', branch: 'strategy', tier: 3, name: '营寨', cost: 80, requires: 'bingfa', desc: '修筑设施费用 -40%' },
-  shisi: { id: 'shisi', branch: 'finance', tier: 1, name: '市肆', cost: 20, requires: null, desc: '每城每月铜钱 +5' },
+  shisi: { id: 'shisi', branch: 'finance', tier: 1, name: '市肆', cost: 20, requires: null, desc: '每城每月金钱 +5' },
   changping: { id: 'changping', branch: 'finance', tier: 2, name: '常平仓', cost: 45, requires: 'shisi', desc: '每城每月粮草 +25' },
   taixue: { id: 'taixue', branch: 'finance', tier: 3, name: '太学', cost: 80, requires: 'changping', desc: '每月技巧 +3' },
   changqiang: { id: 'changqiang', branch: 'arms', tier: 1, name: '长枪', cost: 20, requires: null, desc: '枪兵对部队伤害 +10%' },

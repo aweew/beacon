@@ -652,7 +652,7 @@ export class TacticalController {
           <span class="res resource-compact" title="驻军"><span class="res-label">兵力</span><i class="ri">${icon('helmet')}</i><b data-res="troops"></b></span>
         </div>
         ${city.kind === 'city' ? `<div class="resource-group" role="group" aria-label="钱粮与人口">
-          <span class="res resource-compact" title="金钱"><span class="res-label">铜钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold"></b></span>
+          <span class="res resource-compact" title="金钱"><span class="res-label">金钱</span><i class="ri gold">${icon('coin')}</i><b data-res="gold"></b></span>
           <span class="res resource-compact" title="粮草"><span class="res-label">粮草</span><i class="ri food">${icon('grain')}</i><b data-res="food"></b></span>
           <span class="res resource-compact" title="人口"><span class="res-label">人口</span><i class="ri pop">${icon('pop')}</i><b data-res="pop"></b></span>
         </div>` : ''}
