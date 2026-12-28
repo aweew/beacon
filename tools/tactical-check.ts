@@ -433,6 +433,17 @@ check('入驻兵粮回城，无武将复制', () => {
   assert.equal(r.ok, true, r.message); assert.equal(Object.keys(r.state.armies).length, 0); assert.equal(total(r.state), before);
   assert.equal(r.state.game.generals[a.officers[0]].cityId, 'xuchang');
 });
+check('英雄集结夷陵开局无主，读档后相邻陆军可直接入驻', () => {
+  const s = deploy(deserialize(serialize(createTacticalGame(42, 'heroes'))));
+  const army = Object.values(s.armies)[0];
+  const target = s.cityHex.yiling;
+  assert.equal(s.game.cities.yiling.owner, null);
+  const at = neighbors(target).find(h => !s.tiles[hexKey(h)].cityId && s.tiles[hexKey(h)].ground !== 'water')!;
+  army.q = at.q; army.r = at.r;
+  const result = applyCommand(s, { type: 'army', armyId: army.id, action: 'enter', at: target });
+  assert.ok(result.ok, result.message);
+  assert.equal(result.state.game.cities.yiling.owner, army.faction);
+});
 check('城防破而守军未清不能占领；空城可以占领且不搬无关将领', () => {
   const s = deploy(copy()), a = Object.values(s.armies)[0], city = s.game.cities.wancheng;
   const at = neighbors(s.cityHex[city.id]).find(h => s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId)!;

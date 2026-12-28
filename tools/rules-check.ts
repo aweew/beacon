@@ -450,7 +450,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
   assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
   assert(all.filter((g) => g.faction === null).every((g) => g.debutYear !== heroGens.find((h) => h.id === g.id)!.debutYear), '两套剧本的在野登场年逐人不同');
-  assert(heroGens.filter((g) => g.faction === null).length === 331, '史诗剧本保留331名分年在野人才');
+  assert(heroGens.filter((g) => g.faction === null).length === 327, '英雄集结保留327名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');

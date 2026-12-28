@@ -4,6 +4,9 @@ import type { ScenarioId } from './types';
  *  城市取游戏据点中较接近人物活动区域的城池，登场年为游戏化近似，并非精确考据；
  *  史诗即英雄集结剧本，同一人物与该剧本的出生城市必不相同。 */
 export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> = {
+  liudu: ['changsha', 'lingling', 184], // 刘度
+  liuxian: ['changsha', 'lingling', 184], // 刘贤
+  gongzhi: ['jiangling', 'wuling', 184], // 巩志
   baolong: ['guiyang', 'wuling', 184], // 鲍隆
   zhaofan: ['guiyang', 'changsha', 184], // 赵范
   jinxuan: ['wuling', 'changan', 184], // 金旋
@@ -226,7 +229,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   sunqian: ['beihai', 'xiaopei', 184], // 孙乾
   yiji: ['puyang', 'xiangyang', 184], // 伊籍
   chenzhen: ['wancheng', 'chengdu', 192], // 陈震
-  liufeng: ['changsha', 'xiangyang', 192], // 刘封
+  liufeng: ['changsha', 'lingling', 192], // 刘封
   guanping: ['jinyang', 'jiangling', 192], // 关平
   guanxing: ['jiangling', 'chengdu', 196], // 关兴
   zhangbao_shu: ['zhuoxian', 'langzhong', 196], // 张苞
@@ -262,7 +265,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   menghuo: ['weixian', 'chengdu', 200], // 孟获
   zhurong: ['weixian', 'wuling', 200], // 祝融
   mengyou: ['weixian', 'jiangzhou', 200], // 孟优
-  shamoke: ['wuling', 'yiling', 200], // 沙摩柯
+  shamoke: ['wuling', 'yiling', 184], // 沙摩柯
   yongkai: ['weixian', 'longbian', 200], // 雍闿
   gaoding: ['weixian', 'jiangzhou', 200], // 高定
   mateng: ['wuwei', 'changan', 184], // 马腾
@@ -443,7 +446,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   guanhai: ['beihai', 'pingyuan', 188], // 管亥
   gaosheng: ['julu', 'puyang', 184], // 高升
   yanzheng: ['julu', 'wancheng', 188], // 严政
-  chenying: ['guiyang', 'lingling', 192], // 陈应
+  chenying: ['guiyang', 'lingling', 184], // 陈应
   zhangniujiao: ['julu', 'zhuo', 186], // 张牛角
   lile: ['jinyang', 'luoyang', 189], // 李乐
   huzhen: ['tianshui', 'changan', 188], // 胡轸
@@ -457,7 +460,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   zhangshiping: ['zhuoxian', 'jixian', 186], // 张世平
   sushuang: ['zhuoxian', 'xiangping', 186], // 苏双
   panfeng: ['zhuo', 'julu', 188], // 潘凤
-  xingdaorong: ['lingling', 'guiyang', 192], // 邢道荣
+  xingdaorong: ['lingling', 'guiyang', 184], // 邢道荣
   caoxing: ['jinyang', 'xiapi', 190], // 曹性
   houcheng: ['xiapi', 'jinyang', 190], // 侯成
   songxian: ['xiapi', 'puyang', 190], // 宋宪

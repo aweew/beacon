@@ -5,7 +5,7 @@ import { aptitudesOf, courtesyNameOf } from '../src/core/general-profile';
 import { GENERAL_BIOS, bioOf } from '../src/core/general-bios';
 import { aptitudeHTML, bioHTML, courtesyNameHTML, generalTitleHTML } from '../src/ui/general-profile';
 
-const game = createNewGame(42);
+const game = createNewGame(42, 'heroes');
 const guanyu = game.generals.guanyu;
 const before = JSON.stringify(game);
 assert.equal(courtesyNameOf(guanyu), '云长');

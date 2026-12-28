@@ -7,12 +7,13 @@ import { homeCity } from '../src/ui/tactical/rulers';
 
 for (const scenario of ['classic', 'heroes'] as const) {
   const factions = Object.keys(createNewGame(undefined, scenario).factions);
-  assert.equal(factions.length, scenario === 'heroes' ? 18 : 17);
+  assert.equal(factions.length, scenario === 'heroes' ? 22 : 17);
   for (const id of factions) {
     const { game, realm } = createTacticalGame(undefined, scenario, id);
     const cities = factionCities(game, id);
     assert.equal(game.playerFaction, id);
     assert.equal(homeCity(game)?.owner, id);
+    if (id === 'liu') assert.equal(homeCity(game)?.id, scenario === 'heroes' ? 'jiangling' : 'xiaopei');
     assert.equal(game.stats.maxCities, cities.length);
     assert.equal(realm.ap, cities.length + 3);
     assert.ok(game.log.some(entry => entry.text.includes('你执掌' + game.factions[id].name)));
@@ -33,7 +34,7 @@ const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.c
 const first = new TacticalController(root, 'classic', 'choose');
 /** 两个剧本和重开入口都只展示有君主的势力。 */
 const checkChoices = (hasLvbu = false) => {
-  assert.equal(root.querySelectorAll('dialog[open] input[name=ruler]').length, hasLvbu ? 18 : 17);
+  assert.equal(root.querySelectorAll('dialog[open] input[name=ruler]').length, hasLvbu ? 22 : 17);
   assert.equal(!!root.querySelector('input[value=lvbu]'), hasLvbu);
   assert.equal(root.querySelector('input[value=han]'), null);
   assert.ok(root.querySelector('input[name=ruler]:checked'));

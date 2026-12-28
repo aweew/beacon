@@ -704,6 +704,13 @@ const GEN_SEEDS: GenSeed[] = [
 
 GEN_SEEDS.push(...EXTRA_GENERALS, ...HERO_GENERALS);
 
+/** 仅在英雄集结开局加入荆南四郡的专属人物 */
+const JINGNAN_GENERALS: GenSeed[] = [
+  { id: 'liudu', name: '刘度', lead: 52, war: 38, int: 57, pol: 64, charm: 60, skills: [] },
+  { id: 'liuxian', name: '刘贤', lead: 59, war: 61, int: 55, pol: 48, charm: 53, skills: [] },
+  { id: 'gongzhi', name: '巩志', lead: 51, war: 45, int: 68, pol: 63, charm: 54, skills: [] },
+];
+
 // 两剧本共用的开局班底。驻地决定初始阵营，籍贯仅决定日后在野时的搜索位置。
 const OPENING_GARRISONS: Record<string, string[]> = {
   chenliu: ['caocao', 'xiahuiyuan', 'caohong', 'chengyu'], // 陈留 · 曹操、夏侯渊、曹洪、程昱
@@ -836,13 +843,38 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
   const factions: Record<FactionId, Faction> = {};
   for (const f of FACTION_SEEDS) factions[f.id] = { ...f };
 
-  // 英雄集结中吕布独领下邳，原驻将随刘备回小沛。两剧本共用的配表保持不变。
+  // 英雄集结中刘备驻江陵，关羽、简雍守小沛，吕布据下邳。
   const garrisons = { ...OPENING_GARRISONS };
   if (scenario === 'heroes') {
     factions.lvbu = { id: 'lvbu', name: '吕布军', color: '#784b88' };
     cities.xiapi.owner = 'lvbu';
     garrisons.jinyang = garrisons.jinyang.filter(id => id !== 'lvbu');
-    garrisons.xiaopei = [...garrisons.xiaopei, ...garrisons.xiapi];
+    cities.jiangling.owner = 'liu';
+    // 黄巾退守宛城，刘表移镇襄阳，孙坚由长沙移驻赤壁。
+    cities.xiangyang.owner = 'liubiao';
+    cities.chibi.owner = 'sun';
+    garrisons.wancheng = [...garrisons.wancheng, ...garrisons.xiangyang];
+    garrisons.xiangyang = ['liubiao', ...garrisons.jiangling, ...garrisons.yiling];
+    garrisons.jiangxia = ['huangzu', 'liuqi', ...garrisons.chibi];
+    garrisons.chibi = garrisons.changsha;
+    Object.assign(cities.yiling, { owner: null, defense: 0, garrison: 0, mix: { inf: 0, cav: 0, arc: 0, nav: 0 } });
+    delete garrisons.yiling;
+
+    factions.hanxuan = { id: 'hanxuan', name: '韩玄军', color: '#885d40' };
+    factions.zhaofan = { id: 'zhaofan', name: '赵范军', color: '#536b91' };
+    factions.jinxuan = { id: 'jinxuan', name: '金旋军', color: '#987127' };
+    factions.liudu = { id: 'liudu', name: '刘度军', color: '#875270' };
+    cities.changsha.owner = 'hanxuan';
+    cities.guiyang.owner = 'zhaofan';
+    cities.wuling.owner = 'jinxuan';
+    cities.lingling.owner = 'liudu';
+    garrisons.changsha = ['hanxuan', 'huangzhong', 'weiyan'];
+    garrisons.guiyang = ['zhaofan', 'baolong', 'chenying'];
+    garrisons.wuling = ['jinxuan', 'gongzhi', 'shamoke'];
+    garrisons.lingling = ['liudu', 'liuxian', 'xingdaorong'];
+
+    garrisons.jiangling = garrisons.xiaopei;
+    garrisons.xiaopei = garrisons.xiapi;
     garrisons.xiapi = ['lvbu', 'zhangliao', 'gaoshun', 'chengong'];
   }
 
@@ -858,7 +890,8 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
 
   // 先建立名册，再按开局驻地授官，未编入的武将按剧本分年在野。
   const generals: Record<string, General> = {};
-  for (const g of GEN_SEEDS) {
+  const seeds = scenario === 'heroes' ? [...GEN_SEEDS, ...JINGNAN_GENERALS] : GEN_SEEDS;
+  for (const g of seeds) {
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
     const debutYear = debutYearOf(g.id, scenario, g.debutYear ?? 184);
     generals[g.id] = {
@@ -927,10 +960,10 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
     prestige: 0,
   };
   state.log.push(
-    { year: 184, month: 7, kind: 'event', text: '中平元年七月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
+    { year: 184, month: 7, kind: 'event', text: scenario === 'heroes' ? '黄巾军据巨鹿、濮阳、宛城。刘表坐镇襄阳，黄祖守江夏，刘备据江陵，孙坚驻赤壁，夷陵尚无守军。' : '中平元年七月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
     { year: 184, month: 7, kind: 'event', text: '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
     { year: 184, month: 7, kind: 'event', text: '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
-    { year: 184, month: 7, kind: 'event', text: '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中、陈仓，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
+    { year: 184, month: 7, kind: 'event', text: scenario === 'heroes' ? '荆南四郡各自为政，韩玄据长沙，赵范守桂阳，金旋领武陵，刘度镇零陵。' : '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中、陈仓，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
     { year: 184, month: 7, kind: 'event', text: `你执掌${factions[playerFaction].name}，据${startingCities.map(c => c.name).join('、')}。当此乱世，何以图之？` },
   );
   if (scenario === 'heroes') {
