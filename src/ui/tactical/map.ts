@@ -82,9 +82,11 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
   const meta = tier ? CITY_ART_META[tier] : undefined;
   if (art && meta) {
     // 按地图单位控制城体占地，避免缩放时二次放大
-    const width = Math.max(92, 43 * meta.cellFactor) * (selected ? 1.15 : 1);
+    const width = Math.max(92, 43 * meta.cellFactor);
     const height = width * art.height / art.width;
     const top = 20 - height;
+    // 城郊图的城墙占宽 500px，前角在 (360, 400)，与城图下沿对齐
+    const groundScale = width / 500;
     const n = (v: number): string => v.toFixed(1);
     // 城门临近底栏时将题签移到旗面上方，避免事件与回合按钮压住驻军数字
     const scale = cellWidth / (Math.sqrt(3) * HEX_SIZE);
@@ -92,8 +94,14 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
     const lift = bottomSpace >= 0 && bottomSpace < 80 + 20 * scale
       ? flagTop - 20 - 26 / scale : 0;
     return `<g class="city art-city${selected ? ' selected' : ''}" transform="translate(${x} ${y})">
+      <image class="city-ground" href="art/landscape/city-ground.webp" x="-360" y="-400" width="720" height="480" transform="translate(0 20) scale(${groundScale})" pointer-events="none"/>
       <image data-city-art href="${art.src}" x="${n(-width / 2)}" y="${n(top)}" width="${n(width)}" height="${n(height)}" pointer-events="none"/>
       <use display="none" href="#art-${structureKey(c)}" x="${n(-width / 2)}" y="${n(top)}" width="${n(width)}" height="${n(height)}"/>
+      <g class="city-verge" transform="translate(0 20) scale(${groundScale})" pointer-events="none">
+        <use href="#art-forest-1-wash" x="-211" y="-174" width="79" height="69"/>
+        <use href="#art-forest-0-wash" x="59" y="-104" width="65" height="57"/>
+        <use href="#art-forest-2-wash" x="32" y="-66" width="43" height="38"/>
+      </g>
       ${color ? `<g transform="translate(${n((meta.flagX - .5) * width)} ${n(top + meta.flagY * height)}) scale(${(width / 80).toFixed(3)})">${cityFlag(color, surname, c.id, { x: 0, y: 0, poleHeight: 29, clothScale: structureFlagLayout(c).clothScale })}</g>` : ''}
       <g transform="translate(0 ${n(lift)})">${cityPlate(c, color, selected, cellWidth)}</g>
     </g>`;
@@ -187,7 +195,9 @@ const sparseMountainSurface = (tile: Tile, center?: Hex): string | undefined => 
 export const mapViewMetrics = (view: Viewport) => {
   const cellWidth = Math.sqrt(3) * HEX_SIZE * (view.screenWidth ?? 1200) / view.w;
   const scene = view.w > FAR_VIEW_WIDTH ? '远景' : view.w > SCENERY_VIEW_WIDTH ? '中景' : '近景';
-  const opacity = view.w > FAR_VIEW_WIDTH ? 0 : Math.min(.38, Math.max(0, (cellWidth - 38) / 26) * .38);
+  // 小横屏开局格宽约 24px，近景提前显格，保留中远景的简绘。
+  const opacity = view.w > SCENERY_VIEW_WIDTH ? 0
+    : Math.min(.42, Math.max(0, (cellWidth - 18) * .05), .24 + cellWidth * .003);
   return { scene, cellWidth, opacity };
 };
 
@@ -344,7 +354,8 @@ const marchLine = (path: Hex[], className: string): string => {
 export const renderTacticalMap = (s: TacticalState, selection: MapSelection, view: Viewport, march?: Hex[]): string => {
   if (view.w > FAR_VIEW_WIDTH) return renderFarMap(s, selection, view) + '<g class="tac-overlay"></g>';
   const { opacity, cellWidth } = mapViewMetrics(view);
-  const cityArtDetailed = (view.level ?? VIEW_LEVEL_FALLBACK) >= CITY_ART_MIN_LEVEL;
+  const isClose = view.w <= SCENERY_VIEW_WIDTH;
+  const cityArtDetailed = isClose && (view.level ?? VIEW_LEVEL_FALLBACK) >= CITY_ART_MIN_LEVEL;
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
   const range = cmd && !selection.more ? reachable(s, cmd) : new Map();
@@ -359,10 +370,9 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   // 城池字形与军旗高出地格不少，可视区判定留出更大的余量
   const visible = visibleMapTiles(s, view);
   const colors = GROUND_COLORS;
-  const isClose = view.w <= SCENERY_VIEW_WIDTH;
   let result = artDefinitions();
   if (isClose) result += fieldWash + paintedTerrain;
-  result += `<rect pointer-events="none" x="${view.x - 200}" y="${view.y - 200}" width="${view.w + 400}" height="${view.h + 400}" fill="${isClose ? 'url(#valley-fields)' : MAP_PALETTE.plain}" opacity="${isClose ? .16 : 1}"/>`;
+  result += `<rect pointer-events="none" x="${view.x - 200}" y="${view.y - 200}" width="${view.w + 400}" height="${view.h + 400}" fill="${isClose ? 'url(#valley-fields)' : MAP_PALETTE.plain}"/>`;
   let grid = '', objects = '', scenery = '', shores = '', markings = '', cities = '';
   const pixelsPerUnit = cellWidth / (Math.sqrt(3) * HEX_SIZE);
   for (const tile of visible) {
@@ -448,7 +458,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     }
     result += silk;
   }
-  if (grid) result += `<path class="tac-grid" opacity="${cmd ? .85 : .18}" d="${grid}" stroke="#5d5036" stroke-opacity="${opacity}" vector-effect="non-scaling-stroke" fill="none" pointer-events="none"/>`;
+  if (grid) result += `<path class="tac-grid" d="${grid}" stroke="#51472f" stroke-width="${cmd ? 1.4 : 1}" stroke-opacity="${opacity}" vector-effect="non-scaling-stroke" fill="none" pointer-events="none"/>`;
   result += `<g class="art-scenery" pointer-events="none" opacity="${cmd ? .58 : .92}">${scenery}${shores}</g>`;
   const routes = farRoutes(s);
   result += '<g pointer-events="none">';

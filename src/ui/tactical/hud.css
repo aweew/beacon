@@ -34,7 +34,7 @@
   --face: clamp(40px, min(10dvh, 11vw), 64px);
   --hud-title: "Beacon WenKai", "Kaiti SC", KaiTi, "Songti SC", var(--font-ui);
   --hud-type: clamp(12px, 1.25vw, 15px);
-  background: #f2ebd9 url('/art/landscape/valley.webp') var(--panorama-x, 50%) top / 106% 100% no-repeat;
+  background: #f2ebd9 var(--paper-grain);
   min-height: 0;
 }
 .tactical-app :is(.topinfo, .tac-realm, .tac-rail, .tac-deck, .tac-events, .tac-map) {
@@ -46,7 +46,8 @@
 .tactical-app .tac-road-casing { stroke: #fff4d2; stroke-width: 4px; opacity: .88; }
 .tactical-app .tac-road { stroke: #b6884d; stroke-width: 1.65px; opacity: .92; }
 .tac-map .tac-cost { paint-order: stroke; stroke: #fffae9; stroke-width: 3px; font-weight: 400; }
-.tactical-app .art-city > image { filter: drop-shadow(0 2px 1.5px #402e1c55); }
+.tactical-app:not(.is-atlas) .tac-road-casing { stroke: #896539; stroke-width: 5px; opacity: .38; }
+.tactical-app:not(.is-atlas) .tac-road { stroke: #f6d7a0; stroke-width: 3px; opacity: .72; }
 /* 指挥时地格、军阵和行动消耗优先于城池原画。 */
 .tac-map:has(.art-ranges .tac-move) .art-city { opacity: .75; }
 

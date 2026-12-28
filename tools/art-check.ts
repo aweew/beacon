@@ -26,10 +26,14 @@ assert.equal(middle.querySelector('.tac-grid'), null);
 /** 以相同地图中心核对棋盘在不同设备上的显隐和浓度 */
 const gridInk = (w: number, screenWidth: number): number => {
   const svg = renderTacticalMap(state, selection, { ...viewport, w, screenWidth });
-  return Number(svg.match(/class="tac-grid"[^>]*stroke-opacity="([\d.]+)"/)?.[1] ?? 0);
+  const grid = svg.match(/<path class="tac-grid"[^>]*>/)?.[0] ?? '';
+  const stroke = Number(grid.match(/stroke-opacity="([\d.]+)"/)?.[1] ?? 0);
+  return stroke * Number(grid.match(/ opacity="([\d.]+)"/)?.[1] ?? 1);
 };
 assert.equal(gridInk(3000, 1280), 0);
 assert.equal(gridInk(1000, 390), 0);
+assert.ok(gridInk(1000, 568) >= .25, '小横屏开局应看清棋盘');
+assert.ok(gridInk(1064, 956) >= .3, '常规横屏开局应看清棋盘');
 assert.ok(gridInk(1000, 1280) > 0);
 assert.ok(gridInk(700, 1280) > gridInk(1000, 1280));
 assert.ok(gridInk(300, 390) > 0);
@@ -40,8 +44,8 @@ const coarse = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewpo
 assert.ok(coarse.querySelector('.art-city use'), '低于阈值时仍渲染矢量城池');
 assert.ok(!coarse.querySelector('.art-city image'), '低于阈值时不出现位图城池');
 const detail = new JSDOM(`<svg>${renderTacticalMap(state, selection, { ...viewport, level: CITY_ART_MIN_LEVEL })}</svg>`).window.document;
-assert.ok(detail.querySelector('.art-city image'), '达到阈值时切换为位图城池');
-assert.ok(new JSDOM(`<svg>${renderTacticalMap(state, selection, viewport)}</svg>`).window.document.querySelector('.art-city image'), '渲染工具未写层级时默认走位图分支');
+assert.ok(detail.querySelector('.art-city .city-ground + image[data-city-art]'), '达到阈值时切换为位图城池');
+assert.ok(new JSDOM(`<svg>${renderTacticalMap(state, selection, viewport)}</svg>`).window.document.querySelector('.art-city image[data-city-art]'), '渲染工具未写层级时默认走位图分支');
 
 const dom = new JSDOM(`<main><svg>${html}</svg>${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-inspect')}${cityScene(state.game.cities.xuchang, '#3e6d96', 'art-victory')}</main>`);
 const document = dom.window.document;

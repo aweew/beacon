@@ -2,13 +2,10 @@ import { DIRECTIONS, HEX_SIZE, hexKey, hexPixel } from '../../core/tactical/grid
 import type { TacticalState, Tile } from '../../core/tactical/types';
 import { artVariant } from './manifest';
 
-/** 田畴镜像平铺，随真实地图平移缩放，边缘保留远山底画 */
+/** 田畴与棋盘共用地图坐标，跨块保持村落和树木朝向一致 */
 export const fieldWash = `<defs>
-  <image id="valley-farm" href="art/landscape/fields.webp" width="820" height="420"/>
-  <pattern id="valley-fields" width="1640" height="840" patternUnits="userSpaceOnUse">
-    <use href="#valley-farm"/><use href="#valley-farm" transform="translate(1640 0) scale(-1 1)"/>
-    <use href="#valley-farm" transform="translate(0 840) scale(1 -1)"/>
-    <use href="#valley-farm" transform="translate(1640 840) scale(-1 -1)"/>
+  <pattern id="valley-fields" width="1110" height="540" patternUnits="userSpaceOnUse">
+    <image href="art/landscape/farmland.webp" width="1110" height="540"/>
   </pattern>
 </defs>`;
 

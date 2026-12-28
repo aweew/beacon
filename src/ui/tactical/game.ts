@@ -533,10 +533,7 @@ export class TacticalController {
     }
     this.view.screenWidth = rect.width || undefined;
     this.renderMapDebug();
-    // 远山只随观察位置缓慢移动，独立于地格命中与 SVG 预绘缓存。
     this.root.classList.toggle('is-atlas', this.view.w > SCENERY_VIEW_WIDTH);
-    const panoramaX = (this.view.x + this.view.w / 2) / (this.state.width * Math.sqrt(3) * HEX_SIZE);
-    this.root.style.setProperty('--panorama-x', `${Math.max(0, Math.min(100, panoramaX * 100)).toFixed(2)}%`);
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
     const previous = this.renderedView;
     // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。
