@@ -1091,13 +1091,21 @@ button.gen-row {
 .army-table tr.me td { color: var(--seal); background: rgba(168, 58, 38, 0.05); }
 .army-table .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
 .army-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
-.army-table thead th { padding: 0; }
+.army-table thead th { padding: 0; border-bottom: 0; box-shadow: inset 0 -1px var(--line); }
 .army-table thead button {
-  display: block; width: 100%; min-height: 44px; padding: 3px 6px;
-  font: inherit; text-align: inherit; color: inherit;
+  display: block; width: 100%; min-height: 24px; padding: 0 6px;
+  font: inherit; line-height: 20px; text-align: inherit; color: inherit;
   background: none; border: 0; box-shadow: none; transform: none;
 }
 .army-table thead th[aria-sort], .army-table thead button:hover { color: var(--seal); }
+/* 标题右侧预留箭头位置，切换排序时保持列宽和文字对齐 */
+.army-table thead button::after {
+  content: ""; display: inline-block; vertical-align: middle; margin-left: 3px;
+  border-inline: 4px solid transparent;
+  border-top: 5px solid transparent;
+}
+.army-table thead th[aria-sort] button::after { border-top-color: currentColor; }
+.army-table thead th[aria-sort="ascending"] button::after { transform: rotate(180deg); }
 .army-table thead button:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .army-table th[scope=row] { white-space: nowrap; padding-block: 8px; color: var(--ink); border-bottom-color: var(--line-soft); }
 .army-table td, .army-table thead th:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
