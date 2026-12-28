@@ -2467,6 +2467,13 @@ details.intel-entry { display: block; }
 }
 .intel-city-entry { gap: 4px; padding: 8px; border-radius: 0; border-bottom-color: var(--line-soft); line-height: 1.35; }
 .intel-city-heading { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.intel-city-heading::before {
+  content: "";
+  flex: 0 0 4px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--city-owner-color, #a59b8a);
+}
 .intel-city-heading > b { flex-shrink: 0; color: #33251c; font-size: 14px; line-height: 16px; font-weight: 600; }
 .intel-city-owner { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; color: var(--ink-2); text-align: right; }
 .intel-city-owner .ui-icon { color: var(--city-owner-color); display: block; width: 14px; height: 14px; }
