@@ -207,6 +207,11 @@ assert.equal((form.elements.namedItem('deputy') as HTMLSelectElement).value, '',
 form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
 let saved = loadGame(dom.window.localStorage)!;
 assert.ok(saved); let army = Object.values(saved.armies)[0]; assert.ok(army);
+click('[data-realm-view="generals"]');
+click('[data-ui="overview"]');
+click(`[data-realm-gen="${army.officers[0]}"]`);
+assert.ok(app.querySelector(`[data-select-army="${army.id}"].active`), '定位出征武将所属部队');
+assert.ok(!app.classList.contains('is-atlas') && !app.querySelector('dialog[open]'));
 click('[data-realm-view="armies"]');
 assert.equal(app.querySelector<HTMLElement>('#realm-army-panel')!.hidden, false);
 click(`#realm-army-list [data-select-army="${army.id}"]`);

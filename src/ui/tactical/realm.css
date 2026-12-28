@@ -39,6 +39,7 @@
 .realm-city-icon { width: 18px; height: 18px; flex: none; }
 .realm-city-count { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .realm-general-name > span { display: flex; flex: none; }
+.realm-row.is-acted .realm-general-name b { color: #858585; }
 .tactical-app .realm-general-name .avatar { padding: 0; border: 0; box-shadow: none; }
 .realm-city-name b, .realm-general-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .realm-row small { color: var(--art-muted); }

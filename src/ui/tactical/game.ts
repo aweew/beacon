@@ -948,8 +948,8 @@ export class TacticalController {
       </button>`;
     }).join('')
       : '<p class="realm-empty">暂无城池，可指挥部队夺城。</p>';
-    this.realmBody.querySelector('#realm-gen-list')!.innerHTML = generals.length ? generals.map(({ general, armyId, isReady, status, location }) =>
-      `<button class="realm-row${isReady ? '' : ' is-unavailable'}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" aria-label="${escapeHtml(general.name)}，${status}，${escapeHtml(location)}" title="${status} · ${armyId ? '定位并指挥所属部队' : '定位驻城并查看武将'}"><span class="realm-general-name"><span aria-hidden="true">${avatarHTML(general, game.factions[fid]?.color ?? null, 18)}</span><b>${escapeHtml(general.name)}</b></span><small>${escapeHtml(location)}</small></button>`).join('')
+    this.realmBody.querySelector('#realm-gen-list')!.innerHTML = generals.length ? generals.map(({ general, armyId, cityId, hasActed, status, location }) =>
+      `<button class="realm-row${hasActed ? ' is-acted' : ''}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" aria-label="${escapeHtml(general.name)}，${status}，${escapeHtml(location)}" title="${status} · ${armyId ? '定位并指挥所属部队' : cityId ? '定位所在城池' : '查看武将'}"><span class="realm-general-name"><span aria-hidden="true">${avatarHTML(general, game.factions[fid]?.color ?? null, 18)}</span><b>${escapeHtml(general.name)}</b></span><small>${escapeHtml(location)}</small></button>`).join('')
       : '<p class="realm-empty">麾下暂无可列出的武将。</p>';
     this.realmBody.querySelector<HTMLElement>('#realm-army-panel')!.hidden = this.realmView !== 'armies';
     this.realmBody.querySelector('#realm-army-list')!.innerHTML = field.length ? field.map(a =>
@@ -1575,12 +1575,11 @@ export class TacticalController {
     if (realmGen) {
       const gid = realmGen.dataset.realmGen!;
       const army = Object.values(this.state.armies).find(a => a.faction === this.state.game.playerFaction && a.officers.includes(gid));
+      const cityId = this.state.game.generals[gid]?.cityId;
+      if (!army && !(cityId && this.state.cityHex[cityId])) { this.openTacGen(gid); return; }
+      if (this.view.w > FAR_VIEW_WIDTH) this.view.w = this.defaultViewWidth();
       if (army) { this.setPanelOpen(false); this.selectArmy(army.id, true); this.render(); }
-      else {
-        const cityId = this.state.game.generals[gid]?.cityId;
-        if (cityId && this.state.cityHex[cityId]) this.pickCity(cityId);
-        this.openTacGen(gid);
-      }
+      else if (cityId) this.pickCity(cityId);
       return;
     }
     const techButton = el.closest<HTMLButtonElement>('[data-tech]');
