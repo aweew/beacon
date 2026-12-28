@@ -214,82 +214,87 @@
 .tac-dialog p,.tac-dialog li { line-height:1.7; color:var(--art-muted); }
 .tac-dialog .tac-dialog-close { position:absolute; top:4px; right:4px; padding:0; line-height:1; font-size:20px; color:var(--art-muted); }
 
-/* 科技树：技巧为根，三支为干，节点像枝叶逐级展开 */
-.tac-dialog.tech-dialog { width:1080px; }
-.tech-header { display:flex; flex:1; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px; }
-.tech-heading { min-width:0; }
-.tech-dialog .tech-heading h1 { margin:2px 0 6px; }
-.tech-eyebrow { display:inline-block; color:#9a7b3f; }
-.tech-dialog .tech-heading p { margin:0; max-width:680px; line-height:1.6; }
-.tech-skill-badge { display:flex; flex-wrap:wrap; align-items:center; gap:6px; color:var(--art-ochre); }
-.tech-skill-badge small,.tech-skill-badge em { font-style:normal; color:#8a7445; }
-.tech-skill-badge b { line-height:1.05; color:#7a5c24; font-variant-numeric:tabular-nums; }
-.tech-skill-badge em { margin-top:2px; }
-
-.tech-board { padding:12px; background:var(--art-paper); border-radius:6px; }
-.tech-tree,.tech-legend { position:relative; z-index:1; }
-.tech-tree { display:grid; grid-template-columns:92px minmax(0,1fr); grid-template-rows:repeat(3,minmax(128px,auto)); column-gap:34px; row-gap:14px; align-items:center; }
-.tech-tree::before { content:''; position:absolute; left:109px; top:64px; bottom:64px; border-left:2px solid #a9b79e; }
-.tech-root { position:relative; grid-column:1; grid-row:1/4; justify-self:center; align-self:center; display:grid; justify-items:center; gap:4px; width:84px; text-align:center; transform:translateY(20px); }
-.tech-root-seal { display:grid; place-items:center; width:42px; height:42px; border:1px solid #a27b3c; border-radius:50%; background:#f6e9c7; color:#7b5b23; box-shadow:0 0 0 4px #f8f2de, 0 3px 8px #6b5a3426; }
-.tech-root b { color:#3c513e; }
-.tech-root small { color:#94a08e; }
-.tech-root::after { content:''; position:absolute; top:21px; left:50%; width:63px; border-top:2px solid #a9b79e; }
-
-.tech-branch { display:grid; grid-template-columns:96px minmax(0,1fr); column-gap:30px; align-items:center; min-width:0; }
-.tech-branch-civil { --branch:#9a7837; --branch-line:#c9ac6a; --branch-soft:#f6edd8; }
-.tech-branch-military { --branch:#a34c3d; --branch-line:#cf9484; --branch-soft:#f7e6df; }
-.tech-branch-strategy { --branch:#3e7772; --branch-line:#82aaa5; --branch-soft:#e0ece8; }
-.tech-branch-head { position:relative; display:flex; align-items:center; gap:8px; min-width:0; }
-.tech-branch-head::before { content:''; position:absolute; left:-34px; top:50%; width:34px; border-top:2px solid var(--branch-line); }
-.tech-branch-head::after { content:''; position:absolute; left:-19px; top:calc(50% - 4px); width:8px; height:8px; border-radius:50%; background:var(--branch); box-shadow:0 0 0 3px #f7f5ea; }
-.tech-branch-glyph { flex:none; display:grid; place-items:center; width:34px; height:34px; border:1px solid var(--branch-line); border-radius:9px; background:var(--branch-soft); color:var(--branch); }
-.tech-branch-name { display:grid; min-width:0; }
-.tech-branch-name b { color:var(--branch); }
-.tech-branch-name small { color:#9aa392; }
-.tech-branch-nodes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:30px; min-width:0; }
-.tech-node { position:relative; display:grid; align-content:center; min-width:0; min-height:108px; padding:8px 10px; border:1px solid #cdd5c4; border-radius:6px; background:var(--art-paper-raised); }
-.tech-node::before { content:''; position:absolute; left:-30px; top:50%; width:30px; border-top:2px solid var(--branch-line); }
-.tech-node::after { content:''; position:absolute; left:-32px; top:calc(50% - 5px); width:10px; height:10px; border:2px solid var(--branch-line); border-radius:50%; background:#f8f5e9; }
-.tech-node-top { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-.tech-tier { color:var(--branch); }
-.tech-state { padding:1px 6px; }
-.tech-dialog .tech-name { margin:2px 0 0; color:#2e4636; line-height:1.25; }
-.tech-dialog .tech-desc { margin:2px 0 5px; color:#6f7b68; line-height:1.35; }
-.tech-node-foot { display:flex; align-items:center; justify-content:space-between; gap:6px; }
-.tech-cost { color:#6a613f; font-weight:600; font-variant-numeric:tabular-nums; }
-.tech-cost small { margin-left:3px; color:#9b987f; font-weight:400; }
-.tech-node button { min-height:44px; padding:2px 10px; border:1px solid var(--branch); border-radius:6px; background:var(--branch); color:#fffaf0; }
-.tech-node button:hover:not(:disabled) { border-color:var(--branch); background:var(--branch); filter:brightness(.9); }
-.tech-node button:disabled { border-color:#cbd3c3; background:#f1f1e7; color:#9ba394; cursor:not-allowed; }
-.tech-tag { padding:3px 8px; }
-.tech-require { margin-top:3px; color:#a06e45; line-height:1.3; }
-.tech-node.tech-done { border-color:var(--branch-line); background:linear-gradient(180deg,#fffdf4,var(--branch-soft)); }
-.tech-node.tech-done .tech-state { --tag-base:color-mix(in srgb,var(--branch-soft) 65%,white); --tag-text:color-mix(in srgb,var(--branch) 74%,#18241c); }
-.tech-node.tech-ready { border-color:var(--branch); box-shadow:0 0 0 1px var(--branch-line), 0 4px 12px #283b2c14; }
-.tech-node.tech-locked { border-style:dashed; background:var(--art-paper-raised); }
-.tech-node.tech-locked::before { border-top-style:dashed; }
-.tech-node.tech-locked .tech-name,.tech-node.tech-locked .tech-desc { color:var(--art-muted); }
-.tech-node.tech-locked .tech-cost { color:#a3a899; }
-
-.tech-legend { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:12px; padding-top:10px; border-top:1px dashed #d0d7c7; color:#879184; }
-.tech-legend span { display:inline-flex; align-items:center; gap:6px; }
-.tech-legend i { display:inline-block; width:18px; border-top:2px solid; }
-.tech-legend .done { border-color:#9a7837; }
-.tech-legend .ready { border-color:#3f6a43; }
-.tech-legend .locked { border-color:#c3cbb9; border-top-style:dashed; }
-.tech-legend em { margin-left:auto; font-style:normal; color:#a4ab9c; }
-@media (max-width: 980px), (max-height: 500px) {
-  .tech-board { padding:16px 14px 10px; }
-  .tech-tree { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto; gap:16px; }
-  .tech-tree::before,.tech-root::after,.tech-branch-head::before,.tech-branch-head::after,.tech-node::before,.tech-node::after { display:none; }
-  .tech-root { display:none; }
-  .tech-branch { grid-template-columns:minmax(0,1fr); gap:8px; }
-  .tech-branch-nodes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  .tech-node { min-height:0; }
+/* 科技树：分支共用三列，短横屏优先给效果和前置条件留空间 */
+.tactical-app .tac-dialog.tech-dialog {
+  --font-size-body:11px; --font-size-title:13px; --dialog-pad:clamp(4px,1.5dvh,12px);
+  width:1000px; font-family:var(--font-ui);
 }
-@media (max-width: 640px) {
-  .tech-branch-nodes { grid-template-columns:minmax(0,1fr); }
+.tech-dialog .tac-dialog-header { margin:0 0 var(--dialog-pad); padding:0; }
+.tech-header,.tech-heading,.tech-skill-badge { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; }
+.tech-header { flex:1; justify-content:space-between; }
+.tech-dialog .tech-heading :is(h1,p) { margin:0; }
+.tech-skill-badge { gap:6px; color:var(--art-ochre); font-variant-numeric:tabular-nums; }
+.tech-skill-badge em { margin-left:6px; padding-left:12px; border-left:1px solid var(--art-line); color:var(--art-muted); font-style:normal; }
+
+.tech-tree {
+  --link:clamp(8px,1.8vw,22px); --route-width:72px; --columns-height:calc(18px + var(--dialog-pad));
+  display:grid; gap:var(--dialog-pad);
+}
+.tech-columns { display:grid; grid-template-columns:var(--route-width) repeat(3,minmax(0,1fr)); gap:var(--link); line-height:18px; text-align:center; color:var(--art-ochre); }
+.tech-columns span { display:flex; justify-content:center; align-items:center; gap:8px; }
+.tech-columns span:not(:first-child)::before,.tech-columns span:not(:first-child)::after { content:''; width:24px; height:1px; background:var(--art-line); }
+.tech-branch { display:grid; grid-template-columns:var(--route-width) minmax(0,1fr); gap:var(--link); align-items:center; }
+.tech-branch-civil,.tech-branch-finance { --branch:#90682c; --branch-line:#c9ac6a; --branch-soft:#f6edd8; }
+.tech-branch-military,.tech-branch-arms { --branch:#a34c3d; --branch-line:#cf9484; --branch-soft:#f7e6df; }
+.tech-branch-strategy,.tech-branch-logistics { --branch:#356a65; --branch-line:#82aaa5; --branch-soft:#e0ece8; }
+.tech-branch-head { align-self:stretch; display:grid; align-items:center; background:var(--branch-soft); border-left:3px solid var(--branch); border-radius:3px; }
+.tech-branch-name { display:flex; align-items:center; justify-content:center; gap:6px; color:var(--branch); }
+.tech-branch-name small { color:var(--art-muted); }
+.tech-branch-nodes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--link); }
+.tech-node {
+  position:relative; display:grid; align-content:center; gap:3px; line-height:1.25;
+  /* 预留标题、列头、边框和间距，剩余高度由六条路线平分 */
+  min-height:clamp(36px,calc((100dvh - 2 * var(--dialog-safe-y) - 48px - var(--columns-height) - 7 * var(--dialog-pad)) / 6),62px);
+  padding:1px clamp(4px,1vw,10px); border:1px solid var(--branch-line); border-radius:4px;
+}
+.tech-node::before { content:''; position:absolute; right:100%; top:50%; width:var(--link); border-top:1px solid var(--branch-line); }
+.tech-node + .tech-node::after {
+  content:''; position:absolute; top:50%; right:calc(100% + 2px); width:4px; height:4px;
+  border-top:1px solid var(--branch-line); border-right:1px solid var(--branch-line); transform:translateY(-50%) rotate(45deg);
+}
+.tech-node-top,.tech-dialog .tech-desc { line-height:1.25; display:flex; align-items:center; gap:6px; margin:0; }
+.tech-tier { display:none; color:var(--branch); }
+.tech-cost { padding-left:7px; border-left:1px solid var(--art-line); line-height:1; color:var(--art-ochre); font-variant-numeric:tabular-nums; }
+.tech-require,.tech-state,.tech-node button { margin-left:auto; white-space:nowrap; }
+.tech-node .tech-state { padding:0 4px; box-shadow:none; }
+.tech-node button { min-height:20px; padding:0 10px; background:var(--art-pine); border:0; border-radius:4px; color:white; }
+.tech-node button::after { content:''; position:absolute; right:0; top:50%; transform:translateY(-50%); width:62px; height:min(44px,100%); }
+.tech-node button:hover:not(:disabled) { background:var(--art-pine); filter:brightness(.9); }
+.tech-done { background:var(--branch-soft); }
+.tech-done .tech-state { --tag-base:#ffffff80; --tag-text:var(--branch); }
+.tech-ready { border-color:var(--art-pine); box-shadow:inset 3px 0 var(--art-pine); }
+.tech-insufficient .tech-state { --tag-base:#f6edd8; --tag-text:#80591e; }
+.tech-node.tech-locked { --branch-line:#cbc9c3; background:#efeee9; color:#555654; }
+.tech-locked::before { border-top-style:dashed; }
+.tech-dialog .tech-locked :is(.tech-tier,.tech-cost,.tech-desc) { color:#666762; }
+.tech-locked .tech-cost { border-color:var(--branch-line); }
+.tech-locked .tech-state { --tag-base:transparent; --tag-text:#676862; display:flex; align-items:center; gap:4px; padding:0; font-weight:400; }
+.tech-locked .tech-state::before {
+  content:''; width:10px; height:12px; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 12'%3E%3Cpath d='M2.5 5V3.5a2.5 2.5 0 1 1 5 0V5' fill='none' stroke='black' stroke-width='1.3'/%3E%3Crect x='.5' y='5' width='9' height='6.5' rx='1.5'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+@media (max-width:800px), (max-height:380px) {
+  .tactical-app .tac-dialog.tech-dialog { --font-size-title:12px; --dialog-pad:3px; }
+  .tech-tree { --link:8px; --route-width:40px; --columns-height:0px; }
+  .tech-columns { display:none; }
+  .tech-tier { display:inline; }
+  .tech-cost { padding-left:0; border:0; }
+  .tech-branch-name { display:grid; gap:0; text-align:center; }
+  .tech-node { gap:1px; padding:1px 4px; }
+  .tech-dialog .tech-desc { line-height:1.2; }
+  .tech-node-top { gap:4px; }
+  .tech-node button { min-height:18px; }
+  .tech-require { display:none; }
+}
+@media (max-width:650px) {
+  .tech-tier { display:none; }
+  .tech-dialog .tech-desc { letter-spacing:-.2px; }
+}
+@media (max-width:539px) {
+  .tech-branch,.tech-branch-nodes { grid-template-columns:minmax(0,1fr); }
+  .tech-branch-name { display:flex; gap:8px; }
+  .tech-node::before,.tech-node + .tech-node::after { display:none; }
+  .tech-tier,.tech-require { display:inline; }
 }
 
 /* 顶栏战局筹码：行动力与技巧值做成紧凑令牌 */

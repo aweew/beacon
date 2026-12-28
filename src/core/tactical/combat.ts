@@ -3,7 +3,11 @@ import { creditBattle, veteranBonus } from '../battle-record';
 import { cityGenerals, effStats, equippedTreasure } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { FACILITIES, WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
-import { hasTech } from './tech';
+import { hasTech, type TechId } from './tech';
+
+const weaponTraining: Partial<Record<Weapon, TechId>> = {
+  bow: 'qiangnu', spear: 'changqiang', halberd: 'daji', horse: 'tuqi',
+};
 
 /** 当前部队名称 */
 export const armyName = (s: TacticalState, a: Army): string => `${s.game.generals[a.officers[0]]?.name ?? '守军'}队`;
@@ -91,7 +95,8 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false): numb
   if (distance(a, b) > 1 && s.tiles[hexKey(a)]?.ground === 'hill') scale *= 1.1;
   if (distance(a, b) === 1 && isFlanked(s, a, b)) scale *= 1.15;
   const bonus = veteranBonus(a.officers.map(id => s.game.generals[id]));
-  if (a.weapon === 'bow' && hasTech(s, a.faction, 'qiangnu')) scale *= 1.1;
+  const training = weaponTraining[a.weapon];
+  if (training && hasTech(s, a.faction, training)) scale *= 1.1;
   if (hasTech(s, b.faction, 'jinglian')) scale *= .92;
   const attack = WEAPONS[a.weapon].attack * (.6 + atk.lead / 200 + atk.war / 500);
   const defense = WEAPONS[b.weapon].defense * (.6 + def.lead / 150);

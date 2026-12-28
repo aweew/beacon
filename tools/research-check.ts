@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createTacticalGame, suggestDeployment } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
-import { cloneState, serialize } from '../src/core/tactical/state';
+import { cloneState, deserialize, serialize } from '../src/core/tactical/state';
 import { cityGenerals } from '../src/core/engine';
 import { TECHS, apMax, researchError, weaponCost, buildCost, type TechId } from '../src/core/tactical/tech';
 import { armyMp, canAttack, damage, resolveAttack, strategyChance } from '../src/core/tactical/combat';
@@ -39,7 +39,7 @@ for (const tech of Object.values(TECHS)) {
   assert.equal(result.state.realm.techs.filter(id => id === tech.id).length, 1);
   assert.equal(applyCommand(result.state, { type: 'research', tech: tech.id }).ok, false, '重复研发不能再扣费');
 }
-console.log('research-check: 未知/原型属性科技、九项前置与费用边界、重复研发和政令保持通过');
+console.log('research-check: 未知/原型属性科技、十八项前置与费用边界、重复研发和政令保持通过');
 
 let upgraded = createTacticalGame(42);
 assert.equal(apMax(upgraded), 6, '三城初始政令上限为 6');
@@ -49,7 +49,9 @@ for (const tech of Object.values(TECHS)) {
   assert.ok(result.ok, result.message);
   upgraded = result.state;
 }
-assert.equal(upgraded.realm.skill, 565, '完整科技树共消耗 435 技巧');
+assert.equal(upgraded.realm.skill, 130, '完整科技树共消耗 870 技巧');
+assert.equal(Object.values(TECHS).filter(t => !t.requires).length, 6, '六条路线可独立起步');
+assert.deepEqual(deserialize(serialize(upgraded)).realm, upgraded.realm, '完整科技树可存读');
 assert.equal(apMax(upgraded), 8, '三城尚书台将政令上限从 6 提升至 8');
 const player = upgraded.game.playerFaction;
 const enemy = Object.keys(upgraded.game.factions).find(id => id !== player)!;
@@ -99,6 +101,40 @@ for (const month of [4, 8, 10]) {
 }
 console.log('research-check: 月结金粮加成、全部据点阵营隔离及武将结算一致通过');
 
+// 月收入、驻兵粮耗和随军补给分别检查，避免相互抵消。
+const economy = cloneState(monthlyBase);
+economy.game.month = 6;
+economy.realm.techs = ['shisi', 'changping', 'taixue', 'canglin'];
+for (const city of Object.values(economy.game.cities)) {
+  city.garrison = 10000;
+  city.reserve = 0;
+}
+const regular = advanceAi(monthlyBase);
+const settled = advanceAi(economy);
+assert.equal(settled.realm.skill, regular.realm.skill + 3);
+for (const city of Object.values(economy.game.cities)) {
+  const owned = city.owner === player;
+  const income = owned && city.kind === 'city';
+  const ration = cityGenerals(economy.game, city.id).some(g => g.faction === city.owner && g.skills.includes('jieliang')) ? .9 : 1;
+  const after = settled.game.cities[city.id];
+  const normal = regular.game.cities[city.id];
+  assert.equal(after.gold - normal.gold, income ? 5 : 0);
+  assert.equal(after.food, city.food + (income ? 25 : 0) - (city.owner ? Math.ceil((owned ? 90 : 100) * ration) : 0));
+}
+for (const [food, morale, remaining, expected] of [[100, 60, 91, 63], [100, 99, 91, 100], [0, 60, 0, 50]]) {
+  const supply = cloneState(deployed.state);
+  supply.realm.techs = ['zhuanyun', 'laojun'];
+  for (const city of Object.values(supply.game.cities)) city.food = 0;
+  supply.game.month = 6;
+  supply.armies[army.id].food = food;
+  supply.armies[army.id].morale = morale;
+  for (const id of army.officers) supply.game.generals[id].skills = [];
+  const next = advanceAi(supply).armies[army.id];
+  assert.equal(next.food, remaining);
+  assert.equal(next.morale, expected);
+}
+console.log('research-check: 财赋与后勤月结、足粮、断粮和士气上限通过');
+
 // 同一战场和随机流比较研发前后伤亡，排除武将特技、宝物、地形与反击干扰
 const battle = cloneState(deployed.state);
 battle.realm.techs = [];
@@ -129,6 +165,18 @@ for (const tech of ['qiangnu', 'jinglian'] as const) for (const playerAttacks of
   const normalLoss = troops - plain.armies[defenderId].troops;
   const trainedLoss = troops - trained.armies[defenderId].troops;
   assert.ok(Math.abs(trainedLoss - normalLoss * expectedRatio) <= 2, `${tech} 实际攻击伤亡符合加成与取整范围`);
+}
+for (const [weapon, tech] of [['spear', 'changqiang'], ['halberd', 'daji'], ['horse', 'tuqi']] as const) {
+  const melee = cloneState(battle);
+  const ally = melee.armies[archer.id], target = melee.armies.target;
+  target.q = 1;
+  ally.weapon = target.weapon = weapon;
+  const normal = damage(melee, ally, target), incoming = damage(melee, target, ally);
+  melee.realm.techs = [tech];
+  assert.ok(Math.abs(damage(melee, ally, target) - normal * 1.1) <= 1, tech);
+  assert.equal(damage(melee, target, ally), incoming);
+  melee.realm.techs = ['qiangnu'];
+  assert.equal(damage(melee, ally, target), normal);
 }
 const strategist = cloneState(battle);
 strategist.realm.techs = ['bingfa'];

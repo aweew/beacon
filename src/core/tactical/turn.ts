@@ -94,6 +94,10 @@ const finishTurn = (s: TacticalState): void => {
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner) continue;
     const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
+    if (c.kind === 'city') {
+      if (hasTech(s, c.owner, 'shisi')) c.gold += 5;
+      if (hasTech(s, c.owner, 'changping')) c.food += 25;
+    }
     if (c.kind === 'city' && s.game.month === 4) {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
       c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
@@ -104,7 +108,8 @@ const finishTurn = (s: TacticalState): void => {
       c.food += advisorProvision(s.game, c.owner);
       c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
     }
-    const need = Math.ceil((c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
+    const ration = hasTech(s, c.owner, 'canglin') ? .9 : 1;
+    const need = Math.ceil(ration * (c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
     if (c.food < need) {
       c.morale = Math.max(0, c.morale - 5);
       if (!gs.some(g => g.debutYear <= s.game.year && g.skills.includes('jizhen'))) removeGarrisonMix(c, Math.ceil(c.garrison * .01));
@@ -113,7 +118,8 @@ const finishTurn = (s: TacticalState): void => {
   }
   const armies = Object.values(s.armies).sort((a, b) => a.food / a.troops - b.food / b.troops || a.id.localeCompare(b.id));
   for (const a of armies) {
-    const need = Math.ceil(a.troops / 100 * (a.weapon === 'horse' ? 1.3 : 1) * (hasSkill(s, a, 'jieliang', 'all') ? .9 : 1));
+    const ration = hasTech(s, a.faction, 'zhuanyun') ? .85 : 1;
+    const need = Math.ceil(ration * a.troops / 100 * (a.weapon === 'horse' ? 1.3 : 1) * (hasSkill(s, a, 'jieliang', 'all') ? .9 : 1));
     const sources = [
       ...Object.values(s.game.cities).filter(c => c.owner === a.faction).map(c => ({ object: c, at: s.cityHex[c.id], reserve: Math.ceil((c.garrison + c.reserve) / 100) * 2 })),
       ...Object.values(s.facilities).filter(f => f.faction === a.faction && f.kind === 'depot' && f.progress === 2).map(f => ({ object: f, at: f, reserve: 0 })),
@@ -128,7 +134,10 @@ const finishTurn = (s: TacticalState): void => {
       a.hungry++; a.morale = Math.max(0, a.morale - 10);
       if (a.hungry >= 2) hurt(s, a, Math.ceil(a.troops * .02));
       if (a.faction === s.game.playerFaction) record(s, `${armyName(s, a)}断粮 ${a.hungry} 个月，士气 ${a.morale}`);
-    } else a.hungry = 0;
+    } else {
+      a.hungry = 0;
+      if (hasTech(s, a.faction, 'laojun')) a.morale = Math.min(100, a.morale + 3);
+    }
     a.food = Math.max(0, a.food - need);
     if (a.morale <= 0) { a.routed++; if (a.routed >= 3) hurt(s, a, a.troops); }
     else a.routed = 0;
