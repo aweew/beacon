@@ -75,10 +75,6 @@
   .tac-map-key { left: auto; right: 8px; bottom: 8px; }
   .tac-map-key > summary { min-height: 44px; }
 }
-@media (max-width: 640px) {
-  .tac-map-tools { top: 8px; right: 8px; width: 90px; max-width: 90px; flex-wrap: wrap; justify-content: center; }
-  .tac-map-tool-group { border: 0; }
-}
 
 @media (pointer: coarse) {
   .tactical-app .realm-switch button, .tactical-app .realm-row, .realm-section > summary { min-height: 32px; }

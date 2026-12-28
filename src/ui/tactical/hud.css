@@ -194,8 +194,8 @@
 }
 .tactical-app .tac-rail-button:is([aria-expanded=true],:active),
 .tactical-app .tac-rail-menu[open] > summary { background: var(--red-lacquer); box-shadow: inset 0 0 0 1px #dc9355; }
-.tac-rail .tac-function-sheet, .tac-rail .top-menu {
-  right: calc(100% + 12px); max-height: calc(100dvh - var(--face) - var(--command-height) - 100px);
+.tac-rail .tac-function-sheet {
+  right: calc(100% + 12px); max-height: calc(100dvh - var(--face) - var(--command-height) - 42px - env(safe-area-inset-bottom));
 }
 .tactical-app .tac-rail :is(button, summary):focus-visible { outline: 2px solid var(--gilt); outline-offset: -2px; }
 

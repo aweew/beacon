@@ -175,31 +175,44 @@ export class TacticalController {
       <main class="tac-main"><section class="tac-map-area" aria-label="天下战场"><div class="tac-map-stage"><svg class="tac-map" aria-label="六角战术地图"></svg><div id="tac-map-debug" hidden></div><div class="tac-cmd-card" id="tac-cmd-card" hidden role="status"></div><aside class="tac-realm" id="tac-realm" aria-label="城池、武将与部队调度"><div class="tac-realm-body" id="tac-realm-body"><div class="realm-switch" role="group" aria-label="调度列表类型"><button type="button" data-realm-view="cities" aria-controls="realm-city-panel">${icon('city')}城池</button><button type="button" data-realm-view="generals" aria-controls="realm-gen-panel">${icon('people')}武将</button><button type="button" data-realm-view="armies" aria-controls="realm-army-panel">${icon('flag')}部队</button></div><section id="realm-city-panel" aria-label="城池列表"><div class="realm-list" id="realm-city-list" aria-label="己方城池"></div></section><section id="realm-gen-panel" aria-label="武将列表" hidden><div class="realm-list" id="realm-gen-list" aria-label="己方武将"></div></section><section id="realm-army-panel" aria-label="部队列表" hidden><div class="realm-list" id="realm-army-list"></div></section></div></aside><details class="tac-events" id="tac-events"><summary>${icon('chronicle')}事件 <span id="tac-events-sum"></span></summary><div class="log" id="tac-log"></div></details><nav class="tac-rail" aria-label="战场快捷入口">
         <button class="tac-rail-button" data-ui="faction-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railBanner')}<span>势力</span></button>
         <button class="tac-rail-button" data-ui="intel-toggle" aria-controls="tac-side" aria-expanded="false">${icon('railScroll')}<span>情报</span></button>
-        <details class="tac-rail-menu" id="tac-functions"><summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary><div class="tac-function-sheet"><div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div><div class="tac-function-links"><button data-ui="resources">${icon('coin')}资源</button><button data-ui="tech">${icon('defense')}技巧研究</button>
-        <button data-ui="roster-all" aria-pressed="${this.rosterView.filter === 'everyone'}">武将录显示在野和未登场武将<span class="tac-tool-switch" aria-hidden="true"></span></button>
-      </div><div class="tac-map-tools" role="group" aria-label="地图工具">
-        <button class="tac-panel-toggle" data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" aria-label="详情" title="打开指挥详情">${icon('panel')}<span>详情</span></button>
-        <div class="tac-map-tool-group" role="group" aria-label="地图缩放">
-          <button data-ui="zoom-in" aria-label="放大" title="放大地图">${icon('plus')}<span>放大</span></button>
-          <button data-ui="zoom-out" aria-label="缩小" title="缩小地图">${icon('minus')}<span>缩小</span></button>
-        </div>
-        <div class="tac-map-tool-group" role="group" aria-label="地图视野">
-          <button data-ui="focus" aria-label="定位" title="定位选中城池或部队">${icon('locate')}<span>定位</span></button>
-          <button data-ui="overview" aria-label="天下" title="天下全览">${icon('expand')}<span>天下</span></button>
-        </div>
-        <button class="tac-threat-toggle" data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">${icon('locate')}<span>敌射界</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
-        <button data-ui="map-debug" aria-controls="tac-map-debug" aria-pressed="false">${icon('legend')}<span>显示地图层级</span><span class="tac-tool-switch" aria-hidden="true"></span></button>
-      </div><details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格移动，再选攻击、计略或待命。下令前可点「撤销移动」返回原位。</p></div></details></div></details>
+        <details class="tac-rail-menu" id="tac-functions">
+          <summary aria-label="功能">${icon('railSlips')}<span>功能</span></summary>
+          <div class="tac-function-sheet">
+            <div class="tac-sheet-heading"><b>战场功能</b><button data-ui="rail-close" aria-label="收起功能">${icon('close')}</button></div>
+            <div class="tac-rail-group" role="group" aria-label="势力管理">
+              <button data-ui="resources">${icon('coin')}资源</button>
+              <button data-ui="tech">${icon('defense')}技巧研究</button>
+            </div>
+            <div class="tac-rail-group" role="group" aria-label="地图工具">
+              <button data-ui="zoom-in" title="放大地图">${icon('plus')}放大</button>
+              <button data-ui="zoom-out" title="缩小地图">${icon('minus')}缩小</button>
+              <button data-ui="focus" title="定位选中城池或部队">${icon('locate')}定位</button>
+              <button data-ui="overview" title="天下全览">${icon('expand')}天下</button>
+              <button data-ui="panel-toggle" aria-controls="tac-side" aria-expanded="false" title="打开指挥详情">${icon('panel')}指挥详情</button>
+              <button data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">敌射界<span class="tac-tool-switch" aria-hidden="true"></span></button>
+            </div>
+            <details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格移动，再选攻击、计略或待命。下令前可点「撤销移动」返回原位。</p></div></details>
+          </div>
+        </details>
         <details class="top-more tac-rail-menu" id="tac-top-more">
           <summary title="设置与存档" aria-label="设置">${icon('railGear')}<span>设置</span></summary>
-          <div class="top-menu">
-            <div class="title">烽火逐鹿</div>
-            <button data-ui="sound" aria-pressed="${!sfx.isMuted}">${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span></button><button data-ui="save">${icon('save')}<span>保存</span></button>
-            <button data-ui="load">${icon('archive')}<span>读档</span></button>
-            <button data-ui="export">${icon('download')}<span>导出存档</span></button>
-            <label class="tac-import">${icon('upload')}<span>导入存档</span><input type="file" id="tac-import" accept="application/json,.json"/></label>
-            <button data-ui="help">${icon('book')}<span>操作说明</span></button>
-            <button data-ui="new">${icon('flag')}<span>新战役</span></button>
+          <div class="top-menu tac-function-sheet">
+            <div class="tac-sheet-heading"><b>设置与存档</b><button data-ui="rail-close" aria-label="收起设置">${icon('close')}</button></div>
+            <div class="tac-rail-group" data-display-options role="group" aria-label="显示与声音">
+              <button data-ui="sound" aria-pressed="${!sfx.isMuted}">游戏音效<span class="tac-tool-switch" aria-hidden="true"></span></button>
+              <button data-ui="map-debug" aria-controls="tac-map-debug" aria-pressed="false">地图层级<span class="tac-tool-switch" aria-hidden="true"></span></button>
+              <button data-ui="roster-all" aria-pressed="${this.rosterView.filter === 'everyone'}">武将录显示在野和未登场武将<span class="tac-tool-switch" aria-hidden="true"></span></button>
+            </div>
+            <div class="tac-rail-group" role="group" aria-label="战役存档">
+              <button data-ui="save">${icon('save')}保存</button>
+              <button data-ui="load">${icon('archive')}读档</button>
+              <button data-ui="export">${icon('download')}导出存档</button>
+              <label class="tac-import">${icon('upload')}导入存档<input type="file" id="tac-import" accept="application/json,.json"/></label>
+            </div>
+            <div class="tac-rail-group" role="group" aria-label="其他操作">
+              <button data-ui="help">${icon('book')}操作说明</button>
+              <button data-ui="new">${icon('flag')}新战役</button>
+            </div>
           </div>
         </details></nav></div><div class="command-deck tac-deck" aria-label="军令台"></div></section><aside class="sidebar tac-side" id="tac-side" aria-label="指挥面板"><div class="tabbar" role="group" aria-label="当前势力"><button data-tab="city" class="active">${icon('city')}<span>城池</span></button><button data-tab="gens">${icon('general')}<span>武将</span></button><button data-tab="treasures">${icon('treasure')}<span>宝物</span></button><button data-tab="deeds">${icon('award')}<span>功业</span></button></div><div class="tabbody" id="tac-tabbody"></div></aside></main>
       <dialog class="tac-dialog"></dialog>`;
@@ -237,10 +250,11 @@ export class TacticalController {
   private handleMenuClick = (event: MouseEvent): void => {
     const target = event.target as Element;
     this.root.querySelectorAll<HTMLDetailsElement>('.tac-rail-menu').forEach(menu => {
-      if (!menu.contains(target) || target.closest('[data-ui]:not([data-ui="roster-all"]):not([data-ui="threat"]):not([data-ui="zoom-in"]):not([data-ui="zoom-out"])')) menu.open = false;
+      if (!menu.contains(target) || target.closest('[data-ui]:not([aria-pressed]):not([data-ui="zoom-in"]):not([data-ui="zoom-out"])')) menu.open = false;
     });
     if (target.closest('.tac-events > summary')) this.closeDeck();
     if (target.closest('.tac-rail-menu > summary')) {
+      this.root.querySelector('.tac-map-key[open]')?.removeAttribute('open');
       this.setPanelOpen(false);
       this.closeDeck();
     }
@@ -1417,6 +1431,17 @@ export class TacticalController {
       dialog.querySelector('.tac-dialog-close')?.remove();
       dialog.oncancel = event => event.preventDefault();
     }
+    const list = dialog.querySelector<HTMLElement>('.ruler-list')!;
+    const options = dialog.querySelector('.scenario-options')!;
+    dialog.querySelector('h1')!.after(options);
+    options.addEventListener('change', event => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || (input.value !== 'classic' && input.value !== 'heroes')) return;
+      scenario = input.value;
+      const selected = list.querySelector<HTMLInputElement>('input:checked')?.value ?? playerFaction;
+      list.innerHTML = rulerChoices(createNewGame(undefined, scenario), selected);
+      list.scrollTop = 0;
+    });
     dialog.querySelector('#tac-new-confirm')!.addEventListener('click', () => {
       const id = dialog.querySelector<HTMLInputElement>('input[name=ruler]:checked')?.value;
       if (!id || !dialog.open) return;
@@ -1430,19 +1455,14 @@ export class TacticalController {
       this.resetBattleView();
       this.deckCat = this.selection.city ? 'city' : null;
       this.paused = false;
-    const list = dialog.querySelector<HTMLElement>('.ruler-list')!;
-    const options = dialog.querySelector('.scenario-options')!;
-    dialog.querySelector('h1')!.after(options);
-    options.addEventListener('change', event => {
-      const input = event.target;
-      if (!(input instanceof HTMLInputElement) || (input.value !== 'classic' && input.value !== 'heroes')) return;
-      scenario = input.value;
-      const selected = list.querySelector<HTMLInputElement>('input:checked')?.value ?? playerFaction;
-      list.innerHTML = rulerChoices(createNewGame(undefined, scenario), selected);
-      list.scrollTop = 0;
-    });
       this.message = '';
       this.save();
+      // 刷新时按新剧本续玩，保留其他查询参数。
+      const url = new URL(window.location.href);
+      url.searchParams.delete('heroes');
+      if (scenario === 'heroes') url.searchParams.set('scenario', scenario);
+      else url.searchParams.delete('scenario');
+      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
       dialog.oncancel = null;
       this.closeDialog();
       this.render();
@@ -1456,12 +1476,6 @@ export class TacticalController {
     this.selection = { army: null, city: homeCity(this.state.game)?.id ?? null, pending: null, approach: null, more: null, threat: this.selection.threat };
     this.deckCat = null;
     this.cityPeek = null; this.toast = null;
-      // 刷新时按新剧本续玩，保留其他查询参数。
-      const url = new URL(window.location.href);
-      url.searchParams.delete('heroes');
-      if (scenario === 'heroes') url.searchParams.set('scenario', scenario);
-      else url.searchParams.delete('scenario');
-      if (url.href !== window.location.href) window.history.replaceState(window.history.state, '', url.href);
     this.hoverKey = null; this.topinfoKey = null;
     this.focusSelection();
   }
@@ -1650,7 +1664,7 @@ export class TacticalController {
     if (['goto', 'save', 'export'].includes(button.dataset.ui ?? '') && !this.finishMarch()) return;
     switch (button.dataset.ui) {
       case 'undo-march': this.undoMarch(); break;
-      case 'sound': sfx.toggleMute(); button.innerHTML = `${icon(sfx.isMuted ? 'muted' : 'sound')}<span>${sfx.isMuted ? '开启声音' : '关闭声音'}</span>`; button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
+      case 'sound': sfx.toggleMute(); button.setAttribute('aria-pressed', String(!sfx.isMuted)); break;
       case 'panel-toggle': this.tab = 'city'; this.setPanelOpen(true); break;
       case 'faction-toggle':
       case 'intel-toggle': {
@@ -1663,7 +1677,7 @@ export class TacticalController {
         this.rosterView.filter = this.rosterView.filter === 'everyone' ? 'all' : 'everyone';
         button.setAttribute('aria-pressed', String(this.rosterView.filter === 'everyone'));
         break;
-      case 'rail-close': this.closeRail(); this.root.querySelector<HTMLElement>('#tac-functions > summary')?.focus(); break;
+      case 'rail-close': this.closeRail(); button.closest('.tac-rail-menu')?.querySelector<HTMLElement>('summary')?.focus(); break;
       case 'confirm': if (this.selection.pending) this.commit(this.selection.pending, this.pendingRevision); break;
       case 'cancel': this.cancelPending(); break;
       case 'surround':

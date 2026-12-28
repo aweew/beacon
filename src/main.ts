@@ -26,5 +26,5 @@ if (app) {
   const scenario: ScenarioId = params.get('scenario') === 'heroes' || params.get('heroes') === '1' ? 'heroes' : 'classic';
   new TacticalController(app, scenario, 'choose');
   const menu = app.querySelector<HTMLElement>('.tac-menu > div, .top-menu');
-  if (menu) mountFullscreen(menu);
+  if (menu) mountFullscreen(menu.querySelector<HTMLElement>('[data-display-options]') ?? menu);
 }
