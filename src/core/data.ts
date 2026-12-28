@@ -930,6 +930,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
 
   const startingCities = Object.values(cities).filter(c => c.kind === 'city' && c.owner === playerFaction);
   if (!startingCities.length || !factions[playerFaction]) throw new Error('所选势力无法开局');
+  for (const city of startingCities) city.gold = 1000;
   const state: GameState = {
     rng,
     seed,
