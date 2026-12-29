@@ -2,10 +2,21 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createNewGame } from '../src/core/engine';
 import { aptitudesOf, courtesyNameOf } from '../src/core/general-profile';
+import { BIRTH_YEARS } from '../src/core/general-births';
 import { GENERAL_BIOS, bioOf } from '../src/core/general-bios';
 import { aptitudeHTML, bioHTML, courtesyNameHTML, generalTitleHTML } from '../src/ui/general-profile';
 
 const game = createNewGame(42, 'heroes');
+const classic = createNewGame(42);
+for (const [id, year] of Object.entries(BIRTH_YEARS)) {
+  const general = classic.generals[id];
+  assert.ok(general && year && year < general.debutYear, id);
+}
+assert.match(bioHTML(classic.generals.caocao, classic), /155年生 · 29岁/);
+assert.match(bioHTML(classic.generals.zhugeliang, classic), /181年生<\/small>/);
+assert.match(bioHTML(classic.generals.jiangwei, classic), /202年生<\/small>/);
+assert.match(bioHTML(game.generals.machao, game), /176年生<\/small>/);
+assert.match(bioHTML(game.generals.diaochan, game), /生年不详/);
 const guanyu = game.generals.guanyu;
 const before = JSON.stringify(game);
 assert.equal(courtesyNameOf(guanyu), '云长');

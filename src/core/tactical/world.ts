@@ -1,3 +1,4 @@
+import { hasDebuted } from '../general-origins';
 import { createNewGame, cityGenerals, commandCapOf, effStats } from '../engine';
 import { HAN, HUAI, MAP_HEIGHT, MAP_WIDTH, WEI, YANGTZE, YELLOW_RIVER, projectGeo } from '../geography';
 import { geographicGround, tileGeo } from './geography';
@@ -130,7 +131,7 @@ export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'class
   const s: TacticalState = { version: 6, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
-    ? '英雄集结：在野群英分年登场，可在籍贯所在城池搜索登用。选城编队出征。'
+    ? '英雄集结：在野群英分批登场，可在对应势力的初始领地或活动地搜访。选城编队出征。'
     : '中平元年：选城编队出征，点选武将队移动。每回合一个月，各队可移动并行动一次。');
   return s;
 };
@@ -176,7 +177,7 @@ export const migrateLegacyLayout = (legacy: TacticalState): TacticalState => {
   return s;
 };
 /** 可用出征将领，排除随军、已行动和未登场人物 */
-export const deployOfficers = (s: TacticalState, cityId: string) => cityGenerals(s.game, cityId).filter(g => !g.acted && g.debutYear <= s.game.year && g.faction === s.game.cities[cityId].owner && !Object.values(s.armies).some(a => a.officers.includes(g.id)));
+export const deployOfficers = (s: TacticalState, cityId: string) => cityGenerals(s.game, cityId).filter(g => !g.acted && hasDebuted(s.game, g) && g.faction === s.game.cities[cityId].owner && !Object.values(s.armies).some(a => a.officers.includes(g.id)));
 /** 寻找相邻合法出征点 */
 export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): Hex[] => {
   const mock = { weapon } as Army;

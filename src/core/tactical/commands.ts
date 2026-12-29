@@ -1,3 +1,4 @@
+import { hasDebuted } from '../general-origins';
 import { creditBattle } from '../battle-record';
 import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
@@ -43,7 +44,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (actor !== s.game.playerFaction) return '唯有主公可任免军师';
     if (command.generalId === null) return null;
     const g = s.game.generals[command.generalId];
-    return !g || g.dead || g.captive || g.faction !== actor || g.debutYear > s.game.year ? '武将不可用' : null;
+    return !g || g.dead || g.captive || g.faction !== actor || !hasDebuted(s.game, g) ? '武将不可用' : null;
   }
   if (command.type === 'deploy') {
     const c = s.game.cities[command.cityId];

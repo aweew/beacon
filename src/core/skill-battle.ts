@@ -1,3 +1,4 @@
+import { hasDebuted } from './general-origins';
 import { veteranBonus } from './battle-record';
 import type { City, GameState, General, TerrainId, TroopMix, TroopTypeId } from './types';
 import { effStats } from './engine';
@@ -22,7 +23,7 @@ export const armySkill = (s: GameState, f: Formation, id: string): number => {
 
 /** 获取合法驻将，守方允许本月已行动 */
 export const availableOfficers = (s: GameState, city: City, defending = false): General[] =>
-  Object.values(s.generals).filter((g) => g.cityId === city.id && g.faction === city.owner && !g.dead && !g.captive && g.debutYear <= s.year && (defending || !g.acted)).sort((a, b) => a.id.localeCompare(b.id));
+  Object.values(s.generals).filter((g) => g.cityId === city.id && g.faction === city.owner && !g.dead && !g.captive && hasDebuted(s, g) && (defending || !g.acted)).sort((a, b) => a.id.localeCompare(b.id));
 
 /** 校验手动编组，禁止重复、空主将与跨城用将 */
 export const formationError = (s: GameState, city: City, f: Formation, defending = false): string | null => {

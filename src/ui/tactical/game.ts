@@ -1,3 +1,4 @@
+import { debutDateText, hasDebuted } from '../../core/general-origins';
 import { factionLord, homeCity, rulerChoices } from './rulers';
 import { aptitudeHTML, bioHTML, courtesyNameHTML } from '../general-profile';
 import { rankBadge, skillBadge } from '../general-badges';
@@ -1160,7 +1161,7 @@ export class TacticalController {
   /** 暂缓登用的贤才保留在存档内，城池失守或已被他人招募后不可登用 */
   private openDiscoveries = (): void => {
     const game = this.state.game;
-    const candidates = Object.values(game.generals).filter(g => !g.dead && !g.captive && g.faction === null && g.debutYear <= game.year && g.discovery?.factionId === game.playerFaction && game.cities[g.discovery.cityId]?.owner === game.playerFaction);
+    const candidates = Object.values(game.generals).filter(g => !g.dead && !g.captive && g.faction === null && hasDebuted(game, g) && g.discovery?.factionId === game.playerFaction && game.cities[g.discovery.cityId]?.owner === game.playerFaction);
     const dialog = this.dialog(`<h1>登用</h1><div class="discovery-list">${candidates.map(g => {
       const item = discoveryHighlight(g, game);
       return `<article class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(g.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(game.cities[g.discovery!.cityId].name)} · ${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div><button class="action-enlist" data-enlist="${escapeHtml(g.id)}" ${this.state.phase === 'player' && !game.winner && g.discovery!.enlistAttemptMonth !== game.year * 12 + game.month ? '' : 'disabled'}>${g.discovery!.enlistAttemptMonth === game.year * 12 + game.month ? '下月再访' : '登用'}</button></div></article>`;
@@ -1192,9 +1193,10 @@ export class TacticalController {
     const e = effStats(game, g);
     const fac = g.faction ? game.factions[g.faction] : null;
     const tr = equippedTreasure(game, g);
-    const pending = g.debutYear > game.year;
+    const pending = !hasDebuted(game, g);
     const deployed = Object.values(this.state.armies).some(army => army.officers.includes(g.id));
-    const loc = g.dead ? '阵亡' : g.captive ? `囚于${g.cityId ? game.cities[g.cityId].name : '?'}` : pending ? `${g.debutYear}年登场` : g.faction === null ? '在野' : deployed ? '随军出征' : g.cityId ? `驻${game.cities[g.cityId].name}` : '无驻地';
+    const searchCity = game.cities[g.birthCityId]?.name ?? '未知';
+    const loc = g.dead ? '阵亡' : g.captive ? `囚于${g.cityId ? game.cities[g.cityId].name : '?'}` : pending ? `${debutDateText(g)}登场 · ${searchCity}` : g.faction === null ? `在野 · ${searchCity}` : deployed ? '随军出征' : g.cityId ? `驻${game.cities[g.cityId].name}` : '无驻地';
     const isAdvisor = !!g.faction && factionAdvisor(game, g.faction)?.id === g.id;
     const isLord = isFactionLord(game, g);
     const serving = !g.dead && !g.captive && !pending && !!g.faction;
@@ -1211,7 +1213,7 @@ export class TacticalController {
     const profile = `<div class="art-general-profile">
     <aside class="art-general-portrait">
       <div class="art-general-portrait-frame">${avatarHTML(g, fac?.color ?? null, 120, '', moodOf(g), { art: true })}</div>
-      ${bioHTML(g)}
+      ${bioHTML(g, game)}
     </aside>
     <div class="art-general-record">
       <div class="art-general-identity">
@@ -1385,7 +1387,7 @@ export class TacticalController {
     const cur = factionAdvisor(game, fid);
     const appointed = game.factions[fid].advisorId;
     const cands = factionGenerals(game, fid)
-      .filter((g) => !g.captive && g.debutYear <= game.year && !isFactionLord(game, g))
+      .filter((g) => !g.captive && hasDebuted(game, g) && !isFactionLord(game, g))
       .sort((a, b) => {
         const ea = effStats(game, a), eb = effStats(game, b);
         return eb.lead + eb.int - (ea.lead + ea.int) || a.id.localeCompare(b.id);
@@ -1735,7 +1737,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>点未行动的己方部队直接下令。绿格移动，红圈攻击，金圈进城。移动后可攻击、使用战法或计略，也可直接待命。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点「撤销移动」、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>点待命立即恢复气力并结束本队行动；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，正月在野武将按登场年份出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机可扰乱已失去反击机会的敌军。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>点未行动的己方部队直接下令。绿格移动，红圈攻击，金圈进城。移动后可攻击、使用战法或计略，也可直接待命。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点「撤销移动」、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标可点「换目标」。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>底栏直接点设施、交粮或计略，再点紫色格选目标。再点同一指令取消。</li><li>点待命立即恢复气力并结束本队行动；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，在野武将按登场年月出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，横滑底栏可查看更多指令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机可扰乱已失去反击机会的敌军。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
     }
   };
 

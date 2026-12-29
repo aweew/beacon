@@ -1,3 +1,4 @@
+import { hasDebuted } from '../../core/general-origins';
 import { skillBadge } from '../general-badges';
 /** 情报中心：旧版城市模式与战术模式共用的右栏页签（城池/武将录/宝物/特技/势力情报） */
 import type { GameState, General } from '../../core/types';
@@ -120,8 +121,8 @@ export function renderIntelPanel(
         .filter((skill) => layout === 'compact' || !skillCategory || skill.category === skillCategory)
         .map((skill) => {
           const owners = Object.values(s.generals).filter((g) => g.skills.includes(skill.id));
-          const debut = owners.filter((g) => g.debutYear <= s.year).map(skillOwnerLink).join('、');
-          const pending = owners.filter((g) => g.debutYear > s.year);
+          const debut = owners.filter((g) => hasDebuted(s, g)).map(skillOwnerLink).join('、');
+          const pending = owners.filter((g) => !hasDebuted(s, g));
           const pendingHtml = pending.length
             ? `<details class="skill-owners-pending"><summary>未登场 <b>${pending.length}</b> 人</summary><p>${pending.map(skillOwnerLink).join('、')}</p></details>`
             : '';

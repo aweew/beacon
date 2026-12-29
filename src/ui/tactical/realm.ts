@@ -1,3 +1,4 @@
+import { hasDebuted } from '../../core/general-origins';
 import { factionGenerals, ownedNodes } from '../../core/engine';
 import { deployOfficers } from '../../core/tactical/world';
 import type { TacticalState } from '../../core/tactical/types';
@@ -8,7 +9,7 @@ import type { TacticalState } from '../../core/tactical/types';
 export const realmOverview = (s: TacticalState) => {
   const game = s.game;
   const isPlayerTurn = s.phase === 'player' && !game.winner;
-  const officers = factionGenerals(game, game.playerFaction).filter(g => !g.captive && g.debutYear <= game.year);
+  const officers = factionGenerals(game, game.playerFaction).filter(g => !g.captive && hasDebuted(game, g));
   const armies = Object.values(s.armies).filter(a => a.faction === game.playerFaction);
   const fieldOfficers = new Map(armies.flatMap(a => a.officers.map(id => [id, a] as const)));
   const cities = ownedNodes(game, game.playerFaction).map(city => {

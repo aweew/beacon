@@ -106,6 +106,9 @@ export const deserialize = (raw: string): TacticalState => {
   }
   for (const g of Object.values(s.game.generals)) {
     // 旧档补齐出生城市后再校验引用，避免新规则让进行中的战局无法搜索
+    // 旧档原本按年开放，沿用正月，避免已登用武将退回未登场。
+    if (g.debutMonth === undefined) g.debutMonth = 1;
+    if (!Number.isInteger(g.debutMonth) || g.debutMonth < 1 || g.debutMonth > 12) throw new Error('武将数据无效');
     if (g.birthCityId === undefined) g.birthCityId = birthCityOf(g.id, s.game.scenario);
     if (typeof g.birthCityId !== 'string' || !s.game.cities[g.birthCityId]) throw new Error('武将数据无效');
     const d = g.discovery;

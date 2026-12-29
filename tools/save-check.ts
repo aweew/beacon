@@ -192,8 +192,14 @@ for (const objectType of ['army', 'facility', 'fire', 'city'] as const) for (con
 const legacyOrigin = JSON.parse(serialize(base));
 const legacyGeneralId = Object.keys(legacyOrigin.game.generals)[0];
 delete legacyOrigin.game.generals[legacyGeneralId].birthCityId;
+delete legacyOrigin.game.generals[legacyGeneralId].debutMonth;
 const restoredOrigin = deserialize(JSON.stringify(legacyOrigin));
 assert.equal(restoredOrigin.game.generals[legacyGeneralId].birthCityId, birthCityOf(legacyGeneralId, restoredOrigin.game.scenario), '旧档缺少籍贯时按剧本补齐');
+assert.equal(restoredOrigin.game.generals[legacyGeneralId].debutMonth, 1, '按年开放的旧档沿用正月');
+for (const month of [0, 13, 1.5, '4', null]) {
+  legacyOrigin.game.generals[legacyGeneralId].debutMonth = month;
+  assert.throws(() => deserialize(JSON.stringify(legacyOrigin)), /武将数据无效/, '拒绝无效登场月');
+}
 const invalidOrigin = JSON.parse(serialize(base));
 invalidOrigin.game.generals[legacyGeneralId].birthCityId = 'missing-city';
 assert.throws(() => deserialize(JSON.stringify(invalidOrigin)), /武将数据无效/, '籍贯引用无效不能读档');

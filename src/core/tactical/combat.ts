@@ -1,3 +1,4 @@
+import { hasDebuted } from '../general-origins';
 import { earnExperience } from '../experience';
 import { creditBattle, veteranBonus } from '../battle-record';
 import { cityGenerals, effStats, equippedTreasure } from '../engine';
@@ -20,7 +21,7 @@ export const knowsStrategy = (s: TacticalState, a: Army, id: 'huoji' | 'lijian' 
 
 /** 只有已登场的本方驻将提供守城效果，出征、被俘和阵亡者不计 */
 export const hasDefender = (s: TacticalState, cityId: string, skill: 'gushou' | 'xiangyong'): boolean =>
-  cityGenerals(s.game, cityId).some(g => g.faction === s.game.cities[cityId].owner && g.debutYear <= s.game.year && g.skills.includes(skill));
+  cityGenerals(s.game, cityId).some(g => g.faction === s.game.cities[cityId].owner && hasDebuted(s.game, g) && g.skills.includes(skill));
 
 /** 固守只消除战法对城墙的额外破坏，设施不受影响 */
 const siegeHit = (s: TacticalState, a: Army, at: Hex, tactic: boolean) => {

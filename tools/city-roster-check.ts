@@ -41,14 +41,13 @@ for (const scenario of ['classic', 'heroes'] as const) {
       assert.equal(game.generals[lord].cityId, city);
       assert.equal(game.cities[city].owner, game.generals[lord].faction);
     }
-    assert.equal(game.cities.jiangling.owner, 'liu');
-    for (const id of ['liubei', 'zhangfei', 'sunqian']) assert.equal(game.generals[id].cityId, 'jiangling');
+    assert.deepEqual(cities.filter(c => c.owner === 'liu').map(c => c.id), ['jiangling']);
+    for (const id of ['liubei', 'zhangfei', 'sunqian', 'guanyu', 'jianyong']) assert.equal(game.generals[id].cityId, 'jiangling');
     for (const id of ['caimao', 'kuailiang']) assert.equal(game.generals[id].cityId, 'xiangyang');
     assert.equal(game.cities.xiapi.owner, 'lvbu');
     for (const id of ['lvbu', 'zhangliao', 'gaoshun', 'chengong']) {
       assert.equal(game.generals[id].cityId, 'xiapi');
     }
-    for (const id of ['guanyu', 'jianyong']) assert.equal(game.generals[id].cityId, 'xiaopei');
   } else {
     assert.equal(game.cities.jiangling.owner, 'liubiao');
     assert.equal(game.generals.liubei.cityId, 'xiaopei');
@@ -56,14 +55,19 @@ for (const scenario of ['classic', 'heroes'] as const) {
     assert.equal(game.generals.lvbu.faction, 'dongzhuo');
   }
   assert.ok(!game.factions.han);
-  assert.deepEqual(cities.filter(c => !c.owner).map(c => c.id), scenario === 'heroes' ? ['yiling'] : []);
+  assert.deepEqual(cities.filter(c => !c.owner).map(c => c.id), scenario === 'heroes' ? ['xiaopei', 'yiling'] : []);
+  for (const city of cities.filter(c => !c.owner)) {
+    assert.equal(city.defense, 0);
+    assert.equal(city.garrison, 0);
+    assert.deepEqual(city.mix, { inf: 0, cav: 0, arc: 0, nav: 0 });
+  }
   assert.ok(cities.every(c => c.owner === null || game.factions[c.owner]));
   assert.ok(generals.every(g => !g.faction || (g.cityId && game.cities[g.cityId].owner === g.faction)));
   for (const [id, owner] of Object.entries({
     qiao: 'yuanshu', luoyang: 'cao', changan: 'hansui', chencang: 'zhanglu',
     hongnong: 'hansui', hangu: 'cao', wuguan: 'huangjin', jingxing: 'cao',
   })) assert.equal(game.cities[id].owner, owner, id);
-  assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 141 : 131);
+  assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 141 : 124);
   assert.equal(freeGenerals(game).length, scenario === 'heroes' ? 26 : 27);
   for (const city of cities.filter(c => c.kind === 'city')) {
     if (city.owner) assert.ok(generals.some(g => g.cityId === city.id && g.faction === city.owner && g.rank !== 'common'), `${city.name}有在任驻将`);
@@ -75,16 +79,16 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   for (const [city, names] of Object.entries({
     chenliu: ['曹操', '夏侯渊', '曹洪', '程昱'],
-    xuchang: ['夏侯惇', '曹仁', '曹纯', '乐进'],
-    wuwei: ['马腾', '马超', '马岱', '庞德', '马休'],
-    tianshui: ['韩遂', '阎行', '成公英', '马玩'],
+    xuchang: scenario === 'heroes' ? ['夏侯惇', '曹仁', '曹纯', '乐进'] : ['夏侯惇', '曹仁', '乐进'],
+    wuwei: scenario === 'heroes' ? ['马腾', '马超', '马岱', '庞德', '马休'] : ['马腾', '庞德', '马玩'],
+    tianshui: scenario === 'heroes' ? ['韩遂', '阎行', '成公英', '马玩'] : ['韩遂', '阎行', '成公英'],
   })) {
     assert.deepEqual(generals.filter(g => g.cityId === city).map(g => g.name).sort(), names.sort());
   }
   if (scenario === 'classic') {
     for (const [id, expected] of Object.entries({
       xunyu: [189, 'xuchang'], dianwei: [191, 'chenliu'], xuchu: [193, 'qiao'], guojia: [196, 'xuchang'],
-      zhaoyun: [191, 'julu'], zhouyu: [194, 'lujiang'], zhugeliang: [207, 'xiangyang'], jiangwei: [228, 'tianshui'],
+      zhaoyun: [191, 'julu'], zhouyu: [194, 'lujiang'], zhugeliang: [207, 'xuzhou'], jiangwei: [228, 'tianshui'],
     })) {
       const g = game.generals[id];
       assert.deepEqual([g.debutYear, g.birthCityId], expected, g.name);
@@ -93,13 +97,14 @@ for (const scenario of ['classic', 'heroes'] as const) {
   for (const g of unaffiliated) {
     assert.equal(g.cityId, null);
     assert.equal(g.rank, 'common');
-    if (g.debutYear > 184) {
-      game.year = g.debutYear - 1;
-      assert.ok(!freeGenerals(game).includes(g), `${g.name}不得提前招募`);
-    }
+    game.year = g.debutYear - (g.debutMonth === 1 ? 1 : 0);
+    game.month = g.debutMonth === 1 ? 12 : g.debutMonth - 1;
+    assert.ok(!freeGenerals(game).includes(g), `${g.name}不得提前招募`);
     game.year = g.debutYear;
-    assert.ok(freeGenerals(game, g.birthCityId).includes(g), `${g.name}到年可在本城搜索`);
+    game.month = g.debutMonth;
+    assert.ok(freeGenerals(game, g.birthCityId).includes(g), `${g.name}登场当月可在本城搜索`);
   }
+  game.month = 1;
   game.year = 184;
   for (const general of Object.values(game.generals)) {
     if (general.cityId !== null) {

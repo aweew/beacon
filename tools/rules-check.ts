@@ -3,6 +3,7 @@
  * 运行：npx tsx tools/rules-check.ts
  */
 import {
+  advanceCalendar,
   actConscript,
   actTrain,
   addGarrisonMix,
@@ -46,7 +47,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   assert(s.generals.caocao.rank === 'qianjiang', '曹操（统96）初授偏将军');
-  assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统86）初授校尉');
+  assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统82）初授校尉');
   assert(s.generals.xunyu.rank === 'common', '荀彧尚未登场，保持白身');
   assert(s.generals.zhugeliang.rank === 'common', '在野诸葛亮为白身');
   assert(initialRankFor(90) === 'qianjiang' && initialRankFor(80) === 'xiaowei' && initialRankFor(50) === 'duwei', '授官阈值：88/78 分界');
@@ -294,7 +295,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   // 自动推举：在册武将中「统率+智力」最高者（未登场、被俘、主公不参与）
-  assert(factionAdvisor(s, 'cao')?.id === 'luzhi', '曹操军自动推举卢植为军师（主公曹操不参与，卢植统74+智86）');
+  assert(factionAdvisor(s, 'cao')?.id === 'luzhi', '曹操军自动推举卢植为军师（主公曹操不参与，卢植统81+智86）');
   assert(factionAdvisor(s, 'huangjin')?.id === 'bocai', '黄巾军自动推举波才为军师（主公张角不参与）');
   assert(factionAdvisor(s, 'zhanglu')?.id === 'huangfusong', '张鲁军自动推举皇甫嵩');
 
@@ -374,7 +375,7 @@ const assert = (cond: boolean, msg: string): void => {
   // 排行：默认综合战力降序，前三为曹营/周瑜/关羽一线强员（差距悬殊，不受浮动影响）
   const top3 = by('power', 'desc').slice(0, 3).map((g) => g.id);
   assert(top3[0] === 'caocao', '综合战力榜首为曹操');
-  assert(top3.includes('zhouyu') && top3.includes('guanyu'), '综合战力前三含周瑜、关羽');
+  assert(top3.includes('zhouyu') && top3.includes('dengai'), '综合战力前三含周瑜、邓艾');
   // 武力排行：吕布武力 100 独占榜首；升序之末为吕布，最低值随扩展名录计算；
   // 同武力（张角/邓茂皆 34）先比综合战力，张角居前
   assert(by('war', 'desc')[0].id === 'lvbu', '武力降序榜首为吕布');
@@ -436,7 +437,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
   assert(all.every((g) => s.cities[g.birthCityId]?.kind === 'city'), '每名武将都有合法的出生城市');
-  assert(all.every((g) => GENERAL_ORIGINS[g.id] && GENERAL_ORIGINS[g.id][0] !== GENERAL_ORIGINS[g.id][1]), '三国与史诗出生城市不同');
+  assert(s.generals.zhugeliang.birthCityId === 'xuzhou' && s.generals.jiangwei.birthCityId === 'tianshui', '琅邪阳都归徐州，天水冀县归天水');
   assert(all.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][0]), '三国剧本使用三国出生城市');
   const heroes = createGame(123, 'heroes');
   for (const game of [s, heroes]) {
@@ -447,9 +448,48 @@ const assert = (cond: boolean, msg: string): void => {
     }
   }
   const heroGens = Object.values(heroes.generals);
+  for (const game of [s, heroes]) {
+    assert(game.month === 1 && game.log.every(l => l.year === game.year && l.month === 1), '新局与开场日志均始于正月');
+    const { zhugeliang, zhangliao, dianwei, guojia } = game.generals;
+    assert(zhugeliang.lead > zhangliao.lead && zhangliao.lead >= 85, '北伐主帅高于合肥名将');
+    assert(dianwei.lead < 60 && guojia.lead < 60, '勇力与献策不直接换算为统率');
+    assert(Object.values(game.generals).filter(g => g.lead >= 90).length <= 12, '顶级统率保持稀缺');
+    assert(Object.values(game.generals).filter(g => isFactionLord(game, g)).every(g => g.lead >= 64), '各地君主有基本统兵能力');
+  }
+  assert(s.generals.machao.debutYear === 193 && !s.generals.machao.faction && heroes.generals.machao.faction === 'mateng', '马超在三国按年登场，英雄集结随马腾出阵');
   assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
   assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
-  assert(all.filter((g) => g.faction === null).every((g) => g.debutYear !== heroGens.find((h) => h.id === g.id)!.debutYear), '两套剧本的在野登场年逐人不同');
+  for (const game of [s, heroes]) {
+    for (const g of Object.values(game.generals)) {
+      assert(Number.isInteger(g.debutMonth) && g.debutMonth >= 1 && g.debutMonth <= 12, g.name + ' 登场月有效');
+      assert(game.cities[g.birthCityId]?.kind === 'city', g.name + ' 搜访地有效');
+      if (g.faction) assert(g.debutYear === 184 && g.debutMonth === 1, g.name + ' 驻将开局可用');
+    }
+  }
+  for (const [owner, ids] of Object.entries({
+    liu: ['zhaoyun', 'zhugeliang', 'jiangwei'], cao: ['xunyu', 'guojia', 'simayi'],
+    sun: ['sunce', 'sunquan', 'zhouyu', 'luxun'], yuan: ['zhanghe', 'yuanshang'],
+    gongsundu: ['gongsunkang', 'gongsunyuan'], lvbu: ['houcheng', 'songxian', 'weixu'],
+  })) {
+    for (const id of ids) {
+      const g = heroes.generals[id];
+      assert(!g.faction && heroes.cities[g.birthCityId].owner === owner, id + ' 在代表势力范围内等待搜访');
+    }
+  }
+  assert(freeGenerals(heroes, 'jianye').includes(heroes.generals.sunquan), '英雄集结不受三国登场月限制');
+  const calendar = createGame(123);
+  for (const [id, year, month, harvest] of [
+    ['sunquan', 200, 4, '四月收金'], ['liucong', 208, 8, ''], ['caomao', 254, 10, '十月收粮'],
+  ] as const) {
+    const g = calendar.generals[id];
+    calendar.year = year;
+    calendar.month = month - 1;
+    assert(!freeGenerals(calendar).includes(g), g.name + ' 提前一个月不可搜索');
+    const event = advanceCalendar(calendar);
+    assert(event.includes(g.name) && event.includes(harvest), g.name + ' 登场与收获同时播报');
+    assert(freeGenerals(calendar, g.birthCityId).includes(g), g.name + ' 当月可在本城搜索');
+    assert(!advanceCalendar(calendar).includes(g.name) && freeGenerals(calendar).includes(g), g.name + ' 次月仍可搜索且不重复播报');
+  }
   assert(heroGens.filter((g) => g.faction === null).length === 327, '英雄集结保留327名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');

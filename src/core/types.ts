@@ -2,7 +2,7 @@ import type { CombatExperience } from './experience';
 
 export type FactionId = string;
 
-/** 剧本：史实分年登场 / 英雄集结（全员开局可用） */
+/** 剧本：三国按历史时期登场 / 英雄集结跨时代分批登场 */
 export type ScenarioId = 'classic' | 'heroes';
 
 /** 兵种 id：步/骑/弓/水（配表见 core/units.ts TROOP_TYPES） */
@@ -72,7 +72,8 @@ export interface TreasureState {
 export interface General {
   id: string;
   name: string;
-  debutYear: number; // 游戏登场年份，未到年份不可登用
+  debutYear: number;
+  debutMonth: number; // 剧本登场月，含当月可搜访
   lead: number; // 统率
   war: number; // 武力
   int: number; // 智力
@@ -83,7 +84,7 @@ export interface General {
   skills: string[];
   faction: FactionId | null; // null = 在野
   cityId: string | null;
-  birthCityId: string; // 出生城市：按剧本配置，限定在野武将的搜索城市
+  birthCityId: string; // 搜索城池：三国按籍贯近似，英雄集结按势力和活动地
   captive: boolean;
   loyalty: number;
   acted: boolean; // 当月已行动

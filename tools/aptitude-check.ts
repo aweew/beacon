@@ -48,7 +48,8 @@ for (const [id, weapon] of [
   assert.equal(deploymentCap({ ...leader, rank: 'common' }, weapon), 0);
 }
 const leader = generals.machao;
-Object.assign(leader, { rank: 'duwei', faction: 'cao', cityId: 'xuchang', debutYear: state.game.year });
+// 固定马超为本用例的首选主将，独立校验骑兵适性及副将加成。
+Object.assign(leader, { lead: 95, rank: 'duwei', faction: 'cao', cityId: 'xuchang', debutYear: state.game.year });
 assert.equal(deploymentCap(leader, 'horse'), 6000);
 assert.equal(deploymentCap(leader, 'spear'), 5000);
 assert.doesNotMatch(aptitudeHTML(leader), /\+20%/);

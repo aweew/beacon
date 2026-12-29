@@ -1,4 +1,6 @@
-import type { General } from '../core/types';
+import { hasDebuted } from '../core/general-origins';
+import { BIRTH_YEARS } from '../core/general-births';
+import type { GameState, General } from '../core/types';
 import { aptitudesOf, courtesyNameOf, type AptitudeType } from '../core/general-profile';
 import { bioOf } from '../core/general-bios';
 import { escapeHtml } from './labels';
@@ -53,7 +55,12 @@ export const aptitudeHTML = (g: General): string => {
 };
 
 /** 生平简介：叙述籍贯、仕途与知名事迹；资料缺失时不渲染空栏 */
-export const bioHTML = (g: General): string => {
+export const bioHTML = (g: General, game?: Pick<GameState, 'year' | 'month' | 'scenario'>): string => {
   const bio = bioOf(g);
-  return bio ? `<section class="general-bio" aria-label="列传"><h2>列传</h2><p>${escapeHtml(bio)}</p></section>` : '';
+  const birth = BIRTH_YEARS[g.id];
+  // 英雄集结为跨时代剧本。未登场、已故及旧档提前登场的人物仅展示生年。
+  const age = birth && game?.scenario === 'classic' && !g.dead && hasDebuted(game, g) && game.year >= birth
+    ? ` · ${game.year - birth}岁` : '';
+  const life = birth ? `${birth}年生${age}` : '生年不详';
+  return bio ? `<section class="general-bio" aria-label="列传"><h2>列传 <small>${life}</small></h2><p>${escapeHtml(bio)}</p></section>` : '';
 };

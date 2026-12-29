@@ -1,3 +1,4 @@
+import { hasDebuted } from './general-origins';
 import { generalArchetype } from './general-profile';
 import { experienceProgress } from './experience';
 import { skillValue, SKILLS } from './skills';
@@ -27,9 +28,9 @@ export function captivesIn(s: GameState, cityId: string): General[] {
   return Object.values(s.generals).filter((g) => !g.dead && g.captive && g.cityId === cityId);
 }
 
-/** 在野人才：可按出生城市过滤，搜索只取同籍之人 */
+/** 在野人才按剧本搜索城池过滤 */
 export function freeGenerals(s: GameState, cityId?: string): General[] {
-  return Object.values(s.generals).filter((g) => !g.dead && !g.captive && g.debutYear <= s.year && g.faction === null && (!cityId || g.birthCityId === cityId));
+  return Object.values(s.generals).filter((g) => !g.dead && !g.captive && hasDebuted(s, g) && g.faction === null && (!cityId || g.birthCityId === cityId));
 }
 
 export function factionCities(s: GameState, fid: FactionId): City[] {
@@ -58,8 +59,8 @@ export function isFactionLord(s: GameState, g: General): boolean {
 export function factionAdvisor(s: GameState, fid: FactionId): General | null {
   const appointedId = s.factions[fid]?.advisorId;
   const appointed = appointedId ? s.generals[appointedId] : undefined;
-  if (appointed && !appointed.dead && !appointed.captive && appointed.faction === fid && appointed.debutYear <= s.year && !isFactionLord(s, appointed)) return appointed;
-  const cands = factionGenerals(s, fid).filter((g) => !g.captive && g.debutYear <= s.year && !isFactionLord(s, g));
+  if (appointed && !appointed.dead && !appointed.captive && appointed.faction === fid && hasDebuted(s, appointed) && !isFactionLord(s, appointed)) return appointed;
+  const cands = factionGenerals(s, fid).filter((g) => !g.captive && hasDebuted(s, g) && !isFactionLord(s, g));
   if (!cands.length) return null;
   const score = (g: General): number => {
     const e = effStats(s, g);
@@ -520,7 +521,7 @@ export const enlistChance = (s: GameState, g: General): number => Math.max(.1, M
 
 /** 从本城守将中选出登用成功率最高者，搜索后的交涉不另耗行动 */
 export const enlistActor = (s: GameState, cityId: string): General | null => cityGenerals(s, cityId)
-  .filter(g => g.faction === s.cities[cityId]?.owner && g.debutYear <= s.year)
+  .filter(g => g.faction === s.cities[cityId]?.owner && hasDebuted(s, g))
   .sort((a, b) => enlistChance(s, b) - enlistChance(s, a) || a.id.localeCompare(b.id))[0] ?? null;
 
 /** 搜索未发现人才时结算乡野事件，资源变化受库存与人口上限约束 */
@@ -630,7 +631,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
 export const actEnlist = (s: GameState, cityId: string, generalId: string): ActionResult => {
   const c = s.cities[cityId], g = s.generals[generalId];
   if (s.winner || !c || c.kind !== 'city' || c.owner !== s.playerFaction) return fail('只能在己方城市登用');
-  if (!g || g.dead || g.captive || g.faction !== null || g.debutYear > s.year || g.discovery?.factionId !== s.playerFaction || g.discovery.cityId !== cityId) return fail('此武将当前不可登用');
+  if (!g || g.dead || g.captive || g.faction !== null || !hasDebuted(s, g) || g.discovery?.factionId !== s.playerFaction || g.discovery.cityId !== cityId) return fail('此武将当前不可登用');
   const actor = enlistActor(s, cityId);
   if (!actor) return fail('城中无可出面登用的武将');
   const month = s.year * 12 + s.month;
@@ -715,7 +716,7 @@ export function actAppointAdvisor(s: GameState, generalId: string): ActionResult
   if (!g || g.dead || g.captive || !g.faction) return fail('武将不可用');
   if (g.faction !== s.playerFaction) return fail('唯有主公可任免军师');
   if (isFactionLord(s, g)) return fail('主公不可任为军师');
-  if (g.debutYear > s.year) return fail(`${g.name} 尚未登场，无可任免`);
+  if (!hasDebuted(s, g)) return fail(`${g.name} 尚未登场，无可任免`);
   if (s.factions[g.faction].advisorId === g.id) return fail(`${g.name} 已任军师`);
   s.factions[g.faction].advisorId = g.id;
   const e = effStats(s, g);
@@ -752,17 +753,16 @@ export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {
   checkVictory(s);
 }
 
-/** 按进入的月份结算，正月只公布本年新登场的在野武将 */
+/** 按进入的月份同时播报收获与新登场人物。 */
 export const advanceCalendar = (s: GameState): string => {
   s.month = s.month % 12 + 1;
-  if (s.month === 4) return '四月收金';
-  if (s.month === 10) return '十月收粮';
-  if (s.month !== 1) return '';
-  s.year++;
-  const arrivals = freeGenerals(s).filter(g => g.debutYear === s.year);
-  return arrivals.length
-    ? `贤才出世：${arrivals.map(g => g.name).join('、')}，可在籍贯所在城池搜索登用。`
-    : `${s.year}年正月。烽火未息，逐鹿方长。`;
+  if (s.month === 1) s.year++;
+  const harvest = s.month === 4 ? '四月收金' : s.month === 10 ? '十月收粮' : '';
+  const arrivals = freeGenerals(s).filter(g => g.debutYear === s.year && g.debutMonth === s.month);
+  if (arrivals.length) {
+    return `${harvest ? harvest + '。' : ''}贤才出世：${arrivals.map(g => g.name).join('、')}，可在对应城池搜索登用。`;
+  }
+  return s.month === 1 ? `${s.year}年正月。烽火未息，逐鹿方长。` : harvest;
 };
 
 /** 保留原月产量的取整规则，按收获时的城况一次入库全年产出 */
@@ -829,7 +829,7 @@ function monthlyResolution(s: GameState): void {
     if (c.food < 0) {
       c.food = 0;
       c.morale = Math.max(5, c.morale - 8);
-      const desert = Math.round(c.garrison * 0.06 * (gens.some((g) => g.faction === c.owner && g.debutYear <= s.year && skillValue(g, 'jizhen')) ? .5 : 1));
+      const desert = Math.round(c.garrison * 0.06 * (gens.some((g) => g.faction === c.owner && hasDebuted(s, g) && skillValue(g, 'jizhen')) ? .5 : 1));
       removeGarrisonMix(c, desert);
       if (c.owner === s.playerFaction && desert > 0) {
         logLine(s, 'event', `${c.name} 粮尽，军心浮动，逃散 ${desert} 人`);
@@ -882,7 +882,7 @@ function monthlyResolution(s: GameState): void {
         } else {
           // 魅力高的武将深得民心，忠诚增长更快；是月欠俸则无增长
           if (!unpaidCities.has(c.id) && !isFactionLord(s, g)) {
-            g.loyalty = Math.min(100, g.loyalty + 1 + (g.charm >= 85 ? 1 : 0) + (cityGenerals(s, c.id).some((ally) => ally.faction === c.owner && ally.debutYear <= s.year && skillValue(ally, 'fuzhong')) ? 1 : 0));
+            g.loyalty = Math.min(100, g.loyalty + 1 + (g.charm >= 85 ? 1 : 0) + (cityGenerals(s, c.id).some((ally) => ally.faction === c.owner && hasDebuted(s, ally) && skillValue(ally, 'fuzhong')) ? 1 : 0));
           }
         }
         // 功勋迁转：积功至此职之阈值即自动进位

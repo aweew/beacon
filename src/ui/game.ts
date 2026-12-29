@@ -1,3 +1,4 @@
+import { debutDateText, hasDebuted } from '../core/general-origins';
 import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
 import { captureHighlights, collectHighlights, showHighlights, cityHighlight, treasureHighlight } from './highlights';
@@ -748,8 +749,8 @@ export class GameController {
     const fac = g.faction ? s.factions[g.faction] : null;
     const isAdvisorOf = !!g.faction && factionAdvisor(s, g.faction)?.id === g.id;
     const tr = equippedTreasure(s, g);
-    const showPosting = !!fac && !g.dead && !g.captive && g.debutYear <= s.year;
-    const loc = g.debutYear > s.year ? `尚未登场 · ${g.debutYear}年起可搜索登用` : g.dead
+    const showPosting = !!fac && !g.dead && !g.captive && hasDebuted(s, g);
+    const loc = !hasDebuted(s, g) ? `尚未登场 · ${debutDateText(g)}起可搜索登用` : g.dead
       ? '已阵亡'
       : g.captive
         ? `被俘，囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
@@ -796,20 +797,20 @@ export class GameController {
         <div class="gm-head">
           <div class="gm-face" style="border-color:${fac ? fac.color : 'var(--ink-3)'}">${portraitSVG(g, { color: fac ? fac.color : null, mood: moodOf(g), art: true })}</div>
           <div class="gm-id">
-            <div class="gm-name">${generalTitleHTML(g)}${g.debutYear > s.year ? '' : `<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${fac ? escapeHtml(fac.name) : '在野'}${showPosting ? `｜${escapeHtml(loc)}` : ''}</span>`}${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
+            <div class="gm-name">${generalTitleHTML(g)}${!hasDebuted(s, g) ? '' : `<span class="gm-tag" style="color:${fac ? fac.color : 'var(--ink-2)'}">${fac ? escapeHtml(fac.name) : '在野'}${showPosting ? `｜${escapeHtml(loc)}` : ''}</span>`}${g.captive ? '<span class="gm-tag captive">被俘</span>' : ''}${isAdvisorOf ? '<span class="gm-tag">军师</span>' : ''}</div>
             <div class="gm-loc">${showPosting ? '' : escapeHtml(loc)}${showPosting && !isFactionLord(s, g) ? `忠诚 ${Math.max(0, g.loyalty)}` : ''}</div>
           </div>
           <button class="mini gm-close" id="btn-close-gen">×</button>
         </div>
         ${aptitudeHTML(g)}
-        ${bioHTML(g)}
+        ${bioHTML(g, s)}
         <div class="gm-body">
           <div class="stats gm-info">
             ${isFactionLord(s, g) ? infoRow('身份', '主公') : infoRow('官职', g.faction ? rankBadge(g.rank) : '白身（未仕）')}
             ${infoRow('指挥', inService ? `上限 ${fmtTroops(commandCapOf(g))}` : '—')}
             ${infoRow('俸禄', inService ? `${rankDef.salary} 钱/月` : '—')}
             ${infoRow('功勋', `${g.merit}`)}
-            ${infoRow('登场', `${g.debutYear}年`)}
+            ${infoRow('登场', debutDateText(g))}
           </div>
           <div class="gm-radar">
             <div class="gm-radar-svg">
@@ -834,7 +835,7 @@ export class GameController {
             ? `<div class="btnrow">
                 <button id="btn-equip-gm">佩宝物</button>
                 ${!g.acted && g.cityId && s.cities[g.cityId].owner === s.playerFaction ? '<button id="btn-move-gm">调任</button>' : ''}
-                ${!g.dead && !g.captive && g.debutYear <= s.year && !isFactionLord(s, g) ? (s.factions[s.playerFaction].advisorId === g.id ? '<button id="btn-dismiss-advisor">免军师</button>' : '<button id="btn-appoint-advisor">任军师</button>') : ''}
+                ${!g.dead && !g.captive && hasDebuted(s, g) && !isFactionLord(s, g) ? (s.factions[s.playerFaction].advisorId === g.id ? '<button id="btn-dismiss-advisor">免军师</button>' : '<button id="btn-appoint-advisor">任军师</button>') : ''}
                 <button id="btn-close-gen2" class="primary">关闭</button>
               </div>`
             : '<div class="btnrow"><button id="btn-close-gen2" class="primary">关闭</button></div>'

@@ -1,3 +1,4 @@
+import { debutDateText, hasDebuted } from '../../core/general-origins';
 /** 武将名录与武将录：旧版城市模式与战术模式共用的右栏面板 */
 import { GameState, General } from '../../core/types';
 import { effStats, equippedTreasure, isFactionLord } from '../../core/engine';
@@ -38,7 +39,7 @@ export const renderGensPanel = (
   onOpenGen: (gid: string) => void,
 ): void => {
   const list = Object.values(s.generals)
-    .filter(g => !g.dead && g.debutYear <= s.year && matchesAffiliation(s, g, 'mine'))
+    .filter(g => !g.dead && hasDebuted(s, g) && matchesAffiliation(s, g, 'mine'))
     .sort((a, b) => effStats(s, b).lead - effStats(s, a).lead);
   body.innerHTML = `<div id="genlist" role="group" aria-label="己方武将，共${list.length}名"></div>`;
   const wrap = body.querySelector<HTMLElement>('#genlist')!;
@@ -54,7 +55,7 @@ export const renderGensPanel = (
       const tr = equippedTreasure(s, g);
       const stats = [['统', '统率', e.lead], ['武', '武力', e.war], ['智', '智力', e.int], ['政', '政治', e.pol], ['魅', '魅力', g.charm]] as const;
       return `<button type="button" class="gen-row" data-gid="${escapeHtml(g.id)}" aria-label="查看${escapeHtml(g.name)}详情">
-        ${avatarHTML(g, fac ? fac.color : null, 36)}
+        ${avatarHTML(g, fac ? fac.color : null, 36, '', undefined, { year: s.year })}
         <span class="gr-content">
           <span class="gr-head">
             <span class="gr-identity">
@@ -90,8 +91,8 @@ export function rosterList(s: GameState, view: RosterView): General[] {
     if (g.dead) return false;
     if (view.filter === 'everyone') return true;
     if (q && !g.name.includes(q)) return false;
-    if (view.filter === 'pending') return g.debutYear > s.year;
-    if (g.debutYear > s.year) return false;
+    if (view.filter === 'pending') return !hasDebuted(s, g);
+    if (!hasDebuted(s, g)) return false;
     return matchesAffiliation(s, g, view.filter);
   });
   return sortRoster(s, list, view.sortKey, view.sortDir);
@@ -198,20 +199,22 @@ function rosterRowHtml(s: GameState, g: General, i: number): string {
   const e = effStats(s, g);
   const fac = g.faction ? s.factions[g.faction] : null;
   const mine = g.faction === s.playerFaction && !g.captive;
-  const loc = g.debutYear > s.year ? `${g.debutYear}年登场 · 籍贯${birthplaceNameOf(s, g)}` : g.captive
+  const pending = !hasDebuted(s, g);
+  const origin = `${s.scenario === 'heroes' ? '搜访地' : '籍贯'}${birthplaceNameOf(s, g)}`;
+  const loc = pending ? `${debutDateText(g)}登场 · ${origin}` : g.captive
     ? `囚于${g.cityId ? s.cities[g.cityId].name : '?'}`
     : g.faction === null
-      ? `在野 · 籍贯${birthplaceNameOf(s, g)}`
+      ? `在野 · ${origin}`
       : g.cityId
         ? `驻${s.cities[g.cityId].name}`
         : '无驻地';
   const stat = (key: 'lead' | 'war' | 'int' | 'pol' | 'charm', v: number): string =>
     `<span class="rr-stat ${v >= 90 ? 'hi' : ''}" data-stat="${key}">${v}</span>`;
   const dot = fac && !g.captive ? `<span class="rr-dot" style="background:${fac.color}" title="${fac.name}"></span>` : '';
-  const tag = g.debutYear > s.year ? `<i class="rr-tag">${g.debutYear}年</i>` : g.captive ? '<i class="rr-tag cap">被俘</i>' : g.faction === null ? '<i class="rr-tag free">在野</i>' : '';
-  return `<button type="button" class="roster-row ${mine ? 'me' : ''} ${g.captive ? 'is-captive' : ''}" data-gid="${g.id}" title="${g.name} · ${fac ? fac.name : '在野'} · ${loc}">
+  const tag = pending ? `<i class="rr-tag">${debutDateText(g)}</i>` : g.captive ? '<i class="rr-tag cap">被俘</i>' : g.faction === null ? '<i class="rr-tag free">在野</i>' : '';
+  return `<button type="button" class="roster-row ${mine ? 'me' : ''} ${g.captive ? 'is-captive' : ''}" data-gid="${g.id}" title="${g.name} · ${fac ? fac.name + ' · ' : ''}${loc}">
     <span class="rr-rank ${i < 3 ? `top${i + 1}` : ''}">${i + 1}</span>
-    <span class="rr-name">${avatarHTML(g, fac ? fac.color : null, 24)}${dot}<span class="rr-identity"><b>${g.name}</b>${tag}</span></span>
+    <span class="rr-name">${avatarHTML(g, fac ? fac.color : null, 24, '', undefined, { year: s.year })}${dot}<span class="rr-identity"><b>${g.name}</b>${tag}</span></span>
     <span class="rr-power" data-stat="power">${generalPower(s, g)}</span>
     ${stat('lead', e.lead)}${stat('war', e.war)}${stat('int', e.int)}${stat('pol', e.pol)}${stat('charm', g.charm)}
   </button>`;

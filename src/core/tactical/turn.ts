@@ -1,3 +1,4 @@
+import { hasDebuted } from '../general-origins';
 import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
@@ -63,7 +64,7 @@ const monthly = (s: TacticalState, event: string): void => {
     const enough = c.gold >= salary;
     c.gold = Math.max(0, c.gold - salary);
     // 主公无忠诚一说：俸禄照支，忠诚不增不减
-    const reassured = !enough && gs.some(g => g.debutYear <= s.game.year && g.skills.includes('fuzhong'));
+    const reassured = !enough && gs.some(g => hasDebuted(s.game, g) && g.skills.includes('fuzhong'));
     for (const g of paid) {
       if (isFactionLord(s.game, g) || (reassured && g.cityId === c.id)) continue;
       g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
@@ -102,7 +103,7 @@ const finishTurn = (s: TacticalState): void => {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
       c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
       // 春耕提前收一小季军粮，与十月的屯田科技分别结算。
-      if (gs.some(g => g.debutYear <= s.game.year && g.skills.includes('tuntian'))) c.food += Math.round(c.agriculture);
+      if (gs.some(g => hasDebuted(s.game, g) && g.skills.includes('tuntian'))) c.food += Math.round(c.agriculture);
     }
     if (c.kind === 'city' && s.game.month === 10) {
       c.food += advisorProvision(s.game, c.owner);
@@ -112,7 +113,7 @@ const finishTurn = (s: TacticalState): void => {
     const need = Math.ceil(ration * (c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
     if (c.food < need) {
       c.morale = Math.max(0, c.morale - 5);
-      if (!gs.some(g => g.debutYear <= s.game.year && g.skills.includes('jizhen'))) removeGarrisonMix(c, Math.ceil(c.garrison * .01));
+      if (!gs.some(g => hasDebuted(s.game, g) && g.skills.includes('jizhen'))) removeGarrisonMix(c, Math.ceil(c.garrison * .01));
     }
     c.food = Math.max(0, c.food - need);
   }

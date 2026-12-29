@@ -1,3 +1,4 @@
+import { hasDebuted } from '../../core/general-origins';
 import type { City, GameState } from '../../core/types';
 import { cityGenerals } from '../../core/engine';
 import { fmtTroops } from '../../core/battle';
@@ -20,7 +21,7 @@ const renderCityRows = (list: HTMLElement, state: GameState, cities: City[], onP
       <span class="intel-city-chevron" aria-hidden="true">›</span>
     </span>
     <span class="intel-city-numbers">
-      <span title="武将"><span class="sr-only">武将</span>${icon('general')}<strong>${c.owner ? cityGenerals(state, c.id).filter(g => g.faction === c.owner && g.debutYear <= state.year).length : 0}</strong></span>
+      <span title="武将"><span class="sr-only">武将</span>${icon('general')}<strong>${c.owner ? cityGenerals(state, c.id).filter(g => g.faction === c.owner && hasDebuted(state, g)).length : 0}</strong></span>
       <span title="驻军"><span class="sr-only">驻军</span>${icon('troops')}<strong>${fmtTroops(c.garrison)}</strong></span>
       <span title="金钱"><span class="sr-only">金钱</span>${icon('coin')}<strong>${fmtTroops(c.gold)}</strong></span>
       <span title="粮草"><span class="sr-only">粮草</span>${icon('grain')}<strong>${fmtTroops(c.food)}</strong></span>

@@ -31,7 +31,7 @@ for (let i = 0; i < 12; i++) {
   assert.equal(state.game.month, month);
   assert.equal(after.food, city.food + (month === 10 ? harvest : 0) - foodCost, `${month}月军粮`);
   assert.equal(after.gold, city.gold + (month === 4 ? tax : 0) - citySalary(game, city.id), `${month}月府库`);
-  assert.equal(freeGenerals(state.game).some(g => g.id === 'niufu'), i >= 5);
+  assert.equal(freeGenerals(state.game).some(g => g.id === 'niufu'), state.game.year >= 185);
 }
 assert.equal(state.messages.filter(m => m.includes('贤才出世') && m.includes('牛辅')).length, 1);
 
