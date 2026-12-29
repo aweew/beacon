@@ -8,8 +8,10 @@ export { weaponAptitude } from './aptitude';
 import type { FactionId, General, GameState, ScenarioId, TerrainId } from '../types';
 import { apMax } from './tech';
 
-/** 城池最小间距：十格为题额、军旗与集结部队留出空地 */
-export const CITY_MIN_SEP = 10;
+/** 城池最小间距：十五格为题额、军旗与集结部队留出空地 */
+export const CITY_MIN_SEP = 15;
+export const WORLD_WIDTH = 320;
+export const WORLD_HEIGHT = 240;
 
 /** 剧本地形 → 战术地形：草地按平原计（凉州本为黄土平原），江滨城址与道路仍陆地可通行，海程为水域 */
 const SCENARIO_GROUND: Record<TerrainId, Ground> = { plain: 'plain', grass: 'plain', hill: 'hill', forest: 'forest', mountain: 'mountain', river: 'plain', sea: 'water' };
@@ -25,8 +27,8 @@ const VARIANTS: Record<Ground, Array<[Ground, number]>> = {
 
 /** 按剧本城池地理生成全新地格、城址与道路水网；新局与旧档迁移共用同一套布局 */
 const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'height' | 'tiles' | 'cityHex'> => {
-  // 扩大地理投影，配合十格间距为中原与江淮城群保留机动空间
-  const width = 256, height = 192;
+  // 扩大地理投影，配合十五格间距为中原与江淮城群保留机动空间
+  const width = WORLD_WIDTH, height = WORLD_HEIGHT;
   const tiles: TacticalState['tiles'] = {};
   for (let r = 0; r < height; r++) {
     for (let col = 0; col < width; col++) {
@@ -90,7 +92,8 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
     /** 沿两城址连线按平面直线取地格：地格带与绘制的直路同一走向，不再产生六角折线 */
     const alongLink = (end: Hex, mark: (tile: Tile) => void): void => {
       const a = hexPixel(start), b = hexPixel(end);
-      const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (HEX_SIZE * .5)));
+      // 长路擦过六角格尖角时，按半格采样会漏掉短暂穿过的地格。
+      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
       for (let i = 0; i <= steps; i++) {
         const tile = tiles[hexKey(pixelToHex(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps))];
         if (tile) mark(tile);
@@ -124,7 +127,7 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
 /** 从现有剧本建立独立战术存档；舆图是抽象网格，城市人物仍采用原剧本 */
 export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic', playerFaction?: FactionId): TacticalState => {
   const game = createNewGame(seed, scenario, playerFaction);
-  const s: TacticalState = { version: 5, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
+  const s: TacticalState = { version: 6, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
     ? '英雄集结：在野群英分年登场，可在籍贯所在城池搜索登用。选城编队出征。'
@@ -145,11 +148,11 @@ const nearestFreeTile = (from: Hex, tiles: TacticalState['tiles'], taken: Set<st
   return { q: best.q, r: best.r };
 };
 
-/** v1–v4 旧档保留剧本进度，按最近旧城的相对位置迁至新布局合法格 */
+/** v1–v5 旧档保留剧本进度，按最近旧城的相对位置迁至新布局合法格 */
 export const migrateLegacyLayout = (legacy: TacticalState): TacticalState => {
   if (!legacy.game?.cities) throw new Error('旧档结构无效');
   const world = buildTacticalWorld(legacy.game);
-  const s: TacticalState = { ...legacy, ...world, version: 5, armies: {}, facilities: {}, fires: {} };
+  const s: TacticalState = { ...legacy, ...world, version: 6, armies: {}, facilities: {}, fires: {} };
   const taken = new Set<string>();
   /** 以最近旧城为锚保留相对方位，避免扩图后远征部队仍滞留旧坐标 */
   const relocate = (from: Hex): Hex => {
@@ -169,7 +172,7 @@ export const migrateLegacyLayout = (legacy: TacticalState): TacticalState => {
     taken.add(hexKey(at));
     s.facilities[f.id] = { ...f, q: at.q, r: at.r };
   }
-  s.messages = [...legacy.messages, '旧档迁移：按中国地貌重铺平原、盆地与山脉，城池间距扩大至十格；部队与设施按原城相对位置迁移，旧火势清除。'];
+  s.messages = [...legacy.messages, '旧档迁移：按中国地貌重铺平原、盆地与山脉，城池间距扩大至十五格；部队与设施按原城相对位置迁移，旧火势清除。'];
   return s;
 };
 /** 可用出征将领，排除随军、已行动和未登场人物 */

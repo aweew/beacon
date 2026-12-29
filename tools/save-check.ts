@@ -126,7 +126,7 @@ const duplicateCity = JSON.parse(raw);
 duplicateCity.tiles['0,0'].cityId = 'xuchang';
 assert.throws(() => deserialize(JSON.stringify(duplicateCity)), /地图城市引用无效/, '同一城池不能有两个地格入口');
 
-for (const at of [{ q: 256, r: 0 }, { q: 0, r: 192 }, { q: -1, r: 0 }]) {
+for (const at of [{ q: base.width, r: 0 }, { q: 0, r: base.height }, { q: -1, r: 0 }]) {
   const outside = JSON.parse(raw);
   outside.tiles[`${at.q},${at.r}`] = { ...at, ground: 'plain' };
   assert.throws(() => deserialize(JSON.stringify(outside)), /地图地格无效/, '地图边界以偏移列坐标判定');

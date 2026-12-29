@@ -6,37 +6,42 @@ import { birthCityOf } from '../general-origins';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
-import { BASE_ARMY_CAP, deploymentCap, migrateLegacyLayout } from './world';
+import { BASE_ARMY_CAP, deploymentCap, migrateLegacyLayout, WORLD_WIDTH, WORLD_HEIGHT } from './world';
 import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
 const GROUNDS: Ground[] = ['plain', 'forest', 'hill', 'mountain', 'water'];
 const RUN_STAT_KEYS = ['battles', 'captures', 'duels', 'duelWins', 'duelKills', 'recruits', 'surrenders', 'treasures', 'legendTreasures', 'events', 'maxCities'] as const satisfies readonly (keyof RunStats)[];
-type PackedTile = [number, number, number, number, number, string?];
+type PackedTile = [number, number, number, string?];
 
 /** 仅存储时压缩重复地格字段；内存事务与导出仍使用完整状态
  * @param s 当前战局
  * @returns 保留每格实际地形、底色、道路与桥标记的紧凑存档
  */
 const storageSnapshot = (s: TacticalState): string => {
-  const tiles: PackedTile[] = Object.values(s.tiles).map(t => {
+  // 按偏移行、列固定排序，省去每格重复的轴坐标，给四个存档槽留出空间。
+  const tiles = Array.from({ length: s.width * s.height }, (_, index): PackedTile => {
+    const r = Math.floor(index / s.width);
+    const t = s.tiles[hexKey({ q: index % s.width - Math.floor(r / 2), r })];
     const flags = (t.road === undefined ? 0 : t.road ? 1 : 2) | (t.bridge === undefined ? 0 : t.bridge ? 4 : 8);
-    const row: PackedTile = [t.q, t.r, GROUNDS.indexOf(t.ground), t.base === undefined ? -1 : GROUNDS.indexOf(t.base), flags];
+    const row: PackedTile = [GROUNDS.indexOf(t.ground), t.base === undefined ? -1 : GROUNDS.indexOf(t.base), flags];
     if (t.cityId !== undefined) row.push(t.cityId);
     return row;
   });
-  return JSON.stringify({ ...s, tiles, tileEncoding: 'tuples-v1', game: { ...s.game, rng: s.game.rng.snapshot() } });
+  return JSON.stringify({ ...s, tiles, tileEncoding: 'row-major-v1', game: { ...s.game, rng: s.game.rng.snapshot() } });
 };
 
 /** 读取紧凑地格并检查编码边界，之后仍执行完整战局校验
  * @param rows 外部存档中的地格序列
  */
-const restoreTiles = (rows: unknown): TacticalState['tiles'] => {
-  if (!Array.isArray(rows) || rows.length > 256 * 256) throw new Error('地图地格编码无效');
+const restoreTiles = (rows: unknown, width?: number): TacticalState['tiles'] => {
+  if (!Array.isArray(rows) || rows.length > WORLD_WIDTH * WORLD_HEIGHT) throw new Error('地图地格编码无效');
   const tiles: TacticalState['tiles'] = {};
-  for (const row of rows) {
-    if (!Array.isArray(row) || row.length < 5 || row.length > 6) throw new Error('地图地格编码无效');
-    const [q, r, ground, base, flags, cityId] = row;
+  for (const [index, row] of rows.entries()) {
+    if (!Array.isArray(row) || (width ? row.length !== 3 && row.length !== 4 : row.length !== 5 && row.length !== 6)) throw new Error('地图地格编码无效');
+    const r = width ? Math.floor(index / width) : row[1];
+    const q = width ? index % width - Math.floor(r / 2) : row[0];
+    const [ground, base, flags, cityId] = width ? row : row.slice(2);
     if (![q, r, ground, base, flags].every(Number.isSafeInteger) || ground < 0 || ground >= GROUNDS.length || base < -1 || base >= GROUNDS.length || flags < 0 || flags > 15 || (flags & 3) === 3 || (flags & 12) === 12 || cityId !== undefined && typeof cityId !== 'string') throw new Error('地图地格编码无效');
     const tile: Tile = { q, r, ground: GROUNDS[ground] };
     if (base >= 0) tile.base = GROUNDS[base];
@@ -56,16 +61,20 @@ export const deserialize = (raw: string): TacticalState => {
   if (raw.length > 12_000_000) throw new Error('存档过大');
   const parsed = JSON.parse(raw) as TacticalState & { tileEncoding?: string };
   if (parsed?.tileEncoding !== undefined) {
-    if (parsed.tileEncoding !== 'tuples-v1') throw new Error('地图地格编码无效');
-    parsed.tiles = restoreTiles(parsed.tiles);
+    if (parsed.tileEncoding === 'row-major-v1') {
+      if (parsed.version !== 6 || parsed.width !== WORLD_WIDTH || parsed.height !== WORLD_HEIGHT ||
+          !Array.isArray(parsed.tiles) || parsed.tiles.length !== parsed.width * parsed.height) throw new Error('地图地格编码无效');
+      parsed.tiles = restoreTiles(parsed.tiles, parsed.width);
+    } else if (parsed.tileEncoding === 'tuples-v1') parsed.tiles = restoreTiles(parsed.tiles);
+    else throw new Error('地图地格编码无效');
     delete parsed.tileEncoding;
   }
-  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
-  // v1–v4 旧档先迁移为地理区域地形与十格城距，再走统一校验
-  const s = parsed.version < 5 ? migrateLegacyLayout(parsed) : parsed;
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
+  // v1–v5 旧档先迁移为地理区域地形与十五格城距，再走统一校验
+  const s = parsed.version < 6 ? migrateLegacyLayout(parsed) : parsed;
   if (s.game.scenario !== 'heroes') s.game.scenario = 'classic';
   const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
-  if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || !integer(s.width, 256) || !integer(s.height, 256) || !s.width || !s.height || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
+  if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || s.width !== WORLD_WIDTH || s.height !== WORLD_HEIGHT || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');
   if (!s.game.cities || !s.game.generals || !s.game.factions || !s.game.factions[s.game.playerFaction] || !s.game.treasures || !s.game.stats || !Array.isArray(s.game.log) || !integer(s.game.year) || !integer(s.game.month, 12) || s.game.month < 1) throw new Error('剧本状态无效');
   if (!integer(s.game.prestige) || !integer(s.game.turnCount) || RUN_STAT_KEYS.some(key => !integer(s.game.stats[key]))) throw new Error('威望、回合或战绩统计无效');
   if (s.game.winner !== null && s.game.winner !== 'none' && (typeof s.game.winner !== 'string' || !Object.hasOwn(s.game.factions, s.game.winner))) throw new Error('胜负状态无效');
