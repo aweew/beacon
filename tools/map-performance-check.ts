@@ -73,9 +73,11 @@ const svg = app.querySelector<SVGSVGElement>('.tac-map')!;
 svg.setPointerCapture = () => {};
 svg.getBoundingClientRect = () => ({ width: 1250, height: 760, x: 0, y: 0, top: 0, left: 0, right: 1250, bottom: 760, toJSON: () => ({}) });
 /** 通过真实事件入口发送拖图手势 */
-const pointer = (type: string, x: number, id = 1): void => {
+const pointer = (type: string, x: number, id = 1, primary = id === 1, device = 'touch'): void => {
   const event = new dom.window.MouseEvent(type, { bubbles: true, clientX: x, clientY: 200, button: 0 });
-  Object.defineProperty(event, 'pointerId', { value: id });
+  Object.defineProperties(event, {
+    pointerId: { value: id }, pointerType: { value: device }, isPrimary: { value: primary },
+  });
   svg.dispatchEvent(event);
 };
 const debug = app.querySelector<HTMLElement>('#tac-map-debug')!;
@@ -106,6 +108,37 @@ const settle = (): void => {
   for (let i = 0; frames.size && i < 15; i++) flushFrame();
   assert.equal(frames.size, 0);
 };
+// 前一次触摸漏掉抬指事件，新主触点必须开启独立的单指平移。
+pointer('pointerdown', 120, 8, true);
+const panWidth = viewWidth();
+const panStart = svg.getAttribute('viewBox');
+pointer('pointerdown', 300);
+pointer('pointermove', 360);
+pointer('pointerup', 360);
+assert.equal(viewWidth(), panWidth, '新主触点不得与残留触点组成双指缩放');
+assert.notEqual(svg.getAttribute('viewBox'), panStart);
+pointer('pointerdown', 200);
+pointer('pointerdown', 340, 2);
+pointer('lostpointercapture', 340, 2);
+pointer('pointermove', 270);
+pointer('pointerup', 270);
+assert.equal(viewWidth(), panWidth, '丢失捕获后剩余单指只能平移');
+pointer('pointerdown', 200);
+pointer('pointermove', 280, 7, true, 'mouse');
+pointer('pointerup', 280, 7, true, 'mouse');
+svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: 100 }));
+flushFrame();
+assert.equal(viewWidth(), panWidth, '拖动中忽略其他指针及滚轮缩放');
+const beforePan = svg.getAttribute('viewBox');
+pointer('pointermove', 280);
+pointer('pointerup', 280);
+assert.notEqual(svg.getAttribute('viewBox'), beforePan, '未跟踪指针抬起不应中止平移');
+pointer('pointerdown', 200);
+dom.window.dispatchEvent(new dom.window.Event('blur'));
+const interrupted = svg.getAttribute('viewBox');
+pointer('pointermove', 300);
+pointer('pointerup', 300);
+assert.equal(svg.getAttribute('viewBox'), interrupted, '失焦后忽略旧触点');
 const startWidth = viewWidth();
 const startGround = svg.querySelector('.tac-ground');
 const startGrid = svg.querySelector('.tac-grid')!;
@@ -123,6 +156,9 @@ assert.ok(startWidth < firstWidth && firstWidth < viewWidth() && viewWidth() < s
 pointer('pointerdown', 200);
 pointer('pointerdown', 400, 2);
 const pinchWidth = viewWidth();
+pointer('pointermove', 403, 2);
+flushFrame();
+assert.equal(viewWidth(), pinchWidth, '轻微双指抖动不改变比例');
 pointer('pointermove', 600, 2);
 flushFrame();
 assert.ok(viewWidth() < pinchWidth && viewWidth() >= pinchWidth * .94, '双指突变受限');
@@ -139,6 +175,9 @@ flushFrame();
 assert.equal(svg.firstElementChild, farNode, '全国平移复用整图节点');
 pointer('pointerup', 500);
 const overviewWidth = viewWidth();
+pointer('pointerdown', 560);
+pointer('pointerup', 620);
+assert.equal(viewWidth(), overviewWidth, '远景快速划动即使漏掉中间帧也不应点选放大');
 svg.dispatchEvent(new dom.window.WheelEvent('wheel', { deltaY: -100 }));
 flushFrame();
 const intermediate = viewWidth();

@@ -71,6 +71,9 @@ export function planAct(before: TacticalState, command: Command, message: string
   if (command.type === 'research') {
     return { actor: '主公', title: `研发·${TECHS[command.tech]?.name ?? '科技'}`, beats: ['召集工匠', '考究图籍', '新法颁行'], at: null, label, route: null, color, kind: 'civic' };
   }
+  if (command.type === 'promote') {
+    return { actor: '主公', title: '晋升官职', beats: ['核定功勋', '颁下印信', '众将知悉'], at: null, label, route: null, color, kind: 'civic' };
+  }
   if (command.type === 'advisor') {
     return { actor: '主公', title: command.generalId ? '任军师' : '免军师', beats: ['升帐议事', '颁下印信', '众将知悉'], at: null, label, route: null, color, kind: 'civic' };
   }

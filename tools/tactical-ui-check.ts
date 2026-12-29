@@ -45,6 +45,19 @@ for (const [category, actions] of Object.entries({
   assert.equal(app.querySelectorAll('.tac-command-sheet:not([hidden])').length, 1);
   assert.deepEqual(Array.from(app.querySelectorAll<HTMLElement>('.tac-command-sheet:not([hidden]) button'),
     button => button.dataset.internal ?? button.dataset.ui), actions);
+  if (category === 'search') {
+    assert.match(app.querySelector('.search-advice')!.textContent!, /军师 · 卢植/);
+    assert.ok(app.querySelector('[data-internal="search"]:enabled'));
+  } else {
+    assert.equal(app.querySelector('.search-advice'), null);
+  }
+  if (category === 'personnel') {
+    // 自动推举的现任军师不可重复选择，其他武将仍可任命
+    click('[data-ui="advisor"]');
+    assert.ok(app.querySelector('[data-advisor="luzhi"]:disabled'));
+    assert.ok(app.querySelector('[data-advisor="xiahoudun"]:enabled'));
+    click('[data-ui="close-dialog"]');
+  }
 }
 assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true);
 assert.equal(app.querySelector<HTMLElement>('#tac-group-military')!.hidden, false);
@@ -187,18 +200,38 @@ weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 leaderSelect.value = 'machao';
 leaderSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /6000（S \+20%）/);
+const foodDays = app.querySelector<HTMLElement>('[data-food-days]')!;
+const troops = app.querySelector<HTMLInputElement>('input[name=troops]')!;
+const food = app.querySelector<HTMLInputElement>('input[name=food]')!;
+troops.value = '1000';
+food.value = '60';
+food.dispatchEvent(new dom.window.Event('input'));
+assert.equal(foodDays.textContent, '预计可支撑 138 天', '骑兵月耗 13，按整天向下取整');
+troops.value = '2000';
+troops.dispatchEvent(new dom.window.Event('input'));
+assert.equal(foodDays.textContent, '预计可支撑 69 天');
+food.value = '';
+food.dispatchEvent(new dom.window.Event('input'));
+assert.equal(foodDays.textContent, '预计可支撑 — 天');
+food.value = '60';
+food.dispatchEvent(new dom.window.Event('input'));
 const deputySelect = app.querySelector<HTMLSelectElement>('select[name=deputy]')!;
 leaderSelect.value = 'caoren';
 deputySelect.value = 'machao';
 deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /9600（S \+20%）/);
+assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /7200（S \+20%）/);
 deputySelect.value = '';
 deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 8000');
+assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 6000');
 leaderSelect.value = 'machao';
 weaponSelect.value = 'spear';
 weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 5000');
+assert.equal(foodDays.textContent, '预计可支撑 90 天', '切换枪兵后按月耗 20 计算');
+pricingState.realm.techs.push('zhuanyun');
+pricingState.game.generals.machao.skills = ['jieliang'];
+leaderSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.equal(foodDays.textContent, '预计可支撑 112 天', '转运与节粮叠加后月耗向上取整为 16');
 assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 90 金/, '霹雳车研发后显示冲车实际费用');
 assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 125 金/, '霹雳车研发后显示投石车实际费用');
 click('[data-ui="close-dialog"]');
@@ -458,7 +491,8 @@ buildingState.realm.techs = buildingTechs;
 click('[data-fac="camp"]');
 assert.ok(!app.querySelector('.tac-cmd-row [aria-pressed="true"]'), '再点同一设施取消选址');
 click('[data-ui="attack"]');
-assert.match(app.querySelector('#tac-hint')!.textContent!, /暂无可攻击目标/);
+assert.match(app.querySelector('.tac-command-error[open]')!.textContent!, /暂无可攻击目标/);
+click('.tac-command-error .tac-primary');
 // 移动力耗尽仍可攻击，换目标和取消都不应提交军令
 const unit = buildingState.armies[army.id];
 const originalMp = unit.mp;
@@ -606,15 +640,16 @@ for (const [width, height] of [[1156, 740], [390, 400], [592, 280]]) {
   assert.ok(y + h >= (saved.height - 1) * 1.5 * HEX_SIZE + 32, '天下视野包含南界');
 }
 // 回合切换只提示阶段，敌军逐步行动时不把日志搬到顶部
+const hadFeedback = !!app.querySelector('.tac-feedback');
 click('[data-ui="end"]');
 const turnDeadline = Date.now() + 10000;
 do {
-  assert.match(app.querySelector('.date-badge')!.textContent!, / · 敌军行动中$/);
-  assert.ok(!app.querySelector('.tac-feedback'));
+  assert.equal(app.querySelector('.date-badge')!.textContent, '敌军行动中');
+  assert.equal(app.querySelector('.tac-feedback')?.textContent, hadFeedback ? '敌军行动中' : undefined);
   await new Promise(resolve => setTimeout(resolve, 100));
   assert.ok(Date.now() < turnDeadline, '敌军行动应正常结束');
 } while (app.querySelector<HTMLButtonElement>('[data-ui="end"]')!.disabled);
 assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
-assert.equal(app.querySelector('.tac-feedback')?.textContent, '我军行动');
+assert.equal(app.querySelector('.tac-feedback')?.textContent, hadFeedback ? '我军行动' : undefined);
 restored.destroy(); dom.window.close();
 console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');

@@ -547,8 +547,10 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .ruler-option:has(:checked) { background:var(--art-ochre-soft); }
 .ruler-option input { margin:0; accent-color:var(--art-ochre); }
 .ruler-option input:focus-visible { outline:1px solid var(--art-ink); }
-.ruler-option small { display:block; color:var(--art-muted); }
+.ruler-option small { display:block; font-size:12px; white-space:nowrap; color:var(--art-muted); }
 .ruler-dialog .tac-dialog-actions { flex:none; }
+.ruler-dialog .tac-dialog-actions > :is(button,a) { min-height:32px; }
+.ruler-dialog .tac-dialog-actions > :is(button,a)::after { inset-block:-7px; }
 .ruler-dialog footer small { margin-right:auto; color:var(--art-muted); }
 @media (max-width:480px) {
   .ruler-dialog footer small { flex-basis:100%; }

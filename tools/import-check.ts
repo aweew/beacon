@@ -79,9 +79,10 @@ for (const scenario of ['heroes', 'classic'] as const) {
   assert.ok(links.every(link => !link.href.includes('mode=classic')), '设置中不再提供旧地图入口');
   assert.equal(root.querySelector('[data-scenario-switch]'), null);
   root.querySelector<HTMLButtonElement>('[data-ui="new"]')!.click();
-  assert.equal(root.querySelector<HTMLInputElement>('input[name=scenario]:checked')?.value, scenario, '新战役默认选中导入剧本');
+  assert.equal(root.querySelector<HTMLInputElement>('input[name=scenario]:checked')?.value, 'heroes', '导入后新战役也默认英雄集结');
+  root.querySelector<HTMLInputElement>(`input[name=scenario][value="${scenario}"]`)!.click();
   root.querySelector<HTMLButtonElement>('#tac-new-confirm')!.click();
-  assert.equal(loadGame(dom.window.localStorage)!.game.scenario, scenario, '新战役继承导入剧本');
+  assert.equal(loadGame(dom.window.localStorage)!.game.scenario, scenario, '新战役使用手动选择的剧本');
 }
 saveGame(createTacticalGame(42, 'heroes'), dom.window.localStorage, '1');
 root.querySelector<HTMLButtonElement>('[data-ui="load"]')!.click();

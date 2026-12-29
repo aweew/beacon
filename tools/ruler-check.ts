@@ -7,12 +7,14 @@ import { homeCity } from '../src/ui/tactical/rulers';
 
 for (const scenario of ['classic', 'heroes'] as const) {
   const factions = Object.keys(createNewGame(undefined, scenario).factions);
-  assert.equal(factions.length, scenario === 'heroes' ? 22 : 17);
+  assert.equal(factions.length, scenario === 'heroes' ? 32 : 17);
   for (const id of factions) {
     const { game, realm } = createTacticalGame(undefined, scenario, id);
     const cities = factionCities(game, id);
+    if (scenario === 'heroes') assert.equal(cities.length, 1, id + '仅领一座主城');
     assert.equal(game.playerFaction, id);
     assert.equal(homeCity(game)?.owner, id);
+    for (const city of cities) assert.equal(city.gold, city === homeCity(game) ? 3000 : 1000);
     if (id === 'liu') assert.equal(homeCity(game)?.id, scenario === 'heroes' ? 'jiangling' : 'xiaopei');
     assert.equal(game.stats.maxCities, cities.length);
     assert.equal(realm.ap, cities.length + 3);
@@ -31,14 +33,17 @@ const root = document.querySelector('main')!;
 const storage = dom.window.localStorage;
 /** 通过选将弹窗和设置菜单操作战局。 */
 const click = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
-const first = new TacticalController(root, 'classic', 'choose');
+const first = new TacticalController(root, undefined, 'choose');
 /** 两个剧本和重开入口都只展示有君主的势力。 */
 const checkChoices = (hasLvbu = false) => {
-  assert.equal(root.querySelectorAll('dialog[open] input[name=ruler]').length, hasLvbu ? 22 : 17);
+  assert.equal(root.querySelector('input[name=scenario]:checked')?.getAttribute('value'), hasLvbu ? 'heroes' : 'classic');
+  assert.equal(root.querySelectorAll('dialog[open] input[name=ruler]').length, hasLvbu ? 32 : 17);
   assert.equal(!!root.querySelector('input[value=lvbu]'), hasLvbu);
   assert.equal(root.querySelector('input[value=han]'), null);
   assert.ok(root.querySelector('input[name=ruler]:checked'));
 };
+checkChoices(true);
+click('input[value=classic]');
 checkChoices();
 click('input[value=liu]');
 assert.equal(loadGame(storage), null);
@@ -53,8 +58,6 @@ assert.equal(root.querySelector('[data-realm-city="xiaopei"] .realm-rank')?.text
 assert.equal(root.querySelector('[data-realm-city="xiapi"] .realm-rank')?.textContent, '1级');
 assert.ok(root.querySelector('#tac-hint:empty'), '开局和续局不占用军情栏');
 click('[data-ui=new]');
-checkChoices();
-click('input[value=heroes]');
 checkChoices(true);
 assert.ok(root.querySelector('input[value=liu]:checked'));
 click('input[value=lvbu]');
@@ -65,13 +68,14 @@ click('input[value=sun]');
 click('footer [data-ui=close-dialog]');
 assert.equal(loadGame(storage)?.game.playerFaction, 'liu');
 assert.equal(loadGame(storage)?.game.scenario, 'classic');
-assert.equal(window.location.search, '');
+assert.equal(window.location.search, '?scenario=classic');
 first.destroy();
-const resumed = new TacticalController(root, 'classic', 'choose');
+const resumed = new TacticalController(root, undefined, 'choose');
 assert.equal(root.querySelector('dialog[open]'), null);
 assert.equal(root.querySelector('.fac b')?.textContent, '刘备');
 assert.ok(root.querySelector('#tac-hint:empty'), '开局和续局不占用军情栏');
 click('[data-ui=new]');
+click('input[value=classic]');
 click('input[value=huangjin]');
 click('#tac-new-confirm');
 assert.equal(root.querySelector('.fac b')?.textContent, '张角');
@@ -92,7 +96,7 @@ click('input[value=classic]');
 checkChoices();
 click('#tac-new-confirm');
 assert.equal(loadGame(storage)?.game.scenario, 'classic');
-assert.equal(window.location.search, '');
+assert.equal(window.location.search, '?scenario=classic');
 heroes.destroy();
 dom.window.close();
 console.log('双剧本全部势力开局、重选、取消、自动续玩与剧本切换通过');

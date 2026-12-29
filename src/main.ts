@@ -23,7 +23,9 @@ if (app) {
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => { preloadActionArt(); preloadCityArt(); }, { timeout: 5000 });
   else window.setTimeout(() => { preloadActionArt(); preloadCityArt(); }, 1000);
   const params = new URLSearchParams(window.location.search);
-  const scenario: ScenarioId = params.get('scenario') === 'heroes' || params.get('heroes') === '1' ? 'heroes' : 'classic';
+  const requested = params.get('scenario');
+  const scenario: ScenarioId | undefined = requested === 'classic' || requested === 'heroes'
+    ? requested : params.get('heroes') === '1' ? 'heroes' : undefined;
   new TacticalController(app, scenario, 'choose');
   const menu = app.querySelector<HTMLElement>('.tac-menu > div, .top-menu');
   if (menu) mountFullscreen(menu.querySelector<HTMLElement>('[data-display-options]') ?? menu);

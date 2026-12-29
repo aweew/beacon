@@ -65,7 +65,7 @@ const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: 
   // 以城门下沿为锚点，近距离放大时限制题签字号，避免伸入事件栏。
   const fontSize = Math.min(12, Math.max(11, cellWidth * .3 - 1));
   const scale = Math.min(1.75, fontSize * Math.sqrt(3) * HEX_SIZE / (12 * cellWidth));
-  return `<g transform="translate(0 20) scale(${scale}) translate(0 -20)" aria-label="${escapeHtml(c.name)}，驻军 ${troops}">
+  return `<g class="city-plate" transform="translate(0 20) scale(${scale}) translate(0 -20)" aria-label="${escapeHtml(c.name)}，驻军 ${troops}">
     <path d="M${5 - edge} 20H${edge - 5}l5 9-5 9H${5 - edge}l-5-9Z" fill="${selected ? '#a13a2c' : '#594734'}" stroke="#f0cd8c" stroke-width="1.1"/>
     <text class="city-name wall-name" y="33">${escapeHtml(c.name)}<tspan class="city-garrison" dx="6" fill="#fff3d7">${troops}</tspan></text>
     <rect x="${5 - edge}" y="38.5" width="${width - 10}" height="2" fill="#e7d8b7"/>
@@ -73,7 +73,7 @@ const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: 
   </g>`;
 };
 
-/** 城镇母版与动态旗色、主公姓、城名、驻军分层；实际点击仍绑定原地格。
+/** 城镇母版与动态旗色、主公姓、城名、驻军分层；浏览时城体和题签映射到同一地格。
  *  缩放层级达到 CITY_ART_MIN_LEVEL 且该等级有已验收位图时，城体改用位图并叠加势力旗与城名牌；
  *  未登记或加载失败自动回退原矢量城。 */
 const cityEntity = (c: City, color: string | null, selected: boolean, x: number, y: number, surname: string, cellWidth: number, detailed: boolean, bottomSpace: number): string => {
@@ -103,6 +103,7 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
         <use href="#art-forest-2-wash" x="32" y="-66" width="43" height="38"/>
       </g>
       ${color ? `<g transform="translate(${n((meta.flagX - .5) * width)} ${n(top + meta.flagY * height)}) scale(${(width / 80).toFixed(3)})">${cityFlag(color, surname, c.id, { x: 0, y: 0, poleHeight: 29, clothScale: structureFlagLayout(c).clothScale })}</g>` : ''}
+      <ellipse class="city-hit" cy="${n(top + height * .55)}" rx="${n(width * .42)}" ry="${n(height * .37)}" fill="transparent"/>
       <g transform="translate(0 ${n(lift)})">${cityPlate(c, color, selected, cellWidth)}</g>
     </g>`;
   }
@@ -113,6 +114,7 @@ const cityEntity = (c: City, color: string | null, selected: boolean, x: number,
     <use${tint} href="#art-${structureKey(c)}" x="${-width / 2}" y="${-width * .6}" width="${width}" height="${width}" pointer-events="none"/>
     ${color ? `<g transform="scale(${width / 80})">${cityFlag(color, surname, c.id, structureFlagLayout(c))}</g>` : ''}
 
+    <ellipse class="city-hit" cy="-5" rx="${width * .4}" ry="20" fill="transparent"/>
     ${cityPlate(c, color, selected, cellWidth)}
   </g>`;
 };
@@ -407,7 +409,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     if (tile.cityId) {
       const c = s.game.cities[tile.cityId];
       const city = cityEntity(c, c.owner ? s.game.factions[c.owner].color : null, selection.city === c.id, p.x, p.y, c.owner ? lordSurname(s, c.owner) : '', cellWidth, cityArtDetailed, (view.y + view.h - p.y) * pixelsPerUnit);
-      cities += `<g data-hex="${key}" class="tac-entity" pointer-events="none">${city}</g>`;
+      cities += `<g data-hex="${key}" class="tac-entity" pointer-events="none"${cmd ? '' : ' data-pick-city'}>${city}</g>`;
     }
     if (occupant) {
       const color = s.game.factions[occupant.faction].color, isSel = occupant.id === selection.army, ours = occupant.faction === s.game.playerFaction;

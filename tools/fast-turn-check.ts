@@ -45,6 +45,7 @@ try {
   /** 统计实际自动存档与地图刷新次数 */
   view.save = () => { saves++; save(); };
   view.renderMap = () => { redraws++; renderMap(); };
+  assert.ok(root.querySelector('#tac-hint:empty'));
   const began = performance.now();
   root.querySelector<HTMLButtonElement>('[data-ui="end"]')!.click();
   assert.match(root.querySelector('.date-badge')!.textContent!, /敌军行动中/);
@@ -53,6 +54,8 @@ try {
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   const elapsed = Math.round(performance.now() - began);
+  assert.ok(root.querySelector('#tac-hint:empty'), '回合结束不额外撑开军情栏');
+  assert.equal(root.querySelector('.season-scroll'), null, '同季不播换季横卷');
   assert.equal(saves, 1);
   assert.equal(redraws, 1);
   // 紧凑存档会重建地格属性顺序，逐字段核对所有数据
@@ -60,7 +63,26 @@ try {
   assert.deepEqual(JSON.parse(serialize(view.state)), expectedState, '界面结算与逐步执行一致');
   assert.deepEqual(JSON.parse(serialize(loadGame(window.localStorage)!)), expectedState, '自动档完整恢复本回合');
   console.log(`第七个月 ${prepared.aiArmyIds.length} 队，点击至结束 ${elapsed} ms（jsdom），存档与地图刷新各一次`);
+  // 独立从季末下令，验证四次月结与跨年，日常重绘不得重播。
+  for (const [month, season, note] of [[3, '夏', '四月收金'], [6, '秋', '十月可多收粮'], [9, '冬', '十月收粮'], [12, '春', '四月可多收金']] as const) {
+    view.state = createTacticalGame(42);
+    view.state.game.month = month;
+    controller['render']();
+    root.querySelector<HTMLButtonElement>('[data-ui="end"]')!.click();
+    const deadline = performance.now() + 5000;
+    while (view.state.phase === 'ai') {
+      assert.ok(performance.now() < deadline);
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    const banner = root.querySelector('.season-scroll')!;
+    assert.equal(banner.querySelector('b')!.textContent, season);
+    assert.ok(banner.textContent!.includes(note));
+    controller['render']();
+    assert.equal(root.querySelector('.season-scroll'), banner);
+    assert.equal(root.querySelectorAll('.season-scroll').length, 1);
+  }
 } finally {
   controller.destroy();
+  assert.equal(root.querySelector('.season-scroll'), null);
   dom.window.close();
 }
