@@ -1,3 +1,5 @@
+import { FEMALE_GENERAL_IDS } from '../core/data';
+import { BIRTH_YEARS } from '../core/general-births';
 import { generalArchetype, type GeneralArchetype as Arch } from '../core/general-profile';
 import { General } from '../core/types';
 import { portraitAsset } from './art/manifest';
@@ -23,7 +25,7 @@ const GOLD = '#c9a35c';
 const SEAL_RED = '#a83a26';
 const BEARD_DARK = '#2c2416';
 const BEARD_GRAY = '#6f6553';
-const SKINS = ['#eac79c', '#e2ba8e', '#d8ac7f', '#cd9f72'] as const;
+const SKINS = ['#ddb084', '#d5a177', '#c38a60', '#b47751'] as const;
 const SILKS = ['#c9bd9a', '#a9b8c6', '#c4b394', '#b7c2ad'] as const;
 /** 抹额/巾帛布色：朱砂、玄青、石绿、赭石 */
 const BANDS = ['#8a3324', '#3d3a33', '#44584a', '#6b4a2a'] as const;
@@ -108,6 +110,13 @@ const SIGNATURES: Record<string, Signature> = {
   zhangyan: { headgear: 'wrap', beard: 'sideburns', eyes: 'round' },
 };
 
+/** 演义中常披甲临阵的将领，含兼具谋略的都督、守将 */
+const ARMORED = new Set([
+  'zhouyu', 'luxun', 'lukang', 'guohuai', 'chentai', 'wangji', 'caochun', 'caoren',
+  'tianyu', 'zhuhuan', 'xiangchong', 'lvdai', 'zhangyi', 'xurong', 'madai', 'wangping',
+  'chengyuanzhi', 'dengmao', 'caimao', 'zhonglimu', 'sunhe_wu', 'lvju', 'wuyi', 'litong',
+]);
+
 export type PortraitMood = 'normal' | 'captive' | 'free';
 
 export interface PortraitOpts {
@@ -116,6 +125,8 @@ export interface PortraitOpts {
   mood?: PortraitMood;
   /** 叠加已登记 AI 原画：仅武将详情大肖像启用，默认程序水墨肖像 */
   art?: boolean;
+  /** 调度小像随战局年份调整须色，未传年份时使用登场造型 */
+  year?: number;
 }
 
 export function moodOf(g: General): PortraitMood {
@@ -488,16 +499,18 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
   const art = opts.art ? portraitAsset(g.id) : undefined;
   const h = hash(`${g.id}:${g.name}`);
   const sig = SIGNATURES[g.id] ?? {};
-  const arch = generalArchetype(g);
+  // 武职造型独立于搜索事件的文武判定，避免高智统兵将领被画成文吏。
+  const arch = ARMORED.has(g.id) ? 'champion' : generalArchetype(g);
   const mood = opts.mood ?? 'normal';
-  const female = g.female === true;
+  const female = g.female === true || FEMALE_GENERAL_IDS.has(g.id);
   const skin = sig.skin ?? SKINS[(h >>> 6) % SKINS.length];
   const robe = opts.color ?? '#77705e';
   const trim = arch === 'champion' ? GOLD : '#d8cba6';
-  const beardColor =
-    sig.beardColor ??
-    // 灰须只给文吏/儒将（年事或清癯），少年武将不得皓首
-    ((arch === 'strategist' || arch === 'civil') && (h & 4) !== 0 ? BEARD_GRAY : BEARD_DARK);
+  const birth = BIRTH_YEARS[g.id];
+  const year = Math.max(opts.year ?? g.debutYear, g.debutYear);
+  const age = birth && year >= birth ? year - birth : undefined;
+  const beardColor = sig.beardColor ?? (age !== undefined && age >= 50 ? BEARD_GRAY : BEARD_DARK);
+  const beard = age !== undefined && age < 23 ? 'none' : sig.beard ?? beardKindOf(g, arch, h);
   const fierce = !female && g.war >= 85;
   const calm = female ? true : arch === 'civil' || arch === 'strategist';
 
@@ -581,7 +594,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${face}
     <ellipse cx="${60 - earOff}" cy="57" rx="${earRx}" ry="${earRy}" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
     <ellipse cx="${60 + earOff}" cy="57" rx="${earRx}" ry="${earRy}" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
-    ${female ? earringSvg(earOff) : beardSvg(sig.beard ?? beardKindOf(g, arch, h), beardColor)}
+    ${female ? earringSvg(earOff) : beardSvg(beard, beardColor)}
     ${brow}
     ${eye}
     ${
@@ -597,7 +610,7 @@ export function portraitSVG(g: General, opts: PortraitOpts = {}): string {
     ${sig.pheasant ? pheasantPlumesSvg() : ''}
     ${female ? femaleHeadgearSvg(arch, h) : headgearSvg(arch, h, sig)}
     ${sig.fan ? fanSvg() : ''}
-    ${art ? `<image data-portrait-art="${escapeHtml(g.id)}" href="${escapeHtml(art.src)}" x="0" y="0" width="120" height="120" preserveAspectRatio="xMidYMid slice"/>` : ''}
+    ${art ? `<image style="filter:brightness(.94) saturate(1.1)" data-portrait-art="${escapeHtml(g.id)}" href="${escapeHtml(art.src)}" x="0" y="0" width="120" height="120" preserveAspectRatio="xMidYMid slice"/>` : ''}
     ${mood === 'captive' ? '<rect width="120" height="120" rx="10" fill="#3a3a3a" opacity="0.22"/>' : ''}
     ${moodMark}
     <rect class="portrait-frame" x="3.5" y="3.5" width="113" height="113" rx="8" fill="none" stroke="${INK}" stroke-width="1.6" opacity="0.4"/>
