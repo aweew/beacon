@@ -195,9 +195,10 @@ const sparseMountainSurface = (tile: Tile, center?: Hex): string | undefined => 
 export const mapViewMetrics = (view: Viewport) => {
   const cellWidth = Math.sqrt(3) * HEX_SIZE * (view.screenWidth ?? 1200) / view.w;
   const scene = view.w > FAR_VIEW_WIDTH ? '远景' : view.w > SCENERY_VIEW_WIDTH ? '中景' : '近景';
-  // 小横屏开局格宽约 24px，近景提前显格，保留中远景的简绘。
+  // 进入第 12 档时逐渐显出格线，避免缩放跨档时整片跳变。
+  const fade = Math.min(1, Math.max(0, ((view.level ?? VIEW_LEVEL_FALLBACK) - 11.5) * 3));
   const opacity = view.w > SCENERY_VIEW_WIDTH ? 0
-    : Math.min(.42, Math.max(0, (cellWidth - 18) * .05), .24 + cellWidth * .003);
+    : fade * Math.min(.42, Math.max(0, (cellWidth - 18) * .05), .24 + cellWidth * .003);
   return { scene, cellWidth, opacity };
 };
 
@@ -355,7 +356,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   if (view.w > FAR_VIEW_WIDTH) return renderFarMap(s, selection, view) + '<g class="tac-overlay"></g>';
   const { opacity, cellWidth } = mapViewMetrics(view);
   const isClose = view.w <= SCENERY_VIEW_WIDTH;
-  const cityArtDetailed = isClose && (view.level ?? VIEW_LEVEL_FALLBACK) >= CITY_ART_MIN_LEVEL;
+  const cityArtDetailed = Math.round(view.level ?? (isClose ? VIEW_LEVEL_FALLBACK : 0)) >= CITY_ART_MIN_LEVEL;
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
   const range = cmd && !selection.more ? reachable(s, cmd) : new Map();
@@ -459,7 +460,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     }
     result += silk;
   }
-  if (grid) result += `<path class="tac-grid" d="${grid}" stroke="#51472f" stroke-width="${cmd ? 1.4 : 1}" stroke-opacity="${opacity}" vector-effect="non-scaling-stroke" fill="none" pointer-events="none"/>`;
+  if (grid) result += `<path class="tac-grid" d="${grid}" stroke="#827960" stroke-width="${cmd ? 1.1 : .8}" stroke-opacity="${opacity}" stroke-linecap="round" fill="none" pointer-events="none"/>`;
   result += `<g class="art-scenery" pointer-events="none" opacity="${cmd ? .58 : .92}">${scenery}${shores}</g>`;
   const routes = farRoutes(s);
   result += '<g pointer-events="none">';

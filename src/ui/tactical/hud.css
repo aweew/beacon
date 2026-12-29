@@ -42,7 +42,19 @@
 }
 #app.tactical-app.is-atlas { background: var(--paper-grain), #e5e8d9; }
 .tactical-app .tac-map-area { background: transparent; }
+/* 季色只染田畴与山林，军旗、道路、行动范围保持原色。 */
+.tactical-app[data-season="春"] { --season-land: hue-rotate(10deg) brightness(1.04); }
+.tactical-app[data-season="夏"] { --season-land: hue-rotate(20deg) saturate(1.08) brightness(.96); }
+.tactical-app[data-season="秋"] { --season-land: hue-rotate(-20deg) saturate(1.08); }
+.tactical-app[data-season="冬"] { --season-land: grayscale(1) sepia(.24) hue-rotate(160deg) brightness(1.2) contrast(.87); }
+.tactical-app:not(.is-atlas) :is(#valley-fields image, .art-scenery, .city-ground, .city-verge) {
+  filter: var(--season-land);
+}
 [data-city-thumbnail] + .realm-city-icon { display: none; }
+.tactical-app[data-season="冬"]:not(.is-atlas) #valley-fields image { filter: url(#winter-fields); }
+/* 格线在地表上叠墨，沿田畴明暗保留底纹。 */
+.tactical-app .tac-grid { mix-blend-mode: multiply; }
+.tactical-app[data-season="冬"]:not(.is-atlas) .tac-grid { stroke: #7892a1; }
 .tactical-app .tac-road-casing { stroke: #fff4d2; stroke-width: 4px; opacity: .88; }
 .tactical-app .tac-road { stroke: #b6884d; stroke-width: 1.65px; opacity: .92; }
 .tac-map .tac-cost { paint-order: stroke; stroke: #fffae9; stroke-width: 3px; font-weight: 400; }
@@ -181,6 +193,8 @@
   border: 1px solid #895726; border-radius: 7px; background: var(--lacquer);
   box-shadow: var(--inlay), var(--map-shadow);
 }
+/* 小横屏展开设置时，菜单须盖过底部二级军令。 */
+.tactical-app .tac-rail:has(.tac-rail-menu[open]) { z-index: 17; }
 .tac-rail::before, .tac-rail::after {
   content: ''; position: absolute; left: 50%; transform: translateX(-50%); width: 46px; pointer-events: none;
 }

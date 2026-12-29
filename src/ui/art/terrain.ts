@@ -4,6 +4,15 @@ import { artVariant } from './manifest';
 
 /** 田畴与棋盘共用地图坐标，跨块保持村落和树木朝向一致 */
 export const fieldWash = `<defs>
+  <!-- 沿田畴明暗铺雪，沟壑留青灰，向阳处渐入暖白。 -->
+  <filter id="winter-fields" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues=".17 .24 .32 .41 .49 .57 .72 .91 .99 1 1"/>
+      <feFuncG type="table" tableValues=".23 .31 .40 .50 .59 .68 .81 .94 .99 1 1"/>
+      <feFuncB type="table" tableValues=".29 .38 .48 .58 .68 .77 .89 .97 .98 1 1"/>
+    </feComponentTransfer>
+  </filter>
   <pattern id="valley-fields" width="1110" height="540" patternUnits="userSpaceOnUse">
     <image href="art/landscape/farmland.webp" width="1110" height="540"/>
   </pattern>

@@ -129,6 +129,8 @@ export class TacticalController {
   private realmBody!: HTMLElement;
   private realmView: 'cities' | 'generals' | 'armies' = 'cities';
   private resizeObserver: ResizeObserver | null = null;
+  private pendingZoom = 0;
+  private lastZoomFrame = 0;
   private mapFrame: number | null = null;
   private renderedView: Viewport | null = null;
 
@@ -400,9 +402,9 @@ export class TacticalController {
 
   /** 军令落定后补一段演出：状态已同步结算，这里只是让过程看得见 */
   private playCommandAct(prior: TacticalState, command: Command, message: string, fallen: Map<string, Element>): void {
+    if (command.type === 'army' && command.action === 'wait') return;
     const plan = planAct(prior, command, message);
     const stage = this.root.querySelector<HTMLElement>('.tac-map-stage');
-    if (command.type === 'army' && command.action === 'wait') return;
     if (!stage || !this.svg) return;
     const strike = playStrike(stage, this.svg, prior, this.state, command, fallen);
     this.actCleanup = strike ?? playAct(stage, this.svg, plan);
@@ -535,7 +537,8 @@ export class TacticalController {
   }
 
   /** 根据当前视口绘制地图，范围层仅在本方行动时出现 */
-  private renderMap(force = true): void {
+  private renderMap(force = true, preview = false): void {
+    if (!preview) { this.pendingZoom = 0; this.lastZoomFrame = 0; }
     if (this.mapFrame !== null) window.cancelAnimationFrame(this.mapFrame);
     this.mapFrame = null;
     if (this.disposed) return;
@@ -554,14 +557,25 @@ export class TacticalController {
     this.root.classList.toggle('is-atlas', this.view.w > SCENERY_VIEW_WIDTH);
     this.svg.setAttribute('viewBox', `${this.view.x} ${this.view.y} ${this.view.w} ${this.view.h}`);
     const previous = this.renderedView;
+    const prior = previous && mapViewMetrics(previous);
+    const current = mapViewMetrics(this.view);
     // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。
-    const reuse = !force && previous && previous.w === this.view.w && (
+    const reuse = !force && previous && (previous.w === this.view.w || (
+      preview && prior && Math.round(previous.level ?? 0) === Math.round(this.view.level ?? 0) &&
+      prior.scene === current.scene && (prior.opacity > 0) === (current.opacity > 0)
+    )) && (
       this.view.w > FAR_VIEW_WIDTH || (
         this.view.x >= previous.x - 50 && this.view.y >= previous.y - 50 &&
         this.view.x + this.view.w <= previous.x + previous.w + 50 &&
         this.view.y + this.view.h <= previous.y + previous.h + 50
       )
     );
+    if (reuse && current.opacity > 0) {
+      // 复用地格的过渡帧也按当前倍率更新墨色，线宽和田畴随 viewBox 同步缩放。
+      const grid = this.svg.querySelector('.tac-grid');
+      const opacity = String(current.opacity);
+      if (grid && grid.getAttribute('stroke-opacity') !== opacity) grid.setAttribute('stroke-opacity', opacity);
+    }
     if (!reuse) {
       const playing = this.actFx?.parentNode === this.svg;
       this.svg.innerHTML = renderTacticalMap(this.field, this.selection, this.view, this.march?.path);
@@ -577,9 +591,22 @@ export class TacticalController {
   /** 高频手势合并到下一帧，状态更新仍同步绘制，避免旧帧覆盖新军令 */
   private scheduleMapRender = (): void => {
     if (this.mapFrame !== null || this.disposed) return;
-    this.mapFrame = window.requestAnimationFrame(() => {
+    this.mapFrame = window.requestAnimationFrame(time => {
       this.mapFrame = null;
-      this.renderMap(false);
+      // 缩放途中优先只改 viewBox，停下时再按最终格宽重绘城名和格线。
+      if (this.pendingZoom) {
+        const remaining = this.pendingZoom;
+        const elapsed = this.lastZoomFrame ? Math.min(32, time - this.lastZoomFrame) : 16;
+        this.lastZoomFrame = time;
+        const delta = Math.abs(remaining) < .01 || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+          ? remaining : remaining * (1 - Math.exp(-elapsed / 42));
+        this.pendingZoom -= delta;
+        const before = this.view.w;
+        this.scaleView(this.zoomScale().step ** delta);
+        if (before === this.view.w) this.pendingZoom = 0;
+      }
+      this.renderMap(false, !!this.pendingZoom || this.pointers.size === 2);
+      if (this.pendingZoom) this.scheduleMapRender();
     });
   };
 
@@ -676,7 +703,9 @@ export class TacticalController {
       if (el && el.textContent !== text) el.textContent = text;
     };
     setText('.turn-stamp', `第${game.turnCount + 1}回合`);
-    setText('.date-badge', `${game.year}年·${SEASON[game.month - 1]}${game.month}月${phase}`);
+    const season = SEASON[game.month - 1];
+    if (this.root.dataset.season !== season) this.root.dataset.season = season;
+    setText('.date-badge', `${game.year}年·${season}${game.month}月${phase}`);
     setText('.realm-chip[data-res="ap"] b', `${s.realm.ap}/${apMax(s)}`);
     setText('button[data-ui="tech"] b', `${s.realm.skill}`);
     const techBtn = this.topinfo.querySelector<HTMLElement>('button[data-ui="tech"]');
@@ -1743,20 +1772,27 @@ export class TacticalController {
   };
 
   /** 缩放保持当前中心 */
-  private zoom(factor: number, schedule = false): void {
+  private scaleView(factor: number): void {
     const { overview, closest } = this.zoomScale();
     const width = Math.max(closest, Math.min(overview, this.view.w * factor)), ratio = width / this.view.w;
     this.view.x += (this.view.w - width) / 2; this.view.y += (this.view.h - this.view.h * ratio) / 2;
     this.view.w = width; this.view.h *= ratio;
-    if (schedule) this.scheduleMapRender();
-    else this.renderMap();
+  }
+  /** 按钮仍按整档即时缩放 */
+  private zoom(factor: number): void {
+    this.scaleView(factor);
+    this.renderMap();
   }
   /** 滚轮只在战场内拦截 */
   private wheel = (event: WheelEvent): void => {
     event.preventDefault();
     if (!event.deltaY) return;
-    const { step } = this.zoomScale();
-    this.zoom(event.deltaY > 0 ? step : 1 / step, true);
+    // 统一像素、行和页单位。限制尚未播放的缩放量，换向时立即丢弃旧方向的余量。
+    const unit = event.deltaMode === 1 ? 32 : event.deltaMode === 2 ? 100 : 1;
+    const delta = event.deltaY * unit / (event.ctrlKey ? 100 : 400);
+    if (delta * this.pendingZoom < 0) this.pendingZoom = 0;
+    this.pendingZoom = Math.max(-.35, Math.min(.35, this.pendingZoom + delta));
+    this.scheduleMapRender();
   };
   /** 拖拽阈值区分选格和平移 */
   private pointerDown = (event: PointerEvent): void => {
@@ -1777,7 +1813,12 @@ export class TacticalController {
     if (this.pointers.has(event.pointerId)) this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()], distance = Math.hypot(b.x - a.x, b.y - a.y);
-      if (this.pinchDistance > 0 && distance > 0) this.zoom(this.pinchDistance / distance, true);
+      if (this.pinchDistance > 0 && distance > 0) {
+        // 双指靠得很近时限制距离比，避免交叉时倍率突变。
+        const ratio = Math.max(.94, Math.min(1.06, (this.pinchDistance / distance) ** .7));
+        this.scaleView(ratio);
+        this.scheduleMapRender();
+      }
       this.pinchDistance = distance; return;
     }
     if (!this.drag) return;
@@ -1790,7 +1831,7 @@ export class TacticalController {
   };
   /** 完成平移，后续 click 不触发军令 */
   private pointerUp = (event: PointerEvent): void => {
-    if (this.mapFrame !== null) this.renderMap(false);
+    if (this.mapFrame !== null || this.pointers.size === 2) this.renderMap(false);
     const tracked = this.pointers.has(event.pointerId);
     const tap = tracked && !!this.drag && !this.dragMoved && event.type !== 'pointercancel';
     this.pointers.delete(event.pointerId);

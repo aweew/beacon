@@ -20,6 +20,17 @@ assert.ok(app.textContent?.includes('许昌')); assert.ok(app.querySelectorAll('
 assert.ok(app.querySelector('.tac-grid'), '近景未选军时也有棋盘');
 assert.equal(app.querySelector('.realm-heading .fac')?.textContent, app.querySelector('.realm-heading .fac b')?.textContent);
 assert.match(app.querySelector('.date-line > .fac + .date-badge')?.textContent ?? '', /^\d+年·[^·]+月$/);
+// 日期与地图共用战役月份，换季无需额外操作
+const calendar = controller as unknown as { state: import('../src/core/tactical/types').TacticalState; renderTopinfo(): void };
+const startMonth = calendar.state.game.month;
+for (const [index, season] of Array.from('春春春夏夏夏秋秋秋冬冬冬').entries()) {
+  calendar.state.game.month = index + 1;
+  calendar.renderTopinfo();
+  assert.equal(app.dataset.season, season);
+  assert.ok(app.querySelector('.date-line .date-badge')?.textContent?.endsWith(`${season}${index + 1}月`));
+}
+calendar.state.game.month = startMonth;
+calendar.renderTopinfo();
 // 一级菜单按固定顺序排列，每项军令只在对应分类出现一次
 assert.deepEqual(Array.from(app.querySelectorAll('.command-tabs > button span'), label => label.textContent),
   ['武将', '政务', '搜索', '军事']);
@@ -44,7 +55,7 @@ esc();
 assert.equal(dom.window.document.activeElement?.id, 'tac-cat-city', 'Esc 归还分类焦点');
 assert.ok(app.querySelector('[data-realm-city="xuchang"][aria-pressed="true"]'), '关闭菜单保留选城');
 click('.command-tabs [data-cat="city"]');
-click('[data-hex="115,78"]');
+click('.tac-hex[aria-label$=" 许昌"]');
 assert.equal(app.querySelector<HTMLElement>('#tac-group-city')!.hidden, true, '点地图关闭二级菜单');
 click('.command-tabs [data-cat="military"]');
 click('[data-ui="intel-toggle"]');
@@ -246,6 +257,8 @@ assert.equal(app.querySelector<HTMLElement>('#realm-army-panel')!.hidden, false)
 click(`#realm-army-list [data-select-army="${army.id}"]`);
 assert.ok(app.querySelector('#realm-army-list .active'), '部队列表可定位并指挥出征队伍');
 click('[data-realm-view="cities"]');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '选中部队以军牌角标定位');
+assert.equal(app.querySelector('.tac-fx-pulse'), null, '出征后脚下无扩散圆圈');
 // 出征后直接进入指挥态：不再选模式，绿格、棋子状态、待命/设施同时就位
 click('[data-ui="army-detail"]');
 assert.ok(app.querySelector('.tac-army-dialog[open]'), '己方详情使用弹窗');
@@ -257,8 +270,6 @@ assert.ok(!app.querySelector('[data-ui="more-toggle"]'));
 assert.equal(app.querySelectorAll('.tac-cmd-row [data-fac]').length, 4);
 for (const button of app.querySelectorAll('.tac-deck.has-army button')) {
   assert.ok(button.querySelector('svg.ui-icon[aria-hidden="true"]') && button.textContent?.trim(), '部队指令同时显示图标和名称');
-assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '选中部队以军牌角标定位');
-assert.equal(app.querySelector('.tac-fx-pulse'), null, '出征后脚下无扩散圆圈');
 }
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
 assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('移动力'), '指挥栏写出剩余移动力与能否出击');
@@ -509,6 +520,7 @@ const onward = [...reachable(buildingState, unit)].find(([key, reach]) => reach.
 click(`[data-hex="${onward[0]}"]`);
 assert.ok(app.querySelector('.tac-march-route'));
 click('[data-ui="wait"]');
+assert.equal(app.querySelector('.tac-act, .tac-fx, .tac-army-selection'), null, '待命立即清除选中态，不播放读条或地图特效');
 const afterMarch = loadGame(dom.window.localStorage)!;
 assert.equal(hexKey(afterMarch.armies[army.id]), onward[0]);
 assert.equal(afterMarch.revision, buildingState.revision + 2);
@@ -520,7 +532,6 @@ assert.equal(seal()?.textContent?.trim(), '完');
 assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
 assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
-assert.equal(app.querySelector('.tac-act, .tac-fx, .tac-army-selection'), null, '待命立即清除选中态，不播放读条或地图特效');
 // 手动存档槽互不覆盖，读取恢复回合与军令
 click('[data-ui="save"]'); click('[data-slot="1"]');
 assert.ok(loadGame(dom.window.localStorage, '1'));
