@@ -936,39 +936,67 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
   const factions: Record<FactionId, Faction> = {};
   for (const f of FACTION_SEEDS) factions[f.id] = { ...f };
 
-  // 英雄集结中刘备军仅据江陵，小沛无主，吕布据下邳。
   const garrisons = { ...OPENING_GARRISONS };
   if (scenario === 'heroes') {
-    factions.lvbu = { id: 'lvbu', name: '吕布军', color: '#784b88' };
-    cities.xiapi.owner = 'lvbu';
-    garrisons.jinyang = garrisons.jinyang.filter(id => id !== 'lvbu');
-    cities.jiangling.owner = 'liu';
-    // 黄巾退守宛城，刘表移镇襄阳，孙坚由长沙移驻赤壁。
-    cities.xiangyang.owner = 'liubiao';
-    cities.chibi.owner = 'sun';
-    garrisons.wancheng = [...garrisons.wancheng, ...garrisons.xiangyang];
-    garrisons.xiangyang = ['liubiao', ...garrisons.jiangling, ...garrisons.yiling];
-    garrisons.jiangxia = ['huangzu', 'liuqi', ...garrisons.chibi];
-    garrisons.chibi = garrisons.changsha;
-    garrisons.jiangling = [...garrisons.xiaopei, ...garrisons.xiapi];
-    garrisons.xiapi = ['lvbu', 'zhangliao', 'gaoshun', 'chengong'];
-    for (const id of ['yiling', 'xiaopei']) {
-      Object.assign(cities[id], { owner: null, defense: 0, garrison: 0, mix: { inf: 0, cav: 0, arc: 0, nav: 0 } });
-      delete garrisons[id];
+    // 群雄各据一城，原有驻将随主公归并。新势力首位驻将即君主。
+    const seats: Record<string, [owner: FactionId, officers: string[]]> = {
+      xuchang: ['cao', [...garrisons.chenliu, ...garrisons.xuchang]],
+      julu: ['huangjin', [...garrisons.julu, ...garrisons.puyang, ...garrisons.wancheng, ...garrisons.xiangyang]],
+      zhuo: ['yuan', [...garrisons.zhuo, ...garrisons.pingyuan, ...garrisons.nanpi]],
+      jiangling: ['liu', [...garrisons.xiaopei, ...garrisons.xiapi]],
+      chibi: ['sun', [...garrisons.changsha, ...garrisons.jianye, ...garrisons.wu, ...garrisons.kuaiji, ...garrisons.chaisang, ...garrisons.lujiang]],
+      chengdu: ['liuyan', ['liuyan', 'liuzhang', 'wanglei', ...garrisons.langzhong, ...garrisons.jiangzhou,
+        ...garrisons.zitong, ...garrisons.yongan, ...garrisons.weixian]],
+      hanzhong: ['zhanglu', garrisons.hanzhong],
+      beihai: ['kong', garrisons.beihai],
+      jinyang: ['dongzhuo', garrisons.jinyang.filter(id => id !== 'lvbu' && id !== 'zhangji')],
+      wuwei: ['mateng', garrisons.wuwei],
+      tianshui: ['hansui', garrisons.tianshui],
+      zhuoxian: ['gongsunzan', garrisons.zhuoxian],
+      xiangyang: ['liubiao', ['liubiao', 'liuqi', ...garrisons.jiangling, ...garrisons.yiling]],
+      longbian: ['shixie', garrisons.longbian],
+      xiangping: ['gongsundu', garrisons.xiangping],
+      shouchun: ['yuanshu', [...garrisons.shouchun, ...garrisons.qiao]],
+      xuzhou: ['taoqian', garrisons.xuzhou],
+    };
+    const rivals: [city: string, name: string, color: string, lord: string, ...officers: string[]][] = [
+      ['xiapi', '吕布', '#784b88', 'lvbu', 'zhangliao', 'gaoshun', 'chengong'],
+      ['changsha', '韩玄', '#885d40', 'hanxuan', 'huangzhong', 'weiyan'],
+      ['guiyang', '赵范', '#536b91', 'zhaofan', 'baolong', 'chenying'],
+      ['wuling', '金旋', '#987127', 'jinxuan', 'gongzhi', 'shamoke'],
+      ['lingling', '刘度', '#875270', 'liudu', 'liuxian', 'xingdaorong'],
+      ['jiangzhou', '邓艾', '#346b84', 'dengai', 'dengzhong', 'shizhuan'],
+      ['zitong', '钟会', '#705794', 'zhonghui', 'weiguan', 'hulie'],
+      ['weixian', '孟获', '#9b482d', 'menghuo', 'zhurong', 'mengyou'],
+      ['jianye', '刘繇', '#477b65', 'liuyou', 'zhangying', 'taishici'],
+      ['wu', '严白虎', '#805443', 'yanbaihu', 'yanyu', 'shengxian'],
+      ['lujiang', '刘勋', '#866527', 'liuxun', 'liuye', 'chenwu'],
+      ['jiangxia', '黄祖', '#436389', 'huangzu', ...garrisons.chibi],
+      ['wancheng', '张绣', '#924566', 'zhangxiu', 'zhangji', 'jiaxu', 'hucheer'],
+      ['jixian', '刘虞', '#50668e', 'liuyu', ...garrisons.jixian],
+      ['luoyang', '何进', '#a15335', 'hejin', 'luzhi', 'wangyun', 'caiyong', ...garrisons.changan, ...garrisons.chencang],
+    ];
+    for (const [city, name, color, lord, ...officers] of rivals) {
+      factions[lord] = { id: lord, name: name + '军', color };
+      seats[city] = [lord, [lord, ...officers]];
     }
-
-    factions.hanxuan = { id: 'hanxuan', name: '韩玄军', color: '#885d40' };
-    factions.zhaofan = { id: 'zhaofan', name: '赵范军', color: '#536b91' };
-    factions.jinxuan = { id: 'jinxuan', name: '金旋军', color: '#987127' };
-    factions.liudu = { id: 'liudu', name: '刘度军', color: '#875270' };
-    cities.changsha.owner = 'hanxuan';
-    cities.guiyang.owner = 'zhaofan';
-    cities.wuling.owner = 'jinxuan';
-    cities.lingling.owner = 'liudu';
-    garrisons.changsha = ['hanxuan', 'huangzhong', 'weiyan'];
-    garrisons.guiyang = ['zhaofan', 'baolong', 'chenying'];
-    garrisons.wuling = ['jinxuan', 'gongzhi', 'shamoke'];
-    garrisons.lingling = ['liudu', 'liuxian', 'xingdaorong'];
+    for (const city of Object.values(cities)) {
+      if (city.kind !== 'city') continue;
+      const seat = seats[city.id];
+      if (seat) {
+        [city.owner, garrisons[city.id]] = seat;
+      } else {
+        Object.assign(city, { owner: null, defense: 0, garrison: 0, mix: { inf: 0, cav: 0, arc: 0, nav: 0 } });
+        delete garrisons[city.id];
+      }
+    }
+    // 副城和港口随关联主城，洛阳、宛城周边关隘随新守军。
+    for (const city of Object.values(cities)) {
+      const parent = city.mainId ?? city.linkId;
+      if (parent) city.owner = cities[parent].owner;
+    }
+    cities.hangu.owner = cities.jingxing.owner = 'hejin';
+    cities.wuguan.owner = 'zhangxiu';
   } else {
     // 三国按年登场。马氏子侄尚年幼，调西凉将领马玩守武威，两镇各留三将。
     garrisons.wuwei = ['mateng', 'pangde', 'mawan'];
@@ -1063,9 +1091,9 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
     prestige: 0,
   };
   state.log.push(
-    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '黄巾军据巨鹿、濮阳、宛城。刘表坐镇襄阳，黄祖守江夏，刘备据江陵，孙坚驻赤壁，夷陵尚无守军。' : '中平元年正月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
-    { year: state.year, month: state.month, kind: 'event', text: '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
-    { year: state.year, month: state.month, kind: 'event', text: '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
+    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '群雄各据一城。刘焉与刘璋守成都，邓艾据江州，钟会据梓潼，孟获据建宁。' : '中平元年正月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
+    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '孙坚驻赤壁，刘繇据建业，严白虎守吴郡，刘勋据庐江。' : '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
+    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '张角据巨鹿，曹操守许昌，何进驻洛阳，张绣据宛城。刘表、黄祖、刘备分据襄阳、江夏、江陵。' : '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
     { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '荆南四郡各自为政，韩玄据长沙，赵范守桂阳，金旋领武陵，刘度镇零陵。' : '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中、陈仓，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
     { year: state.year, month: state.month, kind: 'event', text: `你执掌${factions[playerFaction].name}，据${startingCities.map(c => c.name).join('、')}。当此乱世，何以图之？` },
   );

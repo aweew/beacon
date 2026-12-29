@@ -433,7 +433,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(123);
   const all = Object.values(s.generals);
-  assert(all.length >= 440, '扩展名录覆盖至少440名人物');
+  assert(all.length >= 850, '扩展名录覆盖至少850名人物');
   assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
   assert(all.every((g) => s.cities[g.birthCityId]?.kind === 'city'), '每名武将都有合法的出生城市');
@@ -457,8 +457,15 @@ const assert = (cond: boolean, msg: string): void => {
     assert(Object.values(game.generals).filter(g => isFactionLord(game, g)).every(g => g.lead >= 64), '各地君主有基本统兵能力');
   }
   assert(s.generals.machao.debutYear === 193 && !s.generals.machao.faction && heroes.generals.machao.faction === 'mateng', '马超在三国按年登场，英雄集结随马腾出阵');
-  assert(heroes.scenario === 'heroes' && heroGens.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '史诗剧本登场年分年有效');
-  assert(new Set(heroGens.map((g) => g.debutYear)).size >= 5, '史诗剧本按人物区分登场年');
+  assert(heroes.scenario === 'heroes', '英雄集结剧本标识正确');
+  // 各批对应的史诗登场年上限。十城补足开局人选，孙策与周瑜同期登场。
+  const batchEnds = [191, 193, 196, 200, 204, 208, 212, 216, 220, 225, 230, 239, 249, 259, 280];
+  const opening = new Set(['zhouyu', 'lvmeng', 'xugong', 'zerong', 'pangxi', 'chendao', 'liuba', 'yongkai', 'miheng', 'panjun', 'sunce']);
+  for (const g of heroGens) {
+    if (g.faction) continue;
+    const batch = opening.has(g.id) ? 0 : batchEnds.findIndex(year => s.generals[g.id].debutYear <= year);
+    assert(batch >= 0 && g.debutYear === 184 + batch * 2 && g.debutMonth === 1, g.name + ' 按英雄集结年代批次登场');
+  }
   for (const game of [s, heroes]) {
     for (const g of Object.values(game.generals)) {
       assert(Number.isInteger(g.debutMonth) && g.debutMonth >= 1 && g.debutMonth <= 12, g.name + ' 登场月有效');
@@ -468,7 +475,7 @@ const assert = (cond: boolean, msg: string): void => {
   }
   for (const [owner, ids] of Object.entries({
     liu: ['zhaoyun', 'zhugeliang', 'jiangwei'], cao: ['xunyu', 'guojia', 'simayi'],
-    sun: ['sunce', 'sunquan', 'zhouyu', 'luxun'], yuan: ['zhanghe', 'yuanshang'],
+    yuan: ['zhanghe', 'yuanshang'],
     gongsundu: ['gongsunkang', 'gongsunyuan'], lvbu: ['houcheng', 'songxian', 'weixu'],
   })) {
     for (const id of ids) {
@@ -476,7 +483,12 @@ const assert = (cond: boolean, msg: string): void => {
       assert(!g.faction && heroes.cities[g.birthCityId].owner === owner, id + ' 在代表势力范围内等待搜访');
     }
   }
-  assert(freeGenerals(heroes, 'jianye').includes(heroes.generals.sunquan), '英雄集结不受三国登场月限制');
+  for (const [id, city] of Object.entries({ sunce: 'jianye', sunquan: 'jianye', zhouyu: 'lujiang', luxun: 'wu' })) {
+    assert(!heroes.generals[id].faction && heroes.generals[id].birthCityId === city, id + ' 在江东活动地等待搜访');
+  }
+  const beforeSunQuan = { ...heroes, year: 189, month: 12 };
+  assert(!freeGenerals(beforeSunQuan).includes(heroes.generals.sunquan), '英雄集结孙权不早于所属批次');
+  assert(advanceCalendar(beforeSunQuan).includes('孙权') && freeGenerals(beforeSunQuan, 'jianye').includes(heroes.generals.sunquan), '英雄集结孙权于190年正月开放，不受三国登场月限制');
   const calendar = createGame(123);
   for (const [id, year, month, harvest] of [
     ['sunquan', 200, 4, '四月收金'], ['liucong', 208, 8, ''], ['caomao', 254, 10, '十月收粮'],
@@ -490,7 +502,7 @@ const assert = (cond: boolean, msg: string): void => {
     assert(freeGenerals(calendar, g.birthCityId).includes(g), g.name + ' 当月可在本城搜索');
     assert(!advanceCalendar(calendar).includes(g.name) && freeGenerals(calendar).includes(g), g.name + ' 次月仍可搜索且不重复播报');
   }
-  assert(heroGens.filter((g) => g.faction === null).length === 327, '英雄集结保留327名分年在野人才');
+  assert(heroGens.filter((g) => g.faction === null).length === 689, '英雄集结保留689名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');

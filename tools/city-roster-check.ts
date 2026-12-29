@@ -31,15 +31,23 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   const generals = Object.values(game.generals);
   const unaffiliated = generals.filter(g => !g.faction);
-  assert.equal(Object.keys(game.factions).length, scenario === 'heroes' ? 22 : 17);
+  assert.equal(Object.keys(game.factions).length, scenario === 'heroes' ? 32 : 17);
   if (scenario === 'heroes') {
-    assert.deepEqual(cities.filter(c => c.kind === 'city' && c.owner === 'liubiao').map(c => c.id).sort(), ['jiangxia', 'xiangyang']);
+    assert.deepEqual(cities.filter(c => c.kind === 'city' && c.owner === 'liubiao').map(c => c.id).sort(), ['xiangyang']);
     for (const [lord, city] of Object.entries({
-      liubiao: 'xiangyang', liubei: 'jiangling', sunjian: 'chibi', hanxuan: 'changsha',
+      liuyan: 'chengdu', dengai: 'jiangzhou', zhonghui: 'zitong', menghuo: 'weixian',
+      liuyou: 'jianye', yanbaihu: 'wu', liuxun: 'lujiang', huangzu: 'jiangxia',
+      hejin: 'luoyang', zhangxiu: 'wancheng', liuyu: 'jixian', liubiao: 'xiangyang', liubei: 'jiangling', sunjian: 'chibi', hanxuan: 'changsha',
       zhaofan: 'guiyang', jinxuan: 'wuling', liudu: 'lingling',
     })) {
       assert.equal(game.generals[lord].cityId, city);
       assert.equal(game.cities[city].owner, game.generals[lord].faction);
+    }
+    assert.equal(game.generals.liuzhang.faction, 'liuyan');
+    assert.equal(game.generals.liuzhang.cityId, 'chengdu');
+    for (const c of cities) {
+      const parent = c.mainId ?? c.linkId;
+      if (parent) assert.equal(c.owner, game.cities[parent].owner);
     }
     assert.deepEqual(cities.filter(c => c.owner === 'liu').map(c => c.id), ['jiangling']);
     for (const id of ['liubei', 'zhangfei', 'sunqian', 'guanyu', 'jianyong']) assert.equal(game.generals[id].cityId, 'jiangling');
@@ -55,7 +63,10 @@ for (const scenario of ['classic', 'heroes'] as const) {
     assert.equal(game.generals.lvbu.faction, 'dongzhuo');
   }
   assert.ok(!game.factions.han);
-  assert.deepEqual(cities.filter(c => !c.owner).map(c => c.id), scenario === 'heroes' ? ['xiaopei', 'yiling'] : []);
+  assert.deepEqual(cities.filter(c => !c.owner).map(c => c.id), scenario === 'heroes' ? [
+    'pingyuan', 'nanpi', 'puyang', 'xiaopei', 'chenliu', 'qiao', 'changan', 'chencang',
+    'yiling', 'kuaiji', 'chaisang', 'langzhong', 'yongan',
+  ] : []);
   for (const city of cities.filter(c => !c.owner)) {
     assert.equal(city.defense, 0);
     assert.equal(city.garrison, 0);
@@ -63,13 +74,17 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   assert.ok(cities.every(c => c.owner === null || game.factions[c.owner]));
   assert.ok(generals.every(g => !g.faction || (g.cityId && game.cities[g.cityId].owner === g.faction)));
-  for (const [id, owner] of Object.entries({
+  const expectedOwners = scenario === 'heroes' ? {
+    luoyang: 'hejin', hangu: 'hejin', wuguan: 'zhangxiu', jingxing: 'hejin',
+  } : {
     qiao: 'yuanshu', luoyang: 'cao', changan: 'hansui', chencang: 'zhanglu',
     hongnong: 'hansui', hangu: 'cao', wuguan: 'huangjin', jingxing: 'cao',
-  })) assert.equal(game.cities[id].owner, owner, id);
-  assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 141 : 124);
-  assert.equal(freeGenerals(game).length, scenario === 'heroes' ? 26 : 27);
+  };
+  for (const [id, owner] of Object.entries(expectedOwners)) assert.equal(game.cities[id].owner, owner, id);
+  assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 164 : 124);
+  assert.equal(freeGenerals(game).length, scenario === 'heroes' ? 161 : 81);
   for (const city of cities.filter(c => c.kind === 'city')) {
+    if (scenario === 'heroes') assert.ok(freeGenerals(game, city.id).length > 0, `${city.name}开局可寻访人才`);
     if (city.owner) assert.ok(generals.some(g => g.cityId === city.id && g.faction === city.owner && g.rank !== 'common'), `${city.name}有在任驻将`);
     assert.ok(unaffiliated.some(g => g.birthCityId === city.id), `${city.name}在剧本内有本地人才`);
   }
@@ -78,8 +93,8 @@ for (const scenario of ['classic', 'heroes'] as const) {
     assert.ok(cities.some(c => c.kind === 'city' && c.owner === faction.id), `${faction.name}保有开局城池`);
   }
   for (const [city, names] of Object.entries({
-    chenliu: ['曹操', '夏侯渊', '曹洪', '程昱'],
-    xuchang: scenario === 'heroes' ? ['夏侯惇', '曹仁', '曹纯', '乐进'] : ['夏侯惇', '曹仁', '乐进'],
+    chenliu: scenario === 'heroes' ? [] : ['曹操', '夏侯渊', '曹洪', '程昱'],
+    xuchang: scenario === 'heroes' ? ['曹操', '夏侯渊', '曹洪', '程昱', '夏侯惇', '曹仁', '曹纯', '乐进'] : ['夏侯惇', '曹仁', '乐进'],
     wuwei: scenario === 'heroes' ? ['马腾', '马超', '马岱', '庞德', '马休'] : ['马腾', '庞德', '马玩'],
     tianshui: scenario === 'heroes' ? ['韩遂', '阎行', '成公英', '马玩'] : ['韩遂', '阎行', '成公英'],
   })) {
