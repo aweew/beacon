@@ -835,7 +835,7 @@ export class GameController {
             ? `<div class="btnrow">
                 <button id="btn-equip-gm">佩宝物</button>
                 ${!g.acted && g.cityId && s.cities[g.cityId].owner === s.playerFaction ? '<button id="btn-move-gm">调任</button>' : ''}
-                ${!g.dead && !g.captive && hasDebuted(s, g) && !isFactionLord(s, g) ? (s.factions[s.playerFaction].advisorId === g.id ? '<button id="btn-dismiss-advisor">免军师</button>' : '<button id="btn-appoint-advisor">任军师</button>') : ''}
+                ${!g.dead && !g.captive && hasDebuted(s, g) && !isFactionLord(s, g) ? (s.factions[s.playerFaction].advisorId === g.id ? '<button id="btn-dismiss-advisor">免军师</button>' : isAdvisorOf ? '' : '<button id="btn-appoint-advisor">任军师</button>') : ''}
                 <button id="btn-close-gen2" class="primary">关闭</button>
               </div>`
             : '<div class="btnrow"><button id="btn-close-gen2" class="primary">关闭</button></div>'

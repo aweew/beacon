@@ -1,11 +1,45 @@
 import { discoveryHighlight } from '../src/ui/highlights';
 import { courtesyNameOf } from '../src/core/general-profile';
 import assert from 'node:assert/strict';
-import { actEnlist, actSearch, enlistChance, freeGenerals, garrisonCap, popCap, advisorFavor, effStats } from '../src/core/engine';
+import { actEnlist, actSearch, searchAdvice, hiddenTreasuresIn, enlistChance, freeGenerals, garrisonCap, popCap, advisorFavor, effStats } from '../src/core/engine';
 import { tierOfCity } from '../src/core/data';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
 import { deserialize, serialize } from '../src/core/tactical/state';
+
+// 献策只读，重开菜单和读档都不能重抽，也不能推进搜索的随机流。
+const trial = createTacticalGame(42, 'heroes');
+const capital = trial.game.cities.xuchang;
+const beforeAdvice = serialize(trial);
+const advice = searchAdvice(trial.game, capital)!;
+assert.deepEqual(searchAdvice(trial.game, capital), advice);
+assert.equal(serialize(trial), beforeAdvice);
+const loaded = deserialize(beforeAdvice);
+const restoredAdvice = searchAdvice(loaded.game, loaded.game.cities.xuchang)!;
+assert.equal(restoredAdvice.advisor.id, advice.advisor.id);
+assert.equal(restoredAdvice.accuracy, advice.accuracy);
+assert.equal(restoredAdvice.search, advice.search);
+assert.equal(restoredAdvice.treasure, advice.treasure);
+assert.equal(searchAdvice(trial.game, trial.game.cities.jiangling), null);
+trial.game.factions.cao.advisorId = advice.advisor.id;
+advice.advisor.int = 100;
+assert.equal(searchAdvice(trial.game, capital)?.accuracy, 1);
+assert.equal(searchAdvice(trial.game, capital)?.search, true);
+assert.equal(searchAdvice(trial.game, capital)?.treasure, true);
+for (const g of freeGenerals(trial.game, capital.id)) {
+  g.discovery = { factionId: 'cao', cityId: capital.id, loyalty: 80 };
+}
+for (const t of hiddenTreasuresIn(trial.game, capital.id)) t.holder = { type: 'stash', factionId: 'cao' };
+assert.equal(searchAdvice(trial.game, capital)?.search, false, '已经发现的武将不重复推荐');
+assert.equal(searchAdvice(trial.game, capital)?.treasure, false);
+advice.advisor.int = 40;
+assert.equal(searchAdvice(trial.game, capital)?.accuracy, .7);
+assert.ok(Array.from({ length: 12 }, (_, i) => {
+  trial.game.month = i + 1;
+  return searchAdvice(trial.game, capital)?.treasure;
+}).includes(true), '低智力军师可能误判空城藏宝');
+for (const g of Object.values(trial.game.generals)) if (g.faction === 'cao') g.captive = true;
+assert.equal(searchAdvice(trial.game, capital), null);
 
 const s = createTacticalGame(42, 'heroes');
 const city = s.game.cities.xuchang;

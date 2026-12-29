@@ -1,4 +1,5 @@
 import { holdersOf } from './ranks';
+import { Rng } from './rng';
 import { hasDebuted } from './general-origins';
 import { generalArchetype } from './general-profile';
 import { experienceProgress } from './experience';
@@ -9,7 +10,10 @@ import { TROOP_ORDER, TROOP_TYPES, apportionMix, canTrainNaval, emptyMix, mixTot
 import { runAiTurn } from './ai';
 
 export function createNewGame(seed?: number, scenario: ScenarioId = 'classic', playerFaction?: FactionId): GameState {
-  return createGame(seed, scenario, playerFaction);
+  const game = createGame(seed, scenario, playerFaction);
+  // 主城额外预留首季搜索、开发和俸禄，避免按城数重复发放。
+  homeCity(game).gold += 2000;
+  return game;
 }
 
 const LOG_CAP = 800;
@@ -54,6 +58,17 @@ export function isFactionLord(s: GameState, g: General): boolean {
   const faction = s.factions[g.faction];
   return g.name === faction?.name.replace(/军$/, '') || (g.faction === 'huangjin' && g.id === 'zhangjiao');
 }
+
+/** 从本势力在册武将识别主公。 */
+export const factionLord = (game: GameState, id: string) =>
+  factionGenerals(game, id).find(g => isFactionLord(game, g));
+
+/** 保留曹操原有的许昌起点，失城后回到仍受控制的城市。 */
+export const homeCity = (game: GameState, id = game.playerFaction) => {
+  const preferred = id === 'cao' ? 'xuchang' : id === 'han' ? 'luoyang' : factionLord(game, id)?.cityId;
+  const cities = factionCities(game, id);
+  return cities.find(c => c.id === preferred) ?? cities[0];
+};
 
 /** 势力军师：优先主公所任（须在世、未俘、未去、已登场，且非主公本人），否则自动推举在册武将中
  *  「统率+智力」最高者（主公不参与推举）；所任失效（阵亡/被俘/挂印而去）期间自动推举顶上，复职后所任仍有效 */
@@ -343,7 +358,7 @@ export const developmentError = (c: City, kind: InternalKind): string | null => 
   if (kind === 'defense' && c.defense >= tierOfCity(c).defenseCap) {
     return `此乃${tierOfCity(c).name}，城防已至极限（${tierOfCity(c).defenseCap}）`;
   }
-  return c.gold < DEVELOPMENT_COST ? `钱不足（需钱${DEVELOPMENT_COST}）` : null;
+  return c.gold < DEVELOPMENT_COST ? `金钱不足，需要 ${DEVELOPMENT_COST} 金，还差 ${DEVELOPMENT_COST - c.gold} 金` : null;
 };
 
 export function actInternal(s: GameState, cityId: string, kind: InternalKind, generalId?: string, besieged = false): ActionResult {
@@ -403,7 +418,7 @@ export function actSettle(s: GameState, cityId: string, generalId?: string): Act
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
-  if (c.food < 200) return fail('粮不足（需粮200）');
+  if (c.food < 200) return fail(`军粮不足，需要 200 粮，还差 ${200 - c.food} 粮`);
   if (c.population >= popCap(c)) return fail('人口已近上限，先垦殖工商以广邑居');
 
   c.food -= 200;
@@ -514,7 +529,7 @@ export function actSearchTreasure(s: GameState, cityId: string, generalId?: stri
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
-  if (c.gold < 150) return fail('钱不足（需钱150）');
+  if (c.gold < 150) return fail(`金钱不足，需要 150 金，还差 ${150 - c.gold} 金`);
 
   c.gold -= 150;
   g.acted = true;
@@ -598,16 +613,43 @@ const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => 
   return { ok: true, msg };
 };
 
+/** 访贤与军师判断共用人选，已在己方城池待登用的人才不再重复发现。 */
+const searchCandidates = (s: GameState, city: City, deferEnlist: boolean): General[] =>
+  freeGenerals(s, city.id).filter(g => !deferEnlist || !g.discovery ||
+    g.discovery.factionId !== city.owner || s.cities[g.discovery.cityId]?.owner !== city.owner);
+
+/** 有效智力每点增加半个百分点，满百时判断必准。 */
+export const adviceAccuracy = (s: GameState, advisor: General): number =>
+  .5 + Math.min(100, Math.max(0, effStats(s, advisor).int)) / 200;
+
+/** 军师判断本城是否值得访贤、寻宝。独立随机流按城、月份和军师固定，不消耗战局随机数。 */
+export const searchAdvice = (s: GameState, city: City) => {
+  if (city.kind !== 'city' || city.owner !== s.playerFaction) return null;
+  const advisor = factionAdvisor(s, city.owner);
+  if (!advisor) return null;
+  const accuracy = adviceAccuracy(s, advisor);
+  let seed = s.seed;
+  for (const ch of `${s.year}-${s.month}:${city.id}:${advisor.id}`) {
+    seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
+  }
+  const rng = new Rng(seed);
+  return {
+    advisor, accuracy,
+    search: (searchCandidates(s, city, true).length > 0) === rng.chance(accuracy),
+    treasure: (hiddenTreasuresIn(s, city.id).length > 0) === rng.chance(accuracy),
+  };
+};
+
 export function actSearch(s: GameState, cityId: string, generalId?: string, deferEnlist = false): ActionResult {
   const c = s.cities[cityId];
   if (!c || c.owner === null) return fail('此城不可搜索');
   if (c.kind !== 'city') return fail('副城关隘港口不可搜索');
-  const pool = freeGenerals(s, cityId).filter(g => !deferEnlist || g.discovery?.factionId !== c.owner || s.cities[g.discovery.cityId]?.owner !== c.owner);
+  const pool = searchCandidates(s, c, deferEnlist);
   const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'int', 'search');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
   if (g.faction !== c.owner) return fail('武将非本城守军');
   if (g.acted) return fail(`${g.name} 当月已行动`);
-  if (c.gold < 100) return fail('钱不足（需钱100）');
+  if (c.gold < 100) return fail(`金钱不足，需要 100 金，还差 ${100 - c.gold} 金`);
 
   c.gold -= 100;
   g.acted = true;
@@ -743,7 +785,7 @@ export function actAppointAdvisor(s: GameState, generalId: string): ActionResult
   if (g.faction !== s.playerFaction) return fail('唯有主公可任免军师');
   if (isFactionLord(s, g)) return fail('主公不可任为军师');
   if (!hasDebuted(s, g)) return fail(`${g.name} 尚未登场，无可任免`);
-  if (s.factions[g.faction].advisorId === g.id) return fail(`${g.name} 已任军师`);
+  if (factionAdvisor(s, g.faction)?.id === g.id) return fail(`${g.name} 已任军师`);
   s.factions[g.faction].advisorId = g.id;
   const e = effStats(s, g);
   const msg = `主公任 ${g.name} 为军师（统${e.lead} 智${e.int}），搜索寻宝得其助，十月诸城入粮`;
