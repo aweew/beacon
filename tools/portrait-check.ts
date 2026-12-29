@@ -12,7 +12,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 
-const state = createGame();
+// 英雄集结包含共用武将及荆南三名专属人物。
+const state = createGame(undefined, 'heroes');
 const { zhangliao } = state.generals;
 assert.notEqual(portraitSVG(zhangliao, { year: 187 }), portraitSVG(zhangliao, { year: 215 }), '少年张辽不留长髯');
 assert.match(portraitSVG(zhangliao, { year: 220 }), /#6f6553/, '年长后须色转灰');

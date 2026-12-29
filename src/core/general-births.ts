@@ -123,4 +123,48 @@ export const BIRTH_YEARS: Readonly<Partial<Record<string, number>>> = {
   liuzan: 183, // 留赞
   caiyong: 133, // 蔡邕
   wuzhi: 177, // 吴质
+  liuxie: 181, // 刘协
+  liubian: 176, // 刘辩
+  yangbiao: 142, // 杨彪
+  huangwan: 141, // 黄琬
+  tianchou: 169, // 田畴
+  huojun: 177, // 霍峻
+  liuxuan_shu: 224, // 刘璿
+  luoxian: 218, // 罗宪
+  laimin: 165, // 来敏
+  caochong: 196, // 曹冲
+  simalang: 171, // 司马朗
+  simawang: 205, // 司马望
+  wangxiang: 185, // 王祥
+  cuiyan: 165, // 崔琰
+  sunliang: 243, // 孙亮
+  sunxiu: 235, // 孙休
+  sunhao: 242, // 孙皓
+  sunyu: 177, // 孙瑜
+  zhuju: 194, // 朱据
+  zhangcheng: 178, // 张承
+  zhangxiu_wu: 205, // 张休
+  luji: 188, // 陆绩
+  weizhao: 204, // 韦昭
+  heshao: 227, // 贺邵
+  hexun: 260, // 贺循
+  tangbin: 235, // 唐彬
+  wangji_jin: 246, // 王济
+  zhanggui: 255, // 张轨
+  guanning: 158, // 管宁
+  xunshuang: 128, // 荀爽
+  chenshi: 104, // 陈寔
+  zhengxuan: 127, // 郑玄
+  luyu: 183, // 卢毓
+  miheng: 173, // 祢衡
+  xunyue: 148, // 荀悦
+  fugu: 209, // 傅嘏
+  wangbi_xuan: 226, // 王弼
+  zhugeqiao: 204, // 诸葛乔
+  lujing: 250, // 陆景
+  luji_jin: 261, // 陆机
+  luyun: 262, // 陆云
+  gushao: 184, // 顾邵
+  sunlv: 213, // 孙虑
+  shiyi_wu: 158, // 是仪
 };

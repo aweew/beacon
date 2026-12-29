@@ -75,6 +75,23 @@ interface Signature {
 }
 
 const SIGNATURES: Record<string, Signature> = {
+  sunhao: { eyes: 'sharp', brows: 'wild' },
+  liubian: { eyes: 'round', brows: 'soft', beard: 'none' },
+  xunchen: { eyes: 'sharp', brows: 'grand' },
+  luji_jin: { brows: 'soft', eyes: 'phoenix' },
+  weizi: { face: 'wide', brows: 'grand' },
+  lizhen: { eyes: 'sharp', brows: 'wild' },
+  yangfu: { beard: 'long', brows: 'grand' },
+  xiahouhe: { eyes: 'sharp', brows: 'soft' },
+  sunlv: { brows: 'soft', eyes: 'round' },
+  caochong: { eyes: 'round', brows: 'soft', beard: 'none' },
+  hanrong: { brows: 'grand', beard: 'long' },
+  zhangmancheng: { headgear: 'yellowScarf', face: 'wide' },
+  zhaohong: { headgear: 'yellowScarf', brows: 'wild' },
+  pengtuo: { headgear: 'yellowScarf' },
+  quyi: { eyes: 'sharp', fur: true },
+  chendao: { brows: 'grand', fur: true },
+  guansuo: { eyes: 'phoenix', brows: 'grand' },
   // 关羽：面如重枣，丹凤眼、卧蚕眉，汉寿亭侯美髯公
   guanyu: { skin: '#c2693f', eyes: 'phoenix', brows: 'grand', beard: 'long' },
   // 张飞：豹头环眼，燕颌虎须，声若巨雷
@@ -112,6 +129,7 @@ const SIGNATURES: Record<string, Signature> = {
 
 /** 演义中常披甲临阵的将领，含兼具谋略的都督、守将 */
 const ARMORED = new Set([
+  'huojun', 'luoxian', 'huoyi', 'malong', 'taohuang', 'zhangte', 'zhangmancheng',
   'zhouyu', 'luxun', 'lukang', 'guohuai', 'chentai', 'wangji', 'caochun', 'caoren',
   'tianyu', 'zhuhuan', 'xiangchong', 'lvdai', 'zhangyi', 'xurong', 'madai', 'wangping',
   'chengyuanzhi', 'dengmao', 'caimao', 'zhonglimu', 'sunhe_wu', 'lvju', 'wuyi', 'litong',

@@ -28,7 +28,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   xiahuiyuan: ['qiao', 'chenliu', 184], // 夏侯渊
   caoren: ['qiao', 'xuchang', 184], // 曹仁
   caohong: ['qiao', 'chenliu', 184], // 曹洪
-  caoxiu: ['qiao', 'chenliu', 190], // 曹休
+  caoxiu: ['qiao', 'chenliu', 188], // 曹休
   xunyu: ['xuchang', 'xuchang', 184], // 荀彧
   luzhi: ['zhuoxian', 'luoyang', 184], // 卢植
   huangfusong: ['tianshui', 'chencang', 184], // 皇甫嵩
@@ -66,27 +66,27 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   handang: ['jixian', 'kuaiji', 184], // 韩当
   zhuzhi: ['jianye', 'chaisang', 184], // 朱治
   liuyan: ['jiangxia', 'chengdu', 184], // 刘焉
-  liuzhang: ['jiangxia', 'chengdu', 190], // 刘璋
+  liuzhang: ['jiangxia', 'chengdu', 184], // 刘璋
   yanyan: ['jiangzhou', 'jiangzhou', 184], // 严颜
-  fazheng: ['chencang', 'chengdu', 184], // 法正
+  fazheng: ['chencang', 'chengdu', 188], // 法正
   huangquan: ['langzhong', 'zitong', 184], // 黄权
   zhanglu: ['xiaopei', 'hanzhong', 184], // 张鲁
   yangbai: ['hanzhong', 'hanzhong', 184], // 杨柏
   kongrong: ['xuzhou', 'beihai', 184], // 孔融
   zhangliao: ['jinyang', 'xiapi', 184], // 张辽
-  zhanghe: ['nanpi', 'zhuo', 186], // 张郃
-  xuhuang: ['luoyang', 'xuchang', 184], // 徐晃
+  zhanghe: ['nanpi', 'zhuo', 184], // 张郃
+  xuhuang: ['luoyang', 'xuchang', 188], // 徐晃
   yuejin: ['puyang', 'xuchang', 184], // 乐进
-  yujin: ['puyang', 'chenliu', 188], // 于禁
-  lidian: ['puyang', 'chenliu', 184], // 李典
+  yujin: ['puyang', 'chenliu', 184], // 于禁
+  lidian: ['puyang', 'chenliu', 188], // 李典
   pangde: ['tianshui', 'wuwei', 184], // 庞德
   dianwei: ['chenliu', 'chenliu', 184], // 典韦
-  xuchu: ['qiao', 'chenliu', 184], // 许褚
-  guojia: ['xuchang', 'xuchang', 184], // 郭嘉
-  xunyou: ['xuchang', 'xuchang', 188], // 荀攸
-  jiaxu: ['wuwei', 'jinyang', 186], // 贾诩
+  xuchu: ['qiao', 'chenliu', 186], // 许褚
+  guojia: ['xuchang', 'xuchang', 188], // 郭嘉
+  xunyou: ['xuchang', 'xuchang', 184], // 荀攸
+  jiaxu: ['wuwei', 'wancheng', 184], // 贾诩
   chengyu: ['puyang', 'chenliu', 184], // 程昱
-  manchong: ['puyang', 'chenliu', 188], // 满宠
+  manchong: ['puyang', 'chenliu', 184], // 满宠
   huangzhong: ['wancheng', 'changsha', 184], // 黄忠
   weiyan: ['wancheng', 'changsha', 184], // 魏延
   liubiao: ['puyang', 'xiangyang', 184], // 刘表
@@ -95,15 +95,15 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   caimao: ['xiangyang', 'xiangyang', 184], // 蔡瑁
   shixie: ['longbian', 'longbian', 184], // 士燮
   gongsundu: ['xiangping', 'xiangping', 184], // 公孙度
-  zhugeliang: ['xuzhou', 'jiangling', 184], // 诸葛亮
-  pangtong: ['xiangyang', 'jiangling', 184], // 庞统
+  zhugeliang: ['xuzhou', 'jiangling', 194], // 诸葛亮
+  pangtong: ['xiangyang', 'jiangling', 196], // 庞统
   xushu: ['xuchang', 'jiangling', 192], // 徐庶
-  jiangwei: ['tianshui', 'jiangling', 184], // 姜维
+  jiangwei: ['tianshui', 'jiangling', 204], // 姜维
   zhouyu: ['lujiang', 'lujiang', 184], // 周瑜
   lvmeng: ['xuchang', 'chibi', 184], // 吕蒙
-  luxun: ['wu', 'wu', 184], // 陆逊
-  taishici: ['beihai', 'chaisang', 184], // 太史慈
-  ganning: ['yongan', 'chaisang', 184], // 甘宁
+  luxun: ['wu', 'wu', 192], // 陆逊
+  taishici: ['beihai', 'jianye', 184], // 太史慈
+  ganning: ['yongan', 'chaisang', 188], // 甘宁
   zhaoyun: ['julu', 'jiangling', 184], // 赵云
   machao: ['changan', 'wuwei', 184], // 马超
   dongzhuo: ['tianshui', 'jinyang', 184], // 董卓
@@ -117,165 +117,165 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   tiankai: ['jixian', 'zhuoxian', 184], // 田楷
   wangyun: ['jinyang', 'luoyang', 184], // 王允
   chengong: ['puyang', 'xiapi', 184], // 陈宫
-  simayi: ['luoyang', 'xuchang', 184], // 司马懿
-  caoang: ['qiao', 'chenliu', 188], // 曹昂
-  caopi: ['qiao', 'xuchang', 184], // 曹丕
+  simayi: ['luoyang', 'xuchang', 194], // 司马懿
+  caoang: ['qiao', 'chenliu', 186], // 曹昂
+  caopi: ['qiao', 'xuchang', 192], // 曹丕
   caozhi: ['qiao', 'chenliu', 196], // 曹植
   caozhang: ['qiao', 'chenliu', 196], // 曹彰
-  caozhen: ['qiao', 'chenliu', 192], // 曹真
-  caorui: ['zhuo', 'xuchang', 196], // 曹叡
-  caoshuang: ['qiao', 'xuchang', 200], // 曹爽
-  caomao: ['luoyang', 'luoyang', 208], // 曹髦
-  simashi: ['luoyang', 'luoyang', 200], // 司马师
-  simazhao: ['luoyang', 'luoyang', 200], // 司马昭
-  simayan: ['luoyang', 'luoyang', 208], // 司马炎
-  simafu: ['luoyang', 'xuchang', 192], // 司马孚
-  zhangchunhua: ['luoyang', 'luoyang', 192], // 张春华
+  caozhen: ['qiao', 'chenliu', 190], // 曹真
+  caorui: ['zhuo', 'xuchang', 204], // 曹叡
+  caoshuang: ['qiao', 'xuchang', 204], // 曹爽
+  caomao: ['luoyang', 'luoyang', 210], // 曹髦
+  simashi: ['luoyang', 'luoyang', 202], // 司马师
+  simazhao: ['luoyang', 'luoyang', 204], // 司马昭
+  simayan: ['luoyang', 'luoyang', 210], // 司马炎
+  simafu: ['luoyang', 'xuchang', 194], // 司马孚
+  zhangchunhua: ['luoyang', 'luoyang', 194], // 张春华
   zhenji: ['julu', 'zhuo', 192], // 甄宓
-  bianfuren: ['xuzhou', 'chenliu', 186], // 卞夫人
-  duji: ['changan', 'chencang', 186], // 杜畿
-  chenqun: ['xuchang', 'xuchang', 188], // 陈群
-  zhongyao: ['xuchang', 'xuchang', 188], // 钟繇
-  wanglang: ['xiapi', 'beihai', 188], // 王朗
-  huaxin: ['pingyuan', 'chaisang', 186], // 华歆
-  xumiao: ['jixian', 'luoyang', 190], // 徐邈
-  liuye: ['shouchun', 'lujiang', 190], // 刘晔
-  jiangji: ['shouchun', 'xuchang', 192], // 蒋济
-  dongzhao: ['puyang', 'zhuo', 188], // 董昭
-  wangcan: ['puyang', 'xiangyang', 188], // 王粲
-  yangxiu: ['changan', 'xuchang', 192], // 杨修
-  xinxianying: ['xuchang', 'luoyang', 200], // 辛宪英
-  xinpi: ['xuchang', 'zhuo', 188], // 辛毗
-  chenjiao: ['xiapi', 'shouchun', 190], // 陈矫
+  bianfuren: ['xuzhou', 'chenliu', 184], // 卞夫人
+  duji: ['changan', 'chencang', 184], // 杜畿
+  chenqun: ['xuchang', 'xuchang', 186], // 陈群
+  zhongyao: ['xuchang', 'xuchang', 184], // 钟繇
+  wanglang: ['xiapi', 'beihai', 184], // 王朗
+  huaxin: ['pingyuan', 'chaisang', 184], // 华歆
+  xumiao: ['jixian', 'luoyang', 188], // 徐邈
+  liuye: ['shouchun', 'lujiang', 184], // 刘晔
+  jiangji: ['shouchun', 'xuchang', 194], // 蒋济
+  dongzhao: ['puyang', 'zhuo', 184], // 董昭
+  wangcan: ['puyang', 'xiangyang', 186], // 王粲
+  yangxiu: ['changan', 'xuchang', 190], // 杨修
+  xinxianying: ['xuchang', 'luoyang', 204], // 辛宪英
+  xinpi: ['xuchang', 'zhuo', 184], // 辛毗
+  chenjiao: ['xiapi', 'shouchun', 188], // 陈矫
   wenpin: ['wancheng', 'xiangyang', 184], // 文聘
-  zangba: ['xuzhou', 'xiapi', 186], // 臧霸
-  lisu: ['tianshui', 'jinyang', 189], // 李肃
-  liufu: ['xiaopei', 'shouchun', 190], // 刘馥
+  zangba: ['xuzhou', 'xiapi', 184], // 臧霸
+  lisu: ['tianshui', 'jinyang', 184], // 李肃
+  liufu: ['xiaopei', 'shouchun', 188], // 刘馥
   tianyu: ['jixian', 'jixian', 184], // 田豫
-  qianzhao: ['julu', 'nanpi', 188], // 牵招
-  haozhao: ['jinyang', 'xuchang', 196], // 郝昭
-  wangshuang: ['tianshui', 'xuchang', 200], // 王双
-  niujin: ['qiao', 'xuchang', 192], // 牛金
-  guohuai: ['jinyang', 'xuchang', 196], // 郭淮
-  sunli: ['zhuoxian', 'jixian', 196], // 孙礼
+  qianzhao: ['julu', 'nanpi', 184], // 牵招
+  haozhao: ['jinyang', 'xuchang', 200], // 郝昭
+  wangshuang: ['tianshui', 'xuchang', 204], // 王双
+  niujin: ['qiao', 'xuchang', 194], // 牛金
+  guohuai: ['jinyang', 'xuchang', 198], // 郭淮
+  sunli: ['zhuoxian', 'jixian', 200], // 孙礼
   wangling: ['jinyang', 'luoyang', 190], // 王凌
-  zhugedan: ['xuzhou', 'luoyang', 200], // 诸葛诞
-  guanqiujian: ['luoyang', 'luoyang', 200], // 毌丘俭
-  wenqin: ['qiao', 'xuchang', 196], // 文钦
-  wenyang: ['qiao', 'luoyang', 208], // 文鸯
-  dengai: ['wancheng', 'luoyang', 200], // 邓艾
-  zhonghui: ['xuchang', 'luoyang', 204], // 钟会
-  chentai: ['xuchang', 'luoyang', 200], // 陈泰
-  wangji: ['xuzhou', 'xuchang', 200], // 王基
-  yanghu: ['puyang', 'luoyang', 204], // 羊祜
-  duyu: ['changan', 'luoyang', 208], // 杜预
-  wangjun: ['luoyang', 'luoyang', 204], // 王濬
-  weiguan: ['luoyang', 'luoyang', 204], // 卫瓘
-  jianggan: ['chibi', 'luoyang', 196], // 蒋干
-  sunquan: ['wu', 'jianye', 184], // 孙权
-  sunyi: ['wu', 'wu', 192], // 孙翊
+  zhugedan: ['xuzhou', 'luoyang', 202], // 诸葛诞
+  guanqiujian: ['luoyang', 'luoyang', 204], // 毌丘俭
+  wenqin: ['qiao', 'xuchang', 200], // 文钦
+  wenyang: ['qiao', 'luoyang', 210], // 文鸯
+  dengai: ['wancheng', 'jiangzhou', 184], // 邓艾
+  zhonghui: ['xuchang', 'zitong', 184], // 钟会
+  chentai: ['xuchang', 'luoyang', 204], // 陈泰
+  wangji: ['xuzhou', 'xuchang', 202], // 王基
+  yanghu: ['puyang', 'luoyang', 208], // 羊祜
+  duyu: ['changan', 'luoyang', 210], // 杜预
+  wangjun: ['luoyang', 'luoyang', 208], // 王濬
+  weiguan: ['luoyang', 'zitong', 184], // 卫瓘
+  jianggan: ['chibi', 'luoyang', 194], // 蒋干
+  sunquan: ['wu', 'jianye', 190], // 孙权
+  sunyi: ['wu', 'wu', 190], // 孙翊
   sunshao: ['jianye', 'wu', 192], // 孙韶
-  sunhuan: ['wu', 'wu', 196], // 孙桓
+  sunhuan: ['wu', 'wu', 200], // 孙桓
   sunjing: ['wu', 'wu', 184], // 孙静
-  sunluban: ['wu', 'wu', 200], // 孙鲁班
-  sunluyu: ['wu', 'wu', 200], // 孙鲁育
+  sunluban: ['wu', 'wu', 204], // 孙鲁班
+  sunluyu: ['wu', 'wu', 206], // 孙鲁育
   sunshangxiang: ['chaisang', 'jianye', 196], // 孙尚香
   daqiao: ['lujiang', 'wu', 190], // 大乔
   xiaoqiao: ['lujiang', 'chaisang', 190], // 小乔
   wufuren: ['wu', 'wu', 184], // 吴夫人
   zhangzhao: ['xuzhou', 'jianye', 184], // 张昭
-  zhanghong: ['xiapi', 'jianye', 186], // 张纮
-  lusu: ['shouchun', 'chaisang', 184], // 鲁肃
-  zhoutai: ['shouchun', 'chaisang', 190], // 周泰
-  jiangqin: ['shouchun', 'jianye', 190], // 蒋钦
-  lingcao: ['wu', 'chaisang', 190], // 凌操
+  zhanghong: ['xiapi', 'jianye', 184], // 张纮
+  lusu: ['shouchun', 'chaisang', 186], // 鲁肃
+  zhoutai: ['shouchun', 'chaisang', 188], // 周泰
+  jiangqin: ['shouchun', 'jianye', 188], // 蒋钦
+  lingcao: ['wu', 'chaisang', 188], // 凌操
   lingtong: ['wu', 'chaisang', 192], // 凌统
   xusheng: ['xuzhou', 'chaisang', 192], // 徐盛
   dingfeng: ['lujiang', 'chaisang', 196], // 丁奉
-  panzhang: ['puyang', 'chaisang', 190], // 潘璋
-  zhuran: ['jianye', 'wu', 192], // 朱然
-  zhuhuan: ['wu', 'jianye', 192], // 朱桓
-  heqi: ['kuaiji', 'kuaiji', 190], // 贺齐
-  quanzong: ['wu', 'jianye', 196], // 全琮
-  guyong: ['wu', 'jianye', 192], // 顾雍
-  buzhi: ['xiapi', 'chaisang', 192], // 步骘
+  panzhang: ['puyang', 'chaisang', 188], // 潘璋
+  zhuran: ['jianye', 'wu', 190], // 朱然
+  zhuhuan: ['wu', 'jianye', 190], // 朱桓
+  heqi: ['kuaiji', 'kuaiji', 188], // 贺齐
+  quanzong: ['wu', 'jianye', 198], // 全琮
+  guyong: ['wu', 'jianye', 190], // 顾雍
+  buzhi: ['xiapi', 'chaisang', 190], // 步骘
   kanze: ['kuaiji', 'kuaiji', 196], // 阚泽
-  yanfan: ['xuzhou', 'jianye', 192], // 严畯
-  chengbing: ['xuchang', 'jianye', 192], // 程秉
+  yanfan: ['xuzhou', 'jianye', 190], // 严畯
+  chengbing: ['xuchang', 'jianye', 190], // 程秉
   yufan: ['kuaiji', 'kuaiji', 184], // 虞翻
-  zhugejin: ['xuzhou', 'chibi', 184], // 诸葛瑾
-  zhugeke: ['jianye', 'lujiang', 200], // 诸葛恪
-  lukang: ['wu', 'jianye', 204], // 陆抗
-  lukai: ['wu', 'wu', 200], // 陆凯
-  zhugexu: ['xuzhou', 'shouchun', 208], // 诸葛绪
-  zhangti: ['xiangyang', 'jianye', 208], // 张悌
+  zhugejin: ['xuzhou', 'chibi', 192], // 诸葛瑾
+  zhugeke: ['jianye', 'lujiang', 202], // 诸葛恪
+  lukang: ['wu', 'jianye', 208], // 陆抗
+  lukai: ['wu', 'wu', 202], // 陆凯
+  zhugexu: ['xuzhou', 'shouchun', 210], // 诸葛绪
+  zhangti: ['xiangyang', 'jianye', 210], // 张悌
   cenhun: ['jianye', 'wu', 212], // 岑昏
   taoqian: ['jianye', 'xuzhou', 184], // 陶谦
-  kongzhou: ['chenliu', 'chenliu', 188], // 孔伷
-  hanfu: ['zhuo', 'zhuo', 188], // 韩馥
+  kongzhou: ['chenliu', 'chenliu', 184], // 孔伷
+  hanfu: ['zhuo', 'zhuo', 184], // 韩馥
   yuanshu: ['xuchang', 'shouchun', 184], // 袁术
   jiling: ['beihai', 'shouchun', 184], // 纪灵
   zhangxun: ['shouchun', 'shouchun', 184], // 张勋
   qiaorui: ['shouchun', 'shouchun', 184], // 桥蕤
   yanghong: ['shouchun', 'shouchun', 184], // 杨弘
   yanshang: ['shouchun', 'shouchun', 184], // 阎象
-  liuyou: ['beihai', 'jianye', 190], // 刘繇
-  yanbaihu: ['wu', 'kuaiji', 190], // 严白虎
-  zerong: ['jianye', 'xuzhou', 188], // 笮融
-  zanghong: ['xiapi', 'puyang', 188], // 臧洪
+  liuyou: ['beihai', 'jianye', 184], // 刘繇
+  yanbaihu: ['wu', 'wu', 184], // 严白虎
+  zerong: ['jianye', 'xuzhou', 184], // 笮融
+  zanghong: ['xiapi', 'puyang', 184], // 臧洪
   chendeng: ['xiapi', 'xuzhou', 184], // 陈登
   chengui: ['xiapi', 'xuzhou', 184], // 陈珪
-  mifang: ['xiapi', 'xiaopei', 190], // 糜芳
+  mifang: ['xiapi', 'xiaopei', 188], // 糜芳
   sunqian: ['beihai', 'jiangling', 184], // 孙乾
   yiji: ['puyang', 'jiangxia', 184], // 伊籍
-  chenzhen: ['wancheng', 'jiangling', 192], // 陈震
-  liufeng: ['changsha', 'jiangling', 192], // 刘封
-  guanping: ['luoyang', 'jiangling', 192], // 关平
-  guanxing: ['jiangling', 'jiangling', 196], // 关兴
-  zhangbao_shu: ['zhuoxian', 'jiangling', 196], // 张苞
-  zhangyi: ['chengdu', 'zitong', 196], // 张翼
-  zhangni: ['langzhong', 'langzhong', 196], // 张嶷
-  wangping: ['langzhong', 'langzhong', 196], // 王平
-  liaohua: ['xiangyang', 'jiangling', 186], // 廖化
-  zhouqun: ['langzhong', 'chengdu', 190], // 周群
-  mayunlu: ['changan', 'wuwei', 184], // 马云禄
-  maliang: ['xiangyang', 'jiangling', 192], // 马良
+  chenzhen: ['wancheng', 'jiangling', 190], // 陈震
+  liufeng: ['changsha', 'jiangling', 194], // 刘封
+  guanping: ['luoyang', 'jiangling', 190], // 关平
+  guanxing: ['jiangling', 'jiangling', 200], // 关兴
+  zhangbao_shu: ['zhuoxian', 'jiangling', 200], // 张苞
+  zhangyi: ['chengdu', 'zitong', 198], // 张翼
+  zhangni: ['langzhong', 'langzhong', 200], // 张嶷
+  wangping: ['langzhong', 'langzhong', 200], // 王平
+  liaohua: ['xiangyang', 'jiangling', 184], // 廖化
+  zhouqun: ['langzhong', 'chengdu', 188], // 周群
+  mayunlu: ['changan', 'wuwei', 190], // 马云禄
+  maliang: ['xiangyang', 'jiangling', 194], // 马良
   masu: ['xiangyang', 'jiangling', 196], // 马谡
   madai: ['changan', 'wuwei', 184], // 马岱
   jiangwan: ['lingling', 'lingling', 196], // 蒋琬
-  feiyi: ['jiangxia', 'jiangling', 200], // 费祎
-  dongyun: ['jiangling', 'jiangling', 200], // 董允
-  liyan: ['wancheng', 'chengdu', 192], // 李严
-  mengda: ['chencang', 'jiangzhou', 192], // 孟达
-  huanghao: ['chengdu', 'jiangzhou', 204], // 黄皓
+  feiyi: ['jiangxia', 'jiangling', 202], // 费祎
+  dongyun: ['jiangling', 'jiangling', 202], // 董允
+  liyan: ['wancheng', 'chengdu', 190], // 李严
+  mengda: ['chencang', 'jiangzhou', 190], // 孟达
+  huanghao: ['chengdu', 'jiangzhou', 206], // 黄皓
   chenzhi: ['xuchang', 'chengdu', 208], // 陈祗
-  zongyu: ['wancheng', 'chengdu', 200], // 宗预
+  zongyu: ['wancheng', 'chengdu', 202], // 宗预
   dengzhi: ['wancheng', 'jiangling', 196], // 邓芝
-  xiangchong: ['xiangyang', 'chengdu', 200], // 向宠
+  xiangchong: ['xiangyang', 'chengdu', 202], // 向宠
   futong: ['wancheng', 'yiling', 196], // 傅彤
   fuqian: ['yiling', 'yongan', 208], // 傅佥
-  huangchong: ['langzhong', 'zitong', 204], // 黄崇
-  zhugezhan: ['chengdu', 'jiangling', 204], // 诸葛瞻
+  huangchong: ['langzhong', 'zitong', 208], // 黄崇
+  zhugezhan: ['chengdu', 'jiangling', 208], // 诸葛瞻
   zhugeshang: ['chengdu', 'jiangling', 212], // 诸葛尚
   liuchen: ['chengdu', 'jiangling', 212], // 刘谌
-  liushan: ['wancheng', 'jiangling', 200], // 刘禅
-  liuba: ['lingling', 'guiyang', 190], // 刘巴
+  liushan: ['wancheng', 'jiangling', 202], // 刘禅
+  liuba: ['lingling', 'guiyang', 184], // 刘巴
   pengyang: ['zitong', 'chengdu', 196], // 彭羕
-  qiaozhou: ['langzhong', 'langzhong', 200], // 谯周
-  menghuo: ['weixian', 'weixian', 200], // 孟获
-  zhurong: ['weixian', 'weixian', 200], // 祝融
-  mengyou: ['weixian', 'weixian', 200], // 孟优
+  qiaozhou: ['langzhong', 'langzhong', 202], // 谯周
+  menghuo: ['weixian', 'weixian', 184], // 孟获
+  zhurong: ['weixian', 'weixian', 184], // 祝融
+  mengyou: ['weixian', 'weixian', 184], // 孟优
   shamoke: ['wuling', 'wuling', 184], // 沙摩柯
-  yongkai: ['weixian', 'weixian', 200], // 雍闿
-  gaoding: ['weixian', 'weixian', 200], // 高定
+  yongkai: ['weixian', 'weixian', 184], // 雍闿
+  gaoding: ['weixian', 'weixian', 202], // 高定
   mateng: ['changan', 'wuwei', 184], // 马腾
   hansui: ['tianshui', 'tianshui', 184], // 韩遂
   lijue: ['wuwei', 'jinyang', 184], // 李傕
   guosi: ['wuwei', 'jinyang', 184], // 郭汜
-  zhangji: ['wuwei', 'jinyang', 184], // 张济
+  zhangji: ['wuwei', 'wancheng', 184], // 张济
   zhangxiu: ['wuwei', 'wancheng', 184], // 张绣
-  fanchou: ['tianshui', 'jinyang', 188], // 樊稠
-  niufu: ['wuwei', 'jinyang', 188], // 牛辅
+  fanchou: ['tianshui', 'jinyang', 184], // 樊稠
+  niufu: ['wuwei', 'jinyang', 184], // 牛辅
   zhangren: ['chengdu', 'langzhong', 184], // 张任
   lengbao: ['zitong', 'zitong', 184], // 冷苞
   dengxian: ['chengdu', 'langzhong', 184], // 邓贤
@@ -284,195 +284,580 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   wuban: ['chenliu', 'jiangling', 196], // 吴班
   wanglei: ['chengdu', 'chengdu', 184], // 王累
   zhangsong: ['chengdu', 'yongan', 184], // 张松
-  zhangsu: ['chengdu', 'chengdu', 192], // 张肃
+  zhangsu: ['chengdu', 'chengdu', 190], // 张肃
   zhangwei: ['hanzhong', 'hanzhong', 184], // 张卫
   yanpu: ['hanzhong', 'hanzhong', 184], // 阎圃
-  yangsong: ['hanzhong', 'hanzhong', 188], // 杨松
-  gongsunkang: ['xiangping', 'xiangping', 192], // 公孙康
-  gongsunyuan: ['xiangping', 'xiangping', 200], // 公孙渊
-  liuyu: ['xuzhou', 'luoyang', 184], // 刘虞
-  zhangyan: ['julu', 'julu', 186], // 张燕
-  yangfeng: ['luoyang', 'luoyang', 189], // 杨奉
-  hanxian: ['luoyang', 'luoyang', 189], // 韩暹
-  guotai: ['jinyang', 'luoyang', 189], // 郭太
-  wangkuang: ['luoyang', 'chenliu', 186], // 王匡
-  baoxin: ['puyang', 'chenliu', 186], // 鲍信
+  yangsong: ['hanzhong', 'hanzhong', 184], // 杨松
+  gongsunkang: ['xiangping', 'xiangping', 190], // 公孙康
+  gongsunyuan: ['xiangping', 'xiangping', 204], // 公孙渊
+  liuyu: ['xuzhou', 'jixian', 184], // 刘虞
+  zhangyan: ['julu', 'julu', 184], // 张燕
+  yangfeng: ['luoyang', 'luoyang', 184], // 杨奉
+  hanxian: ['luoyang', 'luoyang', 184], // 韩暹
+  guotai: ['jinyang', 'luoyang', 184], // 郭太
+  wangkuang: ['luoyang', 'chenliu', 184], // 王匡
+  baoxin: ['puyang', 'chenliu', 184], // 鲍信
   huangfuli: ['tianshui', 'chencang', 184], // 皇甫郦
   xiahoushang: ['qiao', 'xuchang', 192], // 夏侯尚
-  xiahouxuan: ['qiao', 'luoyang', 200], // 夏侯玄
-  xiahouba: ['qiao', 'xuchang', 196], // 夏侯霸
-  xiahouru: ['qiao', 'xuchang', 200], // 夏侯儒
+  xiahouxuan: ['qiao', 'luoyang', 204], // 夏侯玄
+  xiahouba: ['qiao', 'xuchang', 200], // 夏侯霸
+  xiahouru: ['qiao', 'xuchang', 204], // 夏侯儒
   caochun: ['qiao', 'xuchang', 184], // 曹纯
-  caofang: ['luoyang', 'luoyang', 204], // 曹芳
+  caofang: ['luoyang', 'luoyang', 206], // 曹芳
   caohuan: ['zhuo', 'luoyang', 212], // 曹奂
-  caozhao: ['qiao', 'luoyang', 200], // 曹肇
+  caozhao: ['qiao', 'luoyang', 204], // 曹肇
   caobao: ['xuzhou', 'xuzhou', 184], // 曹豹
-  zhuling: ['julu', 'nanpi', 188], // 朱灵
-  luzhao: ['xuchang', 'xuchang', 190], // 路昭
-  wangbi: ['qiao', 'xuchang', 190], // 王必
-  litong: ['jiangxia', 'xuchang', 190], // 李通
-  xuyun: ['julu', 'luoyang', 200], // 许允
-  huanfan: ['qiao', 'xuchang', 196], // 桓范
-  jiakui: ['luoyang', 'luoyang', 190], // 贾逵
-  jiachong: ['luoyang', 'luoyang', 204], // 贾充
-  heyan: ['wancheng', 'xuchang', 196], // 何晏
-  wangsu: ['xiapi', 'luoyang', 196], // 王肃
-  zhongyu: ['xuchang', 'luoyang', 200], // 钟毓
-  wangchang: ['jinyang', 'luoyang', 196], // 王昶
-  wanghun: ['jinyang', 'luoyang', 204], // 王浑
-  wangrong: ['xuzhou', 'luoyang', 208], // 王戎
-  shantao: ['luoyang', 'xuchang', 200], // 山涛
-  ruanji: ['chenliu', 'luoyang', 200], // 阮籍
-  jikang: ['qiao', 'luoyang', 204], // 嵇康
-  xiangxiu: ['luoyang', 'luoyang', 204], // 向秀
-  liuling: ['qiao', 'luoyang', 204], // 刘伶
-  chenlin: ['xiapi', 'zhuo', 188], // 陈琳
-  ruanyu: ['chenliu', 'xuchang', 190], // 阮瑀
-  yingyang: ['xuchang', 'zhuo', 192], // 应玚
-  xugan: ['beihai', 'zhuo', 188], // 徐干
-  liuzhen: ['puyang', 'zhuo', 192], // 刘桢
-  caiyan: ['chenliu', 'chenliu', 188], // 蔡琰
-  guanlu: ['pingyuan', 'beihai', 200], // 管辂
-  huatuo: ['qiao', 'xuchang', 186], // 华佗
-  zuoci: ['lujiang', 'chengdu', 186], // 左慈
-  yuji: ['xuzhou', 'kuaiji', 186], // 于吉
+  zhuling: ['julu', 'nanpi', 184], // 朱灵
+  luzhao: ['xuchang', 'xuchang', 188], // 路昭
+  wangbi: ['qiao', 'xuchang', 188], // 王必
+  litong: ['jiangxia', 'xuchang', 188], // 李通
+  xuyun: ['julu', 'luoyang', 206], // 许允
+  huanfan: ['qiao', 'xuchang', 200], // 桓范
+  jiakui: ['luoyang', 'luoyang', 188], // 贾逵
+  jiachong: ['luoyang', 'luoyang', 208], // 贾充
+  heyan: ['wancheng', 'xuchang', 198], // 何晏
+  wangsu: ['xiapi', 'luoyang', 198], // 王肃
+  zhongyu: ['xuchang', 'luoyang', 202], // 钟毓
+  wangchang: ['jinyang', 'luoyang', 198], // 王昶
+  wanghun: ['jinyang', 'luoyang', 208], // 王浑
+  wangrong: ['xuzhou', 'luoyang', 210], // 王戎
+  shantao: ['luoyang', 'xuchang', 206], // 山涛
+  ruanji: ['chenliu', 'luoyang', 206], // 阮籍
+  jikang: ['qiao', 'luoyang', 208], // 嵇康
+  xiangxiu: ['luoyang', 'luoyang', 208], // 向秀
+  liuling: ['qiao', 'luoyang', 208], // 刘伶
+  chenlin: ['xiapi', 'zhuo', 184], // 陈琳
+  ruanyu: ['chenliu', 'xuchang', 188], // 阮瑀
+  yingyang: ['xuchang', 'zhuo', 190], // 应玚
+  xugan: ['beihai', 'zhuo', 184], // 徐干
+  liuzhen: ['puyang', 'zhuo', 190], // 刘桢
+  caiyan: ['chenliu', 'chenliu', 186], // 蔡琰
+  guanlu: ['pingyuan', 'beihai', 206], // 管辂
+  huatuo: ['qiao', 'xuchang', 184], // 华佗
+  zuoci: ['lujiang', 'chengdu', 184], // 左慈
+  yuji: ['xuzhou', 'kuaiji', 184], // 于吉
   simayou: ['luoyang', 'luoyang', 212], // 司马攸
-  simaliang: ['luoyang', 'xuchang', 204], // 司马亮
-  simazhou: ['luoyang', 'luoyang', 208], // 司马伷
-  simajun: ['luoyang', 'luoyang', 208], // 司马骏
-  peixiu: ['luoyang', 'luoyang', 200], // 裴秀
-  zhanghua: ['jixian', 'luoyang', 208], // 张华
-  xunxu: ['xuchang', 'luoyang', 204], // 荀勖
-  liuyi: ['beihai', 'luoyang', 208], // 刘毅
-  zhouchu: ['wu', 'wu', 208], // 周处
+  simaliang: ['luoyang', 'xuchang', 208], // 司马亮
+  simazhou: ['luoyang', 'luoyang', 210], // 司马伷
+  simajun: ['luoyang', 'luoyang', 210], // 司马骏
+  peixiu: ['luoyang', 'luoyang', 208], // 裴秀
+  zhanghua: ['jixian', 'luoyang', 210], // 张华
+  xunxu: ['xuchang', 'luoyang', 208], // 荀勖
+  liuyi: ['beihai', 'luoyang', 210], // 刘毅
+  zhouchu: ['wu', 'wu', 210], // 周处
   shichong: ['nanpi', 'luoyang', 212], // 石崇
   wangyan: ['xuzhou', 'luoyang', 212], // 王衍
   jiananfeng: ['luoyang', 'xuchang', 212], // 贾南风
-  dushu: ['changan', 'luoyang', 196], // 杜恕
-  wangshen: ['jinyang', 'luoyang', 204], // 王沈
-  fuxuan: ['tianshui', 'luoyang', 204], // 傅玄
-  dengzhong: ['wancheng', 'luoyang', 208], // 邓忠
-  shizhuan: ['tianshui', 'chencang', 212], // 师纂
-  tianxu: ['julu', 'tianshui', 208], // 田续
+  dushu: ['changan', 'luoyang', 200], // 杜恕
+  wangshen: ['jinyang', 'luoyang', 208], // 王沈
+  fuxuan: ['tianshui', 'luoyang', 206], // 傅玄
+  dengzhong: ['wancheng', 'jiangzhou', 184], // 邓忠
+  shizhuan: ['tianshui', 'jiangzhou', 184], // 师纂
+  tianxu: ['julu', 'tianshui', 212], // 田续
   wangqi: ['beihai', 'xiangping', 212], // 王颀
   liuqi: ['jiangxia', 'jiangxia', 184], // 刘琦
-  liucong: ['xiangyang', 'xiangyang', 192], // 刘琮
+  liucong: ['xiangyang', 'xiangyang', 194], // 刘琮
   huangzu: ['jiangxia', 'jiangxia', 184], // 黄祖
   zumao: ['wu', 'chibi', 184], // 祖茂
-  xujing: ['xuchang', 'chengdu', 186], // 许靖
-  xushao: ['xuchang', 'qiao', 186], // 许劭
-  pangdegong: ['xiangyang', 'xiangyang', 186], // 庞德公
-  simahui: ['xuchang', 'xiangyang', 186], // 司马徽
-  huangchengyan: ['xiangyang', 'xiangyang', 190], // 黄承彦
-  cuizhouping: ['julu', 'xiangyang', 192], // 崔州平
-  shiguangyuan: ['xuchang', 'xiangyang', 192], // 石广元
-  menggongwei: ['xuchang', 'jiangxia', 192], // 孟公威
-  qinmi: ['zitong', 'chengdu', 192], // 秦宓
+  xujing: ['xuchang', 'chengdu', 184], // 许靖
+  xushao: ['xuchang', 'qiao', 184], // 许劭
+  pangdegong: ['xiangyang', 'xiangyang', 184], // 庞德公
+  simahui: ['xuchang', 'xiangyang', 184], // 司马徽
+  huangchengyan: ['xiangyang', 'xiangyang', 188], // 黄承彦
+  cuizhouping: ['julu', 'xiangyang', 190], // 崔州平
+  shiguangyuan: ['xuchang', 'xiangyang', 190], // 石广元
+  menggongwei: ['xuchang', 'jiangxia', 190], // 孟公威
+  qinmi: ['zitong', 'chengdu', 190], // 秦宓
   lihui: ['weixian', 'weixian', 184], // 李恢
   lvkai: ['weixian', 'weixian', 184], // 吕凯
   mazhong: ['langzhong', 'langzhong', 196], // 马忠
-  zhangbiao: ['chengdu', 'zitong', 196], // 张表
+  zhangbiao: ['chengdu', 'zitong', 200], // 张表
   yangyi: ['xiangyang', 'jiangling', 196], // 杨仪
   liaoli: ['wuling', 'changsha', 196], // 廖立
-  liuyan_shu: ['puyang', 'jiangling', 192], // 刘琰
-  feishi: ['chengdu', 'jiangzhou', 192], // 费诗
+  liuyan_shu: ['puyang', 'jiangling', 190], // 刘琰
+  feishi: ['chengdu', 'jiangzhou', 190], // 费诗
   duqiong: ['chengdu', 'zitong', 196], // 杜琼
   yinmo: ['zitong', 'chengdu', 196], // 尹默
-  lizhuan: ['zitong', 'zitong', 200], // 李譔
-  xizheng: ['luoyang', 'chengdu', 204], // 郤正
-  fanjian: ['xiangyang', 'chengdu', 204], // 樊建
-  chenshou: ['langzhong', 'langzhong', 208], // 陈寿
-  wangfu: ['zitong', 'jiangling', 192], // 王甫
-  zhaolei: ['jiangling', 'jiangling', 192], // 赵累
-  huji: ['xiangyang', 'yongan', 200], // 胡济
-  wanghan: ['jiangzhou', 'yongan', 204], // 王含
-  jiangbin: ['chengdu', 'zitong', 204], // 蒋斌
-  zhugeguo: ['chengdu', 'jiangling', 204], // 诸葛果
-  guanyinping: ['jiangling', 'jiangling', 196], // 关银屏
-  zhangqiying: ['hanzhong', 'hanzhong', 196], // 张琪瑛
-  huangyueying: ['xiangyang', 'jiangling', 184], // 黄月英
-  diaochan: ['luoyang', 'jinyang', 184], // 貂蝉
+  lizhuan: ['zitong', 'zitong', 204], // 李譔
+  xizheng: ['luoyang', 'chengdu', 208], // 郤正
+  fanjian: ['xiangyang', 'chengdu', 208], // 樊建
+  chenshou: ['langzhong', 'langzhong', 210], // 陈寿
+  wangfu: ['zitong', 'jiangling', 190], // 王甫
+  zhaolei: ['jiangling', 'jiangling', 190], // 赵累
+  huji: ['xiangyang', 'yongan', 202], // 胡济
+  wanghan: ['jiangzhou', 'yongan', 208], // 王含
+  jiangbin: ['chengdu', 'zitong', 208], // 蒋斌
+  zhugeguo: ['chengdu', 'jiangling', 208], // 诸葛果
+  guanyinping: ['jiangling', 'jiangling', 198], // 关银屏
+  zhangqiying: ['hanzhong', 'hanzhong', 198], // 张琪瑛
+  huangyueying: ['xiangyang', 'jiangling', 194], // 黄月英
+  diaochan: ['luoyang', 'jinyang', 186], // 貂蝉
   lvlingqi: ['xiapi', 'xiapi', 190], // 吕玲绮
-  wutugu: ['weixian', 'weixian', 200], // 兀突骨
-  muludawang: ['weixian', 'weixian', 200], // 木鹿大王
-  dailaidongzhu: ['weixian', 'weixian', 200], // 带来洞主
-  sundeng: ['jianye', 'jianye', 196], // 孙登
-  sunhe: ['jianye', 'jianye', 200], // 孙和
-  sunba: ['jianye', 'kuaiji', 204], // 孙霸
-  sunfen: ['jianye', 'jianye', 204], // 孙奋
-  sunjun: ['wu', 'jianye', 204], // 孙峻
-  sunlin: ['wu', 'jianye', 208], // 孙綝
-  sunju: ['wu', 'jianye', 212], // 孙据
+  wutugu: ['weixian', 'weixian', 202], // 兀突骨
+  muludawang: ['weixian', 'weixian', 202], // 木鹿大王
+  dailaidongzhu: ['weixian', 'weixian', 202], // 带来洞主
+  sundeng: ['jianye', 'jianye', 202], // 孙登
+  sunhe: ['jianye', 'jianye', 208], // 孙和
+  sunba: ['jianye', 'kuaiji', 208], // 孙霸
+  sunfen: ['jianye', 'jianye', 210], // 孙奋
+  sunjun: ['wu', 'jianye', 208], // 孙峻
+  sunlin: ['wu', 'jianye', 210], // 孙綝
+  sunju: ['wu', 'jianye', 210], // 孙据
   sunkai: ['wu', 'kuaiji', 212], // 孙楷
   sunkuang: ['wu', 'jianye', 190], // 孙匡
   sunhe_wu: ['wu', 'lujiang', 184], // 孙河
   lvfan: ['xuchang', 'lujiang', 184], // 吕范
-  lvdai: ['xiapi', 'chaisang', 192], // 吕岱
-  lvju: ['wu', 'jianye', 204], // 吕据
+  lvdai: ['xiapi', 'chaisang', 190], // 吕岱
+  lvju: ['wu', 'jianye', 208], // 吕据
   dongxi: ['kuaiji', 'kuaiji', 188], // 董袭
-  chenwu: ['lujiang', 'lujiang', 188], // 陈武
-  chenbiao: ['lujiang', 'jianye', 196], // 陈表
-  panjun: ['wuling', 'wuling', 192], // 潘濬
-  zhoufang: ['wu', 'chaisang', 196], // 周鲂
+  chenwu: ['lujiang', 'lujiang', 184], // 陈武
+  chenbiao: ['lujiang', 'jianye', 200], // 陈表
+  panjun: ['wuling', 'wuling', 184], // 潘濬
+  zhoufang: ['wu', 'chaisang', 200], // 周鲂
   zhaozi: ['wancheng', 'jianye', 196], // 赵咨
   shenheng: ['wu', 'kuaiji', 196], // 沈珩
   fengxi: ['wu', 'jianye', 196], // 冯熙
-  lumao: ['wu', 'jianye', 196], // 陆瑁
-  lvyin: ['wu', 'wu', 204], // 陆胤
-  gutan: ['wu', 'wu', 200], // 顾谭
-  gucheng: ['wu', 'wu', 204], // 顾承
-  zhangwen: ['wu', 'wu', 196], // 张温
-  luotong: ['kuaiji', 'kuaiji', 196], // 骆统
-  tengyin: ['beihai', 'jianye', 204], // 滕胤
-  liuzan: ['kuaiji', 'kuaiji', 200], // 留赞
-  shiji: ['jiangling', 'jianye', 204], // 施绩
-  zhonglimu: ['kuaiji', 'kuaiji', 204], // 钟离牧
-  zhuyi: ['wu', 'jianye', 204], // 朱异
-  shihui: ['longbian', 'longbian', 196], // 士徽
-  quanyi: ['wu', 'jianye', 208], // 全怿
-  dingfeng_wu: ['lujiang', 'lujiang', 204], // 丁封
+  lumao: ['wu', 'jianye', 200], // 陆瑁
+  lvyin: ['wu', 'wu', 208], // 陆胤
+  gutan: ['wu', 'wu', 204], // 顾谭
+  gucheng: ['wu', 'wu', 208], // 顾承
+  zhangwen: ['wu', 'wu', 198], // 张温
+  luotong: ['kuaiji', 'kuaiji', 200], // 骆统
+  tengyin: ['beihai', 'jianye', 208], // 滕胤
+  liuzan: ['kuaiji', 'kuaiji', 204], // 留赞
+  shiji: ['jiangling', 'jianye', 208], // 施绩
+  zhonglimu: ['kuaiji', 'kuaiji', 208], // 钟离牧
+  zhuyi: ['wu', 'jianye', 208], // 朱异
+  shihui: ['longbian', 'longbian', 198], // 士徽
+  quanyi: ['wu', 'jianye', 210], // 全怿
+  dingfeng_wu: ['lujiang', 'lujiang', 208], // 丁封
   caiyong: ['chenliu', 'luoyang', 184], // 蔡邕
   wuzhi: ['puyang', 'zhuo', 196], // 吴质
   shiyi: ['longbian', 'longbian', 184], // 士壹
-  yuantan: ['xuchang', 'pingyuan', 192], // 袁谭
-  yuanxi: ['xuchang', 'nanpi', 192], // 袁熙
+  yuantan: ['xuchang', 'pingyuan', 186], // 袁谭
+  yuanxi: ['xuchang', 'nanpi', 190], // 袁熙
   yuanshang: ['xuchang', 'zhuo', 192], // 袁尚
   gongsunyue: ['jixian', 'zhuoxian', 184], // 公孙越
   gongsunfan: ['jixian', 'jixian', 184], // 公孙范
-  zhangmiao: ['chenliu', 'puyang', 186], // 张邈
-  zhangchao: ['xuzhou', 'chenliu', 186], // 张超
-  leibo: ['shouchun', 'shouchun', 190], // 雷薄
-  chenji: ['xuchang', 'luoyang', 190], // 陈纪
-  guanhai: ['beihai', 'julu', 188], // 管亥
+  zhangmiao: ['chenliu', 'puyang', 184], // 张邈
+  zhangchao: ['xuzhou', 'chenliu', 184], // 张超
+  leibo: ['shouchun', 'shouchun', 188], // 雷薄
+  chenji: ['xuchang', 'luoyang', 184], // 陈纪
+  guanhai: ['beihai', 'julu', 184], // 管亥
   gaosheng: ['julu', 'wancheng', 184], // 高升
-  yanzheng: ['julu', 'julu', 188], // 严政
+  yanzheng: ['julu', 'julu', 184], // 严政
   chenying: ['guiyang', 'guiyang', 184], // 陈应
-  zhangniujiao: ['julu', 'julu', 186], // 张牛角
-  lile: ['luoyang', 'luoyang', 189], // 李乐
-  huzhen: ['tianshui', 'jinyang', 188], // 胡轸
-  zhaomeng: ['jinyang', 'pingyuan', 188], // 赵蒙
-  tadun: ['xiangping', 'xiangping', 188], // 蹋顿
-  kebineng: ['jixian', 'zhuoxian', 192], // 轲比能
-  liubao: ['jinyang', 'nanpi', 192], // 刘豹
-  beigongboyu: ['tianshui', 'wuwei', 186], // 北宫伯玉
-  bianzhang: ['tianshui', 'changan', 186], // 边章
-  liwenhou: ['wuwei', 'tianshui', 186], // 李文侯
-  zhangshiping: ['zhuoxian', 'zhuoxian', 186], // 张世平
-  sushuang: ['zhuoxian', 'zhuoxian', 186], // 苏双
-  panfeng: ['zhuo', 'zhuo', 188], // 潘凤
+  zhangniujiao: ['julu', 'julu', 184], // 张牛角
+  lile: ['luoyang', 'luoyang', 184], // 李乐
+  huzhen: ['tianshui', 'jinyang', 184], // 胡轸
+  zhaomeng: ['jinyang', 'pingyuan', 184], // 赵蒙
+  tadun: ['xiangping', 'xiangping', 184], // 蹋顿
+  kebineng: ['jixian', 'zhuoxian', 190], // 轲比能
+  liubao: ['jinyang', 'nanpi', 190], // 刘豹
+  beigongboyu: ['tianshui', 'wuwei', 184], // 北宫伯玉
+  bianzhang: ['tianshui', 'changan', 184], // 边章
+  liwenhou: ['wuwei', 'tianshui', 184], // 李文侯
+  zhangshiping: ['zhuoxian', 'zhuoxian', 184], // 张世平
+  sushuang: ['zhuoxian', 'zhuoxian', 184], // 苏双
+  panfeng: ['zhuo', 'zhuo', 184], // 潘凤
   xingdaorong: ['lingling', 'lingling', 184], // 邢道荣
-  caoxing: ['jinyang', 'xiapi', 190], // 曹性
-  houcheng: ['xiapi', 'xiapi', 190], // 侯成
-  songxian: ['xiapi', 'xiapi', 190], // 宋宪
-  weixu: ['xiapi', 'xiapi', 190], // 魏续
-  liudai: ['beihai', 'puyang', 188], // 刘岱
-  wangyi: ['luoyang', 'jinyang', 186], // 王邑
+  caoxing: ['jinyang', 'xiapi', 188], // 曹性
+  houcheng: ['xiapi', 'xiapi', 188], // 侯成
+  songxian: ['xiapi', 'xiapi', 188], // 宋宪
+  weixu: ['xiapi', 'xiapi', 188], // 魏续
+  liudai: ['beihai', 'puyang', 184], // 刘岱
+  wangyi: ['luoyang', 'jinyang', 184], // 王邑
   liuai: ['luoyang', 'qiao', 184], // 刘艾
   zhongshao: ['changan', 'changan', 184], // 种劭
   xuqiu: ['xiapi', 'qiao', 184], // 徐璆
-  hucheer: ['wancheng', 'jinyang', 190], // 胡车儿
-  suigu: ['jinyang', 'puyang', 190], // 眭固
+  hucheer: ['wancheng', 'wancheng', 184], // 胡车儿
+  suigu: ['jinyang', 'puyang', 188], // 眭固
   houyin: ['wancheng', 'xiangyang', 196], // 侯音
+  hejin: ['wancheng', 'luoyang', 184], // 何进
+  hemiao: ['wancheng', 'luoyang', 184], // 何苗
+  dingyuan: ['jinyang', 'jinyang', 184], // 丁原
+  zhangrang: ['xuchang', 'luoyang', 184], // 张让
+  jianshuo: ['luoyang', 'luoyang', 184], // 蹇硕
+  liuxie: ['luoyang', 'xuchang', 188], // 刘协
+  liubian: ['luoyang', 'luoyang', 184], // 刘辩
+  dongcheng: ['luoyang', 'xuchang', 188], // 董承
+  yangbiao: ['changan', 'changan', 184], // 杨彪
+  fuwan: ['beihai', 'xuchang', 184], // 伏完
+  yuanwei: ['shouchun', 'nanpi', 184], // 袁隗
+  huangwan: ['jiangxia', 'changan', 184], // 黄琬
+  shisunrui: ['changan', 'changan', 184], // 士孙瑞
+  tangzhou: ['pingyuan', 'puyang', 184], // 唐周
+  zhangmancheng: ['wancheng', 'wancheng', 184], // 张曼成
+  zhaohong: ['wancheng', 'wancheng', 184], // 赵弘
+  pengtuo: ['shouchun', 'julu', 184], // 彭脱
+  liupi: ['shouchun', 'puyang', 184], // 刘辟
+  gongdu: ['shouchun', 'wancheng', 184], // 龚都
+  heyi: ['xuchang', 'julu', 184], // 何仪
+  huangshao: ['xuchang', 'puyang', 184], // 黄邵
+  zhangyang: ['jinyang', 'jinyang', 184], // 张杨
+  gaogan: ['shouchun', 'jinyang', 184], // 高干
+  quyi: ['wuwei', 'zhuo', 184], // 麴义
+  juhu: ['julu', 'zhuo', 192], // 沮鹄
+  xinping: ['xuchang', 'zhuo', 184], // 辛评
+  xunchen: ['xuchang', 'zhuo', 184], // 荀谌
+  hanmeng: ['zhuo', 'nanpi', 190], // 韩猛
+  jiangqi: ['zhuo', 'nanpi', 190], // 蒋奇
+  lvkuang: ['nanpi', 'nanpi', 192], // 吕旷
+  lvxiang: ['nanpi', 'pingyuan', 192], // 吕翔
+  guoyuan: ['beihai', 'jinyang', 192], // 郭援
+  tianchou: ['jixian', 'jixian', 184], // 田畴
+  chenlan: ['lujiang', 'shouchun', 186], // 陈兰
+  yuejiu: ['shouchun', 'shouchun', 190], // 乐就
+  zhangkai: ['xuzhou', 'xuzhou', 186], // 张闿
+  zhangying: ['jianye', 'jianye', 184], // 张英
+  chenheng: ['jianye', 'jianye', 188], // 陈横
+  liuxun: ['xuzhou', 'lujiang', 184], // 刘勋
+  sunguan: ['beihai', 'xiaopei', 184], // 孙观
+  wudun: ['beihai', 'xiapi', 186], // 吴敦
+  yinli: ['beihai', 'xuzhou', 186], // 尹礼
+  changxi: ['xuzhou', 'xiaopei', 186], // 昌豨
+  wangwei: ['xiangyang', 'xiangyang', 194], // 王威
+  sufei: ['jiangxia', 'jiangxia', 190], // 苏飞
+  huangshe: ['jiangxia', 'jiangxia', 190], // 黄射
+  huojun: ['jiangling', 'zitong', 194], // 霍峻
+  huoyi: ['jiangling', 'weixian', 202], // 霍弋
+  chendao: ['shouchun', 'yongan', 184], // 陈到
+  zhaotong: ['julu', 'chengdu', 204], // 赵统
+  zhaoguang: ['julu', 'hanzhong', 204], // 赵广
+  guantong: ['jinyang', 'jiangling', 206], // 关统
+  guanyi: ['jinyang', 'chengdu', 208], // 关彝
+  liuli: ['zhuoxian', 'chengdu', 202], // 刘理
+  liuyong: ['zhuoxian', 'jiangzhou', 202], // 刘永
+  liuxuan_shu: ['chengdu', 'chengdu', 206], // 刘璿
+  ganfuren: ['xiaopei', 'xiaopei', 188], // 甘夫人
+  mifuren: ['xuzhou', 'xiapi', 188], // 糜夫人
+  luoxian: ['xiangyang', 'yongan', 206], // 罗宪
+  donghe: ['jiangling', 'chengdu', 188], // 董和
+  dongjue: ['jiangxia', 'chengdu', 202], // 董厥
+  xuci: ['wancheng', 'chengdu', 194], // 许慈
+  laimin: ['wancheng', 'chengdu', 188], // 来敏
+  yanghong_shu: ['zitong', 'chengdu', 198], // 杨洪
+  wanglian: ['wancheng', 'zitong', 190], // 王连
+  mamiao: ['jiangzhou', 'zitong', 212], // 马邈
+  lifu: ['zitong', 'jiangzhou', 198], // 李福
+  dengliang: ['wancheng', 'chengdu', 212], // 邓良
+  caochong: ['qiao', 'xuchang', 194], // 曹冲
+  caoxiong: ['qiao', 'qiao', 196], // 曹熊
+  caoyu: ['qiao', 'zhuo', 200], // 曹宇
+  caoju: ['qiao', 'nanpi', 196], // 曹据
+  caolin: ['qiao', 'xuzhou', 196], // 曹林
+  caoxi: ['qiao', 'luoyang', 206], // 曹羲
+  caoxun: ['qiao', 'luoyang', 206], // 曹训
+  simalang: ['luoyang', 'xuchang', 186], // 司马朗
+  simawang: ['luoyang', 'changan', 206], // 司马望
+  wangxiang: ['xuzhou', 'xiapi', 200], // 王祥
+  zaozhi: ['xuchang', 'xuchang', 186], // 枣祗
+  renjun: ['luoyang', 'chenliu', 184], // 任峻
+  wenhui: ['jinyang', 'shouchun', 194], // 温恢
+  hanhao: ['luoyang', 'chenliu', 184], // 韩浩
+  shihuan: ['chenliu', 'chenliu', 184], // 史涣
+  qinlang: ['jinyang', 'luoyang', 204], // 秦朗
+  feiyao: ['tianshui', 'tianshui', 200], // 费曜
+  zhangte: ['zhuoxian', 'shouchun', 210], // 张特
+  huzun: ['tianshui', 'changan', 204], // 胡遵
+  hulie: ['tianshui', 'zitong', 184], // 胡烈
+  zhangji_wei: ['chencang', 'luoyang', 206], // 张缉
+  maojie: ['chenliu', 'chenliu', 186], // 毛玠
+  cuiyan: ['nanpi', 'zhuo', 184], // 崔琰
+  guoyuan_wei: ['beihai', 'beihai', 188], // 国渊
+  baoxun: ['beihai', 'luoyang', 196], // 鲍勋
+  duxi: ['xuchang', 'hanzhong', 188], // 杜袭
+  guoyi: ['xuchang', 'xuchang', 194], // 郭奕
+  sunliang: ['jianye', 'jianye', 210], // 孙亮
+  sunxiu: ['jianye', 'jianye', 210], // 孙休
+  sunhao: ['jianye', 'wu', 212], // 孙皓
+  sunjiao: ['wu', 'jiangxia', 194], // 孙皎
+  sunben: ['wu', 'chaisang', 184], // 孙贲
+  sunyu: ['wu', 'jianye', 190], // 孙瑜
+  sunfu: ['wu', 'kuaiji', 188], // 孙辅
+  sunlang: ['wu', 'wu', 202], // 孙朗
+  zhuju: ['wu', 'jianye', 202], // 朱据
+  xuezong: ['xiaopei', 'longbian', 196], // 薛综
+  zhangcheng: ['xuzhou', 'chaisang', 196], // 张承
+  zhangxiu_wu: ['xuzhou', 'jianye', 204], // 张休
+  luji: ['wu', 'guiyang', 190], // 陆绩
+  zhangbu: ['jianye', 'jianye', 210], // 张布
+  puyangxing: ['chenliu', 'kuaiji', 210], // 濮阳兴
+  weizhao: ['wu', 'wu', 204], // 韦昭
+  shenying: ['jianye', 'jianye', 212], // 沈莹
+  wuyan: ['wu', 'yiling', 212], // 吾彦
+  taohuang: ['jianye', 'longbian', 212], // 陶璜
+  zhugejing: ['shouchun', 'jianye', 210], // 诸葛靓
+  zhugerong: ['xuzhou', 'jiangling', 208], // 诸葛融
+  heshao: ['kuaiji', 'wu', 210], // 贺邵
+  hexun: ['kuaiji', 'kuaiji', 212], // 贺循
+  malong: ['pingyuan', 'wuwei', 212], // 马隆
+  tangbin: ['beihai', 'yongan', 210], // 唐彬
+  yangjun: ['changan', 'luoyang', 212], // 杨骏
+  wangkai: ['pingyuan', 'luoyang', 212], // 王恺
+  wangji_jin: ['jinyang', 'jinyang', 212], // 王济
+  zhanggui: ['tianshui', 'wuwei', 212], // 张轨
+  peiyuanshao: ['xuchang', 'puyang', 184], // 裴元绍
+  yushe: ['shouchun', 'shouchun', 184], // 俞涉
+  guansuo: ['jiangling', 'jiangling', 202], // 关索
+  baosanniang: ['jiangzhou', 'langzhong', 200], // 鲍三娘
+  ehuan: ['weixian', 'weixian', 202], // 鄂焕
+  mangyachang: ['weixian', 'weixian', 202], // 忙牙长
+  duosidawang: ['weixian', 'weixian', 202], // 朵思大王
+  jinhuansanjie: ['weixian', 'weixian', 202], // 金环三结
+  dongtuna: ['weixian', 'weixian', 202], // 董荼那
+  ahuinan: ['weixian', 'weixian', 202], // 阿会喃
+  xiahouen: ['qiao', 'xuchang', 194], // 夏侯恩
+  xiahoujie: ['qiao', 'xuchang', 194], // 夏侯杰
+  qinqi: ['puyang', 'puyang', 190], // 秦琪
+  bianxi: ['jinyang', 'luoyang', 190], // 卞喜
+  kongxiu: ['luoyang', 'luoyang', 190], // 孔秀
+  hanfu_luoyang: ['luoyang', 'luoyang', 190], // 韩福
+  wangzhi: ['xuchang', 'xuchang', 190], // 王植
+  huban: ['xuchang', 'jiangling', 190], // 胡班
+  gongsungong: ['xiangping', 'xiangping', 192], // 公孙恭
+  gongsunxiu: ['xiangping', 'xiangping', 206], // 公孙修
+  beiyan: ['xiangping', 'xiangping', 206], // 卑衍
+  yangzuo: ['xiangping', 'xiangping', 206], // 杨祚
+  guanning: ['beihai', 'xiangping', 184], // 管宁
+  bingyuan: ['beihai', 'xiangping', 184], // 邴原
+  gongsunji: ['jixian', 'jixian', 186], // 公孙纪
+  yanrou: ['jixian', 'jixian', 186], // 阎柔
+  qiuliju: ['xiangping', 'xiangping', 184], // 丘力居
+  zhangchun: ['zhuoxian', 'jixian', 184], // 张纯
+  zhangju: ['zhuoxian', 'zhuoxian', 184], // 张举
+  zhangxiu_han: ['hanzhong', 'hanzhong', 184], // 张脩
+  yangren: ['hanzhong', 'hanzhong', 198], // 杨任
+  yangang_hz: ['hanzhong', 'hanzhong', 198], // 杨昂
+  pangxi: ['wancheng', 'langzhong', 184], // 庞羲
+  zhaowei: ['jiangzhou', 'jiangzhou', 184], // 赵韪
+  jialong: ['chengdu', 'chengdu', 184], // 贾龙
+  maxiang: ['zitong', 'zitong', 184], // 马相
+  xijian: ['zitong', 'zitong', 184], // 郤俭
+  qiaomao: ['puyang', 'puyang', 184], // 桥瑁
+  hanrong: ['xuchang', 'xuchang', 184], // 韩融
+  hansong: ['jiangxia', 'xiangyang', 184], // 韩嵩
+  dengxi: ['jiangling', 'jiangling', 184], // 邓羲
+  liuxian_jing: ['lingling', 'lingling', 184], // 刘先
+  laigong: ['lingling', 'longbian', 184], // 赖恭
+  wuju: ['changsha', 'chaisang', 184], // 吴巨
+  huanjie: ['changsha', 'changsha', 184], // 桓阶
+  zhangxian: ['wancheng', 'changsha', 184], // 张羡
+  zhangyi_changsha: ['changsha', 'changsha', 190], // 张怿
+  shixin: ['longbian', 'longbian', 196], // 士廞
+  shikuang: ['longbian', 'longbian', 200], // 士匡
+  zhufu: ['kuaiji', 'longbian', 184], // 朱符
+  zhangjin: ['wancheng', 'longbian', 188], // 张津
+  xugong: ['wu', 'wu', 184], // 许贡
+  shengxian: ['kuaiji', 'wu', 184], // 盛宪
+  yanyu: ['wu', 'wu', 184], // 严舆
+  zhouxin: ['kuaiji', 'jianye', 184], // 周昕
+  zhouang: ['kuaiji', 'shouchun', 184], // 周昂
+  wangguo: ['tianshui', 'chencang', 184], // 王国
+  huangfujianshou: ['tianshui', 'tianshui', 184], // 皇甫坚寿
+  likan: ['tianshui', 'tianshui', 196], // 李堪
+  chengyi: ['chencang', 'chencang', 196], // 成宜
+  liangxing: ['changan', 'changan', 196], // 梁兴
+  zhangheng: ['changan', 'chencang', 196], // 张横
+  houxuan: ['changan', 'wuwei', 196], // 侯选
+  yangqiu: ['tianshui', 'wuwei', 196], // 杨秋
+  duanwei: ['wuwei', 'chencang', 184], // 段煨
+  dongmin: ['tianshui', 'jinyang', 184], // 董旻
+  donghuang: ['tianshui', 'jinyang', 184], // 董璜
+  liufan: ['jiangxia', 'chengdu', 184], // 刘范
+  liudan: ['jiangxia', 'chengdu', 184], // 刘诞
+  liumao: ['jiangxia', 'chengdu', 184], // 刘瑁
+  wuxian: ['chenliu', 'chengdu', 188], // 穆皇后
+  gaixun: ['tianshui', 'tianshui', 184], // 盖勋
+  fuxie: ['tianshui', 'wuwei', 184], // 傅燮
+  dongfu: ['zitong', 'zitong', 184], // 董扶
+  gengwu: ['zhuo', 'zhuo', 184], // 耿武
+  minchun: ['zhuo', 'zhuo', 184], // 闵纯
+  zhaofu: ['zhuo', 'pingyuan', 184], // 赵浮
+  chenghuan: ['zhuo', 'pingyuan', 184], // 程涣
+  wangfen: ['zhuo', 'pingyuan', 184], // 王芬
+  cuilie: ['zhuoxian', 'zhuoxian', 184], // 崔烈
+  zhuhao: ['kuaiji', 'chaisang', 186], // 朱皓
+  wuzi_han: ['chenliu', 'puyang', 188], // 吴资
+  bigui: ['pingyuan', 'luoyang', 200], // 毕轨
+  zhaoyu: ['xuzhou', 'xiaopei', 184], // 赵昱
+  zangmin: ['jianye', 'jianye', 184], // 臧旻
+  wangrui: ['jiangling', 'yiling', 184], // 王叡
+  zhangzi: ['wancheng', 'wancheng', 184], // 张咨
+  jinshang: ['changan', 'shouchun', 186], // 金尚
+  huzhao: ['xuchang', 'qiao', 184], // 胡昭
+  xunshuang: ['xuchang', 'xuchang', 184], // 荀爽
+  chenshi: ['xuchang', 'qiao', 184], // 陈寔
+  chenchen: ['xuchang', 'qiao', 184], // 陈谌
+  zhengxuan: ['beihai', 'beihai', 184], // 郑玄
+  luyu: ['zhuoxian', 'zhuo', 192], // 卢毓
+  miheng: ['pingyuan', 'jiangxia', 184], // 祢衡
+  handanchun: ['xuchang', 'qiao', 184], // 邯郸淳
+  yingshao: ['shouchun', 'beihai', 184], // 应劭
+  xunyue: ['xuchang', 'luoyang', 184], // 荀悦
+  wupu: ['lujiang', 'qiao', 194], // 吴普
+  fana: ['xiaopei', 'xiaopei', 194], // 樊阿
+  zhangzhongjing: ['wancheng', 'changsha', 184], // 张仲景
+  pangshanmin: ['xiangyang', 'xiangyang', 194], // 庞山民
+  xianglang: ['xiangyang', 'yiling', 184], // 向朗
+  xiangchong_shu: ['xiangyang', 'jiangzhou', 204], // 向充
+  songzhong: ['xiangyang', 'xiangyang', 184], // 宋忠
+  chenjiu: ['jiangxia', 'chibi', 194], // 陈就
+  denglong: ['jiangxia', 'chaisang', 194], // 邓龙
+  zhangshuo: ['jiangxia', 'chibi', 194], // 张硕
+  caizhong: ['xiangyang', 'chibi', 194], // 蔡中
+  caihe: ['xiangyang', 'chibi', 194], // 蔡和
+  kuaiqi: ['xiangyang', 'hanzhong', 194], // 蒯祺
+  shenyi: ['hanzhong', 'hanzhong', 200], // 申仪
+  shendan: ['hanzhong', 'hanzhong', 200], // 申耽
+  caofu: ['qiao', 'qiao', 206], // 曹馥
+  caotai: ['qiao', 'xuchang', 202], // 曹泰
+  caokai: ['qiao', 'zhuo', 202], // 曹楷
+  caoshao: ['qiao', 'qiao', 184], // 曹邵
+  caoyu_clan: ['qiao', 'qiao', 184], // 曹瑜
+  caogun: ['qiao', 'zhuo', 198], // 曹衮
+  caozhi_jin: ['zhuo', 'luoyang', 206], // 曹志
+  caolin_donghai: ['zhuo', 'zhuo', 202], // 曹霖
+  caoli: ['zhuo', 'zhuo', 202], // 曹礼
+  xiahoumao: ['qiao', 'changan', 200], // 夏侯楙
+  xiahouheng: ['qiao', 'hanzhong', 200], // 夏侯衡
+  xiahouwei: ['qiao', 'xiapi', 202], // 夏侯威
+  xiahouhui: ['qiao', 'luoyang', 204], // 夏侯惠
+  xiahouhe: ['qiao', 'luoyang', 208], // 夏侯和
+  xiahourong: ['qiao', 'hanzhong', 200], // 夏侯荣
+  dianman: ['chenliu', 'xuchang', 190], // 典满
+  xuyi: ['qiao', 'changan', 212], // 许仪
+  xuding: ['qiao', 'xuchang', 190], // 许定
+  zhanghu: ['jinyang', 'shouchun', 202], // 张虎
+  yuechen: ['beihai', 'shouchun', 200], // 乐綝
+  lizhen: ['puyang', 'shouchun', 198], // 李祯
+  yugui: ['beihai', 'beihai', 202], // 于圭
+  xugai: ['jinyang', 'changan', 204], // 徐盖
+  zhangxiong: ['nanpi', 'zhuo', 206], // 张雄
+  zhangfang: ['julu', 'zhuo', 194], // 张方
+  xunyi: ['xuchang', 'luoyang', 204], // 荀顗
+  xuncan: ['xuchang', 'luoyang', 204], // 荀粲
+  xunyun: ['xuchang', 'zhuo', 196], // 荀恽
+  wangguan: ['puyang', 'luoyang', 198], // 王观
+  liujing: ['xiaopei', 'jixian', 202], // 刘靖
+  chenqian: ['xiapi', 'shouchun', 208], // 陈骞
+  chenben: ['xiapi', 'shouchun', 206], // 陈本
+  fugu: ['changan', 'luoyang', 204], // 傅嘏
+  zhongjun: ['xuchang', 'luoyang', 210], // 钟峻
+  zhaoyan: ['xuchang', 'changan', 190], // 赵俨
+  weiji: ['jinyang', 'changan', 188], // 卫觊
+  weizhen: ['chenliu', 'luoyang', 196], // 卫臻
+  weizi: ['chenliu', 'chenliu', 184], // 卫兹
+  wangbi_xuan: ['puyang', 'luoyang', 208], // 王弼
+  hekui: ['shouchun', 'shouchun', 188], // 何夔
+  xingyong: ['nanpi', 'zhuo', 192], // 邢颙
+  cuilin: ['nanpi', 'jixian', 194], // 崔林
+  suze: ['chencang', 'chencang', 188], // 苏则
+  zhangji_liang: ['changan', 'wuwei', 190], // 张既
+  xianyufu: ['jixian', 'jixian', 186], // 鲜于辅
+  xianyuyin: ['jixian', 'jixian', 186], // 鲜于银
+  qizhou: ['jixian', 'jixian', 186], // 齐周
+  wuyan_wuhuan: ['xiangping', 'xiangping', 184], // 乌延
+  supuyan: ['xiangping', 'xiangping', 184], // 苏仆延
+  louban: ['xiangping', 'xiangping', 190], // 楼班
+  zhugejun: ['xuzhou', 'xiangyang', 194], // 诸葛均
+  zhugexuan: ['xuzhou', 'chaisang', 188], // 诸葛玄
+  zhugeqiao: ['xuzhou', 'hanzhong', 202], // 诸葛乔
+  zhugepan: ['chengdu', 'jiangzhou', 210], // 诸葛攀
+  zhugejing_shu: ['chengdu', 'chengdu', 212], // 诸葛京
+  fengxi_shu: ['wancheng', 'yiling', 196], // 冯习
+  wulan: ['chengdu', 'hanzhong', 196], // 吴兰
+  leitong: ['jiangzhou', 'langzhong', 196], // 雷铜
+  renkui: ['chengdu', 'hanzhong', 200], // 任夔
+  gaoxiang: ['chengdu', 'hanzhong', 200], // 高翔
+  zhubao: ['weixian', 'weixian', 202], // 朱褒
+  zhangyi_shu: ['chengdu', 'chengdu', 196], // 张裔
+  mengyan: ['weixian', 'weixian', 202], // 孟琰
+  cuanxi: ['weixian', 'weixian', 202], // 爨习
+  liqiucheng: ['weixian', 'weixian', 204], // 李求承
+  gonglu: ['jiangzhou', 'weixian', 202], // 龚禄
+  yangxi: ['chengdu', 'chengdu', 206], // 杨戏
+  feicheng: ['jiangxia', 'chengdu', 210], // 费承
+  jiangxian: ['lingling', 'hanzhong', 208], // 蒋显
+  liyi_shu: ['weixian', 'weixian', 206], // 李遗
+  liqiu: ['weixian', 'jiangzhou', 212], // 李球
+  zhangshao: ['zhuoxian', 'chengdu', 202], // 张绍
+  jingai: ['zhuoxian', 'chengdu', 202], // 敬哀皇后
+  xiahoushi: ['qiao', 'xiaopei', 190], // 夏侯氏
+  zhangzun: ['zhuoxian', 'zitong', 212], // 张遵
+  fukuang: ['xiangyang', 'yongan', 196], // 辅匡
+  lichao: ['zitong', 'yongan', 198], // 李朝
+  lishao: ['zitong', 'chengdu', 198], // 李邵
+  maxun: ['langzhong', 'langzhong', 198], // 马勋
+  mabing: ['xiangyang', 'jiangling', 202], // 马秉
+  huangyong: ['langzhong', 'langzhong', 208], // 黄邕
+  chengji_shu: ['langzhong', 'yongan', 190], // 程畿
+  chengqi: ['langzhong', 'chengdu', 198], // 程祁
+  yangyong: ['xiangyang', 'hanzhong', 202], // 杨颙
+  jufu: ['jiangzhou', 'hanzhong', 204], // 句扶
+  liuyin: ['chengdu', 'hanzhong', 208], // 柳隐
+  wangsi: ['zitong', 'langzhong', 204], // 王嗣
+  chenshi_shu: ['chengdu', 'hanzhong', 200], // 陈式
+  macheng: ['chencang', 'chengdu', 202], // 马承
+  matie: ['wuwei', 'wuwei', 194], // 马铁
+  pangrou: ['wancheng', 'chengdu', 198], // 庞柔
+  jiangxu: ['tianshui', 'tianshui', 198], // 姜叙
+  yangfu: ['tianshui', 'tianshui', 190], // 杨阜
+  zhaoang: ['tianshui', 'tianshui', 198], // 赵昂
+  wangyi_liang: ['tianshui', 'tianshui', 198], // 王异
+  yinfeng: ['tianshui', 'tianshui', 198], // 尹奉
+  zhouxun: ['lujiang', 'chaisang', 200], // 周循
+  zhouyin: ['lujiang', 'chaisang', 200], // 周胤
+  zhoujun: ['lujiang', 'chaisang', 196], // 周峻
+  lvba: ['shouchun', 'jiangling', 200], // 吕霸
+  luyan_wu: ['wu', 'wu', 202], // 陆延
+  luyan_jin: ['wu', 'yiling', 212], // 陆晏
+  lujing: ['wu', 'yiling', 212], // 陆景
+  luji_jin: ['wu', 'wu', 212], // 陆机
+  luyun: ['wu', 'wu', 212], // 陆云
+  luyi: ['wu', 'jiangling', 212], // 陆祎
+  gushao: ['wu', 'chaisang', 196], // 顾邵
+  guyu: ['wu', 'wu', 204], // 顾裕
+  buxie: ['xiaopei', 'yiling', 208], // 步协
+  buchan: ['xiaopei', 'yiling', 212], // 步阐
+  buji: ['yiling', 'yiling', 212], // 步玑
+  buxuan: ['yiling', 'yiling', 212], // 步璿
+  bulianshi: ['xiaopei', 'jianye', 196], // 步练师
+  panfuren: ['kuaiji', 'jianye', 208], // 潘夫人
+  xufuren: ['wu', 'wu', 194], // 徐夫人
+  xushi: ['wu', 'wu', 192], // 徐氏
+  sunshao_ce: ['wu', 'wu', 200], // 孙绍
+  sunlv: ['jianye', 'jianye', 204], // 孙虑
+  sunying: ['jianye', 'jianye', 208], // 孙英
+  xiejing: ['wancheng', 'jianye', 202], // 谢景
+  yangdao: ['nanpi', 'jianye', 202], // 羊衜
+  fanshen: ['lingling', 'lingling', 204], // 范慎
+  liuji_wu: ['beihai', 'jianye', 196], // 刘基
+  liulue: ['kuaiji', 'jianye', 210], // 留略
+  liuping: ['kuaiji', 'jiangling', 212], // 留平
+  quanduan: ['wu', 'jianye', 210], // 全端
+  quanshang: ['wu', 'jianye', 210], // 全尚
+  quanji: ['wu', 'jianye', 210], // 全纪
+  quanhuanghou: ['wu', 'jianye', 210], // 全皇后
+  zhucai: ['jianye', 'jianye', 198], // 朱才
+  zhuji_wu: ['jianye', 'jianye', 198], // 朱纪
+  huzong: ['wancheng', 'jianye', 188], // 胡综
+  shiyi_wu: ['beihai', 'jianye', 188], // 是仪
+  weijing: ['xiapi', 'wu', 188], // 卫旌
+  chengzi: ['jixian', 'chaisang', 196], // 程咨
+  huangbing: ['lingling', 'chibi', 204], // 黄柄
+  hanzong: ['xiangping', 'chaisang', 204], // 韩综
+  gangui: ['jiangzhou', 'chibi', 202], // 甘瓌
+  qinsong: ['xiapi', 'jianye', 188], // 秦松
+  chenduan: ['xiapi', 'jianye', 188], // 陈端
+  wucan: ['wu', 'wu', 196], // 吾粲
+  zhangfen: ['xuzhou', 'jianye', 200], // 张奋
+  dinglan: ['kuaiji', 'kuaiji', 190], // 丁览
+  lvxing: ['longbian', 'longbian', 212], // 吕兴
+  yangji_jin: ['weixian', 'longbian', 212], // 杨稷
+  maojiong: ['weixian', 'longbian', 212], // 毛炅
+  xizhen: ['xiangyang', 'wuling', 200], // 习珍
+  fanzhou: ['wuling', 'wuling', 200], // 樊伷
 };
 
 /** 取剧本下武将搜索城市；新配表遗漏由规则校验拦截 */

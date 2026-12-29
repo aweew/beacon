@@ -28,7 +28,8 @@ const AUTHOR = 'h3y-image · xiaodun-qwen-image-2.1 文生图';
 const LICENSE = '自建生图服务产出，供《烽火逐鹿》项目使用';
 
 const force = process.argv.includes('--force');
-const generals = Object.values(createGame().generals).sort((a, b) => a.id.localeCompare(b.id));
+// 英雄集结包含共用武将及荆南三名专属人物。
+const generals = Object.values(createGame(undefined, 'heroes').generals).sort((a, b) => a.id.localeCompare(b.id));
 
 // 1. 母版齐全性检查：缺一张就整体失败，避免登记半套资源
 const missing = generals.filter(g => !existsSync(join(SRC_DIR, `${g.id}.png`)));

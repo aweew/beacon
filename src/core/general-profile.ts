@@ -92,6 +92,179 @@ const COURTESY_NAMES: Record<string, string> = {
   lvkai: '季平', mazhong: '德信', zhangbiao: '伯达', yangyi: '威公', liaoli: '公渊',
   liuyan_shu: '威硕', feishi: '公举', duqiong: '伯瑜', yinmo: '思潜', lizhuan: '钦仲',
   xizheng: '令先', fanjian: '长元', chenshou: '承祚', wangfu: '国山', huji: '伟度',
+  hejin: '遂高',
+  hemiao: '叔达',
+  dingyuan: '建阳',
+  liuxie: '伯和',
+  yangbiao: '文先',
+  yuanwei: '次阳',
+  huangwan: '子琰',
+  shisunrui: '君荣',
+  zhangyang: '稚叔',
+  gaogan: '元才',
+  xinping: '仲治',
+  xunchen: '友若',
+  tianchou: '子泰',
+  liuxun: '子台',
+  sunguan: '仲台',
+  huojun: '仲邈',
+  huoyi: '绍先',
+  chendao: '叔至',
+  liuli: '奉孝',
+  liuyong: '公寿',
+  liuxuan_shu: '文衡',
+  luoxian: '令则',
+  donghe: '幼宰',
+  dongjue: '龚袭',
+  xuci: '仁笃',
+  laimin: '敬达',
+  yanghong_shu: '季休',
+  wanglian: '文仪',
+  lifu: '孙德',
+  caochong: '仓舒',
+  caoyu: '彭祖',
+  simalang: '伯达',
+  simawang: '子初',
+  wangxiang: '休征',
+  renjun: '伯达',
+  wenhui: '曼基',
+  hanhao: '元嗣',
+  shihuan: '公刘',
+  qinlang: '元明',
+  zhangte: '子产',
+  hulie: '玄武',
+  zhangji_wei: '敬仲',
+  maojie: '孝先',
+  cuiyan: '季珪',
+  guoyuan_wei: '子尼',
+  baoxun: '叔业',
+  duxi: '子绪',
+  guoyi: '伯益',
+  sunliang: '子明',
+  sunxiu: '子烈',
+  sunhao: '元宗',
+  sunjiao: '叔朗',
+  sunben: '伯阳',
+  sunyu: '仲异',
+  sunfu: '国仪',
+  zhuju: '子范',
+  xuezong: '敬文',
+  zhangcheng: '仲嗣',
+  zhangxiu_wu: '叔嗣',
+  luji: '公纪',
+  puyangxing: '子元',
+  weizhao: '弘嗣',
+  wuyan: '士则',
+  taohuang: '世英',
+  zhugejing: '仲思',
+  zhugerong: '叔长',
+  heshao: '兴伯',
+  hexun: '彦先',
+  malong: '孝兴',
+  tangbin: '儒宗',
+  yangjun: '文长',
+  wangkai: '君夫',
+  wangji_jin: '武子',
+  zhanggui: '士彦',
+  guanning: '幼安',
+  bingyuan: '根矩',
+  qiaomao: '元伟',
+  hanrong: '元长',
+  hansong: '德高',
+  liuxian_jing: '始宗',
+  huanjie: '伯绪',
+  zhangjin: '子云',
+  shengxian: '孝章',
+  zhouxin: '泰明',
+  duanwei: '忠明',
+  dongmin: '叔颖',
+  gaixun: '元固',
+  fuxie: '南容',
+  dongfu: '茂安',
+  gengwu: '文威',
+  minchun: '伯典',
+  cuilie: '威考',
+  zhuhao: '文明',
+  bigui: '昭先',
+  zhaoyu: '元达',
+  wangrui: '通耀',
+  jinshang: '元休',
+  huzhao: '孔明',
+  xunshuang: '慈明',
+  chenshi: '仲弓',
+  chenchen: '季方',
+  zhengxuan: '康成',
+  luyu: '子家',
+  miheng: '正平',
+  handanchun: '子叔',
+  yingshao: '仲瑗',
+  xunyue: '仲豫',
+  xianglang: '巨达',
+  songzhong: '仲子',
+  shendan: '义举',
+  caozhi_jin: '允恭',
+  xiahoumao: '子林',
+  xiahouwei: '季权',
+  xiahouhui: '稚权',
+  xiahouhe: '义权',
+  xiahourong: '幼权',
+  xunyi: '景倩',
+  xuncan: '奉倩',
+  xunyun: '长倩',
+  wangguan: '伟台',
+  liujing: '文恭',
+  chenqian: '休渊',
+  chenben: '休元',
+  fugu: '兰石',
+  zhaoyan: '伯然',
+  weiji: '伯儒',
+  weizhen: '公振',
+  weizi: '子许',
+  wangbi_xuan: '辅嗣',
+  hekui: '叔龙',
+  xingyong: '子昂',
+  cuilin: '德儒',
+  suze: '文师',
+  zhangji_liang: '德容',
+  zhugeqiao: '伯松',
+  fengxi_shu: '休元',
+  zhangyi_shu: '君嗣',
+  gonglu: '德绪',
+  yangxi: '文然',
+  fukuang: '元弼',
+  lichao: '伟南',
+  lishao: '永南',
+  maxun: '盛衡',
+  chengji_shu: '季然',
+  chengqi: '公弘',
+  yangyong: '子昭',
+  jufu: '孝兴',
+  liuyin: '休然',
+  wangsi: '承宗',
+  jiangxu: '伯奕',
+  yangfu: '义山',
+  zhaoang: '伟章',
+  yinfeng: '次曾',
+  lujing: '士仁',
+  luji_jin: '士衡',
+  luyun: '士龙',
+  gushao: '孝则',
+  guyu: '季则',
+  buchan: '仲思',
+  sunlv: '子智',
+  xiejing: '叔发',
+  fanshen: '孝敬',
+  liuji_wu: '敬舆',
+  quanshang: '子真',
+  zhucai: '君业',
+  huzong: '伟则',
+  shiyi_wu: '子羽',
+  weijing: '子旗',
+  qinsong: '文表',
+  chenduan: '子正',
+  wucan: '孔休',
+  dinglan: '孝连',
+  xizhen: '文祥',
 };
 
 /** 按人物目录 ID 配置专长，仅列出与基础档不同的兵种。S 级用于战术编队带兵加成。 */
@@ -395,6 +568,229 @@ const SPECIALTIES: Record<string, Partial<GeneralAptitudes>> = {
   hucheer: { halberd: 'B', spear: 'B' }, // 胡车儿
   suigu: { halberd: 'B', spear: 'B' }, // 眭固
   houyin: { halberd: 'B', spear: 'B' }, // 侯音
+  hemiao: { halberd: 'B' }, // 何苗
+  dingyuan: { horse: 'A' }, // 丁原
+  jianshuo: { halberd: 'B' }, // 蹇硕
+  dongcheng: { spear: 'B' }, // 董承
+  huangwan: { siege: 'A' }, // 黄琬
+  shisunrui: { bow: 'A' }, // 士孙瑞
+  zhaohong: { halberd: 'B' }, // 赵弘
+  gongdu: { bow: 'B' }, // 龚都
+  zhangyang: { horse: 'A' }, // 张杨
+  gaogan: { halberd: 'B' }, // 高干
+  quyi: { bow: 'S' }, // 麴义
+  juhu: { halberd: 'B' }, // 沮鹄
+  xinping: { bow: 'A' }, // 辛评
+  hanmeng: { horse: 'A' }, // 韩猛
+  jiangqi: { halberd: 'B' }, // 蒋奇
+  lvkuang: { spear: 'B' }, // 吕旷
+  lvxiang: { spear: 'B' }, // 吕翔
+  guoyuan: { horse: 'A' }, // 郭援
+  tianchou: { spear: 'A' }, // 田畴
+  chenlan: { spear: 'B' }, // 陈兰
+  yuejiu: { halberd: 'B' }, // 乐就
+  zhangying: { ship: 'A' }, // 张英
+  chenheng: { ship: 'A' }, // 陈横
+  sunguan: { spear: 'A' }, // 孙观
+  wudun: { spear: 'B' }, // 吴敦
+  yinli: { bow: 'B' }, // 尹礼
+  changxi: { spear: 'A' }, // 昌豨
+  wangwei: { bow: 'B' }, // 王威
+  sufei: { ship: 'A' }, // 苏飞
+  huangshe: { ship: 'A' }, // 黄射
+  huojun: { halberd: 'S' }, // 霍峻
+  huoyi: { halberd: 'A' }, // 霍弋
+  chendao: { spear: 'S' }, // 陈到
+  zhaotong: { halberd: 'B' }, // 赵统
+  zhaoguang: { spear: 'A' }, // 赵广
+  guantong: { spear: 'B' }, // 关统
+  guanyi: { spear: 'B' }, // 关彝
+  luoxian: { halberd: 'S' }, // 罗宪
+  donghe: { siege: 'A' }, // 董和
+  yanghong_shu: { siege: 'A' }, // 杨洪
+  mamiao: { halberd: 'B' }, // 马邈
+  caoju: { halberd: 'B' }, // 曹据
+  caoxi: { halberd: 'B' }, // 曹羲
+  caoxun: { spear: 'B' }, // 曹训
+  simalang: { siege: 'A' }, // 司马朗
+  simawang: { halberd: 'A' }, // 司马望
+  zaozhi: { siege: 'A' }, // 枣祗
+  renjun: { siege: 'A' }, // 任峻
+  wenhui: { bow: 'A' }, // 温恢
+  hanhao: { halberd: 'A' }, // 韩浩
+  shihuan: { spear: 'A' }, // 史涣
+  qinlang: { horse: 'A' }, // 秦朗
+  feiyao: { halberd: 'B' }, // 费曜
+  zhangte: { halberd: 'A' }, // 张特
+  huzun: { halberd: 'A' }, // 胡遵
+  hulie: { horse: 'A' }, // 胡烈
+  zhangji_wei: { bow: 'A' }, // 张缉
+  guoyuan_wei: { siege: 'A' }, // 国渊
+  sunjiao: { ship: 'A' }, // 孙皎
+  sunben: { halberd: 'B' }, // 孙贲
+  sunyu: { ship: 'A' }, // 孙瑜
+  sunfu: { horse: 'A' }, // 孙辅
+  sunlang: { spear: 'B' }, // 孙朗
+  zhuju: { ship: 'A' }, // 朱据
+  zhangcheng: { ship: 'A' }, // 张承
+  zhangbu: { bow: 'B' }, // 张布
+  shenying: { halberd: 'A' }, // 沈莹
+  wuyan: { halberd: 'A' }, // 吾彦
+  taohuang: { ship: 'A' }, // 陶璜
+  zhugejing: { halberd: 'B' }, // 诸葛靓
+  zhugerong: { ship: 'A' }, // 诸葛融
+  malong: { spear: 'A' }, // 马隆
+  tangbin: { ship: 'A' }, // 唐彬
+  wangji_jin: { horse: 'A' }, // 王济
+  zhanggui: { siege: 'A' }, // 张轨
+  yushe: { spear: 'B' }, // 俞涉
+  guansuo: { spear: 'A' }, // 关索
+  baosanniang: { spear: 'A' }, // 鲍三娘
+  ehuan: { spear: 'A' }, // 鄂焕
+  mangyachang: { spear: 'A' }, // 忙牙长
+  duosidawang: { bow: 'A' }, // 朵思大王
+  jinhuansanjie: { spear: 'A' }, // 金环三结
+  dongtuna: { spear: 'B' }, // 董荼那
+  ahuinan: { spear: 'B' }, // 阿会喃
+  xiahouen: { spear: 'B' }, // 夏侯恩
+  xiahoujie: { spear: 'B' }, // 夏侯杰
+  qinqi: { ship: 'A' }, // 秦琪
+  bianxi: { bow: 'B' }, // 卞喜
+  kongxiu: { halberd: 'B' }, // 孔秀
+  hanfu_luoyang: { bow: 'A' }, // 韩福
+  wangzhi: { bow: 'B' }, // 王植
+  huban: { spear: 'B' }, // 胡班
+  gongsunxiu: { spear: 'B' }, // 公孙修
+  beiyan: { horse: 'A' }, // 卑衍
+  yangzuo: { halberd: 'B' }, // 杨祚
+  yanrou: { horse: 'A' }, // 阎柔
+  qiuliju: { horse: 'A' }, // 丘力居
+  zhangchun: { horse: 'A' }, // 张纯
+  yangren: { halberd: 'A' }, // 杨任
+  yangang_hz: { bow: 'B' }, // 杨昂
+  pangxi: { halberd: 'B' }, // 庞羲
+  jialong: { halberd: 'A' }, // 贾龙
+  xijian: { siege: 'B' }, // 郤俭
+  dengxi: { bow: 'B' }, // 邓羲
+  zhangyi_changsha: { halberd: 'B' }, // 张怿
+  shikuang: { halberd: 'B' }, // 士匡
+  zhufu: { siege: 'B' }, // 朱符
+  yanyu: { spear: 'A' }, // 严舆
+  zhouxin: { halberd: 'B' }, // 周昕
+  zhouang: { halberd: 'B' }, // 周昂
+  likan: { horse: 'A' }, // 李堪
+  chengyi: { horse: 'A' }, // 成宜
+  liangxing: { horse: 'A' }, // 梁兴
+  zhangheng: { horse: 'A' }, // 张横
+  houxuan: { horse: 'A' }, // 侯选
+  yangqiu: { horse: 'A' }, // 杨秋
+  duanwei: { halberd: 'A' }, // 段煨
+  dongmin: { horse: 'A' }, // 董旻
+  donghuang: { spear: 'B' }, // 董璜
+  gaixun: { halberd: 'A' }, // 盖勋
+  fuxie: { halberd: 'A' }, // 傅燮
+  gengwu: { spear: 'B' }, // 耿武
+  zhaofu: { ship: 'A' }, // 赵浮
+  chenghuan: { bow: 'A' }, // 程涣
+  zhuhao: { halberd: 'B' }, // 朱皓
+  wuzi_han: { halberd: 'B' }, // 吴资
+  zangmin: { halberd: 'B' }, // 臧旻
+  wangrui: { siege: 'B' }, // 王叡
+  zhangzi: { siege: 'B' }, // 张咨
+  chenjiu: { ship: 'A' }, // 陈就
+  denglong: { ship: 'A' }, // 邓龙
+  zhangshuo: { ship: 'A' }, // 张硕
+  kuaiqi: { siege: 'B' }, // 蒯祺
+  shenyi: { halberd: 'B' }, // 申仪
+  shendan: { halberd: 'B' }, // 申耽
+  caofu: { spear: 'B' }, // 曹馥
+  caotai: { halberd: 'B' }, // 曹泰
+  caoshao: { spear: 'B' }, // 曹邵
+  xiahouheng: { spear: 'B' }, // 夏侯衡
+  xiahouwei: { horse: 'A' }, // 夏侯威
+  xiahourong: { spear: 'A' }, // 夏侯荣
+  dianman: { spear: 'A' }, // 典满
+  xuyi: { spear: 'A' }, // 许仪
+  xuding: { spear: 'A' }, // 许定
+  zhanghu: { horse: 'A' }, // 张虎
+  yuechen: { halberd: 'A' }, // 乐綝
+  lizhen: { spear: 'B' }, // 李祯
+  yugui: { spear: 'B' }, // 于圭
+  xugai: { halberd: 'B' }, // 徐盖
+  zhangxiong: { horse: 'A' }, // 张雄
+  zhangfang: { spear: 'B' }, // 张方
+  wangguan: { siege: 'A' }, // 王观
+  liujing: { siege: 'A' }, // 刘靖
+  chenqian: { halberd: 'A' }, // 陈骞
+  chenben: { siege: 'A' }, // 陈本
+  fugu: { bow: 'A' }, // 傅嘏
+  zhaoyan: { siege: 'A' }, // 赵俨
+  weiji: { siege: 'A' }, // 卫觊
+  hekui: { siege: 'A' }, // 何夔
+  cuilin: { siege: 'A' }, // 崔林
+  suze: { siege: 'A' }, // 苏则
+  zhangji_liang: { siege: 'A' }, // 张既
+  xianyufu: { horse: 'A' }, // 鲜于辅
+  xianyuyin: { horse: 'A' }, // 鲜于银
+  qizhou: { halberd: 'B' }, // 齐周
+  wuyan_wuhuan: { horse: 'A' }, // 乌延
+  supuyan: { horse: 'A' }, // 苏仆延
+  louban: { horse: 'A' }, // 楼班
+  zhugexuan: { siege: 'B' }, // 诸葛玄
+  zhugeqiao: { siege: 'B' }, // 诸葛乔
+  zhugejing_shu: { siege: 'A' }, // 诸葛京
+  fengxi_shu: { halberd: 'A' }, // 冯习
+  wulan: { spear: 'A' }, // 吴兰
+  leitong: { spear: 'A' }, // 雷铜
+  renkui: { halberd: 'B' }, // 任夔
+  gaoxiang: { halberd: 'B' }, // 高翔
+  mengyan: { spear: 'B' }, // 孟琰
+  cuanxi: { halberd: 'B' }, // 爨习
+  liqiucheng: { spear: 'B' }, // 李求承
+  gonglu: { siege: 'B' }, // 龚禄
+  jiangxian: { spear: 'B' }, // 蒋显
+  liyi_shu: { halberd: 'B' }, // 李遗
+  liqiu: { spear: 'A' }, // 李球
+  zhangzun: { spear: 'A' }, // 张遵
+  fukuang: { halberd: 'B' }, // 辅匡
+  maxun: { siege: 'B' }, // 马勋
+  mabing: { horse: 'A' }, // 马秉
+  chengji_shu: { spear: 'B' }, // 程畿
+  jufu: { halberd: 'A' }, // 句扶
+  liuyin: { halberd: 'A' }, // 柳隐
+  chenshi_shu: { spear: 'B' }, // 陈式
+  macheng: { horse: 'A' }, // 马承
+  matie: { horse: 'A' }, // 马铁
+  jiangxu: { horse: 'A' }, // 姜叙
+  yangfu: { bow: 'A' }, // 杨阜
+  zhaoang: { halberd: 'B' }, // 赵昂
+  wangyi_liang: { halberd: 'A' }, // 王异
+  yinfeng: { halberd: 'B' }, // 尹奉
+  zhouxun: { ship: 'A' }, // 周循
+  zhouyin: { ship: 'A' }, // 周胤
+  zhoujun: { ship: 'A' }, // 周峻
+  lvba: { ship: 'A' }, // 吕霸
+  luyan_jin: { ship: 'A' }, // 陆晏
+  lujing: { ship: 'A' }, // 陆景
+  luyi: { halberd: 'B' }, // 陆祎
+  buxie: { ship: 'A' }, // 步协
+  buchan: { halberd: 'B' }, // 步阐
+  buji: { spear: 'B' }, // 步玑
+  xushi: { bow: 'A' }, // 徐氏
+  liulue: { halberd: 'B' }, // 留略
+  liuping: { ship: 'A' }, // 留平
+  quanduan: { halberd: 'B' }, // 全端
+  quanji: { spear: 'B' }, // 全纪
+  zhucai: { spear: 'A' }, // 朱才
+  zhuji_wu: { spear: 'B' }, // 朱纪
+  chengzi: { spear: 'B' }, // 程咨
+  huangbing: { spear: 'B' }, // 黄柄
+  hanzong: { ship: 'A' }, // 韩综
+  gangui: { spear: 'A' }, // 甘瓌
+  chenduan: { bow: 'A' }, // 陈端
+  yangji_jin: { ship: 'A' }, // 杨稷
+  maojiong: { spear: 'A' }, // 毛炅
+  xizhen: { halberd: 'B' }, // 习珍
 };
 
 /** 返回人物表字，未收录时返回空串；旧存档同样从静态人物资料读取 */
