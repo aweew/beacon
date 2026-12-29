@@ -555,7 +555,7 @@ const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => 
   } else if (event < 76) {
     const gain = Math.max(0, Math.min(999 - c.commerce, s.rng.int(4, 10)));
     c.commerce += gain;
-    detail = gain ? `护送商旅入城，招徕行商，商业 +${gain}` : '护送商旅入城，市集兴盛，商业已至上限';
+    detail = gain ? `护送商队入城，市集兴旺，商业 +${gain}` : '护送商旅入城，市集兴盛，商业已至上限';
   } else if (event < 86) {
     const gain = Math.max(0, Math.min(999 - c.agriculture, s.rng.int(4, 10)));
     c.agriculture += gain;
