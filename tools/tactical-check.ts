@@ -9,7 +9,7 @@ import { advanceAi, advanceAiBatch, supplyConnected } from '../src/core/tactical
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
 import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
 import { armyMp, attackPreview, canAttack, damage, fireSpread, ignitionRate, resolveAttack, strategyChance } from '../src/core/tactical/combat';
-import { factionAdvisor } from '../src/core/engine';
+import { actInternal, effStats, factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
 
 let checks = 0;
@@ -137,6 +137,7 @@ check('战绩只在实战结算，反击与击溃分别记功，百战三级提�
   const opponent = { ...b };
   const baseDamage = damage(s, a, opponent);
   attackPreview(s, a, b);
+  assert.equal(leader.merit, 0);
   assert.equal(leader.battleRecord, undefined);
   assert.equal(leader.experience, undefined);
   resolveAttack(s, a, b, false);
@@ -144,10 +145,13 @@ check('战绩只在实战结算，反击与击溃分别记功，百战三级提�
   assert.equal(enemy.experience?.training.spear, Math.min(1000, 3000 - a.troops));
   assert.deepEqual(enemy.battleRecord, { battles: 1, victories: 0, captures: 0 });
   assert.deepEqual(leader.battleRecord, enemy.battleRecord);
+  assert.equal(leader.merit, 1);
+  assert.equal(enemy.merit, 1);
   a.troops = 3000; a.morale = 80; a.ap = true;
   b.troops = 1;
   leader.battleRecord = { battles: 17, victories: 0, captures: 0 };
   resolveAttack(s, a, b, false);
+  assert.equal(leader.merit, 4);
   assert.deepEqual(leader.battleRecord, { battles: 18, victories: 1, captures: 0 });
   assert.ok(Math.abs(damage(s, a, opponent) - baseDamage * 1.06) <= 1);
 });
@@ -597,6 +601,69 @@ check('每回合完成一次月结，AI途中存档续跑完全一致', () => {
   }
   assert.equal(s.game.month, 2); assert.equal(s.game.year, year + 1); assert.equal(s.turn, 3);
 });
+check('晋升按累计功勋每月一级，仅限在任武将，己方晋升写入军报', () => {
+  let s = copy();
+  const officers = Object.values(s.game.generals).filter(g => g.faction === s.game.playerFaction);
+  const free = Object.values(s.game.generals).find(g => !g.faction)!;
+  const merits = [21, 22, 70, 70, 70];
+  for (const [index, merit] of merits.entries()) {
+    officers[index].rank = 'duwei';
+    officers[index].merit = merit;
+  }
+  officers[3].captive = true;
+  officers[4].rank = 'grand';
+  s = applyCommand(s, { type: 'end' }).state;
+  s = advanceAiBatch(s, 1000);
+  assert.equal(s.phase, 'player');
+  assert.deepEqual(officers.slice(0, 5).map(g => s.game.generals[g.id].rank),
+    ['duwei', 'xiaowei', 'xiaowei', 'duwei', 'grand']);
+  assert.equal(s.game.generals[free.id].rank, 'common');
+  assert.equal(s.game.generals[officers[2].id].merit, 70);
+  assert.ok(s.messages.some(line => line.includes(officers[1].name + '积功晋升校尉')));
+});
+check('文官靠政务积功，政治加成随官阶生效，重复操作不记功', () => {
+  let s = copy();
+  const g = Object.values(s.game.generals).find(g => g.name === '程昱')!;
+  assert.equal(g.rank, 'civil-6');
+  assert.equal(effStats(s.game, g).pol, g.pol + 6);
+  g.merit = 67;
+  assert.ok(actInternal(s.game, g.cityId!, 'commerce', g.id).ok);
+  assert.equal(actInternal(s.game, g.cityId!, 'commerce', g.id).ok, false);
+  assert.equal(g.merit, 70);
+  s = advanceAiBatch(applyCommand(s, { type: 'end' }).state, 1000);
+  const promoted = s.game.generals[g.id];
+  assert.equal(promoted.rank, 'civil-7');
+  assert.equal(effStats(s.game, promoted).pol, g.pol + 7);
+});
+check('文武高阶由主公任命，分设名额，满额、跳级、重复和敌将任命均被拒绝', () => {
+  let s = copy();
+  const [first, second, third] = Object.values(s.game.generals).filter(g => g.faction === s.game.playerFaction && g.id !== 'caocao');
+  for (const g of [first, second, third]) Object.assign(g, { rank: 'civil-14', merit: 460, loyalty: 96 });
+  third.rank = 'puluo';
+  s = advanceAiBatch(applyCommand(s, { type: 'end' }).state, 1000);
+  assert.equal(s.game.generals[first.id].rank, 'civil-14');
+  const command = { type: 'promote', generalId: first.id, rankId: 'civil-15' } as const;
+  assert.ok(commandError(s, { ...command, rankId: 'grand' }));
+  assert.ok(commandError(s, { ...command, generalId: 'zhangjiao' }));
+  const appointed = applyCommand(s, command);
+  assert.ok(appointed.ok, appointed.message);
+  s = appointed.state;
+  assert.equal(s.game.generals[first.id].loyalty, 100);
+  assert.ok(commandError(s, command));
+  assert.match(commandError(s, { ...command, generalId: second.id })!, /名额已满/);
+  assert.ok(applyCommand(s, { ...command, generalId: third.id, rankId: 'grand' }).ok);
+  assert.equal(deserialize(serialize(s)).game.generals[first.id].rank, 'civil-15');
+});
+check('旧档晋阶不降低领兵能力，二次读档不重复迁移', () => {
+  const old = copy();
+  delete old.game.rankVersion;
+  old.game.generals.caoren.rank = 'xiaowei';
+  old.game.generals.caocao.rank = 'qianjiang';
+  const loaded = deserialize(serialize(old));
+  assert.equal(loaded.game.generals.caoren.rank, 'qianjiang');
+  assert.equal(loaded.game.generals.caocao.rank, 'zhenjun');
+  assert.equal(deserialize(serialize(loaded)).game.generals.caoren.rank, 'qianjiang');
+});
 check('月结俸禄只及诸将：主公忠诚不增不减', () => {
   let s = deploy(copy());
   s.game.cities.chenliu.garrison = 50000; // 重兵镇陈留，隔离战事
@@ -645,6 +712,7 @@ check('粮道被敌控制区截断；缺粮不产生负库存', () => {
 check('任免军师：所任覆盖自动推举，免职还归自动，他势力与未登场者不可任', () => {
   const s = copy(), before = serialize(s);
   assert.equal(factionAdvisor(s.game, 'cao')?.id, 'luzhi');
+  assert.equal(applyCommand(s, { type: 'advisor', generalId: 'luzhi' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'huangfusong' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'xunyu' }).ok, false);
   assert.equal(applyCommand(s, { type: 'advisor', generalId: 'caocao' }).ok, false);
@@ -654,6 +722,7 @@ check('任免军师：所任覆盖自动推举，免职还归自动，他势力�
   assert.equal(r.ok, true, r.message);
   assert.equal(r.state.game.factions.cao.advisorId, 'xiahoudun');
   assert.equal(factionAdvisor(r.state.game, 'cao')?.id, 'xiahoudun');
+  assert.equal(applyCommand(r.state, { type: 'advisor', generalId: 'xiahoudun' }).ok, false);
   const d = applyCommand(r.state, { type: 'advisor', generalId: null });
   assert.equal(d.ok, true, d.message);
   assert.equal(d.state.game.factions.cao.advisorId, undefined);

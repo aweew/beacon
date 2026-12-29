@@ -1,6 +1,7 @@
+import { nextRankOf } from '../ranks';
 import { hasDebuted } from '../general-origins';
 import { creditBattle } from '../battle-record';
-import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, cityGenerals, garrisonCap } from '../engine';
+import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, promoteOfficer, promotionError, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, canIgnite, fireSpread, earnArmyExperience, hasSkill, knowsStrategy, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { cloneState } from './state';
@@ -39,6 +40,12 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
       return developmentError(c, command.action);
     }
     return null;
+  }
+  if (command.type === 'promote') {
+    const g = s.game.generals[command.generalId];
+    if (actor !== s.game.playerFaction || !g || g.faction !== actor) return '只能任命己方在任将领';
+    if (nextRankOf(g.rank)?.id !== command.rankId) return '官职已变化，请重新确认';
+    return promotionError(s.game, g, true);
   }
   if (command.type === 'advisor') {
     if (actor !== s.game.playerFaction) return '唯有主公可任免军师';
@@ -161,6 +168,10 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
     const t = TECHS[command.tech];
     next.realm.skill -= t.cost; next.realm.techs.push(t.id);
     record(next, `研发「${t.name}」：${t.desc}`);
+  } else if (command.type === 'promote') {
+    const g = next.game.generals[command.generalId];
+    const rank = promoteOfficer(next.game, g, true)!;
+    record(next, `任命${g.name}为${rank.name}，月俸 ${rank.salary} 金`);
   } else if (command.type === 'advisor') {
     const result = command.generalId === null ? actDismissAdvisor(next.game) : actAppointAdvisor(next.game, command.generalId);
     if (!result.ok) return { ok: false, state: s, message: result.msg };

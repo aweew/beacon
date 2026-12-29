@@ -42,7 +42,7 @@ for (const [id, weapon] of [
   ['weiyan', 'spear'], ['zhangren', 'bow'], ['wangjun', 'ship'], ['huangyueying', 'ram'],
   ['zhouyu', 'ship'], ['zhugeliang', 'ram'], ['zhugeliang', 'catapult'],
 ] as const) {
-  const leader = { ...generals[id], rank: 'xiaowei' as const };
+  const leader = { ...generals[id], rank: 'qianjiang' as const };
   assert.equal(deploymentCap(leader, weapon), 9600, id);
   assert.equal(deploymentCap(leader, 'supply'), 8000);
   assert.equal(deploymentCap({ ...leader, rank: 'common' }, weapon), 0);
@@ -54,6 +54,10 @@ assert.equal(deploymentCap(leader, 'horse'), 6000);
 assert.equal(deploymentCap(leader, 'spear'), 5000);
 assert.doesNotMatch(aptitudeHTML(leader), /\+20%/);
 leader.rank = 'grand';
+assert.equal(deploymentCap(leader, 'horse'), 30000);
+assert.equal(deploymentCap(leader, 'spear'), 25000);
+leader.rank = 'qianjiang';
+generals.caoren.rank = 'qianjiang';
 const city = cities.xuchang;
 city.mix = { inf: 10000, cav: 11000, arc: 0, nav: 0 };
 city.garrison = 21000;

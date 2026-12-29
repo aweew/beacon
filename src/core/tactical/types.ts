@@ -59,6 +59,7 @@ export type Command =
   | { type: 'deploy'; cityId: string; officers: string[]; weapon: Weapon; troops: number; food: number; at: Hex }
   | { type: 'army'; armyId: string; action: ArmyAction; at?: Hex; facility?: FacilityKind }
   | { type: 'internal'; cityId: string; action: 'commerce' | 'agriculture' | 'defense' | 'conscript' | 'search' | 'settle' | 'train' | 'recruit' | 'treasure' | 'reserve' | 'enlist'; generalId?: string; troop?: TroopTypeId }
+  | { type: 'promote'; generalId: string; rankId: string }
   /** 任免军师：generalId 为 null 即免职，还归自动推举 */
   | { type: 'advisor'; generalId: string | null }
   /** 研发科技：消耗技巧值，须满足前置 */

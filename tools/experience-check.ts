@@ -33,7 +33,7 @@ assert.equal(aptitudesOf(g).ship, 'B');
 for (let month = 9; month <= 22; month++) earnExperience(g, month, 1000, 'ship');
 assert.equal(aptitudesOf(g).ship, 'A');
 assert.equal(aptitudesOf(g).bow, 'B');
-g.rank = 'xiaowei';
+g.rank = 'qianjiang';
 assert.equal(deploymentCap(g, 'ship'), 8000);
 for (let month = 23; month <= 44; month++) earnExperience(g, month, 1000, 'ship');
 assert.equal(aptitudesOf(g).ship, 'S');

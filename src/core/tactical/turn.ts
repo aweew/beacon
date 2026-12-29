@@ -1,5 +1,5 @@
 import { hasDebuted } from '../general-origins';
-import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, removeGarrisonMix } from '../engine';
+import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasDefender, hasSkill, hurt, record, recordUnderAttack } from './combat';
@@ -71,10 +71,22 @@ const monthly = (s: TacticalState, event: string): void => {
     }
     if (c.kind === 'city') c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
   }
+  const candidates: string[] = [];
   for (const g of Object.values(s.game.generals)) {
     g.acted = false;
+    if (!g.faction || g.dead || g.captive || !hasDebuted(s.game, g)) continue;
     const rank = nextRankOf(g.rank);
-    if (rank && g.merit >= rank.merit) g.rank = rank.id;
+    if (!rank || g.merit < rank.merit) continue;
+    if (rank.limit && g.faction === s.game.playerFaction) {
+      candidates.push(g.name);
+      continue;
+    }
+    if (!promoteOfficer(s.game, g)) continue;
+    if (g.faction === s.game.playerFaction) record(s, `${g.name}积功晋升${rank.name}，基础领兵上限 ${rank.cap}，月俸 ${rank.salary} 金`);
+  }
+  if (candidates.length) {
+    const names = candidates.slice(0, 3).join('、') + (candidates.length > 3 ? `等${candidates.length}人` : '');
+    record(s, `${names}功勋达标，可在人物详情的晋升路径查看名额`);
   }
   const income = skillIncome(s);
   s.realm.skill += income;
@@ -82,6 +94,12 @@ const monthly = (s: TacticalState, event: string): void => {
   record(s, `${s.game.year}年${s.game.month}月 · 月结，技巧值 +${income}`);
   if (event) record(s, event);
 };
+/** 按当前兵力、兵装、科技和全队特技计算每月所需军粮，所有修正后统一向上取整 */
+export const monthlyArmyFood = (s: TacticalState, a: Pick<Army, 'faction' | 'troops' | 'weapon' | 'officers'>): number => {
+  const ration = hasTech(s, a.faction, 'zhuanyun') ? .85 : 1;
+  return Math.ceil(ration * a.troops / 100 * (a.weapon === 'horse' ? 1.3 : 1) * (hasSkill(s, a, 'jieliang', 'all') ? .9 : 1));
+};
+
 /** 月末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
 const finishTurn = (s: TacticalState): void => {
   for (const [key, fire] of Object.entries(s.fires)) {
@@ -119,8 +137,7 @@ const finishTurn = (s: TacticalState): void => {
   }
   const armies = Object.values(s.armies).sort((a, b) => a.food / a.troops - b.food / b.troops || a.id.localeCompare(b.id));
   for (const a of armies) {
-    const ration = hasTech(s, a.faction, 'zhuanyun') ? .85 : 1;
-    const need = Math.ceil(ration * a.troops / 100 * (a.weapon === 'horse' ? 1.3 : 1) * (hasSkill(s, a, 'jieliang', 'all') ? .9 : 1));
+    const need = monthlyArmyFood(s, a);
     const sources = [
       ...Object.values(s.game.cities).filter(c => c.owner === a.faction).map(c => ({ object: c, at: s.cityHex[c.id], reserve: Math.ceil((c.garrison + c.reserve) / 100) * 2 })),
       ...Object.values(s.facilities).filter(f => f.faction === a.faction && f.kind === 'depot' && f.progress === 2).map(f => ({ object: f, at: f, reserve: 0 })),

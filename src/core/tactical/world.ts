@@ -190,7 +190,7 @@ export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): H
 export const BASE_ARMY_CAP = 8000;
 
 /** 主将官职决定基础上限，全队对应兵种达到 S 时只增加一次两成 */
-export const deploymentCap = (team: General | General[], weapon: Weapon, limit = BASE_ARMY_CAP): number => {
+export const deploymentCap = (team: General | General[], weapon: Weapon, limit = Infinity): number => {
   const leader = Array.isArray(team) ? team[0] : team;
   if (!leader) return 0;
   const base = Math.min(limit, commandCapOf(leader));

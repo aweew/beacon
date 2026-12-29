@@ -50,7 +50,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统82）初授校尉');
   assert(s.generals.xunyu.rank === 'common', '荀彧尚未登场，保持白身');
   assert(s.generals.zhugeliang.rank === 'common', '在野诸葛亮为白身');
-  assert(initialRankFor(90) === 'qianjiang' && initialRankFor(80) === 'xiaowei' && initialRankFor(50) === 'duwei', '授官阈值：88/78 分界');
+  assert(initialRankFor(90) === 'qianjiang' && initialRankFor(80) === 'xiaowei' && initialRankFor(70) === 'duwei' && initialRankFor(60) === 'junsima' && initialRankFor(50) === 'dubo', '授官阈值：88/78/70/60 分界');
   assert(RANKS.common.cap === 0 && RANKS.common.salary === 0, '白身无兵权、无俸禄');
 }
 
@@ -60,7 +60,7 @@ const assert = (cond: boolean, msg: string): void => {
   const gens = cityGenerals(s, 'chenliu').filter((g) => g.faction === 'cao');
   const expect = gens.reduce((t, g) => t + commandCapOf(g), 0);
   assert(cityCommandCap(s, 'chenliu') === expect, '陈留指挥上限 = 守将上限之和（含节制）');
-  assert(cityCommandCap(s, 'chenliu') === 33649, '陈留开局上限 33649（偏将军节制 +15% + 双校尉 + 都尉）');
+  assert(cityCommandCap(s, 'chenliu') === 29200, '陈留开局上限 29200（偏将军节制 +15% + 双校尉 + 长史）');
   // 无将之城不能出兵
   for (const g of gens) g.cityId = 'xuchang';
   assert(cityCommandCap(s, 'chenliu') === 0, '无将之城指挥上限为 0');
@@ -176,7 +176,7 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(7);
   const c = s.cities.chenliu;
   const salary = citySalary(s, 'chenliu');
-  assert(salary === 12, '陈留月俸 12 钱（偏5+校3+校3+都1）');
+  assert(salary === 20, '陈留月俸 20 钱（偏6+校4+校4+长史6）');
   c.gold = 1000;
   const polSum = cityGenerals(s, 'chenliu').reduce((t, g) => t + g.pol, 0);
   const income = Math.round(c.commerce / 20 + polSum / 40) * 12;
@@ -250,7 +250,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(!esc.captive && esc.cityId === 'chenliu' && esc.loyalty === 30 && isFactionLord(s5, esc), '被俘主公忠诚归零越狱归国，复为主公');
 }
 
-// ---------- 功勋迁转：逐月进位，直至大将军 ----------
+// ---------- 功勋迁转：逐月进位，四个月连迁四级 ----------
 {
   const s = createNewGame(7);
   s.generals.caohong.rank = 'duwei';
@@ -264,7 +264,7 @@ const assert = (cond: boolean, msg: string): void => {
   s.cities.xiangyang.owner = 'huangjin';
   s.cities.chenliu.garrison = 40000; // 重兵镇陈留，纵有战事亦不会攻夺
   for (let i = 0; i < 4; i++) endTurn(s);
-  assert(s.generals.caohong.rank === 'grand', '功勋足额：四个月连迁至大将军');
+  assert(s.generals.caohong.rank === 'zhonglang', '功勋足额：都尉四个月连迁至中郎将');
   assert(s.log.some((l) => l.text.includes('积功迁')), '迁转写入军情');
 }
 

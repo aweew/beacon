@@ -1,3 +1,4 @@
+import { migrateRank, RANKS } from '../ranks';
 import { monthlyExperienceCap } from '../experience';
 import { Rng } from '../rng';
 import { AWARDS } from '../awards';
@@ -92,6 +93,8 @@ export const deserialize = (raw: string): TacticalState => {
   if (backfilled) s.messages.push(`旧档迁移：按配表补入 ${backfilled} 件后增宝物，仍埋藏于城中待寻。`);
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
+    if (typeof g.rank !== 'string' || !Object.hasOwn(RANKS, g.rank)) throw new Error('武将官职无效');
+    if (!s.game.rankVersion) g.rank = migrateRank(g);
     const xp = g.experience;
     if (xp !== undefined) {
       if (!xp || !integer(xp.month, s.game.turnCount) || !integer(xp.earned, monthlyExperienceCap)
@@ -104,6 +107,7 @@ export const deserialize = (raw: string): TacticalState => {
     const r = g.battleRecord;
     if (r !== undefined && (!r || ![r.battles, r.victories, r.captures].every(n => integer(n, 1_000_000_000)))) throw new Error('武将战绩无效');
   }
+  s.game.rankVersion = 2;
   for (const g of Object.values(s.game.generals)) {
     // 旧档补齐出生城市后再校验引用，避免新规则让进行中的战局无法搜索
     // 旧档原本按年开放，沿用正月，避免已登用武将退回未登场。

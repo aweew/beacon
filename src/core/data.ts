@@ -4,23 +4,12 @@ import { HERO_GENERALS } from './hero-catalog';
 import { birthCityOf, debutMonthOf, debutYearOf, hasDebuted } from './general-origins';
 import { CITY_LOCATIONS, projectGeo } from './geography';
 import { apportionMix, mixTotal, recruitBias } from './units';
-import { City, CityTierDef, CityTierId, Faction, FactionId, General, GameState, NodeKind, RankDef, RankId, ScenarioId, TerrainId, TreasureDef, TreasureState } from './types';
+import { City, CityTierDef, CityTierId, Faction, FactionId, General, GameState, NodeKind, ScenarioId, TerrainId, TreasureDef, TreasureState } from './types';
 import { Rng } from './rng';
+import { initialRankFor } from './ranks';
 
 export { SKILLS } from './skills';
-
-// ---------- 官职阶梯（汉末军职取通称；官职决定指挥上限与月俸） ----------
-
-export const RANK_LADDER: RankDef[] = [
-  { id: 'common', name: '白身', cap: 0, salary: 0, merit: 0 },
-  { id: 'duwei', name: '都尉', cap: 5000, salary: 1, merit: 0 },
-  { id: 'xiaowei', name: '校尉', cap: 8000, salary: 3, merit: 8 },
-  { id: 'qianjiang', name: '偏将军', cap: 11000, salary: 5, merit: 20 },
-  { id: 'puluo', name: 'puluo将军', cap: 15000, salary: 8, merit: 40 },
-  { id: 'grand', name: '大将军', cap: 22000, salary: 14, merit: 70 },
-];
-
-export const RANKS: Record<RankId, RankDef> = Object.fromEntries(RANK_LADDER.map((r) => [r.id, r]));
+export { initialRankFor, nextRankOf, RANK_LADDER, RANKS } from './ranks';
 
 // ---------- 城池等级（配表即内容）：规模定等级，等级定功能 ----------
 // 小城池：仅可自守，无攻城器械、不可藏兵；
@@ -62,19 +51,6 @@ export function tierOfCity(c: Pick<City, 'kind' | 'size'>): CityTierDef {
   if (c.size === 4) return CITY_TIERS.large;
   if (c.size === 3) return CITY_TIERS.medium;
   return CITY_TIERS.small;
-}
-
-/** 在任武将按统率定初授官职（在野为白身，登用时补授） */
-export function initialRankFor(lead: number): RankId {
-  if (lead >= 88) return 'qianjiang';
-  if (lead >= 78) return 'xiaowei';
-  return 'duwei';
-}
-
-/** 上一级官职（已至大将军 → null） */
-export function nextRankOf(id: RankId): RankDef | null {
-  const i = RANK_LADDER.findIndex((r) => r.id === id);
-  return i >= 0 && i < RANK_LADDER.length - 1 ? RANK_LADDER[i + 1] : null;
 }
 
 // ---------- 宝物配表（名称与典故均为公有领域素材） ----------
@@ -1054,7 +1030,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
       if (!g || g.cityId || !hasDebuted({ year: 184, month: 1 }, g)) throw new Error(`开局驻将缺失、重复或尚未登场：${id}`);
       g.faction = city.owner;
       g.cityId = cityId;
-      g.rank = initialRankFor(g.lead);
+      g.rank = initialRankFor(g);
     }
   }
 
@@ -1067,7 +1043,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
     scenario,
     year: 184,
     month: 1,
-    turnCount: 0,
+    rankVersion: 2, turnCount: 0,
     cities,
     generals,
     factions,

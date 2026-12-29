@@ -95,10 +95,14 @@ export interface General {
   merit: number; // 功勋：战功/单挑/搜索劝降积功，月度结算迁转
 }
 
-/** 官职 id（阶梯见 data.ts RANK_LADDER） */
+/** 官职 id（文武阶梯见 ranks.ts） */
 export type RankId = string;
 
 export interface RankDef {
+  career?: 'military' | 'civil';
+  level: number;
+  politics: number;
+  limit?: number;
   id: RankId;
   name: string;
   cap: number; // 指挥上限：该官职可领兵数
@@ -183,6 +187,7 @@ export interface RunStats {
 import type { Rng } from './rng';
 
 export interface GameState {
+  rankVersion?: 2; // 旧档缺省，读档时一次性换算文武官职
   rng: Rng;
   seed: number;
   scenario: ScenarioId;

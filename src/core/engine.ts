@@ -1,3 +1,4 @@
+import { holdersOf } from './ranks';
 import { hasDebuted } from './general-origins';
 import { generalArchetype } from './general-profile';
 import { experienceProgress } from './experience';
@@ -194,6 +195,26 @@ export function addMerit(s: GameState, g: General, n: number): void {
   g.merit += n;
 }
 
+/** 自动迁转与主公任命共用条件，单次只能晋升一阶 */
+export const promotionError = (s: GameState, g: General, manual: boolean): string | null => {
+  if (!g.faction || g.dead || g.captive || !hasDebuted(s, g)) return '当前未在任';
+  const next = nextRankOf(g.rank);
+  if (!next) return '已达最高官职';
+  if (g.merit < next.merit) return `距${next.name}还差 ${next.merit - g.merit} 功勋`;
+  if (manual && !next.limit) return '月末自动晋升';
+  if (next.limit && holdersOf(s, g.faction, next).length >= next.limit) return `${next.name}名额已满`;
+  return null;
+};
+
+/** 晋升保留累计功勋，主公免忠诚变化 */
+export const promoteOfficer = (s: GameState, g: General, manual = false) => {
+  if (promotionError(s, g, manual)) return null;
+  const next = nextRankOf(g.rank)!;
+  g.rank = next.id;
+  if (!isFactionLord(s, g)) g.loyalty = Math.min(100, g.loyalty + 3);
+  return next;
+};
+
 /** 人口上限：城池规模与工商业共同决定 */
 export function popCap(c: City): number {
   return 30000 + c.size * 40000 + (c.commerce + c.agriculture) * 40;
@@ -219,6 +240,7 @@ export function equippedTreasure(s: GameState, g: General): TreasureDef | null {
 /** 基础属性先叠加战斗成长，再计算宝物 */
 export function effStats(s: GameState, g: General): Record<StatKey, number> {
   const out: Record<StatKey, number> = { lead: g.lead, war: g.war, int: g.int, pol: g.pol };
+  if (g.faction && !g.captive) out.pol += RANKS[g.rank]?.politics ?? 0;
   if (g.experience) {
     const { bonus } = experienceProgress(g);
     out.lead += bonus.lead;
@@ -340,6 +362,7 @@ export function actInternal(s: GameState, cityId: string, kind: InternalKind, ge
   if (isPenalized && cap - c[kind] < 2) return fail('兵临城下，收益减半后无法继续开发');
 
   c.gold -= DEVELOPMENT_COST;
+  addMerit(s, g, 3);
   if (kind === 'commerce') {
     const normalGain = Math.min(cap - c[kind], Math.round(effStats(s, g).pol / 8 + s.rng.range(3, 10) + c.size * 2));
     const gain = besieged ? Math.floor(normalGain / 2) : normalGain;
@@ -389,6 +412,7 @@ export function actSettle(s: GameState, cityId: string, generalId?: string): Act
     Math.round((2000 + effStats(s, g).pol * 25 + s.rng.range(0, 800)) * (1 + skillValue(g, 'fumin'))),
   );
   c.population += gain;
+  addMerit(s, g, 3);
   g.acted = true;
   const msg = `${g.name} 于${c.name}抚流民、宽赋役，人口 +${gain}${actionSkillNote(g, 'fumin')}`;
   logLine(s, 'internal', msg);
@@ -613,7 +637,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
     found.cityId = cityId;
     found.loyalty = Math.min(100, 75 + skillValue(g, 'nashi') + Math.round(skillValue(g, 'qingyu') * 100));
     found.acted = true;
-    found.rank = initialRankFor(found.lead); // 登用即授官
+    found.rank = initialRankFor(found); // 登用即授官
     addMerit(s, g, 1);
     if (c.owner === s.playerFaction) s.stats.recruits += 1;
     const msg = `${g.name} 搜索得 ${found.name}，授 ${RANKS[found.rank].name}！（统${found.lead} 武${found.war} 智${found.int} 政${found.pol} 魅${found.charm}）${actionSkillNote(g, 'qingyu')}`;
@@ -646,7 +670,7 @@ export const actEnlist = (s: GameState, cityId: string, generalId: string): Acti
   g.cityId = cityId;
   g.loyalty = g.discovery.loyalty;
   g.acted = true;
-  g.rank = initialRankFor(g.lead);
+  g.rank = initialRankFor(g);
   delete g.discovery;
   s.stats.recruits += 1;
   const msg = `${g.name} 已登用，授 ${RANKS[g.rank].name}，驻于${c.name}。`;
@@ -672,6 +696,8 @@ export function actRecruit(s: GameState, cityId: string, generalId?: string): Ac
   const persuaded = !cap.loyalty && g.skills.includes('youlian');
   if (persuaded || s.rng.chance(Math.min(.9, (100 - cap.loyalty) / 130))) {
     cap.captive = false;
+    // 归降不直接占用新势力的任命名额，保留功勋以便重新任命。
+    if (RANKS[cap.rank]?.limit) cap.rank = RANKS[cap.rank].career === 'civil' ? 'civil-12' : 'wei';
     cap.faction = c.owner as FactionId;
     cap.loyalty = Math.min(100, 70 + skillValue(g, 'nashi'));
     addMerit(s, g, 1);
@@ -887,9 +913,8 @@ function monthlyResolution(s: GameState): void {
         }
         // 功勋迁转：积功至此职之阈值即自动进位
         if (g.faction) {
-          const nxt = nextRankOf(g.rank);
-          if (nxt && g.merit >= nxt.merit) {
-            g.rank = nxt.id;
+          const nxt = promoteOfficer(s, g);
+          if (nxt) {
             logLine(s, 'event', `${g.name} 积功迁 ${nxt.name}（指挥上限 ${nxt.cap}，月俸 ${nxt.salary} 钱）`);
           }
         }

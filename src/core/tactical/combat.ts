@@ -1,7 +1,7 @@
 import { hasDebuted } from '../general-origins';
 import { earnExperience } from '../experience';
 import { creditBattle, veteranBonus } from '../battle-record';
-import { cityGenerals, effStats, equippedTreasure } from '../engine';
+import { addMerit, cityGenerals, effStats, equippedTreasure } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { FACILITIES, WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
 import { hasTech, type TechId } from './tech';
@@ -13,7 +13,7 @@ const weaponTraining: Partial<Record<Weapon, TechId>> = {
 /** 当前部队名称 */
 export const armyName = (s: TacticalState, a: Army): string => `${s.game.generals[a.officers[0]]?.name ?? '守军'}队`;
 /** 按席位判断特技，不复用旧战力乘数 */
-export const hasSkill = (s: TacticalState, a: Army, id: string, seat: 'war' | 'advisor' | 'all' = 'war'): boolean => (seat === 'advisor' ? a.officers.slice(2, 3) : seat === 'all' ? a.officers : a.officers.slice(0, 2)).some(g => s.game.generals[g]?.skills.includes(id));
+export const hasSkill = (s: TacticalState, a: Pick<Army, 'officers'>, id: string, seat: 'war' | 'advisor' | 'all' = 'war'): boolean => (seat === 'advisor' ? a.officers.slice(2, 3) : seat === 'all' ? a.officers : a.officers.slice(0, 2)).some(g => s.game.generals[g]?.skills.includes(id));
 /** 协谋只借相邻友军军师本人掌握的主动计略，不转借其他特技或连锁传递 */
 export const knowsStrategy = (s: TacticalState, a: Army, id: 'huoji' | 'lijian' | 'qimou'): boolean =>
   hasSkill(s, a, id, 'advisor') || (hasSkill(s, a, 'xiemou', 'advisor') && Object.values(s.armies).some(ally =>
@@ -253,6 +253,13 @@ export const earnArmyExperience = (s: TacticalState, a: Army, amount: number): v
   for (const id of a.officers) earnExperience(s.game.generals[id], s.game.turnCount, amount, type);
 };
 
+/** 每次有效交战全队记功一次，每击溃一队再加两点，沿用战绩的计分口径 */
+const creditEngagement = (s: TacticalState, army: Army, victories = 0): void => {
+  const members = army.officers.map(id => s.game.generals[id]);
+  creditBattle(members, { battles: 1, victories });
+  for (const g of members) addMerit(s.game, g, 1 + victories * 2);
+};
+
 /** 执行攻击、位移与反击；无需 UI 参与结算 */
 export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolean): void => {
   if (tactic && !canAttack(s, a, at, true)) return;
@@ -299,12 +306,12 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
       const weak = ['bow', 'ram', 'catapult', 'supply'].includes(b.weapon);
       const back = hurt(s, a, damage(s, b, a) * (weak ? .2 : .5), b.faction);
       earnArmyExperience(s, b, back);
-      if (back) creditBattle(b.officers.map(id => s.game.generals[id]), { battles: 1, victories: Number(!a.troops) });
+      if (back) creditEngagement(s, b, Number(!a.troops));
       if (isPlayerAttack) record(s, `${armyName(s, b)}反击，${armyName(s, a)}损失 ${back}`);
     }
     earnArmyExperience(s, a, before - targets.reduce((sum, target) => sum + target.troops, 0));
     const victories = targets.filter(target => !target.troops).length;
-    creditBattle(a.officers.map(id => s.game.generals[id]), { battles: 1, victories });
+    creditEngagement(s, a, victories);
   } else {
     const { amount: wallDamage, guarded } = siegeHit(s, a, at, tactic);
     const f = facilityAt(s, at);
@@ -316,7 +323,7 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
     } else {
       const c = s.game.cities[s.tiles[hexKey(at)].cityId!];
       recordUnderAttack(s, c.owner, c.name);
-      if (c.defense || c.garrison || c.reserve) creditBattle(a.officers.map(id => s.game.generals[id]), { battles: 1 });
+      if (c.defense || c.garrison || c.reserve) creditEngagement(s, a);
       if (c.defense > 0) {
         const actual = Math.min(c.defense, wallDamage);
         c.defense -= actual;
