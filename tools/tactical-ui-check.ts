@@ -257,6 +257,8 @@ assert.ok(!app.querySelector('[data-ui="more-toggle"]'));
 assert.equal(app.querySelectorAll('.tac-cmd-row [data-fac]').length, 4);
 for (const button of app.querySelectorAll('.tac-deck.has-army button')) {
   assert.ok(button.querySelector('svg.ui-icon[aria-hidden="true"]') && button.textContent?.trim(), '部队指令同时显示图标和名称');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '选中部队以军牌角标定位');
+assert.equal(app.querySelector('.tac-fx-pulse'), null, '出征后脚下无扩散圆圈');
 }
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
 assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('移动力'), '指挥栏写出剩余移动力与能否出击');
@@ -518,6 +520,7 @@ assert.equal(seal()?.textContent?.trim(), '完');
 assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
 assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
+assert.equal(app.querySelector('.tac-act, .tac-fx, .tac-army-selection'), null, '待命立即清除选中态，不播放读条或地图特效');
 // 手动存档槽互不覆盖，读取恢复回合与军令
 click('[data-ui="save"]'); click('[data-slot="1"]');
 assert.ok(loadGame(dom.window.localStorage, '1'));

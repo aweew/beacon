@@ -421,7 +421,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
       entity += `<g class="tac-army${ours && !occupant.ap ? ' tac-spent' : ''}" data-army="${occupant.id}" data-general="${general.id}" transform="translate(${p.x} ${p.y})" text-anchor="middle" font-weight="400">
         <title>${ours ? '我军' : '敌军'} · ${escapeHtml(general.name)} · ${WEAPONS[occupant.weapon].name} · ${occupant.troops}人 · 气力 ${energy} · 士气 ${occupant.morale}${occupant.morale <= 0 ? ' · 溃退' : ''}${status}</title>
         <rect class="tac-army-token" x="-20" y="-18" width="40" height="35" fill="none" stroke="none" stroke-width="0"/>
-        <ellipse cx="-1" cy="-2.3" rx="10" ry="2" fill="#435341" opacity=".16"/>
+        ${isSel ? '' : '<ellipse cx="-1" cy="-2.3" rx="10" ry="2" fill="#435341" opacity=".16"/>'}
         ${unitArt(occupant.weapon, occupant.troops, color)}
         <g class="tac-army-banner">
           <path d="M8.4-1.8V-16.6" stroke="#715637" stroke-width=".8"/>
@@ -434,7 +434,8 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
             : escapeHtml(surname)}</text>
         </g>
         <path d="M-17-1.7H17L19.5-.2V15L17 16.5H-17L-19.5 15V-.2Z" fill="${isSel ? '#e1efde' : '#faf6e8'}" stroke="${isSel ? '#527b60' : '#bdba9e'}" stroke-width=".65"/>
-        <svg class="tac-army-portrait" x="-18.4" y="-.8" width="14.5" height="14.5" viewBox="0 0 120 120" aria-hidden="true">${portraitSVG(general)}</svg>
+        ${isSel ? `<path class="tac-army-selection" aria-hidden="true" d="M-13-3H-21V4H-19V-1H-13ZM13-3H21V4H19V-1H13ZM-13 18H-21V11H-19V16H-13ZM13 18H21V11H19V16H13Z" fill="#a13a2c" stroke="#fff6da" stroke-width="1.2" paint-order="stroke"/>` : ''}
+        <svg class="tac-army-portrait" x="-18.4" y="-.8" width="14.5" height="14.5" viewBox="0 0 120 120" aria-hidden="true">${portraitSVG(general, { year: s.game.year })}</svg>
         <text class="tac-army-name" x="-3" y="2.9" dominant-baseline="central" text-anchor="start" font-size="6.6" textLength="${nameWidth}" lengthAdjust="spacingAndGlyphs" fill="#293b30">${escapeHtml(general.name)}</text>
         ${ours ? `<g class="tac-army-action-seal" aria-label="${action}" transform="translate(${nameWidth - 2.2} 2.9)">
           <rect x="0" y="-3.2" width="6.4" height="6.4" rx=".7" fill="${occupant.ap ? '#197044' : '#646968'}"/>

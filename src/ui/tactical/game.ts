@@ -402,6 +402,7 @@ export class TacticalController {
   private playCommandAct(prior: TacticalState, command: Command, message: string, fallen: Map<string, Element>): void {
     const plan = planAct(prior, command, message);
     const stage = this.root.querySelector<HTMLElement>('.tac-map-stage');
+    if (command.type === 'army' && command.action === 'wait') return;
     if (!stage || !this.svg) return;
     const strike = playStrike(stage, this.svg, prior, this.state, command, fallen);
     this.actCleanup = strike ?? playAct(stage, this.svg, plan);
@@ -968,7 +969,7 @@ export class TacticalController {
     }).join('')
       : '<p class="realm-empty">暂无城池，可指挥部队夺城。</p>';
     this.realmBody.querySelector('#realm-gen-list')!.innerHTML = generals.length ? generals.map(({ general, armyId, cityId, hasActed, status, location }) =>
-      `<button class="realm-row${hasActed ? ' is-acted' : ''}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" aria-label="${escapeHtml(general.name)}，${status}，${escapeHtml(location)}" title="${status} · ${armyId ? '定位并指挥所属部队' : cityId ? '定位所在城池' : '查看武将'}"><span class="realm-general-name"><span aria-hidden="true">${avatarHTML(general, game.factions[fid]?.color ?? null, 18)}</span><b>${escapeHtml(general.name)}</b></span><small>${escapeHtml(location)}</small></button>`).join('')
+      `<button class="realm-row${hasActed ? ' is-acted' : ''}${armyId && armyId === this.selection.army ? ' active' : ''}" data-realm-gen="${general.id}" aria-label="${escapeHtml(general.name)}，${status}，${escapeHtml(location)}" title="${status} · ${armyId ? '定位并指挥所属部队' : cityId ? '定位所在城池' : '查看武将'}"><span class="realm-general-name"><span aria-hidden="true">${avatarHTML(general, game.factions[fid]?.color ?? null, 18, '', undefined, { year: game.year })}</span><b>${escapeHtml(general.name)}</b></span><small>${escapeHtml(location)}</small></button>`).join('')
       : '<p class="realm-empty">麾下暂无可列出的武将。</p>';
     this.realmBody.querySelector<HTMLElement>('#realm-army-panel')!.hidden = this.realmView !== 'armies';
     this.realmBody.querySelector('#realm-army-list')!.innerHTML = field.length ? field.map(a =>

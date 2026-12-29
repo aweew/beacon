@@ -109,10 +109,10 @@ const fxTarget = (plan: ActPlan): string => {
   if (!plan.at) return '';
   const p = hexPixel(plan.at);
   const pulse = plan.kind === 'civic' ? '#b8862d' : plan.color;
-  return `<circle class="tac-fx-pulse" cx="${p.x}" cy="${p.y}" r="8" fill="none" stroke="${pulse}" stroke-width="3">`
+  const ring = plan.kind === 'move' ? '' : `<circle class="tac-fx-pulse" cx="${p.x}" cy="${p.y}" r="8" fill="none" stroke="${pulse}" stroke-width="3">`
     + `<animate attributeName="r" from="8" to="38" dur="0.9s" repeatCount="2"/>`
-    + `<animate attributeName="opacity" from=".85" to="0" dur="0.9s" repeatCount="2"/></circle>`
-    + `<text class="tac-fx-label" x="${p.x}" y="${p.y - 40}" text-anchor="middle">${escapeHtml(plan.label)}<animate attributeName="opacity" values="0;1;1;0" dur="1.9s" fill="freeze"/></text>`;
+    + `<animate attributeName="opacity" from=".85" to="0" dur="0.9s" repeatCount="2"/></circle>`;
+  return ring + `<text class="tac-fx-label" x="${p.x}" y="${p.y - 40}" text-anchor="middle">${escapeHtml(plan.label)}<animate attributeName="opacity" values="0;1;1;0" dur="1.9s" fill="freeze"/></text>`;
 };
 
 const marks = (step: number, total: number): string =>
