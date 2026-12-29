@@ -23,7 +23,7 @@ render();
 const rows = [...body.querySelectorAll<HTMLButtonElement>('button.treasure-row')];
 assert.deepEqual(rows.map(r => r.dataset.def).sort(), ['qinglong', 'redhare'].sort(), '目录只列本势力已出土宝物');
 assert.equal(visibleTreasures(state).length, 2);
-assert.match(body.textContent!, /天下宝物 19 件/, '汇总行给出出土进度');
+assert.match(body.textContent!, /天下宝物 30 件/, '汇总行给出出土进度');
 const qinglongRow = rows.find(r => r.dataset.def === 'qinglong')!;
 assert.match(qinglongRow.textContent!, /府库/);
 assert.match(rows.find(r => r.dataset.def === 'redhare')!.textContent!, new RegExp(general.name), '已佩行显示佩戴武将');
