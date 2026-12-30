@@ -690,8 +690,8 @@ const GEN_SEEDS: GenSeed[] = [
   { id: 'guotu', debutYear: 184, name: '郭图', lead: 42, war: 42, int: 78, pol: 62, charm: 50, skills: [] },
   // ----- 刘备 -----
   { id: 'liubei', name: '刘备', lead: 86, war: 72, int: 74, pol: 82, charm: 95, skills: ['guli'] },
-  { id: 'guanyu', name: '关羽', lead: 92, war: 97, int: 78, pol: 62, charm: 82, skills: ['wushuang'] },
-  { id: 'zhangfei', name: '张飞', lead: 82, war: 98, int: 42, pol: 30, charm: 42, skills: [] },
+  { id: 'guanyu', name: '关羽', lead: 92, war: 97, int: 78, pol: 62, charm: 91, skills: ['wushuang'] },
+  { id: 'zhangfei', name: '张飞', lead: 82, war: 98, int: 65, pol: 30, charm: 42, skills: [] },
   { id: 'jianyong', name: '简雍', lead: 39, war: 40, int: 74, pol: 70, charm: 85, skills: [] },
   { id: 'mizhu', debutYear: 184, name: '糜竺', lead: 43, war: 46, int: 66, pol: 80, charm: 80, skills: [] },
   // ----- 孙坚 -----
@@ -914,11 +914,13 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
 
   const garrisons = { ...OPENING_GARRISONS };
   if (scenario === 'heroes') {
-    // 群雄各据一城，原有驻将随主公归并。新势力首位驻将即君主。
+    // 曹操、袁绍各守两城，其余势力的驻将随主公归并。
     const seats: Record<string, [owner: FactionId, officers: string[]]> = {
-      xuchang: ['cao', [...garrisons.chenliu, ...garrisons.xuchang]],
+      xuchang: ['cao', ['caocao', ...garrisons.xuchang]],
+      chenliu: ['cao', garrisons.chenliu.filter(id => id !== 'caocao')],
       julu: ['huangjin', [...garrisons.julu, ...garrisons.puyang, ...garrisons.wancheng, ...garrisons.xiangyang]],
-      zhuo: ['yuan', [...garrisons.zhuo, ...garrisons.pingyuan, ...garrisons.nanpi]],
+      zhuo: ['yuan', [...garrisons.zhuo, ...garrisons.nanpi]],
+      pingyuan: ['yuan', garrisons.pingyuan],
       jiangling: ['liu', [...garrisons.xiaopei, ...garrisons.xiapi]],
       chibi: ['sun', [...garrisons.changsha, ...garrisons.jianye, ...garrisons.wu, ...garrisons.kuaiji, ...garrisons.chaisang, ...garrisons.lujiang]],
       chengdu: ['liuyan', ['liuyan', 'liuzhang', 'wanglei', ...garrisons.langzhong, ...garrisons.jiangzhou,
@@ -966,6 +968,11 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
         delete garrisons[city.id];
       }
     }
+    // 新增据点只配少量守军，主力仍留在许昌和邺城。
+    for (const city of [cities.chenliu, cities.pingyuan]) {
+      city.garrison = 3000;
+      city.mix = apportionMix(city.garrison, recruitBias(city));
+    }
     // 副城和港口随关联主城，洛阳、宛城周边关隘随新守军。
     for (const city of Object.values(cities)) {
       const parent = city.mainId ?? city.linkId;
@@ -999,16 +1006,18 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
   for (const g of seeds) {
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
     const debutYear = debutYearOf(g.id, scenario, g.debutYear ?? 184);
+    const civil = Math.max(g.int, g.pol) > Math.max(g.lead, g.war);
+    const fighter = !civil && g.war >= g.lead + 6 && g.war >= 70;
     generals[g.id] = {
       id: g.id,
       name: g.name,
       debutYear,
       debutMonth: debutMonthOf(g.id, scenario),
       birthCityId: birthCityOf(g.id, scenario),
-      lead: g.lead,
-      war: g.war,
+      lead: fighter ? Math.max(1, g.lead - 2) : g.lead,
+      war: fighter && g.war < 99 ? Math.min(99, g.war + 2) : g.war,
       int: g.int,
-      pol: g.pol,
+      pol: civil ? Math.min(100, g.pol + 3) : Math.max(1, g.pol - 3),
       charm: g.charm,
       female: g.female,
       skills: skillsForGeneral(g.name),
@@ -1036,7 +1045,13 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
 
   const startingCities = Object.values(cities).filter(c => c.kind === 'city' && c.owner === playerFaction);
   if (!startingCities.length || !factions[playerFaction]) throw new Error('所选势力无法开局');
-  for (const city of startingCities) city.gold = 1000;
+  // 各势力均分开局金，余数按城池顺序分配。
+  for (const id of Object.keys(factions)) {
+    const owned = Object.values(cities).filter(c => c.kind === 'city' && c.owner === id);
+    owned.forEach((city, index) => {
+      city.gold = Math.floor(1500 / owned.length) + Number(index < 1500 % owned.length);
+    });
+  }
   const state: GameState = {
     rng,
     seed,
@@ -1067,9 +1082,9 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
     prestige: 0,
   };
   state.log.push(
-    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '群雄各据一城。刘焉与刘璋守成都，邓艾据江州，钟会据梓潼，孟获据建宁。' : '中平元年正月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
+    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '袁绍据邺城、平原。刘焉与刘璋守成都，邓艾据江州，钟会据梓潼，孟获据建宁。' : '中平元年正月，巨鹿张角以太平道聚众起义，自称天公将军，弟张宝、张梁号地公、人公将军。皆以黄巾为标志，世称「黄巾」。州郡震动，贼众已据巨鹿、濮阳、宛、襄阳，势倾冀荆。' },
     { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '孙坚驻赤壁，刘繇据建业，严白虎守吴郡，刘勋据庐江。' : '京师震动，遣皇甫嵩、朱儁、卢植分兵讨贼，诏天下州郡募义兵。群雄并起之局，自此时始。' },
-    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '张角据巨鹿，曹操守许昌，何进驻洛阳，张绣据宛城。刘表、黄祖、刘备分据襄阳、江夏、江陵。' : '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
+    { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '张角据巨鹿，曹操守许昌、陈留，何进驻洛阳，张绣据宛城。刘表、黄祖、刘备分据襄阳、江夏、江陵。' : '马腾据武威，韩遂守天水、长安，董卓坐镇晋阳。公孙瓒显兵幽燕，袁绍据邺、袁术据寿春、谯城、陶谦守徐州，各据形胜，坐拥文武，伺时而动。' },
     { year: state.year, month: state.month, kind: 'event', text: scenario === 'heroes' ? '荆南四郡各自为政，韩玄据长沙，赵范守桂阳，金旋领武陵，刘度镇零陵。' : '刘表镇江夏而抚荆南，刘焉据成都，张鲁保汉中、陈仓，士燮守交趾，公孙度起辽东——群雄各拥土地，观天下之变。' },
     { year: state.year, month: state.month, kind: 'event', text: `你执掌${factions[playerFaction].name}，据${startingCities.map(c => c.name).join('、')}。当此乱世，何以图之？` },
   );

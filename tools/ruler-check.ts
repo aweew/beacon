@@ -11,10 +11,10 @@ for (const scenario of ['classic', 'heroes'] as const) {
   for (const id of factions) {
     const { game, realm } = createTacticalGame(undefined, scenario, id);
     const cities = factionCities(game, id);
-    if (scenario === 'heroes') assert.equal(cities.length, 1, id + '仅领一座主城');
+    if (scenario === 'heroes') assert.equal(cities.length, ['cao', 'yuan'].includes(id) ? 2 : 1, id + '开局城数');
     assert.equal(game.playerFaction, id);
     assert.equal(homeCity(game)?.owner, id);
-    for (const city of cities) assert.equal(city.gold, city === homeCity(game) ? 3000 : 1000);
+    assert.equal(cities.reduce((sum, city) => sum + city.gold, 0), 1500);
     if (id === 'liu') assert.equal(homeCity(game)?.id, scenario === 'heroes' ? 'jiangling' : 'xiaopei');
     assert.equal(game.stats.maxCities, cities.length);
     assert.equal(realm.ap, cities.length + 3);

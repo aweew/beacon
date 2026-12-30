@@ -33,6 +33,14 @@ for (const scenario of ['classic', 'heroes'] as const) {
   const unaffiliated = generals.filter(g => !g.faction);
   assert.equal(Object.keys(game.factions).length, scenario === 'heroes' ? 32 : 17);
   if (scenario === 'heroes') {
+    for (const [owner, capital, second] of [['cao', 'xuchang', 'chenliu'], ['yuan', 'zhuo', 'pingyuan']]) {
+      const city = game.cities[second];
+      assert.equal(game.cities[capital].owner, owner);
+      assert.equal(city.owner, owner);
+      assert.ok(city.neighbors.includes(capital));
+      assert.equal(city.garrison, 3000);
+      assert.equal(Object.values(city.mix).reduce((sum, count) => sum + count, 0), city.garrison);
+    }
     assert.deepEqual(cities.filter(c => c.kind === 'city' && c.owner === 'liubiao').map(c => c.id).sort(), ['xiangyang']);
     for (const [lord, city] of Object.entries({
       liuyan: 'chengdu', dengai: 'jiangzhou', zhonghui: 'zitong', menghuo: 'weixian',
@@ -64,7 +72,7 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   assert.ok(!game.factions.han);
   assert.deepEqual(cities.filter(c => !c.owner).map(c => c.id), scenario === 'heroes' ? [
-    'pingyuan', 'nanpi', 'puyang', 'xiaopei', 'chenliu', 'qiao', 'changan', 'chencang',
+    'nanpi', 'puyang', 'xiaopei', 'qiao', 'changan', 'chencang',
     'yiling', 'kuaiji', 'chaisang', 'langzhong', 'yongan',
   ] : []);
   for (const city of cities.filter(c => !c.owner)) {
@@ -93,8 +101,9 @@ for (const scenario of ['classic', 'heroes'] as const) {
     assert.ok(cities.some(c => c.kind === 'city' && c.owner === faction.id), `${faction.name}保有开局城池`);
   }
   for (const [city, names] of Object.entries({
-    chenliu: scenario === 'heroes' ? [] : ['曹操', '夏侯渊', '曹洪', '程昱'],
-    xuchang: scenario === 'heroes' ? ['曹操', '夏侯渊', '曹洪', '程昱', '夏侯惇', '曹仁', '曹纯', '乐进'] : ['夏侯惇', '曹仁', '乐进'],
+    chenliu: scenario === 'heroes' ? ['夏侯渊', '曹洪', '程昱'] : ['曹操', '夏侯渊', '曹洪', '程昱'],
+    xuchang: scenario === 'heroes' ? ['曹操', '夏侯惇', '曹仁', '曹纯', '乐进'] : ['夏侯惇', '曹仁', '乐进'],
+    pingyuan: ['颜良', '许攸', '郭图'],
     wuwei: scenario === 'heroes' ? ['马腾', '马超', '马岱', '庞德', '马休'] : ['马腾', '庞德', '马玩'],
     tianshui: scenario === 'heroes' ? ['韩遂', '阎行', '成公英', '马玩'] : ['韩遂', '阎行', '成公英'],
   })) {
