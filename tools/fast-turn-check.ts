@@ -63,8 +63,11 @@ try {
   assert.deepEqual(JSON.parse(serialize(view.state)), expectedState, '界面结算与逐步执行一致');
   assert.deepEqual(JSON.parse(serialize(loadGame(window.localStorage)!)), expectedState, '自动档完整恢复本回合');
   console.log(`第七个月 ${prepared.aiArmyIds.length} 队，点击至结束 ${elapsed} ms（jsdom），存档与地图刷新各一次`);
-  // 独立从季末下令，验证四次月结与跨年，日常重绘不得重播。
-  for (const [month, season, note] of [[3, '夏', '四月收金'], [6, '秋', '十月可多收粮'], [9, '冬', '十月收粮'], [12, '春', '四月可多收金']] as const) {
+  // 从前一个月下令，换季和收成各播一次，日常重绘不得重播。
+  for (const [month, title, note] of [
+    [2, '春', '四月可多收金'], [3, '金', '四月收金'], [5, '夏', '夏日'],
+    [8, '秋', '十月可多收粮'], [9, '米', '十月收米'], [11, '冬', '冬日'],
+  ] as const) {
     view.state = createTacticalGame(42);
     view.state.game.month = month;
     controller['render']();
@@ -75,7 +78,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, 5));
     }
     const banner = root.querySelector('.season-scroll')!;
-    assert.equal(banner.querySelector('b')!.textContent, season);
+    assert.equal(banner.querySelector('b')!.textContent, title);
     assert.ok(banner.textContent!.includes(note));
     controller['render']();
     assert.equal(root.querySelector('.season-scroll'), banner);

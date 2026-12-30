@@ -1,5 +1,5 @@
 import { openRankPath } from './rank-path';
-import { playSeasonChange } from './season';
+import { monthScroll, playMonthScroll } from './season';
 import { fmtNum } from '../../core/format';
 import { debutDateText, hasDebuted } from '../../core/general-origins';
 import { factionLord, homeCity, rulerChoices } from './rulers';
@@ -491,7 +491,6 @@ export class TacticalController {
         if (this.actFx?.classList.contains('strike')) this.clearAct();
         // 只为我方受击暂停批处理，保留这一击之前的兵力和坐标。
         const replay: { prior?: TacticalState; command?: Command } = {};
-        const previousSeason = SEASON[this.state.game.month - 1];
         this.state = advanceAiBatch(this.state, 12, (draft, order) => {
           const at = order.at;
           if (!at || !['attack', 'tactic'].includes(order.action)) return false;
@@ -520,9 +519,10 @@ export class TacticalController {
         if (turnTitle && !this.state.game.winner) turnTitle.textContent = '军帐 · 我军行动';
         this.save();
         this.render();
-        if (!this.state.game.winner && previousSeason !== SEASON[this.state.game.month - 1]) {
+        const scroll = monthScroll(this.state.game);
+        if (!this.state.game.winner && scroll) {
           this.clearAct();
-          this.actCleanup = playSeasonChange(this.root, this.state.game);
+          this.actCleanup = playMonthScroll(this.root, this.state.game, scroll);
         }
       } catch (error) { this.paused = true; this.message = `敌军行动暂停：${error instanceof Error ? error.message : '未知错误'}。可导出当前存档。`; this.render(); }
     }, delay);
