@@ -46,7 +46,7 @@ for (const [category, actions] of Object.entries({
   assert.deepEqual(Array.from(app.querySelectorAll<HTMLElement>('.tac-command-sheet:not([hidden]) button'),
     button => button.dataset.internal ?? button.dataset.ui), actions);
   if (category === 'search') {
-    assert.equal(app.querySelector('.search-advice'), null);
+    assert.ok(app.querySelector('#tac-group-search .search-advice + .command-group'));
     assert.ok(app.querySelector('[data-internal="search"]:enabled'));
   } else {
     assert.equal(app.querySelector('.search-advice'), null);

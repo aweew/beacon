@@ -388,10 +388,7 @@ export class TacticalController {
       timers.push(setTimeout(() => {
         // 核心返回独立战局。过程结束前，界面和自动档都保留原值。
         this.acceptCommand(command, result);
-        const advice = command.type === 'internal' && command.action === 'search'
-          ? searchAdvice(this.state.game, this.state.game.cities[command.cityId]) : null;
         scene.reveal({
-          counsel: advice ? `军师 · ${advice.advisor.name}　${advice.search ? '此地或有贤才，可继续搜访。' : '暂未听闻其他贤才。'}${advice.treasure ? '不妨寻宝。' : '暂缓寻宝。'}` : undefined,
           ok: true, message: result.message,
           highlights: [...discoveries.map(g => discoveryHighlight(g, result.state.game)), ...highlights],
           onEnlist: command.type === 'internal' && command.action === 'search'
@@ -966,7 +963,10 @@ export class TacticalController {
           ].join(''),
         };
         const tabs = DECK_CATS.map(([id, label, ic]) => `<button type="button" id="tac-cat-${id}" data-cat="${id}" aria-controls="tac-group-${id}" aria-expanded="${this.deckCat === id}" class="${this.deckCat === id ? 'active' : ''}">${icon(ic)}<span>${label}</span></button>`).join('');
-        const panels = DECK_CATS.map(([id]) => `<section class="tac-command-sheet" id="tac-group-${id}" aria-labelledby="tac-cat-${id}"${this.deckCat === id ? '' : ' hidden'}><div class="command-group" data-cat="${id}"${this.deckCat === id ? '' : ' hidden'}>${groups[id]}</div></section>`).join('');
+        const advice = this.deckCat === 'search' ? searchAdvice(game, c) : null;
+        const counsel = advice ? `<div class="search-advice">${avatarHTML(advice.advisor, game.factions[game.playerFaction].color, 30)}
+          <div><b>军师 · ${escapeHtml(advice.advisor.name)}</b>${advice.search ? '此地或有贤才，宜搜索。' : '暂未听闻贤才。'}${advice.treasure ? '不妨寻宝。' : '暂缓寻宝。'}</div></div>` : '';
+        const panels = DECK_CATS.map(([id]) => `<section class="tac-command-sheet" id="tac-group-${id}" aria-labelledby="tac-cat-${id}"${this.deckCat === id ? '' : ' hidden'}>${id === 'search' ? counsel : ''}<div class="command-group" data-cat="${id}"${this.deckCat === id ? '' : ' hidden'}>${groups[id]}</div></section>`).join('');
         controls = `<div class="command-ops"><nav class="command-tabs" aria-label="城池军令">${tabs}</nav>${panels}${preview}${side}</div>`;
       }
     } else {
