@@ -195,7 +195,7 @@ check('兵临城下：开发与征兵减半，友军、远敌和溃军不影响'
       const gain = normal.state.game.cities[city.id][key] - city[key];
       const half = reduced.state.game.cities[city.id][key] - city[key];
       assert.equal(half, Math.floor(gain / 2));
-      assert.match(reduced.message, /兵临城下/);
+      assert.match(reduced.message, action === 'conscript' ? /兵临城下，收益减半/ : /因城池被围，收益减半/);
       assert.equal(reduced.state.game.cities[city.id].gold, normal.state.game.cities[city.id].gold);
       assert.equal(reduced.state.game.cities[city.id].food, normal.state.game.cities[city.id].food);
       if (action === 'conscript') assert.equal(city.population - reduced.state.game.cities[city.id].population, half);

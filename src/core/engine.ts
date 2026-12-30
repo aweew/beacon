@@ -397,18 +397,20 @@ export function actInternal(s: GameState, cityId: string, kind: InternalKind, ge
   const bonus = Math.floor(effStats(s, g).pol / 25);
   const gain = Math.floor(Math.min(cap - c[kind], base + bonus) / (isPenalized ? 2 : 1));
   c[kind] += gain;
-  const label = { commerce: '商业', agriculture: '农业', defense: '城防' }[kind];
-  let extra = isPenalized ? '，兵临城下，收益减半' : besieged ? actionSkillNote(g, 'zhulei') : '';
+  const [action, label] = { commerce: ['兴商', '商业'], agriculture: ['屯田', '农业'], defense: ['修城', '城防'] }[kind];
+  let extra = isPenalized ? '。因城池被围，收益减半' : besieged ? actionSkillNote(g, 'zhulei') : '';
   if (kind === 'commerce' && g.skills.includes('tongshang')) {
     c.gold += gain * 2;
-    extra += `，通商，金 +${gain * 2}`;
+    extra += `。「通商」额外带来 ${gain * 2} 金`;
   }
   if (kind === 'agriculture' && g.skills.includes('kenzhi')) {
     c.food += gain * 5;
-    extra += `，垦殖，粮 +${gain * 5}`;
+    extra += `。「垦殖」额外获得 ${gain * 5} 粮草`;
   }
   g.acted = true;
-  const msg = `${g.name} 于${c.name}，${label} +${gain}（基础 ${base} + 政治 ${bonus}${extra}）${civicEvent(s, c)}`;
+  const detail = gain === base + bonus && bonus > 0 ? `+${base}（政+${bonus}）` : `+${gain}`;
+  const limit = gain < base + bonus && !isPenalized ? '（已达上限）' : '';
+  const msg = `${c.name} · ${g.name}${action}，${label} ${detail}${limit}${extra}${civicEvent(s, c)}。`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
