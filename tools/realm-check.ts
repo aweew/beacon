@@ -106,7 +106,7 @@ capital.gold = 99;
 capital.food = 199;
 controller['render']();
 const poorState = serialize(opening);
-for (const action of ['commerce', 'search', 'settle']) {
+for (const action of ['commerce', 'settle']) {
   click(`[data-internal="${action}"]`);
   const error = root.querySelector('.tac-command-error[open]')!;
   assert.match(error.textContent!, action === 'settle' ? /粮不足.*还差 1 粮/ : /钱不足.*还差 1 金/);
@@ -156,8 +156,7 @@ click('.rank-link');
 assert.equal(root.querySelectorAll('.rank-path tbody tr').length, 15);
 assert.match(root.querySelector('.rank-path [aria-current]')!.textContent!, /当前/);
 assert.match(root.querySelector('.rank-path')!.textContent!, /还差.*功勋/);
-click('[data-career="civil"]');
-assert.match(root.querySelector('.rank-path')!.textContent!, /尚书令.*司徒.*丞相/s);
+assert.equal(root.querySelector('[data-career]'), null);
 assert.equal(root.querySelector('.rank-summary button'), null);
 click('.rank-path .tac-dialog-close');
 assert.ok(profile.isConnected);
@@ -173,7 +172,7 @@ candidate.rank = 'civil-14';
 candidate.merit = 460;
 click(`.tac-side [data-gid="${candidate.id}"]`);
 click('.rank-link');
-assert.equal(root.querySelector('[data-career="civil"]')!.getAttribute('aria-pressed'), 'true');
+assert.match(root.querySelector('.rank-path')!.textContent!, /尚书令.*司徒.*丞相/s);
 click('.rank-summary button');
 assert.match(profile.querySelector('.rank-tag')!.textContent!, /丞相/);
 assert.equal(loadGame(dom.window.localStorage)!.game.generals[candidate.id].rank, 'civil-15');

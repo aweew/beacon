@@ -23,7 +23,7 @@ assert.match(app.querySelector('.date-line > .fac + .date-badge')?.textContent ?
 // 日期与地图共用战役月份，换季无需额外操作
 const calendar = controller as unknown as { state: import('../src/core/tactical/types').TacticalState; renderTopinfo(): void };
 const startMonth = calendar.state.game.month;
-for (const [index, season] of Array.from('春春春夏夏夏秋秋秋冬冬冬').entries()) {
+for (const [index, season] of Array.from('冬冬春春春夏夏夏秋秋秋冬').entries()) {
   calendar.state.game.month = index + 1;
   calendar.renderTopinfo();
   assert.equal(app.dataset.season, season);
@@ -46,7 +46,7 @@ for (const [category, actions] of Object.entries({
   assert.deepEqual(Array.from(app.querySelectorAll<HTMLElement>('.tac-command-sheet:not([hidden]) button'),
     button => button.dataset.internal ?? button.dataset.ui), actions);
   if (category === 'search') {
-    assert.match(app.querySelector('.search-advice')!.textContent!, /军师 · 卢植/);
+    assert.equal(app.querySelector('.search-advice'), null);
     assert.ok(app.querySelector('[data-internal="search"]:enabled'));
   } else {
     assert.equal(app.querySelector('.search-advice'), null);
@@ -627,11 +627,9 @@ pointer('pointerdown', 100, 100); pointer('pointerdown', 200, 100, 2);
 pointer('pointermove', 240, 100, 2); pointer('pointerup', 240, 100, 2);
 pointer('pointermove', 120, 100); pointer('pointerup', 120, 100);
 assert.ok(!app.querySelector('.command-preview, .tac-march-route'), '双指缩放及剩余单指平移不生成军令');
-click('[data-ui="panel-toggle"]');
-assert.ok(app.classList.contains('tac-panel-open'));
-esc();
+assert.equal(app.querySelector('[data-ui="panel-toggle"]'), null);
 assert.ok(!app.classList.contains('tac-panel-open'));
-for (const [width, height] of [[1156, 740], [390, 400], [592, 280]]) {
+for (const [width, height] of [[956, 440], [667, 375], [1156, 740], [390, 400], [592, 280]]) {
   svg.getBoundingClientRect = () => ({ width, height, x: 0, y: 0, top: 0, left: 0, right: width, bottom: height, toJSON: () => ({}) });
   click('[data-ui="overview"]');
   const [x, y, w, h] = svg.getAttribute('viewBox')!.split(' ').map(Number);

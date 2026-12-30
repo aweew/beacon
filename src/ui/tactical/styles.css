@@ -266,7 +266,18 @@
   .tech-tier { display:none; }
   .tech-dialog .tech-desc { letter-spacing:-.2px; }
 }
-@media (max-width:539px) {
+@media (max-width:539px), (orientation:portrait) {
+  .tactical-app .tac-dialog.tech-dialog { --dialog-pad:10px; --font-size-body:13px; }
+  .tech-dialog[open] { display:flex; flex-direction:column; }
+  .tech-dialog .tac-dialog-header { flex:none; }
+  .tech-header { display:grid; gap:4px; }
+  .tech-tree { grid-template-columns:minmax(0,1fr); overflow:auto; min-height:0; --link:5px; gap:14px; }
+  .tech-columns { display:none; }
+  .tech-branch-head { padding:6px 8px; }
+  .tech-branch .tech-branch-name { justify-content:space-between; }
+  .tech-node { padding:6px 8px; gap:5px; min-height:0; }
+  .tech-node-top,.tech-dialog .tech-desc { flex-wrap:wrap; gap:6px; line-height:1.4; letter-spacing:0; }
+  .tech-node button { min-height:30px; }
   .tech-branch,.tech-branch-nodes { grid-template-columns:minmax(0,1fr); }
   .tech-branch-name { display:flex; gap:8px; }
   .tech-node::before,.tech-node + .tech-node::after { display:none; }
