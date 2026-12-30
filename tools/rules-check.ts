@@ -47,7 +47,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(42);
   assert(s.generals.caocao.rank === 'qianjiang', '曹操（统96）初授偏将军');
-  assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统82）初授校尉');
+  assert(s.generals.zhangfei.rank === 'xiaowei', '张飞（统80）初授校尉');
   assert(s.generals.xunyu.rank === 'common', '荀彧尚未登场，保持白身');
   assert(s.generals.zhugeliang.rank === 'common', '在野诸葛亮为白身');
   assert(initialRankFor(90) === 'qianjiang' && initialRankFor(80) === 'xiaowei' && initialRankFor(70) === 'duwei' && initialRankFor(60) === 'junsima' && initialRankFor(50) === 'dubo', '授官阈值：88/78/70/60 分界');
@@ -179,7 +179,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(salary === 20, '陈留月俸 20 钱（偏6+校4+校4+长史6）');
   c.gold = 1000;
   const polSum = cityGenerals(s, 'chenliu').reduce((t, g) => t + g.pol, 0);
-  const income = Math.round(c.commerce / 20 + polSum / 40) * 12;
+  const income = Math.round(c.commerce / 20 + polSum / 40) * 12 + Math.round(c.population * .012);
   s.month = 3;
   const before = c.gold;
   endTurn(s);
@@ -268,20 +268,20 @@ const assert = (cond: boolean, msg: string): void => {
   assert(s.log.some((l) => l.text.includes('积功迁')), '迁转写入军情');
 }
 
-// ---------- 魅力：募兵越多、忠诚增长越快 ----------
+// ---------- 统武影响募兵、魅力影响忠诚 ----------
 {
   const s = createNewGame(7);
   const c = s.cities.chenliu;
   c.gold = 1000;
   c.food = 1000;
   const g = s.generals.caohong;
-  g.charm = 20;
+  g.lead = g.war = 20;
   const r1 = actConscript(s, 'chenliu', 'caohong');
-  assert(r1.ok && /募兵 (\d+) 人/.exec(r1.msg)?.[1] === '1402', '募兵数含魅力加成（魅力20 → 1402）');
+  assert(r1.ok && /募兵 \d+ 人/.test(r1.msg), '低统武仍能募兵');
   g.acted = false;
-  g.charm = 100;
+  g.lead = g.war = 100;
   const r2 = actConscript(s, 'chenliu', 'caohong');
-  assert(r2.ok && /募兵 (\d+) 人/.exec(r2.msg)?.[1] === '1642', '魅力越高募兵越多（魅力100 → 1642）');
+  assert(r2.ok && Number(r2.msg.match(/募兵 (\d+)/)?.[1]) - Number(r1.msg.match(/募兵 (\d+)/)?.[1]) === 560, '统武各增80，多募560');
 
   const s2 = createNewGame(7);
   const g2 = s2.generals.caohong;
@@ -344,11 +344,12 @@ const assert = (cond: boolean, msg: string): void => {
   const jieliang = cityGenerals(s3, 'chenliu').some((g) => g.faction === 'cao' && g.skills.includes('jieliang'));
   const upkeep = Math.ceil((c3.garrison + c3.reserve) / 150 * (jieliang ? .9 : 1));
   const agri = Math.round(c3.agriculture / 8);
+  const populationFood = Math.round(c3.population * .012) * 2;
   assert(advisorProvision(s3, 'cao') === 108, '粮秣 = 智力/10 四舍五入（卢植智86 → 9 × 12）');
-  assert(foodDelta(s3) === (agri + 9) * 12 - upkeep, '十月入粮含军师粮秣（+108/城）');
+  assert(foodDelta(s3) === (agri + 9) * 12 + populationFood - upkeep, '十月入粮含军师粮秣（+108/城）');
   const s4 = isolate(7);
   actAppointAdvisor(s4, 'caohong');
-  assert(advisorProvision(s4, 'cao') === 60 && foodDelta(s4) === (agri + 5) * 12 - upkeep, '所任军师变更粮秣（曹洪智54 → +60/城）');
+  assert(advisorProvision(s4, 'cao') === 60 && foodDelta(s4) === (agri + 5) * 12 + populationFood - upkeep, '所任军师变更粮秣（曹洪智54 → +60/城）');
 }
 
 // ---------- 武将录：综合战力与排行 ----------
@@ -375,7 +376,7 @@ const assert = (cond: boolean, msg: string): void => {
   // 排行：默认综合战力降序，前三为曹营/周瑜/关羽一线强员（差距悬殊，不受浮动影响）
   const top3 = by('power', 'desc').slice(0, 3).map((g) => g.id);
   assert(top3[0] === 'caocao', '综合战力榜首为曹操');
-  assert(top3.includes('zhouyu') && top3.includes('dengai'), '综合战力前三含周瑜、邓艾');
+  assert(top3.includes('zhouyu') && top3.includes('guanyu'), '综合战力前三含周瑜、关羽');
   // 武力排行：吕布武力 100 独占榜首；升序之末为吕布，最低值随扩展名录计算；
   // 同武力（张角/邓茂皆 34）先比综合战力，张角居前
   assert(by('war', 'desc')[0].id === 'lvbu', '武力降序榜首为吕布');
@@ -524,8 +525,8 @@ const assert = (cond: boolean, msg: string): void => {
     if (g.faction === null && g.debutYear <= t.year) g.dead = true;
   }
   const gold = t.cities.xuchang.gold;
-  t.rng.int = () => 99; // 固定空手而归事件，验证搜索费
-  assert(actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold - 100, '只剩未登场人才时仍可搜索事件并扣费');
+  t.rng.int = () => 99; // 固定空手而归事件，验证免费搜索
+  assert(actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold, '只剩未登场人才时仍可免费搜索事件');
   t.year = 228;
   assert(freeGenerals(t).some((g) => g.id === 'jiangwei'), '姜维在228年进入人才池');
   assert(t.generals.jiangwei.birthCityId !== 'xuchang' && !freeGenerals(t, 'xuchang').some((g) => g.id === 'jiangwei'), '姜维只在出生城市进入搜索池');

@@ -11,6 +11,7 @@ export interface ActionOutcome {
   ok: boolean;
   message: string;
   highlights: Highlight[];
+  counsel?: string;
   onEnlist?: (generalId: string) => void;
 }
 
@@ -141,6 +142,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     const report = result.message.replace(/^第\s*\d+\s*(?:回合|旬)\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
       ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
+      ${result.counsel ? `<p class="search-advice">${escapeHtml(result.counsel)}</p>` : ''}
       ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
     if (hasRecruitChoice) {
       const heading = dialog.querySelector<HTMLElement>('.action-reward h2')!;

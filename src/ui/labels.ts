@@ -16,7 +16,7 @@ export function nodeLabel(c: City): string {
   return c.kind === 'city' ? tierOfCity(c).name : NODE_KIND_LABEL[c.kind];
 }
 
-export const SEASON = ['春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬', '冬', '冬'];
+export const SEASON = ['冬', '冬', '春', '春', '春', '夏', '夏', '夏', '秋', '秋', '秋', '冬'];
 
 export const RARITY: Record<string, { label: string; cls: string }> = {
   rare: { label: '上品', cls: 'rar-rare' },

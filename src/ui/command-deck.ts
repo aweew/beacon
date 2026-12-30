@@ -99,7 +99,7 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
       { id: 'settle', name: '安民', desc: '粮200', enabled: ready > 0 && c.food >= 200 },
     ],
     search: [
-      { id: 'search', name: '搜索', desc: '钱100', enabled: ready > 0 && c.gold >= 100 },
+      { id: 'search', name: '搜索', desc: '免费', enabled: ready > 0 },
       { id: 'seektreasure', name: '寻宝', desc: '钱150', enabled: ready > 0 && c.gold >= 150 },
     ],
     military: [

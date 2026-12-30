@@ -22,8 +22,8 @@ for (let i = 0; i < 12; i++) {
   city.reserve = i * 101;
   const factor = officers.some(g => g.skills.includes('jieliang')) ? .9 : 1;
   const foodCost = Math.ceil((city.garrison + city.reserve) / 100 * factor);
-  const harvest = Math.round(city.agriculture / 2) * 12 + advisorProvision(game, 'cao');
-  const tax = Math.round(city.commerce / 20 + officers.reduce((sum, g) => sum + g.pol, 0) / 40) * 12;
+  const harvest = Math.round(city.agriculture / 2) * 12 + advisorProvision(game, 'cao') + Math.round(city.population * .012) * 2;
+  const tax = Math.round(city.commerce / 20 + officers.reduce((sum, g) => sum + g.pol, 0) / 40) * 12 + Math.round(city.population * .012);
   if (month === 10) city.food = 0;
   if (month === 4) city.gold = 0;
   state = settle(state);

@@ -1,5 +1,5 @@
 import { hasDebuted } from '../general-origins';
-import { actConscript, actInternal, advanceCalendar, annualYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
+import { actConscript, actInternal, advanceCalendar, annualYield, populationYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasDefender, hasSkill, hurt, record, recordUnderAttack } from './combat';
@@ -119,13 +119,13 @@ const finishTurn = (s: TacticalState): void => {
     }
     if (c.kind === 'city' && s.game.month === 4) {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
-      c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1));
+      c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1)) + populationYield(c);
       // 春耕提前收一小季军粮，与十月的屯田科技分别结算。
       if (gs.some(g => hasDebuted(s.game, g) && g.skills.includes('tuntian'))) c.food += Math.round(c.agriculture);
     }
     if (c.kind === 'city' && s.game.month === 10) {
       c.food += advisorProvision(s.game, c.owner);
-      c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1));
+      c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1)) + populationYield(c) * 2;
     }
     const ration = hasTech(s, c.owner, 'canglin') ? .9 : 1;
     const need = Math.ceil(ration * (c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
@@ -194,7 +194,16 @@ export const chooseArmyCommand = (s: TacticalState, a: Army): Extract<Command, {
     if ((c.owner !== a.faction || a.troops < 800 || a.morale <= 0 || a.food === 0) && !commandError(s, enter, a.faction)) return enter;
   }
   const retreat = a.morale < 20 || a.troops < 800 || a.food === 0 || a.weapon === 'supply';
-  const cityTargets = cities.filter(c => retreat ? c.owner === a.faction : c.owner !== a.faction);
+  // 行军时在队伍附近集结，攻城时只计算城外三格内可作战的友军。
+  const allies = Object.values(s.armies).filter(b => b.faction === a.faction && b.weapon !== 'supply' && b.morale >= 20 && b.troops >= 800 && b.food > 0);
+  const cityTargets = cities.filter(c => {
+    if (retreat) return c.owner === a.faction;
+    if (c.owner === a.faction) return false;
+    if (c.kind !== 'city' || !c.owner && !c.garrison && !c.reserve) return true;
+    const at = s.cityHex[c.id];
+    const nearby = allies.filter(b => distance(a, at) <= 3 ? distance(b, at) <= 3 : distance(a, b) <= 6);
+    return nearby.length >= 2 && nearby.reduce((sum, b) => sum + b.troops, 0) >= (c.garrison + c.reserve) * 1.2 + c.defense * 3;
+  });
   const targetCity = cityTargets.sort((x, y) => distance(a, s.cityHex[x.id]) - distance(a, s.cityHex[y.id]))[0];
   if (!retreat && targetCity && canAttack(s, a, s.cityHex[targetCity.id])) return { type: 'army', armyId: a.id, action: 'attack', at: s.cityHex[targetCity.id] };
   const nearestEnemy = enemies.sort((x, y) => distance(a, x) - distance(a, y))[0];

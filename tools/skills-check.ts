@@ -108,7 +108,7 @@ for (const [action, skill] of [['commerce', 'tongshang'], ['agriculture', 'kenzh
 }
 {
   const x = setup(); x.actor.skills = ['zhengxun']; x.city.garrison = 10000; x.city.mix = { inf: 10000, cav: 0, arc: 0, nav: 0 };
-  assert.ok(actTrain(x.state, x.city.id, 'arc', x.actor.id).ok); assert.equal(x.city.mix.arc, 5000); assert.equal(mixTotal(x.city.mix), 10000);
+  assert.ok(actTrain(x.state, x.city.id, 'arc', x.actor.id).ok); assert.equal(x.city.mix.arc, Math.floor((350 + x.actor.lead + x.actor.war) / 10) * 100); assert.equal(mixTotal(x.city.mix), 10000);
 }
 {
   const x = setup(); const y = setup(); y.actor.skills = ['fumin'];

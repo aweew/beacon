@@ -68,7 +68,7 @@ export function runAiTurn(s: GameState, fid: FactionId): void {
         const ratio = previewAttack(s, [{ fromId: c.id, troops: Math.min(c.garrison, myCap) }, ...joins.map((j) => ({ fromId: j.id, troops: Math.round(troopsOf(j) * .6) }))], t).ratio;
         const forecast = resolveSiege({ attackers: Math.min(c.garrison, myCap) + joins.reduce((sum, j) => sum + Math.round(troopsOf(j) * .6), 0),
           defenders: t.garrison + t.reserve, ratio, defense: t.defense, attackerMorale: c.morale, defenderMorale: t.morale, plan: 'balanced' });
-        if (forecast.captured && ratio > threshold && ratio > bestRatio) {
+        if ((t.kind !== 'city' || joins.length > 0) && forecast.captured && ratio > threshold && ratio > bestRatio) {
           best = t;
           bestRatio = ratio;
           bestJoins = joins;
@@ -163,7 +163,7 @@ function chooseAiAction(s: GameState, c: City): boolean {
   if (c.gold >= 150 && hiddenTreasuresIn(s, c.id).length && s.rng.chance(0.2)) {
     return actSearchTreasure(s, c.id).ok;
   }
-  if (freeGenerals(s).length && c.gold >= 100 && s.rng.chance(0.25)) {
+  if (freeGenerals(s).length && s.rng.chance(0.25)) {
     return actSearch(s, c.id).ok;
   }
   if (c.agriculture < 999) {
