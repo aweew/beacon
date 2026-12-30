@@ -178,18 +178,13 @@ export const FAR_VIEW_WIDTH = 2200;
 /** 再放大一档才显示山林草木，地表与水岸继续提供通行信息 */
 export const SCENERY_VIEW_WIDTH = FAR_VIEW_WIDTH * .8;
 
-/** 成都周边以浅色地表替代部分山丘图案，保留山路，外围十格逐渐恢复原密度。
+/** 山丘按坐标固定取样，中景保留近景的一部分，其余格子显示地形底色。
  * @param tile 当前地格
- * @param center 成都城址，缺失时沿用完整地形
- * @returns 省略图案时使用的地表颜色
+ * @param isClose 是否为近景
  */
-const sparseMountainSurface = (tile: Tile, center?: Hex): string | undefined => {
-  if (!center || tile.road || tile.cityId || (tile.ground !== 'mountain' && tile.ground !== 'hill')) return;
-  const d = distance(tile, center);
-  if (d >= 42) return;
-  // 交换坐标以独立于图案变体取样，平移和缩放时保留同一批山峰。
-  const fade = Math.min(1, (42 - d) / 10);
-  if (artVariant(tile.r, tile.q, 100) >= 65 * fade) return;
+const sparseMountainSurface = (tile: Tile, isClose: boolean): string | undefined => {
+  if (tile.cityId || (tile.ground !== 'mountain' && tile.ground !== 'hill')) return;
+  if (!tile.road && artVariant(tile.r, tile.q, 100) < (isClose ? 22 : 12)) return;
   return tile.ground === 'mountain' ? '#c9d2c2' : '#dfdeca';
 };
 
@@ -239,10 +234,15 @@ export const visibleMapTiles = (s: TacticalState, view: Viewport): Tile[] => {
   return visible;
 };
 
-/** 远观地格轮廓：顶点取整，缩略精度足够 */
-const hexOutline = (p: { x: number; y: number }): string => {
-  const w = 20.8, h = 12;
-  return `M${Math.round(p.x + w)} ${Math.round(p.y - h)}L${Math.round(p.x)} ${Math.round(p.y - 24)}L${Math.round(p.x - w)} ${Math.round(p.y - h)}L${Math.round(p.x - w)} ${Math.round(p.y + h)}L${Math.round(p.x)} ${Math.round(p.y + 24)}L${Math.round(p.x + w)} ${Math.round(p.y + h)}Z`;
+/** 同行连续地格只描外圈，省去内部共边。
+ * @param first 起始地格
+ * @param count 连续格数
+ */
+const terrainStrip = (first: Tile, count: number): string => {
+  const p = hexPixel(first), w = Number((Math.sqrt(3) * HEX_SIZE / 2).toFixed(3)), h = HEX_SIZE / 2;
+  const top = `l${w} -${h} ${w} ${h}`.repeat(count);
+  const bottom = `l-${w} ${h} -${w} -${h}`.repeat(count);
+  return `M${(p.x - w).toFixed(2)} ${p.y - h}${top}v${HEX_SIZE}${bottom}Z`;
 };
 
 /** 远观只画连片地貌和真实水系，省去零散地格的六角色块 */
@@ -251,9 +251,15 @@ const farTerrain = (s: TacticalState): string => {
   const cached = farTerrainCache.get(s);
   if (cached) return cached;
   const regions: Record<Ground, string[]> = { plain: [], forest: [], hill: [], mountain: [], water: [] };
-  for (const tile of Object.values(s.tiles)) {
-    const ground = tile.ground === 'water' ? 'water' : tile.base ?? tile.ground;
-    if (ground !== 'plain') regions[ground].push(hexOutline(hexPixel(tile)));
+  const tiles = Object.values(s.tiles);
+  /** 远景保留水系，陆地按区域底色合并 */
+  const region = (tile: Tile): Ground => tile.ground === 'water' ? 'water' : tile.base ?? tile.ground;
+  for (let i = 0; i < tiles.length;) {
+    const first = tiles[i], ground = region(first);
+    let end = i + 1;
+    while (end < tiles.length && tiles[end].r === first.r && tiles[end].q === first.q + end - i && region(tiles[end]) === ground) end++;
+    if (ground !== 'plain') regions[ground].push(terrainStrip(first, end - i));
+    i = end;
   }
   let result = `<rect x="-200" y="-200" width="20000" height="20000" fill="${MAP_PALETTE.plain}"/>`;
   for (const ground of ['forest', 'hill', 'mountain', 'water'] as const) {
@@ -380,7 +386,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   const pixelsPerUnit = cellWidth / (Math.sqrt(3) * HEX_SIZE);
   for (const tile of visible) {
     const key = hexKey(tile), p = hexPixel(tile), occupant = occupants.get(key), f = facilities.get(key);
-    const sparseSurface = sparseMountainSurface(tile, s.cityHex.chengdu);
+    const sparseSurface = sparseMountainSurface(tile, isClose);
     const surface = sparseSurface ?? (tile.ground === 'water' ? colors.water : 'transparent');
     const wash = isClose && sparseSurface ? ' opacity=".32"' : '';
     const points = polygon(tile);

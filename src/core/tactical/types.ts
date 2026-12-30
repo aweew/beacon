@@ -30,8 +30,8 @@ export type FacilityKind = 'barrier' | 'tower' | 'camp' | 'depot';
 export interface Facility extends Hex { id: string; faction: string; kind: FacilityKind; hp: number; progress: number; food: number }
 export interface Fire extends Hex { expires: number }
 export interface TacticalState {
-  /** 6 = 320×240 舆图与十五格城距；1–5 读取时迁移至现行布局 */
-  version: 1 | 2 | 3 | 4 | 5 | 6;
+  /** 7 = 400×300 舆图与二十格城距；1–6 读取时迁移至现行布局 */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   revision: number;
   game: GameState;
   width: number;

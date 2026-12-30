@@ -263,12 +263,12 @@ check('交互提示与规则一致：移动、攻击、入驻、待确认、更�
 });
 
 check('世界城市无重叠、所有道路落点有效', () => {
-  assert.equal(CITY_MIN_SEP, 15);
-  assert.equal(base.width, 320); assert.equal(base.height, 240);
-  assert.equal(Object.keys(base.tiles).length, 320 * 240);
+  assert.equal(CITY_MIN_SEP, 20);
+  assert.equal(base.width, 400); assert.equal(base.height, 300);
+  assert.equal(Object.keys(base.tiles).length, 400 * 300);
   assert.equal(new Set(Object.values(base.cityHex).map(hexKey)).size, Object.keys(base.game.cities).length);
   for (const c of Object.values(base.game.cities)) assert.equal(base.tiles[hexKey(base.cityHex[c.id])].cityId, c.id);
-  // 十五格距离至少 540 世界像素，城群之间保留集结与绕行空间
+  // 二十格距离至少 720 世界像素，城群之间保留集结与绕行空间
   const placed = Object.values(base.cityHex);
   for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(distance(placed[i], placed[j]) >= CITY_MIN_SEP, `城池间距不足${CITY_MIN_SEP}格`);
 });
@@ -483,8 +483,8 @@ check('旧档迁移：v1 密集布局读档即重铺，进度保留、部队设�
   const legacy = JSON.parse(serialize(s)) as TacticalState & { version: number };
   legacy.version = 1;
   const migrated = deserialize(JSON.stringify(legacy));
-  assert.equal(migrated.version, 6);
-  assert.equal(migrated.width, 320); assert.equal(migrated.height, 240);
+  assert.equal(migrated.version, 7);
+  assert.equal(migrated.width, 400); assert.equal(migrated.height, 300);
   assert.equal(migrated.game.year, s.game.year);
   assert.equal(migrated.game.cities.xuchang.mix.inf, s.game.cities.xuchang.mix.inf);
   const placed = Object.values(migrated.cityHex);
@@ -561,7 +561,7 @@ check('v5 扩图迁移：城边部队与设施保持相对位置、随机与资�
   assert.equal(migrated.game.rng.snapshot(), s.game.rng.snapshot());
   assert.equal(migrated.armies[a.id].troops, a.troops);
   assert.equal(serialize(s), original, '迁移不修改源战局');
-  assert.equal(serialize(deserialize(serialize(migrated))), serialize(migrated), 'v6 再读档不重复迁移');
+  assert.equal(serialize(deserialize(serialize(migrated))), serialize(migrated), 'v7 再读档不重复迁移');
 });
 check('扩图后自动档与三个手动档可同时保存，地格标记完整还原', () => {
   const dom = new JSDOM('', { url: 'http://localhost/', storageQuota: 5_000_000 });

@@ -63,16 +63,18 @@ export const deserialize = (raw: string): TacticalState => {
   const parsed = JSON.parse(raw) as TacticalState & { tileEncoding?: string };
   if (parsed?.tileEncoding !== undefined) {
     if (parsed.tileEncoding === 'row-major-v1') {
-      if (parsed.version !== 6 || parsed.width !== WORLD_WIDTH || parsed.height !== WORLD_HEIGHT ||
+      const validLayout = parsed.version === 6 && parsed.width === 320 && parsed.height === 240 ||
+        parsed.version === 7 && parsed.width === WORLD_WIDTH && parsed.height === WORLD_HEIGHT;
+      if (!validLayout ||
           !Array.isArray(parsed.tiles) || parsed.tiles.length !== parsed.width * parsed.height) throw new Error('地图地格编码无效');
       parsed.tiles = restoreTiles(parsed.tiles, parsed.width);
     } else if (parsed.tileEncoding === 'tuples-v1') parsed.tiles = restoreTiles(parsed.tiles);
     else throw new Error('地图地格编码无效');
     delete parsed.tileEncoding;
   }
-  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
-  // v1–v5 旧档先迁移为地理区域地形与十五格城距，再走统一校验
-  const s = parsed.version < 6 ? migrateLegacyLayout(parsed) : parsed;
+  if (!parsed || (parsed.version !== 1 && parsed.version !== 2 && parsed.version !== 3 && parsed.version !== 4 && parsed.version !== 5 && parsed.version !== 6 && parsed.version !== 7) || !parsed.game || !parsed.tiles || !parsed.cityHex || !parsed.armies || !parsed.facilities || !parsed.fires || !Array.isArray(parsed.messages) || !Array.isArray(parsed.aiArmyIds)) throw new Error('存档版本或结构无效');
+  // v1–v6 旧档先迁移为地理区域地形与二十格城距，再走统一校验
+  const s = parsed.version < 7 ? migrateLegacyLayout(parsed) : parsed;
   if (s.game.scenario !== 'heroes') s.game.scenario = 'classic';
   const integer = (n: unknown, max = Number.MAX_SAFE_INTEGER): boolean => Number.isSafeInteger(n) && Number(n) >= 0 && Number(n) <= max;
   if (!integer(s.turn) || !integer(s.revision) || !integer(s.nextId) || !integer(s.aiIndex) || !['player', 'ai'].includes(s.phase) || s.width !== WORLD_WIDTH || s.height !== WORLD_HEIGHT || typeof s.aiPrepared !== 'boolean' || !integer(s.landless)) throw new Error('存档回合无效');

@@ -33,16 +33,19 @@ for (const view of views) {
   });
   assert.deepEqual(visibleMapTiles(state, view).map(hexKey), expected.map(hexKey), '视口裁剪不能漏格或改变绘制顺序');
 }
-// 成都近景和中景均减少山丘装饰，保留全部交互格。
-const chengdu = hexPixel(state.cityHex.chengdu);
-for (const w of [1250, 2000]) {
-  const view = { x: chengdu.x - w / 2, y: chengdu.y - w * .3, w, h: w * .6 };
-  const visible = visibleMapTiles(state, view);
-  const hills = visible.filter(t => !t.cityId && (t.ground === 'mountain' || t.ground === 'hill'));
-  const svg = renderTacticalMap(state, selection, view);
-  const count = svg.match(/href="#art-(?:mountain|hill)-|fill="url\(#wash-(?:mountain|hill)/g)?.length ?? 0;
-  assert.ok(count > hills.length * .25 && count < hills.length * .55, '成都周边应保留部分山脉轮廓并减少近半以上装饰');
-  assert.equal(svg.match(/class="tac-hex"/g)?.length, visible.length, '抽稀山丘不能移除地格');
+// 不同山区在近景和中景均限制山丘装饰，保留全部交互格。
+for (const city of ['chengdu', 'hanzhong', 'jinyang']) {
+  const center = hexPixel(state.cityHex[city]);
+  for (const w of [1250, 2000]) {
+    const view = { x: center.x - w / 2, y: center.y - w * .3, w, h: w * .6 };
+    const visible = visibleMapTiles(state, view);
+    const hills = visible.filter(t => !t.cityId && (t.ground === 'mountain' || t.ground === 'hill'));
+    const svg = renderTacticalMap(state, selection, view);
+    const count = svg.match(/href="#art-(?:mountain|hill)-|fill="url\(#wash-(?:mountain|hill)/g)?.length ?? 0;
+    const limit = w === 1250 ? .32 : .2;
+    assert.ok(count > 0 && count < hills.length * limit, `${city} 视野宽 ${w} 山丘装饰 ${count}/${hills.length}`);
+    assert.equal(svg.match(/class="tac-hex"/g)?.length, visible.length, '抽稀山丘不能移除地格');
+  }
 }
 const far = { ...views[0], w: 6000 };
 const initial = renderTacticalMap(state, selection, far);
