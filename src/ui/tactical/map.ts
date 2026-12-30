@@ -178,13 +178,29 @@ export const FAR_VIEW_WIDTH = 2200;
 /** 再放大一档才显示山林草木，地表与水岸继续提供通行信息 */
 export const SCENERY_VIEW_WIDTH = FAR_VIEW_WIDTH * .8;
 
+/** 地图可平移的预绘距离，另留 60 单位容纳边缘城旗和地物 */
+export const PAN_MARGIN = 140;
+
+/** 两格内仅保留排序最靠前的山丘，取样与视口边界无关。 */
+const isPeak = (tile: Tile, isClose: boolean): boolean => {
+  const rank = artVariant(tile.r, tile.q, 10000);
+  if (rank >= (isClose ? 2200 : 400)) return false;
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dq = Math.max(-2, -2 - dr); dq <= Math.min(2, 2 - dr); dq++) {
+      const other = artVariant(tile.r + dr, tile.q + dq, 10000);
+      if (other < rank || (other === rank && (dr < 0 || (dr === 0 && dq < 0)))) return false;
+    }
+  }
+  return true;
+};
+
 /** 山丘按坐标固定取样，中景保留近景的一部分，其余格子显示地形底色。
  * @param tile 当前地格
  * @param isClose 是否为近景
  */
 const sparseMountainSurface = (tile: Tile, isClose: boolean): string | undefined => {
   if (tile.cityId || (tile.ground !== 'mountain' && tile.ground !== 'hill')) return;
-  if (!tile.road && artVariant(tile.r, tile.q, 100) < (isClose ? 22 : 12)) return;
+  if (!tile.road && isPeak(tile, isClose)) return;
   return tile.ground === 'mountain' ? '#c9d2c2' : '#dfdeca';
 };
 
@@ -215,20 +231,20 @@ const routeCache = new WeakMap<TacticalState, { land: string; bridge: string; se
 const farCache = new WeakMap<TacticalState, { key: string; html: string }>();
 
 /** 由视口反推六角行列范围，只访问可见地格；保留城旗超出格子的绘制余量 */
-export const visibleMapTiles = (s: TacticalState, view: Viewport): Tile[] => {
+export const visibleMapTiles = (s: TacticalState, view: Viewport, margin = 110): Tile[] => {
   const visible: Tile[] = [];
   const stepX = Math.sqrt(3) * HEX_SIZE, stepY = 1.5 * HEX_SIZE;
-  const minR = Math.max(0, Math.floor((view.y - 110) / stepY));
-  const maxR = Math.min(s.height - 1, Math.ceil((view.y + view.h + 110) / stepY));
+  const minR = Math.max(0, Math.floor((view.y - margin) / stepY));
+  const maxR = Math.min(s.height - 1, Math.ceil((view.y + view.h + margin) / stepY));
   for (let r = minR; r <= maxR; r++) {
-    const minQ = Math.max(-Math.floor(r / 2), Math.floor((view.x - 110) / stepX - r / 2));
-    const maxQ = Math.min(s.width - 1 - Math.floor(r / 2), Math.ceil((view.x + view.w + 110) / stepX - r / 2));
+    const minQ = Math.max(-Math.floor(r / 2), Math.floor((view.x - margin) / stepX - r / 2));
+    const maxQ = Math.min(s.width - 1 - Math.floor(r / 2), Math.ceil((view.x + view.w + margin) / stepX - r / 2));
     for (let q = minQ; q <= maxQ; q++) {
       const tile = s.tiles[`${q},${r}`];
       if (!tile) continue;
       // 逆投影向外取整后以正投影复核，避免浮点误差漏掉边界中心点
       const p = hexPixel(tile);
-      if (p.x >= view.x - 110 && p.x <= view.x + view.w + 110 && p.y >= view.y - 110 && p.y <= view.y + view.h + 110) visible.push(tile);
+      if (p.x >= view.x - margin && p.x <= view.x + view.w + margin && p.y >= view.y - margin && p.y <= view.y + view.h + margin) visible.push(tile);
     }
   }
   return visible;
@@ -377,7 +393,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   const occupants = new Map(armies.map(a => [hexKey(a), a]));
   const facilities = new Map(Object.values(s.facilities).map(f => [hexKey(f), f]));
   // 城池字形与军旗高出地格不少，可视区判定留出更大的余量
-  const visible = visibleMapTiles(s, view);
+  const visible = visibleMapTiles(s, view, PAN_MARGIN + 60);
   const colors = GROUND_COLORS;
   let result = artDefinitions();
   if (isClose) result += fieldWash + paintedTerrain;

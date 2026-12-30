@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { createTacticalGame } from '../src/core/tactical/world';
 import { HEX_SIZE, hexKey, hexPixel } from '../src/core/tactical/grid';
-import { mapViewMetrics, renderTacticalMap, visibleMapTiles, type MapSelection, type Viewport } from '../src/ui/tactical/map';
+import { PAN_MARGIN, mapViewMetrics, renderTacticalMap, visibleMapTiles, type MapSelection, type Viewport } from '../src/ui/tactical/map';
 
 const state = createTacticalGame();
 const center = hexPixel(state.cityHex.xuchang);
@@ -38,7 +38,7 @@ for (const city of ['chengdu', 'hanzhong', 'jinyang']) {
   const center = hexPixel(state.cityHex[city]);
   for (const w of [1250, 2000]) {
     const view = { x: center.x - w / 2, y: center.y - w * .3, w, h: w * .6 };
-    const visible = visibleMapTiles(state, view);
+    const visible = visibleMapTiles(state, view, PAN_MARGIN + 60);
     const hills = visible.filter(t => !t.cityId && (t.ground === 'mountain' || t.ground === 'hill'));
     const svg = renderTacticalMap(state, selection, view);
     const count = svg.match(/href="#art-(?:mountain|hill)-|fill="url\(#wash-(?:mountain|hill)/g)?.length ?? 0;

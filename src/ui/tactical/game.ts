@@ -39,7 +39,7 @@ import { renderIntelPanel, type IntelTab } from '../panels/intel';
 import { renderTreasuresPanel } from '../panels/treasures';
 import { bindTreasureArt, mountTreasureNames, treasureDetailHTML, treasureStatus, visibleTreasures } from '../treasure-detail';
 import { loadMeta, renderDeedsPanel, saveMeta, type MetaRecord } from '../panels/deeds';
-import { FAR_VIEW_WIDTH, SCENERY_VIEW_WIDTH, mapViewMetrics, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
+import { FAR_VIEW_WIDTH, PAN_MARGIN, SCENERY_VIEW_WIDTH, mapViewMetrics, GROUND_NAMES, commandArmy, renderTacticalMap, renderTacticalOverlay, type MapSelection, type Viewport } from './map';
 import { playAct, planAct } from './act';
 import { settlementLegend, settlementMarker, settlementMarkerArt } from './markers';
 import { realmOverview } from './realm';
@@ -616,15 +616,14 @@ export class TacticalController {
     const previous = this.renderedView;
     const prior = previous && mapViewMetrics(previous);
     const current = mapViewMetrics(this.view);
-    // 近景已有 110 单位的预绘制余量，只使用其中 50，给城旗和地物保留安全边缘。
     const reuse = !force && previous && (previous.w === this.view.w || (
       preview && prior && Math.round(previous.level ?? 0) === Math.round(this.view.level ?? 0) &&
       prior.scene === current.scene && (prior.opacity > 0) === (current.opacity > 0)
     )) && (
       this.view.w > FAR_VIEW_WIDTH || (
-        this.view.x >= previous.x - 50 && this.view.y >= previous.y - 50 &&
-        this.view.x + this.view.w <= previous.x + previous.w + 50 &&
-        this.view.y + this.view.h <= previous.y + previous.h + 50
+        this.view.x >= previous.x - PAN_MARGIN && this.view.y >= previous.y - PAN_MARGIN &&
+        this.view.x + this.view.w <= previous.x + previous.w + PAN_MARGIN &&
+        this.view.y + this.view.h <= previous.y + previous.h + PAN_MARGIN
       )
     );
     if (reuse && current.opacity > 0) {
