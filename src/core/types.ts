@@ -187,6 +187,7 @@ export interface RunStats {
 import type { Rng } from './rng';
 
 export interface GameState {
+  encounters?: import('./encounters').EncounterState; // 特殊人物访问进度，旧档可缺省
   rankVersion?: 2; // 旧档缺省，读档时一次性换算文武官职
   rng: Rng;
   seed: number;

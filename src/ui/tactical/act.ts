@@ -85,6 +85,7 @@ export function planAct(before: TacticalState, command: Command, message: string
       at: command.at, label, route: null, color, kind: 'move',
     };
   }
+  if (command.type === 'encounter') return { actor: '访客', title: '拜访', beats: ['拜访人物'], at: null, label, route: null, color, kind: 'move' };
   const play = ARMY[command.action];
   const a = before.armies[command.armyId];
   const actor = a ? armyName(before, a) : '我军';

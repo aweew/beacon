@@ -1,3 +1,5 @@
+import { initEncounters } from './encounters';
+import { SPECIAL_CHARACTERS } from './special-characters';
 import { skillsForGeneral } from './skill-roster';
 import { EXTRA_GENERALS } from './general-catalog';
 import { HERO_GENERALS } from './hero-catalog';
@@ -1004,6 +1006,8 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
   const generals: Record<string, General> = {};
   const seeds = scenario === 'heroes' ? [...GEN_SEEDS, ...JINGNAN_GENERALS] : GEN_SEEDS;
   for (const g of seeds) {
+    // 仅新局排除特殊人物，读档仍保留原有武将及其归属
+    if (Object.hasOwn(SPECIAL_CHARACTERS, g.id)) continue;
     if (generals[g.id]) throw new Error(`重复武将: ${g.id}`);
     const debutYear = debutYearOf(g.id, scenario, g.debutYear ?? 184);
     const civil = Math.max(g.int, g.pol) > Math.max(g.lead, g.war);
@@ -1091,5 +1095,6 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
   if (scenario === 'heroes') {
     state.log.push({ year: state.year, month: state.month, kind: 'event', text: '英雄集结：吕布率张辽、高顺、陈宫据下邳。在野群英分批登场，可在对应势力的初始领地或活动地搜访。' });
   }
+  initEncounters(state);
   return state;
 }

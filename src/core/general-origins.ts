@@ -1,8 +1,9 @@
 import type { GameState, General, ScenarioId } from './types';
 
-/** [三国籍贯映射城，英雄集结搜索城，英雄集结登场年]。
+/** [三国籍贯映射城，英雄集结搜索城，英雄集结压缩前登场年]。
  * 三国优先籍贯，无对应据点时取邻近城或早期活动地。
- * 英雄集结按代表势力的开局领地或活动地配置，不改变在野身份。 */
+ * 英雄集结优先匹配代表势力；无明确归属者留在活动地，不为每城凑开局人数。
+ * 搜访城不代表已加入该城势力，不改变在野身份。 */
 export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> = {
   liudu: ['lingling', 'lingling', 184], // 刘度
   liuxian: ['lingling', 'lingling', 184], // 刘贤
@@ -97,7 +98,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   gongsundu: ['xiangping', 'xiangping', 184], // 公孙度
   zhugeliang: ['xuzhou', 'jiangling', 194], // 诸葛亮
   pangtong: ['xiangyang', 'jiangling', 196], // 庞统
-  xushu: ['xuchang', 'jiangling', 192], // 徐庶
+  xushu: ['xuchang', 'jiangling', 188], // 徐庶
   jiangwei: ['tianshui', 'jiangling', 204], // 姜维
   zhouyu: ['lujiang', 'lujiang', 184], // 周瑜
   lvmeng: ['xuchang', 'chibi', 184], // 吕蒙
@@ -136,7 +137,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   duji: ['changan', 'chencang', 184], // 杜畿
   chenqun: ['xuchang', 'xuchang', 186], // 陈群
   zhongyao: ['xuchang', 'xuchang', 184], // 钟繇
-  wanglang: ['xiapi', 'beihai', 184], // 王朗
+  wanglang: ['xiapi', 'kuaiji', 184], // 王朗
   huaxin: ['pingyuan', 'chaisang', 184], // 华歆
   xumiao: ['jixian', 'luoyang', 188], // 徐邈
   liuye: ['shouchun', 'lujiang', 184], // 刘晔
@@ -225,12 +226,12 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   zanghong: ['xiapi', 'puyang', 184], // 臧洪
   chendeng: ['xiapi', 'xuzhou', 184], // 陈登
   chengui: ['xiapi', 'xuzhou', 184], // 陈珪
-  mifang: ['xiapi', 'xiaopei', 188], // 糜芳
+  mifang: ['xiapi', 'jiangling', 186], // 糜芳
   sunqian: ['beihai', 'jiangling', 184], // 孙乾
   yiji: ['puyang', 'jiangxia', 184], // 伊籍
-  chenzhen: ['wancheng', 'jiangling', 190], // 陈震
+  chenzhen: ['wancheng', 'jiangling', 188], // 陈震
   liufeng: ['changsha', 'jiangling', 194], // 刘封
-  guanping: ['luoyang', 'jiangling', 190], // 关平
+  guanping: ['luoyang', 'jiangling', 188], // 关平
   guanxing: ['jiangling', 'jiangling', 200], // 关兴
   zhangbao_shu: ['zhuoxian', 'jiangling', 200], // 张苞
   zhangyi: ['chengdu', 'zitong', 198], // 张翼
@@ -259,7 +260,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   zhugeshang: ['chengdu', 'jiangling', 212], // 诸葛尚
   liuchen: ['chengdu', 'jiangling', 212], // 刘谌
   liushan: ['wancheng', 'jiangling', 202], // 刘禅
-  liuba: ['lingling', 'guiyang', 184], // 刘巴
+  liuba: ['lingling', 'chengdu', 184], // 刘巴
   pengyang: ['zitong', 'chengdu', 196], // 彭羕
   qiaozhou: ['langzhong', 'langzhong', 202], // 谯周
   menghuo: ['weixian', 'weixian', 184], // 孟获
@@ -334,7 +335,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   caiyan: ['chenliu', 'chenliu', 186], // 蔡琰
   guanlu: ['pingyuan', 'beihai', 206], // 管辂
   huatuo: ['qiao', 'xuchang', 184], // 华佗
-  zuoci: ['lujiang', 'chengdu', 184], // 左慈
+  zuoci: ['lujiang', 'qiao', 184], // 左慈
   yuji: ['xuzhou', 'kuaiji', 184], // 于吉
   simayou: ['luoyang', 'luoyang', 212], // 司马攸
   simaliang: ['luoyang', 'xuchang', 208], // 司马亮
@@ -382,8 +383,8 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   xizheng: ['luoyang', 'chengdu', 208], // 郤正
   fanjian: ['xiangyang', 'chengdu', 208], // 樊建
   chenshou: ['langzhong', 'langzhong', 210], // 陈寿
-  wangfu: ['zitong', 'jiangling', 190], // 王甫
-  zhaolei: ['jiangling', 'jiangling', 190], // 赵累
+  wangfu: ['zitong', 'jiangling', 188], // 王甫
+  zhaolei: ['jiangling', 'jiangling', 188], // 赵累
   huji: ['xiangyang', 'yongan', 202], // 胡济
   wanghan: ['jiangzhou', 'yongan', 208], // 王含
   jiangbin: ['chengdu', 'zitong', 208], // 蒋斌
@@ -412,7 +413,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   dongxi: ['kuaiji', 'kuaiji', 188], // 董袭
   chenwu: ['lujiang', 'lujiang', 184], // 陈武
   chenbiao: ['lujiang', 'jianye', 200], // 陈表
-  panjun: ['wuling', 'wuling', 184], // 潘濬
+  panjun: ['wuling', 'chibi', 184], // 潘濬
   zhoufang: ['wu', 'chaisang', 200], // 周鲂
   zhaozi: ['wancheng', 'jianye', 196], // 赵咨
   shenheng: ['wu', 'kuaiji', 196], // 沈珩
@@ -440,7 +441,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   gongsunyue: ['jixian', 'zhuoxian', 184], // 公孙越
   gongsunfan: ['jixian', 'jixian', 184], // 公孙范
   zhangmiao: ['chenliu', 'puyang', 184], // 张邈
-  zhangchao: ['xuzhou', 'chenliu', 184], // 张超
+  zhangchao: ['xuzhou', 'xiapi', 184], // 张超
   leibo: ['shouchun', 'shouchun', 188], // 雷薄
   chenji: ['xuchang', 'luoyang', 184], // 陈纪
   guanhai: ['beihai', 'julu', 184], // 管亥
@@ -487,15 +488,15 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   huangwan: ['jiangxia', 'changan', 184], // 黄琬
   shisunrui: ['changan', 'changan', 184], // 士孙瑞
   tangzhou: ['pingyuan', 'puyang', 184], // 唐周
-  zhangmancheng: ['wancheng', 'wancheng', 184], // 张曼成
-  zhaohong: ['wancheng', 'wancheng', 184], // 赵弘
+  zhangmancheng: ['wancheng', 'julu', 184], // 张曼成
+  zhaohong: ['wancheng', 'julu', 184], // 赵弘
   pengtuo: ['shouchun', 'julu', 184], // 彭脱
   liupi: ['shouchun', 'puyang', 184], // 刘辟
-  gongdu: ['shouchun', 'wancheng', 184], // 龚都
+  gongdu: ['shouchun', 'julu', 184], // 龚都
   heyi: ['xuchang', 'julu', 184], // 何仪
   huangshao: ['xuchang', 'puyang', 184], // 黄邵
   zhangyang: ['jinyang', 'jinyang', 184], // 张杨
-  gaogan: ['shouchun', 'jinyang', 184], // 高干
+  gaogan: ['shouchun', 'zhuo', 184], // 高干
   quyi: ['wuwei', 'zhuo', 184], // 麴义
   juhu: ['julu', 'zhuo', 192], // 沮鹄
   xinping: ['xuchang', 'zhuo', 184], // 辛评
@@ -529,8 +530,8 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   liuli: ['zhuoxian', 'chengdu', 202], // 刘理
   liuyong: ['zhuoxian', 'jiangzhou', 202], // 刘永
   liuxuan_shu: ['chengdu', 'chengdu', 206], // 刘璿
-  ganfuren: ['xiaopei', 'xiaopei', 188], // 甘夫人
-  mifuren: ['xuzhou', 'xiapi', 188], // 糜夫人
+  ganfuren: ['xiaopei', 'jiangling', 186], // 甘夫人
+  mifuren: ['xuzhou', 'jiangling', 186], // 糜夫人
   luoxian: ['xiangyang', 'yongan', 206], // 罗宪
   donghe: ['jiangling', 'chengdu', 188], // 董和
   dongjue: ['jiangxia', 'chengdu', 202], // 董厥
@@ -614,7 +615,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   kongxiu: ['luoyang', 'luoyang', 190], // 孔秀
   hanfu_luoyang: ['luoyang', 'luoyang', 190], // 韩福
   wangzhi: ['xuchang', 'xuchang', 190], // 王植
-  huban: ['xuchang', 'jiangling', 190], // 胡班
+  huban: ['xuchang', 'jiangling', 188], // 胡班
   gongsungong: ['xiangping', 'xiangping', 192], // 公孙恭
   gongsunxiu: ['xiangping', 'xiangping', 206], // 公孙修
   beiyan: ['xiangping', 'xiangping', 206], // 卑衍
@@ -630,14 +631,14 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   yangren: ['hanzhong', 'hanzhong', 198], // 杨任
   yangang_hz: ['hanzhong', 'hanzhong', 198], // 杨昂
   pangxi: ['wancheng', 'langzhong', 184], // 庞羲
-  zhaowei: ['jiangzhou', 'jiangzhou', 184], // 赵韪
+  zhaowei: ['jiangzhou', 'chengdu', 184], // 赵韪
   jialong: ['chengdu', 'chengdu', 184], // 贾龙
-  maxiang: ['zitong', 'zitong', 184], // 马相
-  xijian: ['zitong', 'zitong', 184], // 郤俭
+  maxiang: ['zitong', 'julu', 184], // 马相
+  xijian: ['zitong', 'langzhong', 184], // 郤俭
   qiaomao: ['puyang', 'puyang', 184], // 桥瑁
   hanrong: ['xuchang', 'xuchang', 184], // 韩融
   hansong: ['jiangxia', 'xiangyang', 184], // 韩嵩
-  dengxi: ['jiangling', 'jiangling', 184], // 邓羲
+  dengxi: ['jiangling', 'xiangyang', 184], // 邓羲
   liuxian_jing: ['lingling', 'lingling', 184], // 刘先
   laigong: ['lingling', 'longbian', 184], // 赖恭
   wuju: ['changsha', 'chaisang', 184], // 吴巨
@@ -670,7 +671,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   wuxian: ['chenliu', 'chengdu', 188], // 穆皇后
   gaixun: ['tianshui', 'tianshui', 184], // 盖勋
   fuxie: ['tianshui', 'wuwei', 184], // 傅燮
-  dongfu: ['zitong', 'zitong', 184], // 董扶
+  dongfu: ['zitong', 'chengdu', 184], // 董扶
   gengwu: ['zhuo', 'zhuo', 184], // 耿武
   minchun: ['zhuo', 'zhuo', 184], // 闵纯
   zhaofu: ['zhuo', 'pingyuan', 184], // 赵浮
@@ -885,7 +886,9 @@ const EARLY_DEBUT_YEARS: Readonly<Partial<Record<string, number>>> = {
 export const debutYearOf = (generalId: string, scenario: ScenarioId, classicYear: number): number => {
   const originalYear = scenario === 'heroes' ? GENERAL_ORIGINS[generalId]?.[2] ?? classicYear : classicYear;
   const year = 184 + Math.ceil(Math.max(0, originalYear - 184) / (scenario === 'heroes' ? 2 : 5));
-  return Math.min(year, EARLY_DEBUT_YEARS[generalId] ?? year);
+  // 英雄集结按徐庶186、庞统187、诸葛亮188的顺序分年开放
+  const latestYear = scenario === 'heroes' && generalId === 'zhugeliang' ? 188 : EARLY_DEBUT_YEARS[generalId];
+  return Math.min(year, latestYear ?? year);
 };
 
 /** 三国保留原有事件月份作为年内节奏，不再代表历史事件的实际日期 */

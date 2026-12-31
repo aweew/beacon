@@ -434,7 +434,7 @@ const assert = (cond: boolean, msg: string): void => {
 {
   const s = createNewGame(123);
   const all = Object.values(s.generals);
-  assert(all.length >= 850, '扩展名录覆盖至少850名人物');
+  assert(all.length === 833, '三国保留833名普通武将，十七位特殊人物另行保留资料');
   assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
   assert(all.every((g) => s.cities[g.birthCityId]?.kind === 'city'), '每名武将都有合法的出生城市');
@@ -468,7 +468,7 @@ const assert = (cond: boolean, msg: string): void => {
       assert(wild.some(g => g.debutYear === year), game.scenario + ' ' + year + '年有新增在野人才');
     }
     for (const id of ['zhaoyun', 'guojia', 'zhouyu']) assert(game.generals[id].debutYear <= 186, id + ' 前两年可用');
-    for (const id of ['zhugeliang', 'simayi', 'pangtong']) assert(game.generals[id].debutYear <= 187, id + ' 前三年可用');
+    for (const id of ['simayi', 'pangtong']) assert(game.generals[id].debutYear <= 187, id + ' 前三年可用');
     for (const id of ['jiangwei', 'dengai', 'zhonghui']) assert(game.generals[id].debutYear <= 189, id + ' 五年内可用');
   }
   for (const game of [s, heroes]) {
@@ -491,6 +491,34 @@ const assert = (cond: boolean, msg: string): void => {
   for (const [id, city] of Object.entries({ sunce: 'jianye', sunquan: 'jianye', zhouyu: 'lujiang', luxun: 'wu' })) {
     assert(!heroes.generals[id].faction && heroes.generals[id].birthCityId === city, id + ' 在江东活动地等待搜访');
   }
+  assert(s.generals.zhugeliang.debutYear === 187, '三国诸葛亮仍于187年登场');
+  // 江陵人才分年开放：年前不可搜访，正月开放且后续月份继续可用。
+  for (const [year, ids] of [
+    [185, ['mifang', 'ganfuren', 'mifuren']],
+    [186, ['xushu', 'chenzhen', 'guanping', 'wangfu', 'zhaolei', 'huban']],
+    [187, ['pangtong', 'liuyan_shu']],
+    [188, ['zhugeliang']],
+  ] as const) {
+    const calendar = createGame(123, 'heroes');
+    calendar.year = year - 1;
+    calendar.month = 12;
+    for (const id of ids) {
+      const g = calendar.generals[id];
+      assert(g.faction === null && g.birthCityId === 'jiangling', g.name + ' 在江陵待聘');
+      assert(g.debutYear === year && g.debutMonth === 1, g.name + ' 按江陵年度批次登场');
+      assert(!freeGenerals(calendar).includes(g), g.name + ' 年末尚不可搜访');
+    }
+    const event = advanceCalendar(calendar);
+    for (const id of ids) {
+      const g = calendar.generals[id];
+      assert(event.includes(g.name) && freeGenerals(calendar, 'jiangling').includes(g), g.name + ' 正月播报并开放搜访');
+    }
+    const nextEvent = advanceCalendar(calendar);
+    for (const id of ids) {
+      const g = calendar.generals[id];
+      assert(!nextEvent.includes(g.name) && freeGenerals(calendar, 'jiangling').includes(g), g.name + ' 次月仍可搜访且不重复播报');
+    }
+  }
   const beforeSunQuan = { ...heroes, year: 186, month: 12 };
   assert(!freeGenerals(beforeSunQuan).includes(heroes.generals.sunquan), '英雄集结孙权不早于所属批次');
   assert(advanceCalendar(beforeSunQuan).includes('孙权') && freeGenerals(beforeSunQuan, 'jianye').includes(heroes.generals.sunquan), '英雄集结孙权于187年正月开放，不受三国登场月限制');
@@ -507,7 +535,7 @@ const assert = (cond: boolean, msg: string): void => {
     assert(freeGenerals(calendar, g.birthCityId).includes(g), g.name + ' 当月可在本城搜索');
     assert(!advanceCalendar(calendar).includes(g.name) && freeGenerals(calendar).includes(g), g.name + ' 次月仍可搜索且不重复播报');
   }
-  assert(heroGens.filter((g) => g.faction === null).length === 689, '英雄集结保留689名分年在野人才');
+  assert(heroGens.filter((g) => g.faction === null).length === 672, '英雄集结保留672名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');

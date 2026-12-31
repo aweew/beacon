@@ -1,3 +1,4 @@
+import './ui/encounter-dialog.css';
 import './styles.css';
 import { TacticalController } from './ui/tactical/game';
 import './ui/tactical/styles.css';

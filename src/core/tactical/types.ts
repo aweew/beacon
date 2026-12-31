@@ -58,6 +58,7 @@ export type ArmyAction = 'move' | 'attack' | 'surround' | 'tactic' | 'fire' | 'd
 export type Command =
   | { type: 'deploy'; cityId: string; officers: string[]; weapon: Weapon; troops: number; food: number; at: Hex }
   | { type: 'army'; armyId: string; action: ArmyAction; at?: Hex; facility?: FacilityKind }
+  | { type: 'encounter'; cityId: string; actorId?: string; personId?: string; arrival?: number; service?: import('../encounters').Service | 'leave' }
   | { type: 'internal'; cityId: string; action: 'commerce' | 'agriculture' | 'defense' | 'conscript' | 'search' | 'settle' | 'train' | 'recruit' | 'treasure' | 'reserve' | 'enlist'; generalId?: string; troop?: TroopTypeId }
   | { type: 'promote'; generalId: string; rankId: string }
   /** 任免军师：generalId 为 null 即免职，还归自动推举 */

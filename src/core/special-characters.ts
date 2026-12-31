@@ -1,0 +1,20 @@
+/** 特殊人物定位：新局不进入武将池，原人物配表与列传保留供旧档和后续事件使用 */
+export const SPECIAL_CHARACTERS: Readonly<Record<string, { name: string; role: '医者' | '奇人' | '隐士' | '名师' | '品评者' | '商人' }>> = {
+  huatuo: { name: '华佗', role: '医者' },
+  zhangzhongjing: { name: '张仲景', role: '医者' },
+  zuoci: { name: '左慈', role: '奇人' },
+  yuji: { name: '于吉', role: '奇人' },
+  simahui: { name: '司马徽', role: '隐士' },
+  pangdegong: { name: '庞德公', role: '隐士' },
+  wupu: { name: '吴普', role: '医者' },
+  fana: { name: '樊阿', role: '医者' },
+  guanlu: { name: '管辂', role: '奇人' },
+  huzhao: { name: '胡昭', role: '隐士' },
+  guanning: { name: '管宁', role: '隐士' },
+  zhengxuan: { name: '郑玄', role: '名师' },
+  huangchengyan: { name: '黄承彦', role: '隐士' },
+  cuizhouping: { name: '崔州平', role: '隐士' },
+  xushao: { name: '许劭', role: '品评者' },
+  zhangshiping: { name: '张世平', role: '商人' },
+  sushuang: { name: '苏双', role: '商人' },
+};

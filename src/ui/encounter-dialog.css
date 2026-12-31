@@ -1,0 +1,19 @@
+.encounter-dialog { margin: auto; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 12px; border: 1px solid var(--ink-soft, #b7ad9b); background: var(--paper, #f7f3e9); color: var(--ink, #302b23); font: 13px/1.5 var(--font-ui, sans-serif); }
+.encounter-dialog[open] { display: flex; flex-direction: column; gap: 8px; }
+.encounter-dialog::backdrop { background: #18161066; }
+.encounter-dialog header, .encounter-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.encounter-dialog h2, .encounter-dialog h3, .encounter-dialog p { margin: 0 0 6px; }
+.encounter-dialog h2 { font: 500 18px var(--font-ui, sans-serif); }
+.encounter-dialog h3 { font: 500 15px var(--font-ui, sans-serif); }
+.encounter-dialog button, .encounter-dialog select { min-height: 32px; font: inherit; padding: 4px 10px; }
+.encounter-scroll { overflow: auto; min-height: 0; }
+.encounter-person { display: flex; gap: 12px; margin-bottom: 8px; }
+.encounter-person img { width: 92px; height: 112px; object-fit: cover; flex-shrink: 0; }
+.encounter-actor { display: flex; align-items: center; gap: 8px; }
+.encounter-services { display: grid; gap: 6px; }
+.encounter-services button { text-align: left; display: grid; gap: 3px; }
+.encounter-services b { font-weight: 500; }
+.encounter-clues { margin-top: 12px; border-top: 1px solid #b7ad9b66; padding-top: 8px; }
+.encounter-result:empty { display: none; }
+.encounter-result { color: var(--accent, #8b392e); }
+@media (max-height: 380px) { .encounter-dialog { padding: 8px; gap: 4px; } .encounter-person img { width: 64px; height: 80px; } }

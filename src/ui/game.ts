@@ -1,3 +1,5 @@
+import { beginEncounter, chooseEncounter } from '../core/encounters';
+import { openEncounterDialog } from './encounter-dialog';
 import { debutDateText, hasDebuted } from '../core/general-origins';
 import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
 import { rankBadge, skillBadge } from './general-badges';
@@ -1077,6 +1079,13 @@ export class GameController {
     const cid = this.selected;
     if (!cid) return;
     switch (act) {
+      case 'visitors':
+        openEncounterDialog({ root: this.els.overlayRoot, game: () => this.s,
+          begin: (v, actorId) => { const r = beginEncounter(this.s, v.cityId, actorId); this.render(); return r; },
+          choose: (v, service) => { const r = chooseEncounter(this.s, v.id, v.arrival, service); this.render(); return r; },
+          locate: cityId => { this.selected = cityId; this.render(); this.focusCity(cityId); },
+        });
+        return;
       case 'attack':
         this.startAttack(cid);
         return;

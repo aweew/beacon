@@ -1,3 +1,4 @@
+import { activeEncounter, beginEncounter, chooseEncounter } from '../encounters';
 import { nextRankOf } from '../ranks';
 import { hasDebuted } from '../general-origins';
 import { creditBattle } from '../battle-record';
@@ -30,6 +31,13 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   // 玩家内政与出征消耗行动力；AI 势力不受政令约束
   const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
   if (needsAp && s.realm.ap < 1) return '行动力已用尽，结束回合后回满';
+  if (command.type === 'encounter') {
+    if (actor !== s.game.playerFaction || s.phase !== 'player') return '只能在己方行动阶段拜访';
+    const visit = activeEncounter(s.game);
+    if (!visit || visit.cityId !== command.cityId) return '拜访机会已失效';
+    if (command.actorId && Object.values(s.armies).some(a => a.officers.includes(command.actorId!))) return '出征武将不能拜访';
+    return null;
+  }
   if (command.type === 'research') return actor !== s.game.playerFaction ? '唯有主公可研发' : researchError(s, command.tech);
   if (command.type === 'internal') {
     if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';
@@ -162,6 +170,12 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
     const player = game.playerFaction; game.playerFaction = actor;
     const result = command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId, undefined, besieged) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action, undefined, besieged);
     game.playerFaction = player;
+    if (!result.ok) return { ok: false, state: s, message: result.msg };
+    record(next, result.msg);
+  } else if (command.type === 'encounter') {
+    const result = command.service
+      ? chooseEncounter(next.game, command.personId ?? '', command.arrival ?? -1, command.service)
+      : beginEncounter(next.game, command.cityId, command.actorId ?? '');
     if (!result.ok) return { ok: false, state: s, message: result.msg };
     record(next, result.msg);
   } else if (command.type === 'research') {

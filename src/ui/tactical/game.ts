@@ -1,3 +1,4 @@
+import { openEncounterDialog, encounterButtonText } from '../encounter-dialog';
 import { openRankPath } from './rank-path';
 import { monthScroll, playMonthScroll } from './season';
 import { fmtNum } from '../../core/format';
@@ -370,7 +371,9 @@ export class TacticalController {
     const prior = this.state;
     const before = captureHighlights(prior.game);
     const highlights = collectHighlights(before, result.state.game);
-    if (command.type === 'research') {
+    if (command.type === 'encounter') {
+      this.acceptCommand(command, result);
+    } else if (command.type === 'research') {
       // 研发命令立即落档，时间成本由月度节奏承担，避免弹窗占住战场操作。
       this.acceptCommand(command, result);
       if (highlights.length) showHighlights(this.root, highlights);
@@ -812,6 +815,7 @@ export class TacticalController {
         if (patch.roster) Object.assign(this.rosterView, patch.roster);
         this.renderSidebar();
       }, (gid) => this.openTacGen(gid, this.intelTab === 'roster' ? rosterList(game, this.rosterView) : undefined), (cid) => this.pickCity(cid), (defId) => this.openTacTreasure(defId, Object.values(TREASURES)), 'compact');
+      this.tabbody.insertAdjacentHTML('afterbegin', `<button type="button" data-encounter>${escapeHtml(encounterButtonText(game))}</button>`);
       if (this.intelTab === 'army') this.appendArmySection();
     } else if (this.tab === 'treasures') {
       renderTreasuresPanel(this.tabbody, game, (defId) => this.openTacTreasure(defId, visibleTreasures(game)));
@@ -957,6 +961,7 @@ export class TacticalController {
             internal('settle', '安民', { resource: 'food', amount: 200 }, 'people'),
           ].join(''),
           search: [
+            `<button type="button" class="cmd-card" data-encounter>${icon('talent')}<span class="cmd-tx"><b>${escapeHtml(encounterButtonText(game))}</b><small>来访记录与线索</small></span></button>`,
             internal('search', '搜索', '免费', 'talent'),
             internal('treasure', '寻宝', { resource: 'gold', amount: 150 }, 'treasure'),
           ].join(''),
@@ -1247,6 +1252,27 @@ export class TacticalController {
       return;
     }
     this.dialog(renderArmyDetail(this.field, a), 'tac-army-dialog art-profile-dialog');
+  }
+
+  /** 访客事务复用军令副本、校验与自动存档，不额外消耗政令行动力 */
+  private openVisitors(): void {
+    if (!this.finishMarch()) return;
+    openEncounterDialog({ root: this.root, game: () => this.state.game,
+      canAct: () => this.state.phase === 'player',
+      begin: (v, actorId) => {
+        const command: Command = { type: 'encounter', cityId: v.cityId, actorId };
+        const r = applyCommand(this.state, command);
+        if (r.ok) this.acceptCommand(command, r);
+        return { ok: r.ok, msg: r.message };
+      },
+      choose: (v, service) => {
+        const command: Command = { type: 'encounter', cityId: v.cityId, personId: v.id, arrival: v.arrival, service };
+        const r = applyCommand(this.state, command);
+        if (r.ok) this.acceptCommand(command, r);
+        return { ok: r.ok, msg: r.message };
+      },
+      locate: cityId => { this.pickCity(cityId); },
+    });
   }
 
   /** 可访问模态框，浏览器原生对话框负责焦点约束 */
@@ -1787,6 +1813,7 @@ export class TacticalController {
       this.message = cancel ? '已取消指令' : `${actionButton.title} · 点紫色格，再点指令取消`;
       this.render(); return;
     }
+    if (el.closest('[data-encounter]')) { this.openVisitors(); return; }
     const internal = el.closest<HTMLButtonElement>('[data-internal]');
     if (internal?.disabled) return;
     if (internal && this.selection.city) {

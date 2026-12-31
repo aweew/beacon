@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { SPECIAL_CHARACTERS } from '../src/core/special-characters';
+import { HERO_GENERALS } from '../src/core/hero-catalog';
+import { bioOf } from '../src/core/general-bios';
 import { freeGenerals } from '../src/core/engine';
 import { createGame } from '../src/core/data';
 import { CITY_LOCATIONS, MAP_HEIGHT, MAP_WIDTH } from '../src/core/geography';
@@ -28,6 +31,10 @@ for (const scenario of ['classic', 'heroes'] as const) {
     for (const id of city.water) {
       assert.ok(city.neighbors.includes(id) && game.cities[id]?.water.includes(city.id), '水路双向且属于路网');
     }
+  }
+  for (const id of Object.keys(SPECIAL_CHARACTERS)) {
+    assert.equal(game.generals[id], undefined, `${id}不进入新局普通武将池`);
+    assert.ok(HERO_GENERALS.some(g => g.id === id) && bioOf({ id }), `${id}人物资料仍保留`);
   }
   const generals = Object.values(game.generals);
   const unaffiliated = generals.filter(g => !g.faction);
@@ -90,9 +97,9 @@ for (const scenario of ['classic', 'heroes'] as const) {
   };
   for (const [id, owner] of Object.entries(expectedOwners)) assert.equal(game.cities[id].owner, owner, id);
   assert.equal(generals.length - unaffiliated.length, scenario === 'heroes' ? 164 : 124);
-  assert.equal(freeGenerals(game).length, scenario === 'heroes' ? 161 : 81);
+  assert.equal(freeGenerals(game).length, scenario === 'heroes' ? 149 : 70);
   for (const city of cities.filter(c => c.kind === 'city')) {
-    if (scenario === 'heroes') assert.ok(freeGenerals(game, city.id).length > 0, `${city.name}开局可寻访人才`);
+    // 不要求每城开局都有在野人才，避免为填满搜索池错配人物归属
     if (city.owner) assert.ok(generals.some(g => g.cityId === city.id && g.faction === city.owner && g.rank !== 'common'), `${city.name}有在任驻将`);
     assert.ok(unaffiliated.some(g => g.birthCityId === city.id), `${city.name}在剧本内有本地人才`);
   }
@@ -108,6 +115,18 @@ for (const scenario of ['classic', 'heroes'] as const) {
     tianshui: scenario === 'heroes' ? ['韩遂', '阎行', '成公英', '马玩'] : ['韩遂', '阎行', '成公英'],
   })) {
     assert.deepEqual(generals.filter(g => g.cityId === city).map(g => g.name).sort(), names.sort());
+  }
+  if (scenario === 'heroes') {
+    assert.deepEqual(freeGenerals(game, 'jiangling').map(g => g.id).sort(), ['liaohua', 'zhaoyun'], '刘备开局搜访池保留赵云、廖化');
+    for (const [id, city] of Object.entries({
+      dengxi: 'xiangyang', gaogan: 'zhuo', zhangchao: 'xiapi', dongfu: 'chengdu', zhaowei: 'chengdu',
+      maxiang: 'julu', xijian: 'langzhong', wanglang: 'kuaiji', liuba: 'chengdu', panjun: 'chibi',
+      zhangmancheng: 'julu', zhaohong: 'julu', gongdu: 'julu',
+    })) {
+      const general = game.generals[id];
+      assert.equal(general.faction, null, `${general.name}仍需搜访登用`);
+      assert.ok(freeGenerals(game, city).includes(general), `${general.name}在对应势力或活动地搜访`);
+    }
   }
   if (scenario === 'classic') {
     for (const [id, expected] of Object.entries({

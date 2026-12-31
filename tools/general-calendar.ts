@@ -1,3 +1,4 @@
+import { SPECIAL_CHARACTERS } from '../src/core/special-characters';
 import { createGame } from '../src/core/data';
 import { BIRTH_YEARS } from '../src/core/general-births';
 import type { GameState } from '../src/core/types';
@@ -18,6 +19,7 @@ const rows = generals.sort((a, b) => year(a.id) - year(b.id) || a.name.localeCom
 writeFileSync('docs/general-calendar.md', [
   '# 武将生年与登场清单', '',
   `两剧本合计 ${rows.length} 名武将，按生年升序。现有资料未收录出生月份。三国城池为籍贯近似，英雄集结按活动地分配。已仕武将以实际驻地为准。`,
+  `${Object.values(SPECIAL_CHARACTERS).map(person => person.name).join('、')}作为特殊人物保留资料，不再进入新战役普通武将池；已接入传闻、拜访与搜访偶遇。`,
   '登场时间优先保证玩法节奏，与历史生年独立：三国将原登场年份每五年压缩为一年，英雄集结将两年批次改为逐年；常用名将另外提前。仅影响新战役，旧存档沿用原日期。',
   '', '| 武将 | 出生年月 | 三国登场 | 三国城池 | 英雄集结登场 | 英雄集结城池 |',
   '| --- | --- | --- | --- | --- | --- |', ...rows, '',

@@ -1,3 +1,4 @@
+import { encounterButtonText } from './encounter-dialog';
 import { icon, IconName } from './icons';
 import { GameState } from '../core/types';
 import { DEVELOPMENT_COST, developmentError, captivesIn, cityCommandCap, cityGenerals, garrisonCap } from '../core/engine';
@@ -99,6 +100,7 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
       { id: 'settle', name: '安民', desc: '粮200', enabled: ready > 0 && c.food >= 200 },
     ],
     search: [
+      { id: 'visitors', name: encounterButtonText(s), desc: '来访记录与线索', enabled: true, icon: 'talent' },
       { id: 'search', name: '搜索', desc: '免费', enabled: ready > 0 },
       { id: 'seektreasure', name: '寻宝', desc: '钱150', enabled: ready > 0 && c.gold >= 150 },
     ],

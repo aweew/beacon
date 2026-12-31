@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { SPECIAL_CHARACTERS } from '../src/core/special-characters';
 import { JSDOM } from 'jsdom';
 import { createNewGame } from '../src/core/engine';
 import { aptitudesOf, courtesyNameOf } from '../src/core/general-profile';
@@ -11,7 +12,7 @@ const classic = createNewGame(42);
 // 历史生年是独立资料，玩法登场可早于历史出生，不据此改写生年
 for (const [id, year] of Object.entries(BIRTH_YEARS)) {
   const general = classic.generals[id];
-  assert.ok(general && year && Number.isInteger(year) && year > 0, id);
+  assert.ok((general || Object.hasOwn(SPECIAL_CHARACTERS, id)) && year && Number.isInteger(year) && year > 0, id);
 }
 assert.match(bioHTML(classic.generals.caocao, classic), /155年生 · 29岁/);
 assert.match(bioHTML(classic.generals.zhugeliang, classic), /181年生<\/small>/);
@@ -60,7 +61,7 @@ for (const g of Object.values(game.generals)) {
   assert.equal(doc.querySelector('.general-bio p')?.textContent, bio, '生平文本原样呈现且经转义');
   assert.ok(!doc.body.innerHTML.includes('<script'), '生平不得注入脚本');
 }
-assert.ok(Object.keys(GENERAL_BIOS).every(id => Object.hasOwn(game.generals, id)), '生平表不得出现不存在的武将 ID');
+assert.ok(Object.keys(GENERAL_BIOS).every(id => Object.hasOwn(game.generals, id) || Object.hasOwn(SPECIAL_CHARACTERS, id)), '生平表只包含普通武将和保留的特殊人物');
 assert.equal(bioHTML({ ...guanyu, id: 'toString' }), '', '资料缺失不渲染生平空栏');
 assert.equal(JSON.stringify(game), before, '资料展示不得修改游戏状态或旧档数据');
 const recorded = Object.values(game.generals).filter(g => courtesyNameOf(g)).length;

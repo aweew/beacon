@@ -1,3 +1,4 @@
+import { validateEncounters } from '../encounters';
 import { migrateRank, RANKS } from '../ranks';
 import { monthlyExperienceCap } from '../experience';
 import { Rng } from '../rng';
@@ -192,6 +193,7 @@ export const deserialize = (raw: string): TacticalState => {
   for (const [key, f] of Object.entries(s.fires)) if (hexKey(f) !== key || !s.tiles[key] || !integer(f.expires)) throw new Error('火势无效');
   s.game.rng = Rng.restore(s.game.rng as unknown as number);
   if (needsRealm) s.realm.ap = apMax(s);
+  validateEncounters(s.game);
   return s;
 };
 /** 克隆命令事务，校验失败时原局面保持不变 */

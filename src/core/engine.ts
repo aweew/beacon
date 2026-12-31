@@ -1,3 +1,4 @@
+import { encounterOnSearch, tickEncounters } from './encounters';
 import { holdersOf } from './ranks';
 import { Rng } from './rng';
 import { hasDebuted } from './general-origins';
@@ -684,7 +685,7 @@ export function actSearch(s: GameState, cityId: string, generalId?: string, defe
     logLine(s, 'event', msg);
     return { ok: true, msg };
   }
-  return resolveSearchEvent(s, c, g);
+  return encounterOnSearch(s, c, g.id) ?? resolveSearchEvent(s, c, g);
 }
 
 /** 登用已访得的在野武将；交涉不另耗资源
@@ -823,12 +824,13 @@ export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {
 export const advanceCalendar = (s: GameState): string => {
   s.month = s.month % 12 + 1;
   if (s.month === 1) s.year++;
+  const visitor = tickEncounters(s);
   const harvest = s.month === 4 ? '四月收金' : s.month === 10 ? '十月收粮' : '';
   const arrivals = freeGenerals(s).filter(g => g.debutYear === s.year && g.debutMonth === s.month);
   if (arrivals.length) {
-    return `${harvest ? harvest + '。' : ''}贤才出世：${arrivals.map(g => g.name).join('、')}，可在对应城池搜索登用。`;
+    return `${visitor ? visitor + ' ' : ''}${harvest ? harvest + '。' : ''}贤才出世：${arrivals.map(g => g.name).join('、')}，可在对应城池搜索登用。`;
   }
-  return s.month === 1 ? `${s.year}年正月。烽火未息，逐鹿方长。` : harvest;
+  return [visitor, s.month === 1 ? `${s.year}年正月。烽火未息，逐鹿方长。` : harvest].filter(Boolean).join(' ');
 };
 
 /** 保留原月产量的取整规则，按收获时的城况一次入库全年产出 */

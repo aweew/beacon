@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { SPECIAL_CHARACTERS } from '../src/core/special-characters';
+import { HERO_GENERALS } from '../src/core/hero-catalog';
 import { createTacticalGame, suggestDeployment } from '../src/core/tactical/world';
 import { applyCommand } from '../src/core/tactical/commands';
 import { cloneState, deserialize, serialize } from '../src/core/tactical/state';
@@ -6,6 +8,23 @@ import { birthCityOf } from '../src/core/general-origins';
 import { apMax } from '../src/core/tactical/tech';
 
 const base = createTacticalGame(42);
+
+// 模拟旧档中已登用及仍在野的特殊人物，读档不得删除或改变状态
+const legacySpecial = JSON.parse(serialize(base));
+for (const [index, id] of Object.keys(SPECIAL_CHARACTERS).entries()) {
+  const seed = HERO_GENERALS.find(g => g.id === id)!;
+  legacySpecial.game.generals[id] = {
+    ...legacySpecial.game.generals.caocao, ...seed, id,
+    faction: index % 2 === 0 ? 'cao' : null,
+    cityId: index % 2 === 0 ? 'chenliu' : null,
+    rank: index % 2 === 0 ? legacySpecial.game.generals.caocao.rank : 'common',
+    birthCityId: birthCityOf(id, base.game.scenario),
+  };
+}
+const restoredSpecial = deserialize(JSON.stringify(legacySpecial));
+for (const id of Object.keys(SPECIAL_CHARACTERS)) {
+  assert.deepEqual(restoredSpecial.game.generals[id], legacySpecial.game.generals[id], `${id}旧档资料、官职及归属完整保留`);
+}
 
 const treasureBase = JSON.parse(serialize(base));
 const treasureId = Object.keys(treasureBase.game.treasures)[0];

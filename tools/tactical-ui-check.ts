@@ -36,7 +36,7 @@ assert.deepEqual(Array.from(app.querySelectorAll('.command-tabs > button span'),
   ['武将', '政务', '搜索', '军事']);
 for (const [category, actions] of Object.entries({
   personnel: ['discoveries', 'recruit', 'advisor'],
-  search: ['search', 'treasure'],
+  search: ['encounter', 'search', 'treasure'],
   city: ['commerce', 'agriculture', 'defense', 'settle'],
   military: ['conscript', 'train', 'reserve', 'quick-deploy', 'deploy'],
 })) {
@@ -44,7 +44,7 @@ for (const [category, actions] of Object.entries({
   assert.equal(app.querySelector('#tac-cat-' + category)?.getAttribute('aria-expanded'), 'true');
   assert.equal(app.querySelectorAll('.tac-command-sheet:not([hidden])').length, 1);
   assert.deepEqual(Array.from(app.querySelectorAll<HTMLElement>('.tac-command-sheet:not([hidden]) button'),
-    button => button.dataset.internal ?? button.dataset.ui), actions);
+    button => button.hasAttribute('data-encounter') ? 'encounter' : button.dataset.internal ?? button.dataset.ui), actions);
   if (category === 'search') {
     assert.ok(app.querySelector('#tac-group-search .search-advice + .command-group'));
     assert.ok(app.querySelector('[data-internal="search"]:enabled'));
@@ -649,7 +649,8 @@ do {
 } while (app.querySelector<HTMLButtonElement>('[data-ui="end"]')!.disabled);
 assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
 const summary = app.querySelector('.tac-feedback')!.textContent!;
-assert.match(summary, /^184年2月 · 月结，技巧值 \+\d+$/);
+assert.ok(loadGame(dom.window.localStorage)!.messages.some(line => /184年2月 · 月结，技巧值 \+\d+$/.test(line)));
+assert.match(summary, /^(184年2月 · 月结，技巧值 \+\d+|.+传闻：.+来访，停留3个月，可派将拜访。)$/);
 assert.ok(loadGame(dom.window.localStorage)!.messages.some(line => line.endsWith(summary)));
 restored.destroy(); dom.window.close();
 console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');
