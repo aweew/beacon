@@ -520,7 +520,42 @@
   .season-caption p { text-wrap: balance; }
 }
 @media (orientation: portrait) {
-  .season-scroll { width: 92vw; left: 50%; }
+  /* 月令落在战场留白处，以淡墨纸签衔接舆图，避开顶部城防簿。 */
+  .season-scroll {
+    top: 46%; left: 50%; translate: -50% -50%;
+    width: min(380px, calc(100% - 40px)); min-height: 108px;
+    padding: 18px 20px; gap: 16px;
+    border: 0; border-radius: 2px 5px 3px 2px;
+    background: var(--art-paper-raised); color: var(--art-ink);
+    box-shadow: 0 3px 12px #51433418;
+    font-size: 13px;
+  }
+  .season-scroll::before {
+    inset: 8px 12px; border: 0; box-shadow: none;
+    border-block: 1px solid #51433424;
+  }
+  .season-scroll::after {
+    background: var(--paper-grain), linear-gradient(90deg, #fff9ebf5 15%, #fff9ebe8 58%, #fff9eb80);
+  }
+  .season-scroll .season-valley {
+    opacity: .45; filter: grayscale(1) contrast(.85);
+    mask-image: linear-gradient(90deg, transparent 20%, #000 100%);
+    animation: none;
+  }
+  .season-scroll > b {
+    flex: none; display: grid; place-items: center;
+    width: 48px; height: 58px;
+    border: 1px solid currentColor; outline: 1px solid #a9433638; outline-offset: 3px;
+    border-radius: 3px 2px 4px 2px;
+    color: var(--art-cinnabar); font-size: 38px;
+  }
+  .season-scroll .season-caption { min-width: 0; padding: 0; border: 0; }
+  .season-scroll .season-caption span { color: var(--art-ink); font-weight: 400; }
+  .season-scroll .season-caption p { margin-top: 6px; text-shadow: none; text-wrap: pretty; }
+  .season-scroll .season-motes { display: none; }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  .season-scroll { top: 66%; }
 }
 
 /* 浏览时城名牌整体可点，部队指挥时仍由原地格接收军令。 */
