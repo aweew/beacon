@@ -8,7 +8,7 @@ import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView,
 import { advanceAi, advanceAiBatch, supplyConnected } from '../src/core/tactical/turn';
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
 import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
-import { armyMp, attackPreview, canAttack, damage, fireSpread, ignitionRate, resolveAttack, strategyChance } from '../src/core/tactical/combat';
+import { armyMp, attackPreview, canAttack, damage, fireSpread, ignitionRate, resolveAttack, strategyChance, tacticCritical } from '../src/core/tactical/combat';
 import { actInternal, effStats, factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
 
@@ -278,7 +278,9 @@ check('出征真实抽兵、占用武将、总兵力守恒且原状态不变', (
   const before = serialize(base), s = deploy(base), a = Object.values(s.armies)[0];
   assert.equal(total(s), total(base)); assert.equal(serialize(base), before);
   assert.equal(s.game.generals[a.officers[0]].cityId, null);
-  assert.equal(s.game.cities.xuchang.mix.inf, base.game.cities.xuchang.mix.inf - 1000);
+  assert.equal(s.game.cities.xuchang.garrison, base.game.cities.xuchang.garrison - 1000);
+  assert.equal(Object.values(s.game.cities.xuchang.mix).reduce((sum, n) => sum + n, 0), s.game.cities.xuchang.garrison);
+  assert.equal(s.arsenals.xuchang.stock.spear, base.arsenals.xuchang.stock.spear - 1000);
 });
 check('非法兵额、重复军令和重复武将无副作用', () => {
   const s = deploy(copy()), a = Object.values(s.armies)[0], before = serialize(s);
@@ -315,6 +317,74 @@ check('移动扣MP但保留攻击；占格与低水军适性须走桥', () => {
   const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at: { q: 2, r: 4 } });
   assert.equal(r.ok, true); assert.equal(r.state.armies[a.id].ap, true); assert.equal(r.state.armies[a.id].mp, 3);
   assert.equal(applyCommand(r.state, { type: 'army', armyId: a.id, action: 'move', at: s.armies.enemy }).ok, false);
+});
+check('遁走按平地耗力，连续穿越控制区，预览与分次移动一致', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  s.game.month = 3;
+  a.officers = ['liubei'];
+  a.q = 1;
+  for (const ground of ['plain', 'forest', 'hill', 'mountain'] as const) {
+    s.tiles['2,4'].ground = ground;
+    assert.equal(reachable(s, a).get('2,4')?.cost, 1, ground);
+  }
+  assert.equal(reachable(s, a).get('3,4')?.cost, 2, '进入控制区不耗尽移动力');
+  assert.equal(reachable(s, a).get('4,3')?.cost, 3, '可以连续穿越控制区');
+  assert.equal(reachable(s, a).has('4,4'), false, '不能穿过敌军占格');
+  assert.match(moveHint(s, a, { q: 3, r: 4 }).note!, /遁走/);
+  assert.doesNotMatch(moveHint(s, a, { q: 3, r: 4 }).note!, /会停住/);
+  const moved = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at: { q: 3, r: 4 } });
+  assert.ok(moved.ok, moved.message);
+  const nextArmy = moved.state.armies[a.id];
+  assert.equal(nextArmy.mp, a.mp - 2);
+  const leave = applyCommand(moved.state, { type: 'army', armyId: a.id, action: 'move', at: { q: 2, r: 4 } });
+  assert.ok(leave.ok, leave.message);
+  assert.equal(leave.state.armies[a.id].mp, a.mp - 3, '退出控制区没有额外消耗');
+  s.game.month = 12;
+  assert.equal(reachable(s, a).get('2,4')?.cost, 2, '冬季仍按平地的冬季耗力');
+});
+check('遁走遵守席位、水陆、障碍和城池边界', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  s.game.month = 3;
+  delete s.armies.enemy;
+  a.officers = ['caocao', 'liubei'];
+  s.tiles['4,4'].ground = 'mountain';
+  assert.equal(reachable(s, a).get('4,4')?.cost, 1, '副将也提供遁走');
+  a.officers = ['caocao', 'guanyu', 'liubei'];
+  assert.ok(reachable(s, a).get('4,4')!.cost > 1, '军师不提供遁走');
+  a.officers = ['liubei'];
+  a.weapon = 'catapult';
+  assert.equal(reachable(s, a).has('4,4'), false, '器械不能翻越无路山地');
+  s.tiles['4,4'].road = true;
+  assert.equal(reachable(s, a).get('4,4')?.cost, 1);
+  s.tiles['4,4'].ground = 'water';
+  s.tiles['4,4'].road = false;
+  assert.equal(reachable(s, a).has('4,4'), false, '器械不能涉水');
+  a.weapon = 'ship';
+  s.tiles[hexKey(a)].ground = 'water';
+  assert.equal(reachable(s, a).get('4,4')?.cost, 1, '水军合法水格同样按一格耗力');
+  assert.equal(reachable(s, a).has('3,5'), false, '舟师不能上岸');
+  a.weapon = 'spear';
+  s.tiles[hexKey(a)].ground = 'plain';
+  s.tiles['4,4'].ground = 'plain';
+  s.facilities.block = { id: 'block', kind: 'barrier', faction: a.faction, q: 4, r: 4, hp: 100, progress: 1, food: 0 };
+  assert.equal(reachable(s, a).has('4,4'), false);
+  delete s.facilities.block;
+  s.tiles['4,4'].cityId = 'xuchang';
+  assert.equal(reachable(s, a).has('4,4'), false);
+});
+check('刘备与姜维旧默认配技定向迁移，保留自定义并支持重复读档', () => {
+  const s = copy();
+  s.game.generals.liubei.skills = ['fumin', 'nashi'];
+  s.game.generals.jiangwei.skills = ['zhengxun', 'xunliang'];
+  const restored = deserialize(serialize(s));
+  assert.deepEqual(restored.game.generals.liubei.skills, ['fumin', 'dunzou']);
+  assert.deepEqual(restored.game.generals.jiangwei.skills, ['zhengxun', 'qimou']);
+  assert.equal(serialize(deserialize(serialize(restored))), serialize(restored));
+  s.game.generals.liubei.skills = ['nashi', 'guli'];
+  s.game.generals.jiangwei.skills = ['qimou', 'shenji'];
+  const customized = deserialize(serialize(s));
+  assert.deepEqual(customized.game.generals.liubei.skills, ['nashi', 'guli']);
+  assert.deepEqual(customized.game.generals.jiangwei.skills, ['qimou', 'shenji']);
 });
 check('平原行军最远，山地按三席最高兵装适性扣点，山路减耗且器械只走山路', () => {
   const s = arena(), a = Object.values(s.armies)[0];
@@ -847,15 +917,89 @@ check('抚众保欠俸忠诚，赈济防断粮逃散，屯田春收只计一次'
   g.skills = ['tuntian']; other.skills = ['tuntian'];
   assert.equal(advanceAi(s).game.cities[c.id].food, ordinary + 500);
 });
-check('横刀与破围只避开本次反击，喝阵和猛烈能为后续友军封反击', () => {
-  for (const id of ['hengdao', 'powei', 'hezhen', 'menglie']) {
+check('横刀与喝阵按武力和兵种判定战法暴击，不叠加也不借用友将武力', () => {
+  const s = arena(), [a, b] = Object.values(s.armies);
+  a.officers = ['guanyu', 'zhangfei', 'zhouyu'];
+  b.officers = ['caocao', 'xiahoudun'];
+  const g = s.game.generals.guanyu, deputy = s.game.generals.zhangfei;
+  for (const id of [...a.officers, ...b.officers]) {
+    s.game.generals[id].skills = [];
+    s.game.generals[id].war = 80;
+  }
+  g.war = 90;
+  for (const weapon of ['spear', 'halberd', 'horse', 'bow', 'ship', 'catapult'] as const) {
+    a.weapon = weapon;
+    for (const id of ['hengdao', 'hezhen']) {
+      g.skills = [];
+      const ordinary = damage(s, a, b, true);
+      const normalAttack = damage(s, a, b);
+      g.skills = [id];
+      const eligible = id === 'hengdao' || weapon === 'spear' || weapon === 'halberd';
+      assert.equal(!!tacticCritical(s, a, b, true), eligible);
+      assert.equal(tacticCritical(s, a, b, false), '');
+      assert.equal(damage(s, a, b), normalAttack, '普攻不暴击');
+      assert.ok(Math.abs(damage(s, a, b, true) - ordinary * (eligible ? 1.5 : 1)) <= 1);
+    }
+  }
+  a.weapon = 'halberd';
+  g.skills = ['hengdao'];
+  deputy.war = 99;
+  const single = damage(s, a, b, true);
+  g.skills = ['hengdao', 'hezhen'];
+  deputy.skills = ['hezhen']; deputy.war = 99;
+  assert.equal(damage(s, a, b, true), single, '双特技、双武将都不叠加倍率');
+  deputy.skills = [];
+  for (const war of [79, 80]) {
+    g.war = war;
+    assert.equal(tacticCritical(s, a, b, true), '', '低于或等于敌军武力不暴击，也不能借友将武力');
+  }
+  g.war = 90;
+  s.game.generals.xiahoudun.war = 90;
+  assert.equal(tacticCritical(s, a, b, true), '', '敌方副将参与部队武力');
+  s.game.generals.xiahoudun.war = 80;
+  g.skills = [];
+  s.game.generals.zhouyu.skills = ['hengdao', 'hezhen'];
+  s.game.generals.zhouyu.war = 100;
+  assert.equal(tacticCritical(s, a, b, true), '', '军师席不触发战将特技');
+  deputy.skills = ['hezhen'];
+  assert.equal(tacticCritical(s, a, b, true), '喝阵', '副将席可提供暴击');
+});
+check('战法暴击预览与实战一致，波及目标独立判断，原封反击效果取消', () => {
+  for (const id of ['hengdao', 'hezhen']) {
+    const s = arena(), [a, b] = Object.values(s.armies);
+    const g = s.game.generals[a.officers[0]], enemy = s.game.generals[b.officers[0]];
+    a.weapon = 'halberd'; g.skills = [id]; g.war = 99;
+    enemy.skills = []; enemy.war = 80;
+    const extra = { ...b, id: 'extra', q: 3, r: 5, officers: ['lvbu'] };
+    s.game.generals.lvbu.war = 100;
+    s.game.generals.lvbu.skills = [];
+    s.armies.extra = extra;
+    assert.equal(tacticCritical(s, a, extra, true), '');
+    const before = serialize(s);
+    assert.match(attackPreview(s, a, b, true), /暴击/);
+    assert.match(attackPreview(s, a, b, true), /可能反击/);
+    assert.doesNotMatch(attackPreview(s, a, b), /暴击|避反击/);
+    assert.equal(serialize(s), before, '预览不修改随机源或战局');
+    const primaryLoss = damage(s, a, b, true);
+    const extraLoss = Math.round(damage(s, a, extra, true, true) * .5);
+    const troops = b.troops, extraTroops = extra.troops;
+    s.game.rng.range = () => 1;
+    resolveAttack(s, a, b, true);
+    assert.equal(troops - b.troops, primaryLoss);
+    assert.equal(extraTroops - extra.troops, extraLoss);
+    assert.ok(a.troops < 3000, '暴击后仍会受到正常反击');
+    assert.ok(s.messages.some(line => line.includes('暴击')));
+  }
+});
+check('破围只避开本次反击，猛烈能为后续友军封反击', () => {
+  for (const id of ['powei', 'menglie']) {
     const s = arena(), [a, b] = Object.values(s.armies);
     const g = s.game.generals[a.officers[0]], enemy = s.game.generals[b.officers[0]];
     g.skills = [id]; enemy.skills = ['buzhen'];
     g.war = enemy.war = 85;
     assert.match(attackPreview(s, a, b), /可能反击/);
     enemy.war--; b.troops++;
-    const seal = id === 'hezhen' || id === 'menglie';
+    const seal = id === 'menglie';
     const before = serialize(s);
     assert.match(attackPreview(s, a, b, seal), /无反击/);
     assert.equal(serialize(s), before);
@@ -912,13 +1056,48 @@ check('飞驰只在主将位免除脱离消耗，赤焰只引燃相邻可燃空�
   s.game.generals.zhaoyun.skills = [];
   assert.equal(strategyChance(s, a, b, 'disrupt'), 1);
   s.game.generals.zhouyu.skills = ['shenji', 'qimou'];
-  assert.ok(strategyChance(s, a, b, 'disrupt') < 1);
+  assert.equal(strategyChance(s, a, b, 'disrupt'), 1);
   s.game.generals.zhouyu.skills = ['shenji'];
   const disrupt: Command = { type: 'army', armyId: a.id, action: 'disrupt', at: b };
-  assert.match(commandError(s, disrupt)!, /失去反击/);
+  assert.equal(commandError(s, disrupt), null);
   b.counter = false;
   assert.equal(commandError(s, disrupt), null);
   assert.equal(strategyChance(s, a, b, 'disrupt'), 1);
+});
+check('计略特技只判免疫、识破与必成，覆盖同智力和错误席位', () => {
+  const s = arena(), [a, b] = Object.values(s.armies);
+  a.officers = ['lvbu', 'guanyu', 'zhouyu'];
+  b.officers = ['zhangfei', 'zhaoyun', 'zhugeliang'];
+  for (const id of [...a.officers, ...b.officers]) s.game.generals[id].skills = [];
+  s.game.generals.zhouyu.int = 90;
+  s.game.generals.zhugeliang.int = 80;
+  s.game.generals.zhouyu.skills = ['guanxing', 'shenji'];
+  for (const action of ['fire', 'discord', 'disrupt'] as const) {
+    assert.equal(strategyChance(s, a, b, action), 1);
+    s.game.generals.zhaoyun.skills = ['mingxin'];
+    assert.equal(strategyChance(s, a, b, action), 0);
+    s.game.generals.zhaoyun.skills = [];
+    s.game.generals.zhugeliang.skills = ['liaodi'];
+    s.game.generals.zhugeliang.int = 90;
+    assert.equal(strategyChance(s, a, b, action), 0);
+    s.game.generals.zhugeliang.int = 91;
+    assert.equal(strategyChance(s, a, b, action), 0);
+    s.game.generals.zhugeliang.int = 80;
+    assert.equal(strategyChance(s, a, b, action), 1);
+  }
+  s.game.generals.zhugeliang.skills = ['zhenxin'];
+  assert.equal(strategyChance(s, a, b, 'discord'), 0);
+  s.game.generals.zhugeliang.skills = ['guanxing'];
+  s.game.generals.zhugeliang.int = 99;
+  assert.equal(strategyChance(s, a, b, 'disrupt'), 1, '观星不再提供反制');
+  b.immunity = 1;
+  assert.equal(strategyChance(s, a, b, 'disrupt'), 0);
+  b.immunity = 0;
+  s.game.generals.zhouyu.skills = [];
+  s.game.generals.lvbu.skills = ['guanxing', 'shenji'];
+  assert.ok(strategyChance(s, a, b, 'disrupt') < 1, '军师特技不从战将席生效');
+  s.game.generals.zhugeliang.skills = ['mingxin'];
+  assert.ok(strategyChance(s, a, b, 'disrupt') > 0, '明心不从军师席生效');
 });
 check('疾行、丛战与燎原改变行军与火期', () => {
   const speed = arena(), sa = Object.values(speed.armies)[0];
@@ -970,11 +1149,7 @@ check('训兵拒绝原型属性兵种且保持兵源资源不变', () => {
     assert.equal(serialize(s), before);
   }
   const result = applyCommand(s, { type: 'internal', cityId: 'xuchang', action: 'train', troop: 'cav' });
-  assert.ok(result.ok, result.message);
-  const city = result.state.game.cities.xuchang;
-  assert.ok(city.mix.cav > s.game.cities.xuchang.mix.cav);
-  assert.equal(Object.values(city.mix).reduce((sum, amount) => sum + amount, 0), city.garrison);
-  assert.equal(city.gold, s.game.cities.xuchang.gold - 100);
-  assert.equal(city.food, s.game.cities.xuchang.food - 100);
+  assert.equal(result.ok, false, '统一兵员不再付费改练兵种');
+  assert.equal(serialize(s), before);
 });
 console.log(`\n${checks} tactical checks passed`);

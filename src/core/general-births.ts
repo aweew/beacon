@@ -34,7 +34,7 @@ export const BIRTH_YEARS: Readonly<Partial<Record<string, number>>> = {
   simafu: 180, // 司马孚
   zhangchunhua: 189, // 张春华
   zhenji: 183, // 甄宓
-  bianfuren: 160, // 卞夫人
+  bianfuren: 160, // 卞氏
   duji: 163, // 杜畿
   zhongyao: 151, // 钟繇
   huaxin: 157, // 华歆

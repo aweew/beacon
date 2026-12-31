@@ -1,15 +1,16 @@
+import { EQUIPMENT, equipmentNeeded, equippedTroopLimit, productionCost, productionError } from './armaments';
 import { activeEncounter, beginEncounter, chooseEncounter } from '../encounters';
 import { nextRankOf } from '../ranks';
 import { hasDebuted } from '../general-origins';
 import { creditBattle } from '../battle-record';
-import { actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, actTrain, addGarrisonMix, addMerit, promoteOfficer, promotionError, cityGenerals, garrisonCap } from '../engine';
+import { removeGarrisonMix, actDrill, actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, addGarrisonMix, addMerit, promoteOfficer, promotionError, cityGenerals, garrisonCap } from '../engine';
 import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
 import { armyMp, armyName, canAttack, canIgnite, fireSpread, earnArmyExperience, hasSkill, knowsStrategy, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { addPrestige } from '../awards';
 import { deploymentCap, deployOfficers, deployTiles } from './world';
-import { TECHS, buildCost, researchError, weaponCost } from './tech';
+import { TECHS, buildCost, researchError } from './tech';
 import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
 
 /**
@@ -29,8 +30,9 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   if (s.phase === 'player' && actor !== s.game.playerFaction || s.phase === 'ai' && actor === s.game.playerFaction) return '当前不是你的行动阶段';
   if (command.type === 'end') return s.phase === 'player' ? null : '敌军正在行动';
   // 玩家内政与出征消耗行动力；AI 势力不受政令约束
-  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
+  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy' || command.type === 'produce');
   if (needsAp && s.realm.ap < 1) return '行动力已用尽，结束回合后回满';
+  if (command.type === 'produce') return productionError(s, command.cityId, command.generalId, command.weapon, command.amount, actor);
   if (command.type === 'encounter') {
     if (actor !== s.game.playerFaction || s.phase !== 'player') return '只能在己方行动阶段拜访';
     const visit = activeEncounter(s.game);
@@ -40,7 +42,8 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   }
   if (command.type === 'research') return actor !== s.game.playerFaction ? '唯有主公可研发' : researchError(s, command.tech);
   if (command.type === 'internal') {
-    if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';
+    if (command.action === 'train') return '兵种由出征兵装决定，请生产兵装或操练驻军';
+    if (!['commerce', 'agriculture', 'defense', 'conscript', 'search', 'settle', 'drill', 'train', 'recruit', 'treasure', 'reserve', 'enlist'].includes(command.action)) return '未知内政命令';
     const c = s.game.cities[command.cityId];
     if (!c || c.owner !== actor) return '只能经营己方城市';
     if (c.kind !== 'city') return '此据点不能执行内政';
@@ -68,12 +71,10 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     const ready = deployOfficers(s, c.id);
     if (command.officers.some(id => !ready.some(g => g.id === id))) return '武将已行动、未登场或不在此城';
     const cap = deploymentCap(command.officers.map(id => s.game.generals[id]), command.weapon);
-    const weapon = WEAPONS[command.weapon];
-    if (!Number.isSafeInteger(command.troops) || command.troops < 1000 || command.troops > cap || command.troops > c.mix[weapon.source]) return `至少 1,000 人，不得超过兵源和编队上限 ${cap}`;
+    if (!Number.isSafeInteger(command.troops) || command.troops < 1000 || command.troops > cap || command.troops > c.garrison) return `至少 1,000 人，不得超过兵源和编队上限 ${cap}`;
     if (!Number.isSafeInteger(command.food) || command.food < 0 || command.food > c.food || command.food > command.troops * (command.weapon === 'supply' ? 2 : .2)) return '携粮超过库存或容量';
     if (command.food < Math.ceil(command.troops / 100) * 3) return '至少携带三个月基础口粮';
-    const cost = weaponCost(s, actor, weapon.cost);
-    if (c.gold < cost) return `制造器械需要 ${cost} 金`;
+    if (command.troops > equippedTroopLimit(s, c.id, command.weapon)) return '兵装库存不足，请先生产并等待月末入库';
     if (!command.at || !Number.isInteger(command.at.q) || !Number.isInteger(command.at.r) || !deployTiles(s, c.id, command.weapon).some(h => hexKey(h) === hexKey(command.at))) return '出城格被占用或无法通行';
     return null;
   }
@@ -93,6 +94,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (!c || distance(a, at) !== 1 || a.weapon === 'ship' && (c.kind !== 'port' || c.owner !== a.faction)) return '需相邻陆军入驻；舟师只能归入友港';
     if (c.owner !== a.faction && (a.morale <= 0 || c.defense > 0 || c.garrison + c.reserve > 0)) return '占领需要城防和守军清零，且部队未溃退';
     if (c.garrison + a.troops > garrisonCap(c)) return '入驻将超过城市驻军上限';
+    if (a.weapon !== 'supply' && !Number.isSafeInteger(s.arsenals[c.id].stock[a.weapon] + equipmentNeeded(a.weapon, a.troops) + (s.arsenals[c.id].order?.weapon === a.weapon ? s.arsenals[c.id].order!.amount : 0))) return '入驻将超过兵装库存上限';
     return null;
   }
   if (a.morale <= 0) return '部队已溃退，只能移动、入驻或待命';
@@ -139,7 +141,7 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (!b || b.faction === actor || b.immunity > 0 || b.disrupted > 0) return '目标无效或正免疫扰乱';
     if (knowsStrategy(s, a, 'qimou')) return null;
     if (!hasSkill(s, a, 'shenji', 'advisor')) return '军师没有奇谋或神机特技';
-    return b.counter ? '神机须待敌军失去反击机会' : null;
+    return null;
   }
   return '未知军令';
 };
@@ -152,23 +154,32 @@ export const applyCommand = (s: TacticalState, command: Command, expectedRevisio
 };
 
 /** 仅用于隔离后的敌军批次，出征和部队军令通过校验后直接写入批次副本 */
-export const applyAiOrder = (draft: TacticalState, command: Extract<Command, { type: 'army' | 'deploy' }>, actor: string): boolean => {
+export const applyAiOrder = (draft: TacticalState, command: Extract<Command, { type: 'army' | 'deploy' | 'produce' }>, actor: string): boolean => {
   if (commandError(draft, command, actor)) return false;
   return executeCommand(draft, draft, command, actor).ok;
 };
 
 /** 执行已校验的军令，内政和人事失败时返回原战局 */
 const executeCommand = (s: TacticalState, next: TacticalState, command: Command, actor: string): CommandResult => {
-  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy');
+  const needsAp = actor === s.game.playerFaction && (command.type === 'internal' && command.action !== 'enlist' || command.type === 'deploy' || command.type === 'produce');
   if (command.type === 'end') {
     next.phase = 'ai'; next.aiIndex = 0; next.aiPrepared = false; next.aiArmyIds = [];
     record(next, '我军结束行动，敌军开始调动');
+  } else if (command.type === 'produce') {
+    const c = next.game.cities[command.cityId], g = next.game.generals[command.generalId];
+    const def = EQUIPMENT[command.weapon];
+    const cost = productionCost(next, actor, command.weapon, command.amount);
+    c.gold -= cost;
+    g.acted = true;
+    next.arsenals[c.id].order = { weapon: command.weapon, amount: command.amount, generalId: g.id, faction: actor, due: next.turn + 1 };
+    if (actor === next.game.playerFaction) record(next, `${g.name}于${c.name}督造${def.name} ${command.amount}${def.unit}，耗金 ${cost}，月末入库`);
   } else if (command.type === 'internal') {
+    if (command.action === 'train') return { ok: false, state: s, message: '兵种由出征兵装决定，请生产兵装或操练驻军' };
     const game = next.game;
     const besieged = isCityBesieged(next, command.cityId);
     // 旧内政 API 以 playerFaction 判断权限，AI 事务内临时设置后恢复
     const player = game.playerFaction; game.playerFaction = actor;
-    const result = command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId, undefined, besieged) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : command.action === 'train' ? actTrain(game, command.cityId, command.troop ?? 'inf') : actInternal(game, command.cityId, command.action, undefined, besieged);
+    const result = command.action === 'drill' ? actDrill(game, command.cityId) : command.action === 'enlist' ? actEnlist(game, command.cityId, command.generalId ?? '') : command.action === 'recruit' ? actRecruit(game, command.cityId) : command.action === 'reserve' ? actReserve(game, command.cityId) : command.action === 'treasure' ? actSearchTreasure(game, command.cityId) : command.action === 'conscript' ? actConscript(game, command.cityId, undefined, besieged) : command.action === 'search' ? actSearch(game, command.cityId, undefined, actor === player) : command.action === 'settle' ? actSettle(game, command.cityId) : actInternal(game, command.cityId, command.action, undefined, besieged);
     game.playerFaction = player;
     if (!result.ok) return { ok: false, state: s, message: result.msg };
     record(next, result.msg);
@@ -192,8 +203,9 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
     record(next, result.msg);
   } else if (command.type === 'deploy') {
     const c = next.game.cities[command.cityId], w = WEAPONS[command.weapon];
-    c.mix[w.source] -= command.troops; c.garrison -= command.troops;
-    c.food -= command.food; c.gold -= weaponCost(next, actor, w.cost);
+    removeGarrisonMix(c, command.troops);
+    if (command.weapon !== 'supply') next.arsenals[c.id].stock[command.weapon] -= equipmentNeeded(command.weapon, command.troops);
+    c.food -= command.food;
     const id = `army-${next.nextId++}`;
     const a: Army = { id, faction: actor, home: c.id, officers: [...command.officers], weapon: command.weapon, troops: command.troops, q: command.at.q, r: command.at.r, mp: armyMp(next, actor, command.weapon, command.officers), ap: true, counter: true, morale: c.morale, energy: 100, food: command.food, hungry: 0, disrupted: 0, immunity: 0, routed: 0 };
     next.armies[id] = a;
@@ -229,6 +241,7 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
           g.captive = true; g.acted = true;
           for (const treasure of Object.values(next.game.treasures)) if (treasure.holder.type === 'held' && treasure.holder.generalId === g.id) treasure.holder = { type: 'stash', factionId: actor };
         }
+        delete next.arsenals[c.id].order;
         c.owner = actor; c.morale = 50;
         if (actor === next.game.playerFaction) {
           next.game.stats.captures++;
@@ -239,10 +252,11 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
         for (const gid of a.officers) addMerit(next.game, next.game.generals[gid], 5);
       }
       addGarrisonMix(c, a.troops, { inf: 0, cav: 0, arc: 0, nav: 0, [WEAPONS[a.weapon].source]: a.troops });
+      if (a.weapon !== 'supply') next.arsenals[c.id].stock[a.weapon] += equipmentNeeded(a.weapon, a.troops);
       c.food += a.food;
       for (const gid of a.officers) { next.game.generals[gid].cityId = c.id; next.game.generals[gid].acted = true; }
       delete next.armies[a.id];
-      if (captured || actor === next.game.playerFaction) record(next, `${armyName(next, a)}${captured ? '占领' : '入驻'}${c.name}，兵粮归入城中`);
+      if (captured || actor === next.game.playerFaction) record(next, `${armyName(next, a)}${captured ? '占领' : '入驻'}${c.name}，兵员、兵装和粮草归入城中`);
     } else {
       a.ap = false; a.mp = 0;
       if (command.action === 'wait') {

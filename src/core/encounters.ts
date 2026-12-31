@@ -174,7 +174,7 @@ export const beginEncounter = (s: GameState, cityId: string, actorId: string, se
   if (!g || g.cityId !== cityId || g.faction !== s.playerFaction || g.dead || g.captive || !hasDebuted(s, g) || g.acted && !search) return { ok: false, msg: '武将不在本城或本月已行动' };
   if (!v.offers.some(o => { const x = encounterService(s, v, o); return x.valid && x.affordable; })) return { ok: false, msg: '当前没有可用服务，请稍后再来' };
   g.acted = true; v.actorId = actorId;
-  const msg = `${g.name}拜访${SPECIAL_CHARACTERS[v.id].name}，请在访客面板选择帮助或辞别`;
+  const msg = `${g.name}拜访${SPECIAL_CHARACTERS[v.id].name}，请在奇遇中选择帮助或辞别`;
   note(s, msg); return { ok: true, msg };
 };
 /** 搜访失败后的独立偶遇判定，不生成新人、不额外消耗行动 */

@@ -59,7 +59,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   guanyu: ['luoyang', 'jiangling', 184], // 关羽
   zhangfei: ['zhuoxian', 'jiangling', 184], // 张飞
   jianyong: ['zhuoxian', 'jiangling', 184], // 简雍
-  mizhu: ['xiapi', 'xuzhou', 184], // 糜竺
+  mizhu: ['xiapi', 'jiangling', 184], // 糜竺
   sunjian: ['wu', 'chibi', 184], // 孙坚
   sunce: ['wu', 'jianye', 184], // 孙策
   huanggai: ['lingling', 'chaisang', 184], // 黄盖
@@ -133,7 +133,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   simafu: ['luoyang', 'xuchang', 194], // 司马孚
   zhangchunhua: ['luoyang', 'luoyang', 194], // 张春华
   zhenji: ['julu', 'zhuo', 192], // 甄宓
-  bianfuren: ['xuzhou', 'chenliu', 184], // 卞夫人
+  bianfuren: ['xuzhou', 'chenliu', 184], // 卞氏
   duji: ['changan', 'chencang', 184], // 杜畿
   chenqun: ['xuchang', 'xuchang', 186], // 陈群
   zhongyao: ['xuchang', 'xuchang', 184], // 钟繇
@@ -183,7 +183,7 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   sunshangxiang: ['chaisang', 'jianye', 196], // 孙尚香
   daqiao: ['lujiang', 'wu', 190], // 大乔
   xiaoqiao: ['lujiang', 'chaisang', 190], // 小乔
-  wufuren: ['wu', 'wu', 184], // 吴夫人
+  wufuren: ['wu', 'wu', 184], // 吴氏
   zhangzhao: ['xuzhou', 'jianye', 184], // 张昭
   zhanghong: ['xiapi', 'jianye', 184], // 张纮
   lusu: ['shouchun', 'chaisang', 186], // 鲁肃
@@ -530,8 +530,8 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   liuli: ['zhuoxian', 'chengdu', 202], // 刘理
   liuyong: ['zhuoxian', 'jiangzhou', 202], // 刘永
   liuxuan_shu: ['chengdu', 'chengdu', 206], // 刘璿
-  ganfuren: ['xiaopei', 'jiangling', 186], // 甘夫人
-  mifuren: ['xuzhou', 'jiangling', 186], // 糜夫人
+  ganfuren: ['xiaopei', 'jiangling', 186], // 甘氏
+  mifuren: ['xuzhou', 'jiangling', 186], // 糜氏
   luoxian: ['xiangyang', 'yongan', 206], // 罗宪
   donghe: ['jiangling', 'chengdu', 188], // 董和
   dongjue: ['jiangxia', 'chengdu', 202], // 董厥
@@ -824,8 +824,8 @@ export const GENERAL_ORIGINS: Record<string, readonly [string, string, number]> 
   buji: ['yiling', 'yiling', 212], // 步玑
   buxuan: ['yiling', 'yiling', 212], // 步璿
   bulianshi: ['xiaopei', 'jianye', 196], // 步练师
-  panfuren: ['kuaiji', 'jianye', 208], // 潘夫人
-  xufuren: ['wu', 'wu', 194], // 徐夫人
+  panfuren: ['kuaiji', 'jianye', 208], // 潘氏
+  xufuren: ['wu', 'wu', 194], // 徐氏
   xushi: ['wu', 'wu', 192], // 徐氏
   sunshao_ce: ['wu', 'wu', 200], // 孙绍
   sunlv: ['jianye', 'jianye', 204], // 孙虑

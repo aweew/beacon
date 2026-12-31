@@ -1,13 +1,15 @@
+import { initialArsenal, equippedTroopLimit } from './armaments';
 import { hasDebuted } from '../general-origins';
 import { createNewGame, cityGenerals, commandCapOf, effStats } from '../engine';
 import { HAN, HUAI, MAP_HEIGHT, MAP_WIDTH, WEI, YANGTZE, YELLOW_RIVER, projectGeo } from '../geography';
 import { geographicGround, tileGeo } from './geography';
 import { HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
-import { WEAPONS, type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
+import { type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
 import { weaponAptitude } from './aptitude';
 export { weaponAptitude } from './aptitude';
 import type { FactionId, General, GameState, ScenarioId, TerrainId } from '../types';
 import { apMax } from './tech';
+import { routeTileKeys, splitLegacyRoutes } from './routes';
 
 /** 城池最小间距：二十格为题额、军旗与集结部队留出空地 */
 export const CITY_MIN_SEP = 20;
@@ -92,11 +94,8 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
     const start = cityHex[city.id];
     /** 沿两城址连线按平面直线取地格：地格带与绘制的直路同一走向，不再产生六角折线 */
     const alongLink = (end: Hex, mark: (tile: Tile) => void): void => {
-      const a = hexPixel(start), b = hexPixel(end);
-      // 长路擦过六角格尖角时，按半格采样会漏掉短暂穿过的地格。
-      const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
-      for (let i = 0; i <= steps; i++) {
-        const tile = tiles[hexKey(pixelToHex(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps))];
+      for (const key of routeTileKeys(start, end)) {
+        const tile = tiles[key];
         if (tile) mark(tile);
       }
     };
@@ -128,7 +127,7 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
 /** 从现有剧本建立独立战术存档；舆图是抽象网格，城市人物仍采用原剧本 */
 export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic', playerFaction?: FactionId): TacticalState => {
   const game = createNewGame(seed, scenario, playerFaction);
-  const s: TacticalState = { version: 7, revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
+  const s: TacticalState = { version: 7, equipmentVersion: 1, arsenals: Object.fromEntries(Object.values(game.cities).map(c => [c.id, initialArsenal(c)])), revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
     ? '英雄集结：在野群英分批登场，可在对应势力的初始领地或活动地搜访。选城编队出征。'
@@ -147,6 +146,51 @@ const nearestFreeTile = (from: Hex, tiles: TacticalState['tiles'], taken: Set<st
   }
   if (!best) throw new Error('无可用空格');
   return { q: best.q, r: best.r };
+};
+
+/** 同步旧档跨城道路，保留城址、地形与战局；只安置撤路后失去通行条件的对象
+ * @param s 已完成结构校验的战局
+ */
+export const migrateLegacyRoutes = (s: TacticalState): void => {
+  const removed = splitLegacyRoutes(s.game);
+  if (!removed.length) return;
+  const affected = new Set(removed.flatMap(([a, b]) => [...routeTileKeys(s.cityHex[a], s.cityHex[b])]));
+  for (const key of affected) {
+    const tile = s.tiles[key];
+    if (!tile || tile.cityId) continue;
+    delete tile.road;
+    delete tile.bridge;
+  }
+  // 重新覆盖保留与新增路线，共用路段及水路交点仍保持可通行
+  const seen = new Set<string>();
+  for (const city of Object.values(s.game.cities)) {
+    for (const id of city.neighbors) {
+      const edge = [city.id, id].sort().join('|');
+      if (seen.has(edge)) continue;
+      seen.add(edge);
+      for (const key of routeTileKeys(s.cityHex[city.id], s.cityHex[id])) {
+        const tile = s.tiles[key];
+        if (!tile || tile.cityId) continue;
+        tile.road = true;
+        if (tile.ground === 'water') tile.bridge = true;
+      }
+    }
+  }
+  const taken = new Set([...Object.values(s.armies), ...Object.values(s.facilities)].map(hexKey));
+  for (const army of Object.values(s.armies)) {
+    if (!affected.has(hexKey(army)) || Number.isFinite(terrainCost(s.tiles[hexKey(army)], army))) continue;
+    const at = nearestFreeTile(army, s.tiles, taken, tile => Number.isFinite(terrainCost(tile, army)));
+    Object.assign(army, at);
+    taken.add(hexKey(at));
+  }
+  for (const facility of Object.values(s.facilities)) {
+    const tile = s.tiles[hexKey(facility)];
+    if (!affected.has(hexKey(facility)) || tile.ground !== 'water' || tile.bridge) continue;
+    const at = nearestFreeTile(facility, s.tiles, taken, candidate => candidate.ground !== 'water');
+    Object.assign(facility, at);
+    taken.add(hexKey(at));
+  }
+  s.messages.push('道路校正：公安连接江州、武陵，不再直连江夏、江陵或长沙；长安经陈仓至天水；撤路后无法通行的部队与设施已就近安置。');
 };
 
 /** v1–v6 旧档保留剧本进度，按最近旧城的相对位置迁至新布局合法格 */
@@ -214,9 +258,9 @@ export const suggestDeployment = (s: TacticalState, cityId: string, allowDeputy 
   const ready = deployOfficers(s, cityId).sort((a, b) => effStats(s.game, b).lead - effStats(s.game, a).lead);
   const officer = ready[0];
   if (!officer) return null;
-  const weapon = (['spear', 'horse', 'bow', 'ship'] as Weapon[]).filter(w => deployTiles(s, cityId, w).length).sort((a, b) => city.mix[WEAPONS[b].source] - city.mix[WEAPONS[a].source])[0];
+  const weapon = (['spear', 'halberd', 'horse', 'bow', 'ship'] as Weapon[]).filter(w => equippedTroopLimit(s, cityId, w) >= 1000 && deployTiles(s, cityId, w).length).sort((a, b) => equippedTroopLimit(s, cityId, b) - equippedTroopLimit(s, cityId, a))[0];
   if (!weapon) return null;
-  const available = Math.min(city.mix[WEAPONS[weapon].source], Math.max(0, city.garrison - 1000));
+  const available = Math.min(equippedTroopLimit(s, cityId, weapon), Math.max(0, city.garrison - 1000));
   const soloCap = deploymentCap(officer, weapon, 3000);
   // AI 仅在能多带兵且仍有留守将领时搭配副将，玩家快速出征保留单将。
   const deputy = allowDeputy && ready.length >= 3 && soloCap > 0 && available > soloCap && weaponAptitude(officer, weapon) !== 'S'

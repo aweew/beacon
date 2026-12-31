@@ -104,7 +104,7 @@ export function garrisonCap(c: City): number {
   return Math.min(tierOfCity(c).garrisonBase + c.defense * 10, Math.max(4000, Math.round(c.population * 0.6)));
 }
 
-/** 藏兵上限：依城池等级（小城池不可藏兵） */
+/** 民兵上限：依城池等级（小城池不可动员民兵） */
 export function reserveCapOf(c: City): number {
   return tierOfCity(c).reserveCap;
 }
@@ -460,46 +460,80 @@ export function actConscript(s: GameState, cityId: string, generalId?: string, b
   c.population -= gain; // 士兵离开民籍
   addGarrisonMix(c, gain, recruitBias(c)); // 新兵依本城征募偏向入役（terrain/kind 定兵种）
   g.acted = true;
-  // 募兵数为精确值，日志保留原数（规则测试按精确数字校验）
-  const msg = `${g.name} 于${c.name}募兵 ${gain} 人（费粮150、钱200）${actionSkillNote(g, 'muyong')}${besieged ? '（兵临城下，收益减半）' : ''}`;
+  // 征兵数为精确值，日志保留原数（规则测试按精确数字校验）
+  const msg = `${g.name} 于${c.name}征兵 ${gain} 人（费粮150、钱200）${actionSkillNote(g, 'muyong')}${besieged ? '（兵临城下，收益减半）' : ''}`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
 }
 
-/** 团练藏兵：中城池以上方可——练超编隐卒藏于乡里，守城时自动上阵（上限依城池等级） */
-export function actReserve(s: GameState, cityId: string, generalId?: string): ActionResult {
+/** 遣散存活民兵返乡；不恢复战死者，也不改变正规驻军 */
+export const demobilizeMilitia = (c: City): number => {
+  const returned = c.reserve;
+  c.population += returned;
+  c.reserve = 0;
+  delete c.reserveUntil;
+  return returned;
+};
+
+/** 动员期间城池本地税粮产出降低两成 */
+export const militiaYield = (c: City, amount: number): number => Math.floor(amount * (c.reserve > 0 ? .8 : 1));
+
+/** 临时动员民兵守城，再次执行则提前遣散；每次占用武将行动 */
+export const actReserve = (s: GameState, cityId: string, generalId?: string): ActionResult => {
   const c = s.cities[cityId];
-  if (!c || c.owner === null) return fail('此城不可团练');
-  if (c.kind !== 'city') return fail('副城关隘港口无可练之勇');
-  const tier = tierOfCity(c);
-  if (tier.reserveCap <= 0) return fail(`${tier.name}规模不足，不可藏兵（中城池以上乃可团练）`);
+  if (!c || c.owner === null || c.kind !== 'city') return fail('只能在城池动员民兵');
   const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'reserve');
-  if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
-  if (g.faction !== c.owner) return fail('武将非本城守军');
+  if (!g || g.dead || g.captive || g.cityId !== cityId || g.faction !== c.owner) return fail('城中无可用武将');
   if (g.acted) return fail(`${g.name} 当月已行动`);
+  if (c.reserve > 0) {
+    const returned = demobilizeMilitia(c);
+    g.acted = true;
+    const msg = `${g.name} 于${c.name}遣散民兵 ${returned} 人，返乡恢复生产`;
+    logLine(s, 'internal', msg);
+    return { ok: true, msg };
+  }
+  const cap = reserveCapOf(c);
+  if (cap <= 0) return fail('此城规模不足，不可动员民兵（需中城池以上）');
   if (c.food < 150 || c.gold < 150) return fail('钱粮不足（需粮150、钱150）');
-  if (c.population < 30000) return fail('户口空虚，无可练之丁');
-  if (c.reserve >= tier.reserveCap) return fail(`藏兵已足（上限 ${tier.reserveCap}），无可再练`);
-
-  c.food -= 150;
+  if (c.population < 30000) return fail('户口空虚，无可动员之丁');
+  const gain = Math.min(cap, Math.floor(c.population * .05));
   c.gold -= 150;
-  // 勇丁逸于户籍、藏于乡里：基础数额随城池等级而增
-  let gain = 300 + Math.round(tier.recruitBase * 0.6) + actionScore(s, g, 'reserve', 'pol');
-  gain = Math.min(gain, tier.reserveCap - c.reserve, Math.round(c.population * 0.05));
+  c.food -= 150;
   c.population -= gain;
-  c.reserve += gain;
+  c.reserve = gain;
+  c.reserveUntil = s.year * 12 + s.month + 3;
   g.acted = true;
-  const msg = `${g.name} 于${c.name}团练藏兵 ${gain} 人（费粮150、钱150，藏 ${c.reserve}/${tier.reserveCap}）`;
+  const msg = `${g.name} 于${c.name}动员民兵 ${gain} 人（费钱150、粮150；仅守城，每月耗粮，本地税粮产出减20%；三个月后遣散）`;
   logLine(s, 'internal', msg);
   return { ok: true, msg };
-}
+};
 
-/** 训兵：耗钱粮将驻军改练为目标兵种（整训/训良可提至六成），水兵唯江河之城可练 */
+/** 操练正规驻军提升士气，不增加人数或改变兵种 */
+export const actDrill = (s: GameState, cityId: string, generalId?: string): ActionResult => {
+  const c = s.cities[cityId];
+  if (!c || c.owner === null || c.kind !== 'city') return fail('只能在城池训练');
+  const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'train');
+  if (!g || g.dead || g.captive || g.cityId !== cityId || g.faction !== c.owner) return fail('城中无可用武将');
+  if (g.acted) return fail(`${g.name} 当月已行动`);
+  if (c.garrison < 1000) return fail('训练至少需要1000驻军');
+  if (c.morale >= 100) return fail('士气已满，无需操练');
+  if (c.gold < 100 || c.food < 100) return fail('钱粮不足（需钱100、粮100）');
+  const gain = Math.min(100 - c.morale, 5 + Math.floor(effStats(s, g).lead / 10));
+  c.gold -= 100;
+  c.food -= 100;
+  c.morale += gain;
+  g.acted = true;
+  const msg = `${g.name} 于${c.name}操练驻军，士气 +${gain}（费钱100、粮100）`;
+  logLine(s, 'internal', msg);
+  return { ok: true, msg };
+};
+
+/** 训练：耗钱粮将驻军改练为目标兵种（整训/训良可提至六成），水兵唯江河之城可练 */
 export function actTrain(s: GameState, cityId: string, troop: TroopTypeId, generalId?: string): ActionResult {
   const c = s.cities[cityId];
   if (!Object.hasOwn(TROOP_TYPES, troop)) return fail('未知兵种');
-  if (!c || c.owner === null) return fail('此城不可训兵');
-  if (c.kind !== 'city') return fail('副城关隘港口非训兵之地，唯城池可也');
+  if (!c || c.owner === null) return fail('此城不可训练');
+  if (c.kind !== 'city') return fail('副城关隘港口非训练之地，唯城池可也');
   if (troop === 'nav' && !canTrainNaval(c)) return fail('此城非江河之滨，不可练水兵');
   const g = generalId ? s.generals[generalId] : pickActor(s, cityId, 'pol', 'train');
   if (!g || g.dead || g.captive || g.cityId !== cityId) return fail('城中无可用武将');
@@ -824,7 +858,18 @@ export function endTurn(s: GameState, opts: { controlAllFactions?: boolean } = {
 export const advanceCalendar = (s: GameState): string => {
   s.month = s.month % 12 + 1;
   if (s.month === 1) s.year++;
-  const visitor = tickEncounters(s);
+  const militiaEvents: string[] = [];
+  for (const c of Object.values(s.cities)) {
+    if (!c.reserve) { delete c.reserveUntil; continue; }
+    // 旧档民兵首次推进时补上服役期限，人数与人口不重复迁移
+    c.reserveUntil ??= s.year * 12 + s.month + 2;
+    if (s.year * 12 + s.month >= c.reserveUntil) {
+      const returned = demobilizeMilitia(c);
+      const msg = `${c.name}民兵期满，${returned} 人返乡务农`;
+      militiaEvents.push(msg);
+    }
+  }
+  const visitor = [...militiaEvents, tickEncounters(s)].filter(Boolean).join(' ');
   const harvest = s.month === 4 ? '四月收金' : s.month === 10 ? '十月收粮' : '';
   const arrivals = freeGenerals(s).filter(g => g.debutYear === s.year && g.debutMonth === s.month);
   if (arrivals.length) {
@@ -874,11 +919,11 @@ function monthlyResolution(s: GameState): void {
     }
     if (s.month === 4) {
       const polSum = gens.reduce((t, g) => t + g.pol, 0);
-      c.gold += annualYield(c.commerce / 20 + polSum / 40) + populationYield(c);
+      c.gold += militiaYield(c, annualYield(c.commerce / 20 + polSum / 40) + populationYield(c));
     }
     if (s.month === 10) {
       const farm = gens.some(g => g.faction === c.owner && skillValue(g, 'tuntian'));
-      c.food += annualYield(c.agriculture / 8 * (farm ? 1.2 : 1)) + advisorProvision(s, c.owner) + populationYield(c) * 2;
+      c.food += militiaYield(c, annualYield(c.agriculture / 8 * (farm ? 1.2 : 1)) + populationYield(c) * 2) + advisorProvision(s, c.owner);
     }
     // 俸禄：每月自驻城府库支给；钱不足则欠俸，诸将忠诚受损
     const salary = gens.reduce((t, g) => t + (g.faction === c.owner ? (RANKS[g.rank]?.salary ?? 0) : 0), 0);

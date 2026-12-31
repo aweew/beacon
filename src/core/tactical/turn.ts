@@ -1,7 +1,9 @@
+import { finishProduction } from './armaments';
+import { aiCityNeeds, runAiCityAffairs } from './ai-civic';
 import { hasDebuted } from '../general-origins';
-import { actConscript, actInternal, advanceCalendar, annualYield, populationYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
+import { militiaYield, advanceCalendar, annualYield, populationYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
-import { armyAt, isCityBesieged, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
+import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasDefender, hasSkill, hurt, record, recordUnderAttack } from './combat';
 import { apMax, hasTech, skillIncome } from './tech';
 import { applyAiOrder, commandError } from './commands';
@@ -36,21 +38,52 @@ export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6):
   }
   return false;
 };
-/** 城防与箭楼每势力行动期一次射击，优先攻城器械 */
-const defenses = (s: TacticalState, faction: string): void => {
+/** 城防射击作为独立 AI 行动，队列编号随现有存档一起恢复 */
+export interface DefenseOrder {
+  id: string;
+  faction: string;
+  name: string;
+  at: Hex;
+  amount: number;
+  targets: string[];
+}
+
+/** 按射程与视线选取守备目标，优先攻城器械 */
+const defenseOrders = (s: TacticalState, faction: string): DefenseOrder[] => {
   const sources = [
     ...Object.values(s.game.cities).filter(c => c.owner === faction && c.garrison + c.reserve > 0).map(c => ({
-      at: s.cityHex[c.id], amount: Math.min(350, 80 + Math.round(c.garrison / 40)),
-      targets: c.reserve > 0 && hasDefender(s, c.id, 'xiangyong') ? 2 : 1,
+      id: `defense:city:${c.id}`, name: `${c.name}守军`, at: s.cityHex[c.id], amount: Math.min(350, 80 + Math.round(c.garrison / 40)),
+      count: c.reserve > 0 && hasDefender(s, c.id, 'xiangyong') ? 2 : 1,
     })),
-    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && f.progress === FACILITIES.tower.steps).map(f => ({ at: f, amount: 180, targets: 1 })),
+    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && f.progress === FACILITIES.tower.steps).map(f => ({
+      id: `defense:tower:${f.id}`, name: '箭楼', at: { q: f.q, r: f.r }, amount: 180, count: 1,
+    })),
   ];
-  for (const source of sources) {
-    const targets = Object.values(s.armies).filter(a => a.faction !== faction && distance(a, source.at) <= 2 && lineOfSight(s, source.at, a)).sort((a, b) => Number(['ram', 'catapult'].includes(b.weapon)) - Number(['ram', 'catapult'].includes(a.weapon)) || a.troops - b.troops);
-    for (const target of targets.slice(0, source.targets)) {
-      recordUnderAttack(s, target.faction, armyName(s, target));
-      hurt(s, target, source.amount, faction);
+  return sources.map(source => ({ ...source, faction, targets: Object.values(s.armies)
+    .filter(a => a.faction !== faction && distance(a, source.at) <= 2 && lineOfSight(s, source.at, a))
+    .sort((a, b) => Number(['ram', 'catapult'].includes(b.weapon)) - Number(['ram', 'catapult'].includes(a.weapon)) || a.troops - b.troops)
+    .slice(0, source.count).map(a => a.id) })).filter(order => order.targets.length);
+};
+
+/** 一处守备每月射击一次，军报记录实际兵力损失 */
+const resolveDefense = (s: TacticalState, order: DefenseOrder): void => {
+  for (const id of order.targets) {
+    const target = s.armies[id];
+    if (!target) continue;
+    const name = armyName(s, target), troops = target.troops;
+    recordUnderAttack(s, target.faction, name);
+    hurt(s, target, order.amount, order.faction);
+    if (target.faction === s.game.playerFaction || order.faction === s.game.playerFaction) {
+      record(s, `${order.name}放箭反击${name}，损失 ${troops - (s.armies[id]?.troops ?? 0)} 人`);
     }
+  }
+};
+
+/** 玩家守备仍在每月我军行动开始时射击 */
+const defenses = (s: TacticalState, faction: string): void => {
+  for (const { id } of defenseOrders(s, faction)) {
+    const order = defenseOrders(s, faction).find(order => order.id === id);
+    if (order) resolveDefense(s, order);
   }
 };
 /** 月末支俸、人口增长与行动重置 */
@@ -119,13 +152,13 @@ const finishTurn = (s: TacticalState): void => {
     }
     if (c.kind === 'city' && s.game.month === 4) {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
-      c.gold += annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1)) + populationYield(c);
+      c.gold += militiaYield(c, annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1)) + populationYield(c));
       // 春耕提前收一小季军粮，与十月的屯田科技分别结算。
-      if (gs.some(g => hasDebuted(s.game, g) && g.skills.includes('tuntian'))) c.food += Math.round(c.agriculture);
+      if (gs.some(g => hasDebuted(s.game, g) && g.skills.includes('tuntian'))) c.food += militiaYield(c, Math.round(c.agriculture));
     }
     if (c.kind === 'city' && s.game.month === 10) {
       c.food += advisorProvision(s.game, c.owner);
-      c.food += annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1)) + populationYield(c) * 2;
+      c.food += militiaYield(c, annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1)) + populationYield(c) * 2);
     }
     const ration = hasTech(s, c.owner, 'canglin') ? .9 : 1;
     const need = Math.ceil(ration * (c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
@@ -161,6 +194,7 @@ const finishTurn = (s: TacticalState): void => {
     else a.routed = 0;
   }
   s.turn++;
+  finishProduction(s);
   monthly(s, event);
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
@@ -234,47 +268,53 @@ export const advanceAi = (state: TacticalState): TacticalState => {
 type YieldOrder = (draft: TacticalState, order: Extract<Command, { type: 'army' }>) => boolean;
 
 /** 在时间预算内连续结算，至少走一步；批次之间可让出主线程或从存档恢复 */
-export const advanceAiBatch = (state: TacticalState, budgetMs = 12, yieldOrder?: YieldOrder): TacticalState => {
+export const advanceAiBatch = (state: TacticalState, budgetMs = 12, yieldOrder?: YieldOrder, yieldDefense?: (draft: TacticalState, order: DefenseOrder) => boolean): TacticalState => {
   if (state.phase !== 'ai' || state.game.winner) return state;
   const deadline = performance.now() + budgetMs;
   const draft = cloneState(state, true);
   do {
-    if (advanceAiStep(draft, yieldOrder)) break;
+    if (advanceAiStep(draft, yieldOrder, yieldDefense)) break;
   } while (draft.phase === 'ai' && !draft.game.winner && performance.now() < deadline);
   return draft;
 };
 
 /** 在当前批次副本上执行原状态机的一步，保留军令顺序、版本号和随机流 */
-const advanceAiStep = (s: TacticalState, yieldOrder?: YieldOrder): boolean | void => {
+const advanceAiStep = (s: TacticalState, yieldOrder?: YieldOrder, yieldDefense?: (draft: TacticalState, order: DefenseOrder) => boolean): boolean | void => {
   if (!s.aiPrepared) {
     const factions = Object.keys(s.game.factions).filter(f => f !== s.game.playerFaction);
+    const defenseIds = factions.flatMap(faction => defenseOrders(s, faction).map(order => order.id));
     for (const faction of factions) {
-      defenses(s, faction);
       const cities = Object.values(s.game.cities).filter(c => c.owner === faction);
       for (const c of cities) {
         const nearbyEnemy = Object.values(s.game.cities).some(e => e.owner !== faction && distance(s.cityHex[c.id], s.cityHex[e.id]) <= 28);
         const count = Object.values(s.armies).filter(a => a.faction === faction).length;
-        const suggestion = s.game.turnCount >= AI_DEPLOYMENT_START_MONTH && nearbyEnemy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id, true) : null;
-        if (suggestion && suggestion.troops >= 1000 && deployGuard(s, c.id)) {
-          const food = Math.min(c.food, Math.ceil(suggestion.troops / 100) * 6);
-          applyAiOrder(s, { type: 'deploy', cityId: c.id, officers: suggestion.officers, weapon: suggestion.weapon, troops: suggestion.troops, food, at: suggestion.at }, faction);
+        const threatened = Object.values(s.armies).some(a => a.faction !== faction && distance(a, s.cityHex[c.id]) <= 4);
+        const canDeploy = threatened || s.game.turnCount >= AI_DEPLOYMENT_START_MONTH && nearbyEnemy;
+        const suggestion = canDeploy && count < Math.max(2, cities.length * 2) ? suggestDeployment(s, c.id, true) : null;
+        const needs = aiCityNeeds(s, c.id);
+        if (suggestion && c.morale >= (threatened ? 70 : 85) && deployGuard(s, c.id)) {
+          const troops = Math.min(suggestion.troops, Math.max(0, c.garrison - Math.max(1000, Math.ceil(needs.target / 2))));
+          const food = Math.ceil(troops / 100 * (suggestion.weapon === 'horse' ? 1.3 : 1)) * 6;
+          if (troops >= 1000 && c.food - food >= needs.food && c.gold >= needs.gold)
+            applyAiOrder(s, { type: 'deploy', cityId: c.id, officers: suggestion.officers, weapon: suggestion.weapon, troops, food, at: suggestion.at }, faction);
         }
-        if (c.kind === 'city') {
-          const id = c.id, player = s.game.playerFaction;
-          s.game.playerFaction = faction;
-          const besieged = isCityBesieged(s, id);
-          if (s.game.cities[id].garrison < 3000) actConscript(s.game, id, undefined, besieged);
-          else actInternal(s.game, id, s.game.cities[id].food < 500 ? 'agriculture' : 'commerce', undefined, besieged);
-          s.game.playerFaction = player;
-        }
+        runAiCityAffairs(s, c.id, canDeploy);
       }
     }
-    s.aiArmyIds = Object.values(s.armies).filter(a => a.faction !== s.game.playerFaction).map(a => a.id).sort();
+    s.aiArmyIds = [...defenseIds, ...Object.values(s.armies).filter(a => a.faction !== s.game.playerFaction).map(a => a.id).sort()];
     s.aiPrepared = true; s.revision++;
     return;
   }
   const id = s.aiArmyIds[s.aiIndex];
   if (!id) { finishTurn(s); s.revision++; return; }
+  if (id.startsWith('defense:')) {
+    const faction = id.startsWith('defense:city:') ? s.game.cities[id.slice('defense:city:'.length)]?.owner : s.facilities[id.slice('defense:tower:'.length)]?.faction;
+    const order = faction ? defenseOrders(s, faction).find(order => order.id === id) : undefined;
+    const pause = order && yieldDefense?.(s, order);
+    if (order) resolveDefense(s, order);
+    s.aiIndex++; s.revision++;
+    return pause;
+  }
   const a = s.armies[id];
   if (!a || !a.ap) { s.aiIndex++; s.revision++; return; }
   const command = chooseArmyCommand(s, a);

@@ -1,6 +1,6 @@
 import { hasWadeTreasure, marchGrades } from './aptitude';
 import { garrisonCap } from '../engine';
-import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
+import { armyAt, distance, facilityAt, hasFreeMarch, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
 import { armyName, armyRange, attackPreview, canAttack, hasSkill, knowsStrategy, fireSpread, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
@@ -13,7 +13,7 @@ import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type Fac
 export interface Hint { ok: boolean; text: string; note?: string }
 
 const STRATEGY_COST: Partial<Record<ArmyAction, number>> = { fire: 20, discord: 20, disrupt: 25, rally: 20, extinguish: 0 };
-export const STRATEGY_NAMES: Partial<Record<ArmyAction, string>> = { fire: '火计', discord: '离间', disrupt: '扰乱', rally: '鼓舞', extinguish: '灭火', build: '修筑', transfer: '交粮', tactic: '战法' };
+export const STRATEGY_NAMES: Partial<Record<ArmyAction, string>> = { fire: '火计', discord: '离间', disrupt: '扰乱', rally: '鼓舞', extinguish: '灭火', build: '修筑', transfer: '运粮补给', tactic: '战法' };
 
 /** 移动预览/拒绝原因。绿格即 ok:true，text 与浮层、底栏同一句 */
 export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
@@ -27,11 +27,13 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
   if (entry && entry.path.length && !occupant) {
     const cost = entry.cost;
     const notes: string[] = [];
-    if (inEnemyZone(s, a, h)) notes.push('进入敌控制区后会停住');
+    const freeMarch = hasFreeMarch(s, a);
+    if (freeMarch) notes.push('遁走：地形按平地耗力，不受敌控制区阻滞');
+    else if (inEnemyZone(s, a, h)) notes.push('进入敌控制区后会停住');
     if (entry.path.some(p => s.fires[hexKey(p)])) notes.push('途中经过火格，会受到火焰伤害');
     const path = entry.path.map(p => s.tiles[hexKey(p)]);
     const grades = marchGrades(s, a);
-    if (path.some(t => t.ground === 'mountain') && !['ram', 'catapult', 'supply'].includes(a.weapon)) {
+    if (!freeMarch && path.some(t => t.ground === 'mountain') && !['ram', 'catapult', 'supply'].includes(a.weapon)) {
       notes.push(`山地行军 · ${WEAPONS[a.weapon].name}适性 ${grades.land}`);
     }
     if (a.weapon === 'ship') notes.push(`水军适性 ${grades.water}`);
@@ -261,7 +263,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
       const amount = transferAmount(a, target);
       notes.push(`本队余粮 ${(a.food - amount).toLocaleString()} · 交给${b ? armyName(s, b) : '粮站'}`);
       notes.push(b ? '双方本月行动结束，剩余移动力清零' : '本队本月行动结束，剩余移动力清零');
-      return { title: `交粮 ${amount.toLocaleString()}`, notes, confirmLabel: '交粮', tactic: null, error: null };
+      return { title: `运粮补给 ${amount.toLocaleString()}`, notes, confirmLabel: '运粮补给', tactic: null, error: null };
     }
     default:
       return { ...empty, error: '未知军令' };

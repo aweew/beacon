@@ -24,7 +24,9 @@ const referenceReachable = (s: TacticalState, a: Army, budget = a.mp): Map<strin
       const occupant = armyAt(s, h);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = !entry.path.length && inEnemyZone(s, a, a) ? (s.game.generals[a.officers[0]]?.skills.includes('duanhou') ? 1 : 2) : 0;
-      let cost = current.cost + terrainCost(tile, a, grades, s.tiles[hexKey(current.h)]) + leave;
+      const terrain = terrainCost(tile, a, grades, s.tiles[hexKey(current.h)]);
+      const seasonal = [11, 12, 1, 2].includes(s.game.month) && Number.isFinite(terrain) ? Math.max(1, Math.ceil(terrain * 1.2)) : terrain;
+      let cost = current.cost + seasonal + leave;
       if (cost > budget) continue;
       if (inEnemyZone(s, a, h)) cost = budget;
       if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;

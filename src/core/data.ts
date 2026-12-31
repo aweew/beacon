@@ -14,35 +14,35 @@ export { SKILLS } from './skills';
 export { initialRankFor, nextRankOf, RANK_LADDER, RANKS } from './ranks';
 
 // ---------- 城池等级（配表即内容）：规模定等级，等级定功能 ----------
-// 小城池：仅可自守，无攻城器械、不可藏兵；
-// 中城池：团练藏兵（3000）、云梯冲车；
-// 大城池：藏兵7000、井阑霹雳、城防愈固；
-// 特大城池：藏兵12000、攻具完备、城防加成最高，最难攻破。
+// 小城池：仅可自守，无攻城器械、不可动员民兵；
+// 中城池：动员民兵（3000）、云梯冲车；
+// 大城池：民兵7000、井阑霹雳、城防愈固；
+// 特大城池：民兵12000、攻具完备、城防加成最高，最难攻破。
 
 export const CITY_TIERS: Record<CityTierId, CityTierDef> = {
   small: {
     id: 'small', name: '小城池',
     garrisonBase: 6000, reserveCap: 0, defenseCap: 400, recruitBase: 900,
     siegeName: '', siegeBonus: 1.0, wallBonus: 1.0,
-    desc: '斗之城邑，仅可自守：无攻城器械，不可藏兵，征募有限。',
+    desc: '斗之城邑，仅可自守：无攻城器械，不可动员民兵，征募有限。',
   },
   medium: {
     id: 'medium', name: '中城池',
     garrisonBase: 11000, reserveCap: 3000, defenseCap: 480, recruitBase: 1150,
     siegeName: '云梯冲车', siegeBonus: 1.08, wallBonus: 1.05,
-    desc: '可团练藏兵三千，出战有云梯冲车之利。',
+    desc: '可动员民兵三千，出战有云梯冲车之利。',
   },
   large: {
     id: 'large', name: '大城池',
     garrisonBase: 15500, reserveCap: 7000, defenseCap: 560, recruitBase: 1400,
     siegeName: '井阑霹雳', siegeBonus: 1.15, wallBonus: 1.12,
-    desc: '藏兵七千，井阑霹雳俱全，城垣高固，易守难攻。',
+    desc: '民兵七千，井阑霹雳俱全，城垣高固，易守难攻。',
   },
   mega: {
     id: 'mega', name: '特大城池',
     garrisonBase: 19000, reserveCap: 12000, defenseCap: 650, recruitBase: 1650,
     siegeName: '土山云梯全套', siegeBonus: 1.22, wallBonus: 1.2,
-    desc: '帝州雄城：藏兵一万二千，攻具完备，城防冠绝天下，最难攻破。',
+    desc: '帝州雄城：民兵一万二千，攻具完备，城防冠绝天下，最难攻破。',
   },
 };
 
@@ -423,7 +423,7 @@ const CITY_SEEDS: CitySeed[] = [
   { id: 'sanjiangkou', name: '三江口', kind: 'port', size: 1, owner: 'liubiao', terrain: 'river', commerce: 0, agriculture: 0, defense: 55, gold: 0, food: 0, garrison: 1500, morale: 60, population: 0, linkId: 'jiangxia', trade: 110 },
 ];
 
-// 陆路：关隘串在路中（a—关—a? 即 a—关—b，无直达路），副城另接主城与路两端（不阻路）
+// 陆路按沿途据点分段连接，避免越过中间城池直达
 const EDGE_PAIRS: [string, string][] = [
   // 名城主干：精简支点后接续道路，巴蜀经梓潼与白帝城出入
   ['beihai', 'xiaopei'],
@@ -449,7 +449,7 @@ const EDGE_PAIRS: [string, string][] = [
   ['guandu', 'jingxing'],
   ['zhuo', 'guandu'],
   ['xuchang', 'wancheng'],
-  ['changan', 'tianshui'],
+  ['chencang', 'tianshui'],
   ['changan', 'hangu'],
   ['hangu', 'luoyang'],
   ['luoyang', 'wuguan'],
@@ -460,8 +460,8 @@ const EDGE_PAIRS: [string, string][] = [
   ['xiangyang', 'jiangling'],
   ['xiangyang', 'jiangxia'],
   ['jiangling', 'jiangxia'],
-  ['jiangxia', 'gongan'],
-  ['gongan', 'changsha'],
+  ['jiangzhou', 'gongan'],
+  ['gongan', 'wuling'],
   ['changsha', 'lingling'],
   ['changan', 'hanzhong'],
   ['hanzhong', 'jiange'],
@@ -551,7 +551,7 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['guandu', 'jingxing', 'mountain'], // 官渡西趋虎牢关，关山险道
   ['zhuo', 'guandu', 'plain'], // 邺南趋官渡，河朔平野
   ['xuchang', 'wancheng', 'plain'],
-  ['changan', 'tianshui', 'grass'], // 关中通陇右，天水接姜维旧里
+  ['chencang', 'tianshui', 'grass'], // 长安经陈仓通陇右
   ['changan', 'hangu', 'plain'], // 渭道通达
   ['hangu', 'luoyang', 'mountain'],
   ['luoyang', 'wuguan', 'mountain'],
@@ -563,8 +563,8 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['xiangyang', 'jiangling', 'plain'],
   ['xiangyang', 'jiangxia', 'plain'],
   ['jiangling', 'jiangxia', 'plain'],
-  ['jiangxia', 'gongan', 'plain'],
-  ['gongan', 'changsha', 'plain'],
+  ['jiangzhou', 'gongan', 'plain'],
+  ['gongan', 'wuling', 'plain'],
   ['changsha', 'lingling', 'forest'], // 南林深阻
   // 益州、汉中：秦岭剑门之险
   ['changan', 'hanzhong', 'mountain'], // 秦岭栈道，险峻非常
@@ -742,7 +742,7 @@ const GEN_SEEDS: GenSeed[] = [
   { id: 'shixie', name: '士燮', lead: 72, war: 60, int: 78, pol: 82, charm: 84, skills: [] },
   { id: 'gongsundu', name: '公孙度', lead: 75, war: 70, int: 65, pol: 68, charm: 58, skills: [] },
   // 卧龙凤雏与孔明师弟
-  { id: 'zhugeliang', debutYear: 207, name: '诸葛亮', lead: 99, war: 38, int: 98, pol: 95, charm: 90, skills: [] },
+  { id: 'zhugeliang', debutYear: 207, name: '诸葛亮', lead: 99, war: 38, int: 100, pol: 97, charm: 98, skills: [] },
   { id: 'pangtong', debutYear: 210, name: '庞统', lead: 60, war: 42, int: 92, pol: 68, charm: 45, skills: [] },
   { id: 'xushu', debutYear: 201, name: '徐庶', lead: 58, war: 38, int: 92, pol: 72, charm: 68, skills: [] },
   { id: 'jiangwei', debutYear: 228, name: '姜维', lead: 91, war: 84, int: 88, pol: 70, charm: 78, skills: [] },
@@ -801,7 +801,7 @@ const OPENING_GARRISONS: Record<string, string[]> = {
   xiapi: ['guanyu', 'jianyong'], // 下邳 · 关羽、简雍
   changsha: ['sunjian', 'zumao'], // 长沙 · 孙坚、祖茂
   jianye: ['chengpu', 'zhangzhao'], // 建业 · 程普、张昭
-  wu: ['sunjing', 'wufuren'], // 吴郡 · 孙静、吴夫人
+  wu: ['sunjing', 'wufuren'], // 吴郡 · 孙静、吴氏
   kuaiji: ['handang', 'yufan'], // 会稽 · 韩当、虞翻
   chaisang: ['huanggai', 'zhuzhi'], // 柴桑 · 黄盖、朱治
   lujiang: ['lvfan', 'sunhe_wu'], // 庐江 · 吕范、孙河
@@ -850,6 +850,10 @@ const FACTION_SEEDS: Faction[] = [
   { id: 'yuanshu', name: '袁术军', color: '#c9743b' },
   { id: 'taoqian', name: '陶谦军', color: '#6f8fa8' },
 ];
+
+/** 正文名称识别复用配表，包含两种剧本人物，不初始化战局 */
+export const GENERAL_NAMES: readonly string[] = [...GEN_SEEDS, ...JINGNAN_GENERALS].map(g => g.name);
+export const CITY_NAMES: readonly string[] = CITY_SEEDS.map(city => city.name);
 
 export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', playerFaction: FactionId = 'cao'): GameState {
   const rng = new Rng(seed);
@@ -937,7 +941,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
       longbian: ['shixie', garrisons.longbian],
       xiangping: ['gongsundu', garrisons.xiangping],
       shouchun: ['yuanshu', [...garrisons.shouchun, ...garrisons.qiao]],
-      xuzhou: ['taoqian', garrisons.xuzhou],
+      xuzhou: ['taoqian', garrisons.xuzhou.filter(id => id !== 'mizhu')],
     };
     const rivals: [city: string, name: string, color: string, lord: string, ...officers: string[]][] = [
       ['xiapi', '吕布', '#784b88', 'lvbu', 'zhangliao', 'gaoshun', 'chengong'],
@@ -1024,7 +1028,7 @@ export function createGame(seed = 20261212, scenario: ScenarioId = 'classic', pl
       pol: civil ? Math.min(100, g.pol + 3) : Math.max(1, g.pol - 3),
       charm: g.charm,
       female: g.female,
-      skills: skillsForGeneral(g.name),
+      skills: skillsForGeneral(g.name, g.id),
       faction: null,
       cityId: null,
       captive: false,

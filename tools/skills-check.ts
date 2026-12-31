@@ -8,7 +8,16 @@ import { previewAttack, tryAttack, simulateDuel } from '../src/core/battle';
 import { mixTotal } from '../src/core/units';
 
 const s = createNewGame(801);
-assert.equal(Object.keys(SKILLS).length, 58);
+assert.equal(s.generals.ganfuren.name, '甘氏');
+assert.equal(s.generals.mifuren.name, '糜氏');
+assert.deepEqual(s.generals.ganfuren.skills, ['fumin']);
+assert.deepEqual(s.generals.mifuren.skills, ['fuzhong']);
+assert.equal(s.generals.xufuren.name, s.generals.xushi.name);
+assert.deepEqual(s.generals.xufuren.skills, ['fumin']);
+assert.deepEqual(s.generals.xushi.skills, ['qimou']);
+assert.equal(Object.keys(SKILLS).length, 59);
+assert.deepEqual(s.generals.liubei.skills, ['fumin', 'dunzou']);
+assert.deepEqual(s.generals.jiangwei.skills, ['zhengxun', 'qimou']);
 for (const g of Object.values(s.generals)) {
   assert.ok(g.skills.length >= 1 && g.skills.length <= 2, g.name);
   for (const id of g.skills) assert.ok(SKILLS[id], id);

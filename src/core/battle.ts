@@ -175,7 +175,7 @@ export const previewAttack = (s: GameState, forces: AttackForce[], to: City) => 
   return { ...evaluateClash(s, armies, defender), armies, defender };
 };
 
-/** 守方损失分配：驻军按构成比例先承伤，藏兵补足其外（克城时藏兵闻风而散，另行处置） */
+/** 守方损失分配：驻军按构成比例先承伤，民兵补足其外（克城时民兵闻风而散，另行处置） */
 export function applyDefenderLosses(to: City, dLoss: number): void {
   const fromGarrison = Math.min(to.garrison, dLoss);
   removeGarrisonMix(to, fromGarrison);
@@ -355,7 +355,7 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
   const routeTerrains = armies.map((a) => a.terrain);
   const joinedWeights = combineMixes(armies.map((a) => apportionMix(a.troops, a.city.mix)));
 
-  const defTotal = to.garrison + to.reserve; // 守军总数：驻军 + 藏兵
+  const defTotal = to.garrison + to.reserve; // 守军总数：驻军 + 民兵
   const initialDefense = to.defense;
   const initialDefenders = defTotal;
   const siege = resolveSiege({ attackers: totalTroops, defenders: defTotal, ratio, defense: to.defense,
@@ -447,9 +447,9 @@ export function tryAttack(s: GameState, forcesIn: AttackForce[], toId: string, w
       mixTotal(joined) > 0
         ? apportionMix(survivors, joined)
         : apportionMix(survivors, recruitBias(to));
-    // 藏兵无主依附，城破则闻风而散
+    // 民兵无主依附，城破则闻风而散
     if (to.reserve > 0) {
-      lines.push(`${to.name} 城中藏兵 ${fmtTroops(to.reserve)} 人闻风而散。`);
+      lines.push(`${to.name} 城中民兵 ${fmtTroops(to.reserve)} 人闻风而散。`);
       to.reserve = 0;
     }
     // 主城武将入城镇守（否则占领军是无将乌合，转瞬得而复失）：仅城池受此礼

@@ -6,6 +6,10 @@ export type Ground = 'plain' | 'forest' | 'hill' | 'mountain' | 'water';
 /** ground 为实际可通行地形；base 为区域底色（地理区域地貌，不含单格纹理），供远观底图简化；旧档可缺省，视同 ground */
 export interface Tile extends Hex { ground: Ground; base?: Ground; road?: boolean; bridge?: boolean; cityId?: string }
 export type Weapon = 'spear' | 'halberd' | 'bow' | 'horse' | 'ram' | 'catapult' | 'ship' | 'supply';
+export type Equipment = Exclude<Weapon, 'supply'>;
+/** 订单保存确定产量和到货回合，武将调任不会改变已投入的生产 */
+export interface ProductionOrder { weapon: Equipment; amount: number; generalId: string; faction: string; due: number }
+export interface Arsenal { stock: Record<Equipment, number>; order?: ProductionOrder }
 export interface Army extends Hex {
   id: string;
   faction: string;
@@ -32,6 +36,8 @@ export interface Fire extends Hex { expires: number }
 export interface TacticalState {
   /** 7 = 400×300 舆图与二十格城距；1–6 读取时迁移至现行布局 */
   version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  equipmentVersion: 1;
+  arsenals: Record<string, Arsenal>;
   revision: number;
   game: GameState;
   width: number;
@@ -44,6 +50,7 @@ export interface TacticalState {
   turn: number;
   phase: 'player' | 'ai';
   aiIndex: number;
+  /** AI 行动队列：部队编号及 defense:city / defense:tower 守备编号 */
   aiArmyIds: string[];
   aiPrepared: boolean;
   nextId: number;
@@ -56,10 +63,11 @@ export interface TacticalState {
 }
 export type ArmyAction = 'move' | 'attack' | 'surround' | 'tactic' | 'fire' | 'discord' | 'disrupt' | 'rally' | 'extinguish' | 'wait' | 'enter' | 'build' | 'transfer';
 export type Command =
+  | { type: 'produce'; cityId: string; generalId: string; weapon: Equipment; amount: number }
   | { type: 'deploy'; cityId: string; officers: string[]; weapon: Weapon; troops: number; food: number; at: Hex }
   | { type: 'army'; armyId: string; action: ArmyAction; at?: Hex; facility?: FacilityKind }
   | { type: 'encounter'; cityId: string; actorId?: string; personId?: string; arrival?: number; service?: import('../encounters').Service | 'leave' }
-  | { type: 'internal'; cityId: string; action: 'commerce' | 'agriculture' | 'defense' | 'conscript' | 'search' | 'settle' | 'train' | 'recruit' | 'treasure' | 'reserve' | 'enlist'; generalId?: string; troop?: TroopTypeId }
+  | { type: 'internal'; cityId: string; action: 'commerce' | 'agriculture' | 'defense' | 'conscript' | 'search' | 'settle' | 'drill' | 'train' | 'recruit' | 'treasure' | 'reserve' | 'enlist'; generalId?: string; troop?: TroopTypeId }
   | { type: 'promote'; generalId: string; rankId: string }
   /** 任免军师：generalId 为 null 即免职，还归自动推举 */
   | { type: 'advisor'; generalId: string | null }

@@ -30,6 +30,11 @@ for (const scenario of ['classic', 'heroes'] as const) {
   assert.equal(state.game.month, (initialMonth - 1 + 6) % 12 + 1, '完整度过六个月');
   const commerce = Object.values(state.game.cities).filter(c => c.owner && c.owner !== state.game.playerFaction).reduce((sum, c) => sum + c.commerce, 0);
   assert.ok(commerce > initialCommerce, '休整期 AI 继续发展内政');
+  // 出兵还需要士气、兵装和三个月储备，显式准备这些条件以验证休整期。
+  for (const c of Object.values(state.game.cities).filter(c => c.owner && c.owner !== state.game.playerFaction)) {
+    c.gold = 50000; c.food = 50000; c.morale = 100;
+    for (const weapon of ['spear', 'halberd', 'bow', 'horse'] as const) state.arsenals[c.id].stock[weapon] = 10000;
+  }
   const ended = applyCommand(state, { type: 'end' });
   assert.ok(ended.ok);
   const prepared = advanceAi(ended.state);

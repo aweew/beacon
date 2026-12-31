@@ -79,7 +79,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(merit === 20, '克城之功：参战四将各 +5 功勋');
 }
 
-// ---------- 城池等级：分级 / 征兵藏兵上限 / 器械 / 城防加成 ----------
+// ---------- 城池等级：分级 / 征兵民兵上限 / 器械 / 城防加成 ----------
 {
   const s = createNewGame(42);
   const tierOf = (id: string) => tierOfCity(s.cities[id]);
@@ -120,7 +120,7 @@ const assert = (cond: boolean, msg: string): void => {
   );
 }
 
-// ---------- 藏兵：小城池不可练，中城池可练且受上限约束 ----------
+// ---------- 民兵：小城池不可练，中城池可练且受上限约束 ----------
 {
   const s = createNewGame(42);
   s.cities.beihai.owner = 'cao';
@@ -128,24 +128,24 @@ const assert = (cond: boolean, msg: string): void => {
   s.cities.beihai.gold = 1000;
   s.cities.beihai.food = 1000;
   const rSmall = actReserve(s, 'beihai', 'caocao');
-  assert(!rSmall.ok && rSmall.msg.includes('不可藏兵'), '小城池不可团练藏兵');
+  assert(!rSmall.ok && rSmall.msg.includes('不可动员民兵'), '小城池不可团练民兵');
   assert(s.cities.beihai.gold === 1000 && s.cities.beihai.food === 1000, '团练被拒不扣钱粮');
 
   s.generals.caocao.cityId = 'chenliu';
   s.cities.chenliu.gold = 1000;
   s.cities.chenliu.food = 1000;
   const rMed = actReserve(s, 'chenliu', 'caocao');
-  assert(rMed.ok && s.cities.chenliu.reserve > 0, '中城池可团练藏兵');
+  assert(rMed.ok && s.cities.chenliu.reserve > 0, '中城池可团练民兵');
   assert(s.cities.chenliu.gold === 850 && s.cities.chenliu.food === 850, '团练费粮150、钱150');
   s.cities.chenliu.reserve = CITY_TIERS.medium.reserveCap;
   s.generals.caocao.acted = false;
   const rFull = actReserve(s, 'chenliu', 'caocao');
-  assert(!rFull.ok && rFull.msg.includes('藏兵已足'), '藏兵达到等级上限即无可再练');
+  assert(rFull.ok && s.cities.chenliu.reserve === 0, '已动员时再次执行遣散，不能重复增加民兵');
 }
 
-// ---------- 藏兵守城：上阵战力与损失分配 ----------
+// ---------- 民兵守城：上阵战力与损失分配 ----------
 {
-  // 同种子同驻军：多 5000 藏兵 ≈ 多五成守城战力（随机噪声相同）
+  // 同种子同驻军：多 5000 民兵 ≈ 多五成守城战力（随机噪声相同）
   const s2 = createNewGame(9);
   const s3 = createNewGame(9);
   s2.cities.xuchang.garrison = 10000;
@@ -153,22 +153,22 @@ const assert = (cond: boolean, msg: string): void => {
   s3.cities.xuchang.reserve = 5000;
   const p2 = defensePower(s2, s2.cities.xuchang, 1);
   const p3 = defensePower(s3, s3.cities.xuchang, 1);
-  assert(p3 > p2 * 1.4, '藏兵自动上阵守城（5000 藏兵 ≈ 战力 +50%）');
+  assert(p3 > p2 * 1.4, '民兵自动上阵守城（5000 民兵 ≈ 战力 +50%）');
 
-  // 守方损失：驻军先承伤，藏兵承其外
+  // 守方损失：驻军先承伤，民兵承其外
   const s4 = createNewGame(9);
   const c4 = s4.cities.xuchang;
   c4.garrison = 6000;
   c4.reserve = 3000;
   applyDefenderLosses(c4, 8000);
-  assert(c4.garrison === 0 && c4.reserve === 1000, '守方损失：驻军先承伤，藏兵承其外');
+  assert(c4.garrison === 0 && c4.reserve === 1000, '守方损失：驻军先承伤，民兵承其外');
 
-  // 克城则藏兵闻风而散
+  // 克城则民兵闻风而散
   const s5 = createNewGame(42);
   s5.cities.chenliu.garrison = 50000;
   s5.cities.puyang.reserve = 1000;
   const atk = tryAttack(s5, [{ fromId: 'chenliu', troops: cityCommandCap(s5, 'chenliu') }], 'puyang', false);
-  assert(atk.ok && atk.report?.captured === true && s5.cities.puyang.reserve === 0, '克城时藏兵闻风而散');
+  assert(atk.ok && atk.report?.captured === true && s5.cities.puyang.reserve === 0, '克城时民兵闻风而散');
 }
 
 // ---------- 俸禄：足食则扣、欠俸伤忠诚且当月无增长 ----------
@@ -268,7 +268,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(s.log.some((l) => l.text.includes('积功迁')), '迁转写入军情');
 }
 
-// ---------- 统武影响募兵、魅力影响忠诚 ----------
+// ---------- 统武影响征兵、魅力影响忠诚 ----------
 {
   const s = createNewGame(7);
   const c = s.cities.chenliu;
@@ -277,11 +277,11 @@ const assert = (cond: boolean, msg: string): void => {
   const g = s.generals.caohong;
   g.lead = g.war = 20;
   const r1 = actConscript(s, 'chenliu', 'caohong');
-  assert(r1.ok && /募兵 \d+ 人/.test(r1.msg), '低统武仍能募兵');
+  assert(r1.ok && /征兵 \d+ 人/.test(r1.msg), '低统武仍能征兵');
   g.acted = false;
   g.lead = g.war = 100;
   const r2 = actConscript(s, 'chenliu', 'caohong');
-  assert(r2.ok && Number(r2.msg.match(/募兵 (\d+)/)?.[1]) - Number(r1.msg.match(/募兵 (\d+)/)?.[1]) === 560, '统武各增80，多募560');
+  assert(r2.ok && Number(r2.msg.match(/征兵 (\d+)/)?.[1]) - Number(r1.msg.match(/征兵 (\d+)/)?.[1]) === 560, '统武各增80，多募560');
 
   const s2 = createNewGame(7);
   const g2 = s2.generals.caohong;
@@ -373,10 +373,11 @@ const assert = (cond: boolean, msg: string): void => {
   assert(rosterStatOf(s, lvbu, 'charm') === lvbu.charm, '魅力取基础值（宝物不加魅力）');
   s.treasures.redhare.holder = { type: 'hidden', cityId: 'changan' };
 
-  // 排行：默认综合战力降序，前三为曹营/周瑜/关羽一线强员（差距悬殊，不受浮动影响）
+  // 排行按实际五维战力降序，人物配表调整不改变排序契约
   const top3 = by('power', 'desc').slice(0, 3).map((g) => g.id);
   assert(top3[0] === 'caocao', '综合战力榜首为曹操');
-  assert(top3.includes('zhouyu') && top3.includes('guanyu'), '综合战力前三含周瑜、关羽');
+  const ranked = by('power', 'desc');
+  assert(ranked.every((g, i) => i === 0 || generalPower(s, ranked[i - 1]) >= generalPower(s, g)), '综合战力按实际数值降序');
   // 武力排行：吕布武力 100 独占榜首；升序之末为吕布，最低值随扩展名录计算；
   // 同武力（张角/邓茂皆 34）先比综合战力，张角居前
   assert(by('war', 'desc')[0].id === 'lvbu', '武力降序榜首为吕布');
@@ -435,7 +436,9 @@ const assert = (cond: boolean, msg: string): void => {
   const s = createNewGame(123);
   const all = Object.values(s.generals);
   assert(all.length === 833, '三国保留833名普通武将，十七位特殊人物另行保留资料');
-  assert(new Set(all.map((g) => g.name)).size === all.length, '人物姓名无重复');
+  const repeated = all.filter((g, i) => all.findIndex(other => other.name === g.name) !== i);
+  assert(repeated.length === 1 && repeated[0].name === '徐氏' && all.filter(g => g.name === '徐氏').every(g => ['xushi', 'xufuren'].includes(g.id)), '仅两位徐氏同名，人物以独立 ID 区分');
+  assert(new Set(all.map(g => g.id)).size === all.length, '人物 ID 无重复');
   assert(all.every((g) => Number.isInteger(g.debutYear) && g.debutYear >= 184 && g.debutYear <= 280), '登场年位于剧本时间范围');
   assert(all.every((g) => s.cities[g.birthCityId]?.kind === 'city'), '每名武将都有合法的出生城市');
   assert(s.generals.zhugeliang.birthCityId === 'xuzhou' && s.generals.jiangwei.birthCityId === 'tianshui', '琅邪阳都归徐州，天水冀县归天水');
@@ -459,6 +462,9 @@ const assert = (cond: boolean, msg: string): void => {
   }
   assert(s.generals.machao.debutYear === 186 && !s.generals.machao.faction && heroes.generals.machao.faction === 'mateng', '马超在三国按年登场，英雄集结随马腾出阵');
   assert(heroes.scenario === 'heroes', '英雄集结剧本标识正确');
+  assert(heroes.generals.mizhu.faction === null && heroes.generals.mizhu.cityId === null && freeGenerals(heroes, 'jiangling').includes(heroes.generals.mizhu), '英雄集结糜竺开局在江陵待聘');
+  assert(!freeGenerals(heroes, 'xuzhou').includes(heroes.generals.mizhu), '英雄集结徐州不可搜访糜竺');
+  assert(s.generals.mizhu.birthCityId === 'xiapi' && s.generals.mizhu.cityId === 'xuzhou' && s.generals.mizhu.faction === s.cities.xuzhou.owner, '三国糜竺保留下邳籍贯及徐州任职');
   // 全部在野名额放出前，每年均有新增人才；首年之后名将也持续登场。
   for (const game of [s, heroes]) {
     const wild = Object.values(game.generals).filter(g => !g.faction);
@@ -535,7 +541,7 @@ const assert = (cond: boolean, msg: string): void => {
     assert(freeGenerals(calendar, g.birthCityId).includes(g), g.name + ' 当月可在本城搜索');
     assert(!advanceCalendar(calendar).includes(g.name) && freeGenerals(calendar).includes(g), g.name + ' 次月仍可搜索且不重复播报');
   }
-  assert(heroGens.filter((g) => g.faction === null).length === 672, '英雄集结保留672名分年在野人才');
+  assert(heroGens.filter((g) => g.faction === null).length === 673, '英雄集结保留673名分年在野人才');
   assert(heroGens.some((g) => g.faction === null && g.debutYear > 184), '史诗剧本分批放出在野人物');
   assert(heroGens.some((g) => g.faction === null && g.debutYear <= 184 && g.birthCityId === 'xuchang'), '史诗许昌开局有本籍在野人才');
   assert(heroGens.every((g) => g.birthCityId === GENERAL_ORIGINS[g.id][1]), '史诗剧本使用史诗出生城市');
@@ -630,7 +636,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(mixTotal(apportionMix(7, { inf: 45, cav: 25, arc: 30, nav: 0 })) === 7, '任意总数分摊守恒');
 }
 
-// ---------- 兵员增减守恒：募兵入役 / 抽减返还构成 / 良马入骑 ----------
+// ---------- 兵员增减守恒：征兵入役 / 抽减返还构成 / 良马入骑 ----------
 {
   const s = createNewGame(42);
   const c = s.cities.xuchang;
@@ -647,7 +653,7 @@ const assert = (cond: boolean, msg: string): void => {
   assert(c2.garrison === 0 && mixTotal(c2.mix) === 0, '抽减超过驻军则尽撤且守恒');
 }
 
-// ---------- 训兵：江河练水、内陆禁水、钱粮与守恒 ----------
+// ---------- 训练：江河练水、内陆禁水、钱粮与守恒 ----------
 {
   const s = createNewGame(42);
   const c = s.cities.chenliu;
@@ -655,22 +661,22 @@ const assert = (cond: boolean, msg: string): void => {
   c.food = 1000;
   const noNaval = actTrain(s, 'chenliu', 'nav');
   assert(!noNaval.ok && noNaval.msg.includes('水兵'), '内陆之城不可练水兵');
-  assert(c.gold === 1000 && c.food === 1000, '训兵被拒不扣钱粮');
+  assert(c.gold === 1000 && c.food === 1000, '训练被拒不扣钱粮');
   const infBefore = c.mix.inf;
   const rCav = actTrain(s, 'chenliu', 'cav', 'caocao');
-  assert(rCav.ok && c.mix.cav > 0 && c.mix.inf < infBefore, '训兵可改练兵种（他兵种转出）');
-  assert(c.gold === 900 && c.food === 900, '训兵费钱100、粮100');
-  assert(mixTotal(c.mix) === c.garrison, '训兵后构成守恒');
+  assert(rCav.ok && c.mix.cav > 0 && c.mix.inf < infBefore, '训练可改练兵种（他兵种转出）');
+  assert(c.gold === 900 && c.food === 900, '训练费钱100、粮100');
+  assert(mixTotal(c.mix) === c.garrison, '训练后构成守恒');
   const jy = s.cities.jianye;
   const navBefore = jy.mix.nav;
   const rNaval = actTrain(s, 'jianye', 'nav');
   assert(rNaval.ok && jy.mix.nav > navBefore, '江河之城建业可练水兵');
   s.cities.nanpi.owner = 'cao';
   const noGen = actTrain(s, 'nanpi', 'inf');
-  assert(!noGen.ok && noGen.msg.includes('无可用武将'), '无将之城训兵被拒');
+  assert(!noGen.ok && noGen.msg.includes('无可用武将'), '无将之城训练被拒');
 }
 
-// ---------- 募兵入役依征募偏向 ----------
+// ---------- 征兵入役依征募偏向 ----------
 {
   const s = createNewGame(42);
   const c = s.cities.xiangyang;
@@ -678,8 +684,8 @@ const assert = (cond: boolean, msg: string): void => {
   c.food = 1000;
   const navBefore = c.mix.nav;
   const r = actConscript(s, 'xiangyang');
-  assert(r.ok && c.mix.nav > navBefore, '江河之城募兵入役有水兵');
-  assert(mixTotal(c.mix) === c.garrison, '募兵后构成守恒');
+  assert(r.ok && c.mix.nav > navBefore, '江河之城征兵入役有水兵');
+  assert(mixTotal(c.mix) === c.garrison, '征兵后构成守恒');
 }
 
 // ---------- 水路战力：舟师得利、登陆无力、骑兵利草地拙山地 ----------

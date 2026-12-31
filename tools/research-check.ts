@@ -65,7 +65,7 @@ const gold = upgraded.game.cities.xuchang.gold;
 const deployed = applyCommand(upgraded, { type: 'deploy', cityId: 'xuchang', officers: [suggestion.officer.id], weapon: 'ram', troops: 1000, food: 100, at: suggestion.at });
 assert.ok(deployed.ok, deployed.message);
 const army = Object.values(deployed.state.armies)[0];
-assert.equal(deployed.state.game.cities.xuchang.gold, gold - 90, '实际出征按霹雳车折扣扣费');
+assert.equal(deployed.state.game.cities.xuchang.gold, gold, '出征使用库存器械，不重复收取制造费');
 deployed.state.realm.ap = 0;
 deployed.state.phase = 'ai'; deployed.state.aiPrepared = true; deployed.state.aiArmyIds = [];
 const renewed = advanceAi(deployed.state);
@@ -73,7 +73,7 @@ assert.equal(renewed.realm.ap, 8, '月末按科技后的上限恢复政令');
 assert.equal(renewed.armies[army.id].mp, armyMp(renewed, player, 'ram', army.officers), '月末按科技恢复部队移动力');
 for (const city of Object.values(renewed.game.cities)) city.owner = player;
 assert.equal(apMax(renewed), 12, '全图占领仍不突破政令上限');
-console.log('research-check: 完整研发、阵营隔离、器械实际扣费、月末政令/移动力恢复及上限通过');
+console.log('research-check: 完整研发、阵营隔离、器械库存出征、月末政令/移动力恢复及上限通过');
 
 const monthlyBase = createTacticalGame(42);
 monthlyBase.phase = 'ai'; monthlyBase.aiPrepared = true; monthlyBase.aiArmyIds = [];

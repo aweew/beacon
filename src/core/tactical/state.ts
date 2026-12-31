@@ -1,3 +1,5 @@
+import { restoreArsenals } from './armaments';
+import { skillsForGeneral } from '../skill-roster';
 import { validateEncounters } from '../encounters';
 import { migrateRank, RANKS } from '../ranks';
 import { monthlyExperienceCap } from '../experience';
@@ -8,12 +10,13 @@ import { birthCityOf } from '../general-origins';
 import type { RunStats } from '../types';
 import { FACILITIES, WEAPONS, type Ground, type TacticalState, type Tile } from './types';
 import { hexKey } from './grid';
-import { BASE_ARMY_CAP, deploymentCap, migrateLegacyLayout, WORLD_WIDTH, WORLD_HEIGHT } from './world';
+import { BASE_ARMY_CAP, deploymentCap, migrateLegacyLayout, migrateLegacyRoutes, WORLD_WIDTH, WORLD_HEIGHT } from './world';
 import { TECHS, apMax } from './tech';
 
 const SAVE_KEY = 'fhzl_tactical_v1';
 const GROUNDS: Ground[] = ['plain', 'forest', 'hill', 'mountain', 'water'];
 const RUN_STAT_KEYS = ['battles', 'captures', 'duels', 'duelWins', 'duelKills', 'recruits', 'surrenders', 'treasures', 'legendTreasures', 'events', 'maxCities'] as const satisfies readonly (keyof RunStats)[];
+const LEGACY_SKILL_PAIRS: Record<string, string[]> = { liubei: ['fumin', 'nashi'], jiangwei: ['zhengxun', 'xunliang'] };
 type PackedTile = [number, number, number, string?];
 
 /** 仅存储时压缩重复地格字段；内存事务与导出仍使用完整状态
@@ -97,6 +100,11 @@ export const deserialize = (raw: string): TacticalState => {
   for (const [id, g] of Object.entries(s.game.generals)) {
     if (!g || g.id !== id || typeof g.name !== 'string' || !Array.isArray(g.skills) || g.skills.some(x => typeof x !== 'string') || ![g.lead, g.war, g.int, g.pol, g.charm, g.loyalty, g.merit, g.debutYear].every(n => Number.isFinite(n) && n >= 0) || g.faction !== null && !s.game.factions[g.faction] || g.cityId !== null && !s.game.cities[g.cityId]) throw new Error('武将数据无效');
     if (typeof g.rank !== 'string' || !Object.hasOwn(RANKS, g.rank)) throw new Error('武将官职无效');
+    // 仅升级这两人的旧默认组合，已调整过的配技保持原样；重复读档不再替换。
+    const legacySkills = LEGACY_SKILL_PAIRS[id];
+    if (legacySkills && g.skills.length === legacySkills.length && legacySkills.every(skill => g.skills.includes(skill))) {
+      g.skills = skillsForGeneral(g.name, g.id);
+    }
     if (!s.game.rankVersion) g.rank = migrateRank(g);
     const xp = g.experience;
     if (xp !== undefined) {
@@ -154,6 +162,7 @@ export const deserialize = (raw: string): TacticalState => {
     if (t.cityId !== undefined && (typeof t.cityId !== 'string' || !Object.hasOwn(s.game.cities, t.cityId) || !s.cityHex[t.cityId] || hexKey(s.cityHex[t.cityId]) !== key)) throw new Error('地图城市引用无效');
   }
   for (const [id, c] of Object.entries(s.game.cities)) {
+    if (c.reserveUntil !== undefined && !integer(c.reserveUntil)) throw new Error('民兵服役期限无效');
     if (!integer(c.commerce) || !integer(c.agriculture) || !integer(c.population) || !integer(c.morale, 100)) throw new Error('城池经济或士气无效');
     if (!s.cityHex[id] || s.tiles[hexKey(s.cityHex[id])]?.cityId !== id || c.id !== id || !c.mix || !['inf', 'cav', 'arc', 'nav'].every(t => integer(c.mix[t as keyof typeof c.mix])) || Object.values(c.mix).reduce((a, b) => a + b, 0) !== c.garrison || !integer(c.garrison) || !integer(c.reserve) || !integer(c.food) || !integer(c.gold) || !integer(c.defense) || c.owner !== null && !s.game.factions[c.owner]) throw new Error('城池兵源或资源无效');
   }
@@ -193,7 +202,9 @@ export const deserialize = (raw: string): TacticalState => {
   for (const [key, f] of Object.entries(s.fires)) if (hexKey(f) !== key || !s.tiles[key] || !integer(f.expires)) throw new Error('火势无效');
   s.game.rng = Rng.restore(s.game.rng as unknown as number);
   if (needsRealm) s.realm.ap = apMax(s);
+  restoreArsenals(s);
   validateEncounters(s.game);
+  migrateLegacyRoutes(s);
   return s;
 };
 /** 克隆命令事务，校验失败时原局面保持不变 */

@@ -113,14 +113,14 @@ export interface RankDef {
 /** 城池等级 id（阶梯见 data.ts CITY_TIERS）：小→中→大→特大 */
 export type CityTierId = 'small' | 'medium' | 'large' | 'mega';
 
-/** 城池等级配表：决定征兵/藏兵上限、城防修筑上限、攻城器械与城防加成 */
+/** 城池等级配表：决定征兵/民兵上限、城防修筑上限、攻城器械与城防加成 */
 export interface CityTierDef {
   id: CityTierId;
   name: string; // 小城池 / 中城池 / 大城池 / 特大城池
   garrisonBase: number; // 驻军上限基数（另加城防×10，并受人口制约）
-  reserveCap: number; // 藏兵上限（0 = 此级不可团练藏兵）
+  reserveCap: number; // 民兵上限（0 = 此级不可动员民兵）
   defenseCap: number; // 城防修筑上限
-  recruitBase: number; // 每次募兵的基础数额
+  recruitBase: number; // 每次征兵的基础数额
   siegeName: string; // 攻城器械名（空串 = 无器械）
   siegeBonus: number; // 自本城出兵的攻城战力加成
   wallBonus: number; // 守城方城防战力加成
@@ -145,7 +145,8 @@ export interface City {
   food: number;
   garrison: number;
   mix: TroopMix; // 驻军兵种构成（步/骑/弓/水），与 garrison 守恒
-  reserve: number; // 藏兵：超编隐卒，守城时自动上阵（仅城池，上限依城池等级）
+  reserve: number; // 已动员民兵：独立守城，不可出征或改练
+  reserveUntil?: number; // 到期月份（year * 12 + month），存活民兵遣散回人口
   morale: number;
   population: number; // 人口（口）：征兵之源，安民可聚
   // --- 副城 ---

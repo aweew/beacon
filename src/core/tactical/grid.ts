@@ -67,15 +67,23 @@ export const terrainCost = (tile: Tile | undefined, a: Army, grades?: MarchGrade
 const controlsEnemyZone = (enemy: Army, army: Army): boolean => enemy.faction !== army.faction && enemy.morale > 0 && ['spear', 'halberd', 'horse', 'ship'].includes(enemy.weapon);
 /** 活跃近战部队施加控制区 */
 export const inEnemyZone = (s: TacticalState, a: Army, h: Hex): boolean => Object.values(s.armies).some(e => controlsEnemyZone(e, a) && distance(e, h) === 1 && (e.weapon !== 'ship' || s.tiles[hexKey(h)]?.ground === 'water'));
+/** 主将或副将的遁走免除地形耗力与控制区行军限制，不改变粮道封锁
+ * @param s 当前战局
+ * @param a 行军部队
+ * @returns 战将席是否提供遁走
+ */
+export const hasFreeMarch = (s: TacticalState, a: Army): boolean =>
+  a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('dunzou'));
 export interface Reach { cost: number; path: Hex[] }
 /** Dijkstra：路径和预览共用，进入控制区耗尽移动力，友军可穿但不可停 */
 export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string, Reach> => {
+  const freeMarch = hasFreeMarch(s, a);
   // 索引只在本次查询内使用，移动、溃退和设施变化无需跨命令维护缓存
   const occupied = new Map(Object.values(s.armies).map(army => [hexKey(army), army]));
   const barriers = new Set(Object.values(s.facilities).filter(f => f.kind === 'barrier').map(hexKey));
   const enemyZones = new Set<string>();
   for (const enemy of occupied.values()) {
-    if (!controlsEnemyZone(enemy, a)) continue;
+    if (freeMarch || !controlsEnemyZone(enemy, a)) continue;
     for (const h of neighbors(enemy)) {
       const key = hexKey(h);
       if (enemy.weapon !== 'ship' || s.tiles[key]?.ground === 'water') enemyZones.add(key);
@@ -102,7 +110,8 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       const occupant = occupied.get(key);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = entry.path.length ? 0 : leaveCost;
-      const baseStep = woodland && ['forest', 'hill'].includes(tile.ground) ? 1 : terrainCost(tile, a, grades, from);
+      const terrainStep = terrainCost(tile, a, grades, from);
+      const baseStep = Number.isFinite(terrainStep) && (freeMarch || woodland && ['forest', 'hill'].includes(tile.ground)) ? 1 : terrainStep;
       const step = [11, 12, 1, 2].includes(s.game.month) && Number.isFinite(baseStep)
         ? Math.max(1, Math.ceil(baseStep * 1.2)) : baseStep;
       let cost = current.cost + step + leave;

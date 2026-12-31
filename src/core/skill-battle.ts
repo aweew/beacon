@@ -35,7 +35,7 @@ export const formationError = (s: GameState, city: City, f: Formation, defending
   return null;
 };
 
-/** 构成只按该路实际兵力折算；守城藏兵另计 */
+/** 构成只按该路实际兵力折算；守城民兵另计 */
 const armyMix = (c: ArmyContext): TroopMix => apportionMix(c.troops, c.city.mix);
 
 interface ClashMorale { floor?: number; suppress?: boolean; shaken?: boolean }
@@ -48,7 +48,7 @@ export const armyPower = (s: GameState, c: ArmyContext, skills = true, moraleLos
   const has = (id: string): boolean => skills && !!armySkill(s, c.formation, id);
   const t = c.terrain;
   const mountainPath = mix.inf && ['mountain', 'hill'].includes(t) && has('shanxing');
-  /** 地形专长只替换不利系数，不能叠乘；藏兵与普通步兵共用阵法 */
+  /** 地形专长只替换不利系数，不能叠乘；民兵与普通步兵共用阵法 */
   const strength = (type: TroopTypeId, count: number): number => {
     if (!count) return 0;
     let factor = TERRAIN_MATRIX[type][t];
@@ -97,16 +97,15 @@ export const chooseTactic = (s: GameState, c: ArmyContext, enemy: ArmyContext, e
   const available = canImprovise ? [...general.skills, 'qimou'] : general.skills;
   for (const id of available) {
     if (selectedId && id !== selectedId) continue;
-    if (detected && (id === 'huoji' || id === 'lijian')) continue;
-    if (id === 'qimou' && (armySkill(s, enemy.formation, 'mingxin') || (delta < 0 && armySkill(s, enemy.formation, 'guanxing')))) continue;
+    if (['huoji', 'lijian', 'qimou'].includes(id) && (detected || armySkill(s, enemy.formation, 'mingxin'))) continue;
     if (id === 'lijian' && armySkill(s, enemy.formation, 'zhenxin')) continue;
-    const chance = id === 'qimou' && delta > 0 && armySkill(s, c.formation, 'guanxing') ? 1 : normalChance;
+    const chance = (id === 'qimou' && general.skills.includes('shenji')) || (delta > 0 && armySkill(s, c.formation, 'guanxing')) ? 1 : normalChance;
     let gain = 0; let morale = 0; let reduction = 0;
     if (id === 'huoji' && !c.defending) {
       gain = ['forest', 'river'].includes(c.terrain) || general.skills.includes('chiyan') ? .16 : .10;
       if (general.skills.includes('liaoyuan')) morale = 10;
     }
-    else if (id === 'qimou' && (delta > 0 || (!canImprovise && general.skills.includes('shenji')))) gain = .12;
+    else if (id === 'qimou' && (delta > 0 || general.skills.includes('shenji'))) gain = .12;
     else if (id === 'lijian') morale = 10;
     else if (id === 'shenshi' && c.troops + (c.defending ? c.city.reserve : 0) < enemyTroops) reduction = .1;
     else continue;
@@ -242,7 +241,7 @@ export const armySkillNotes = (s: GameState, c: ArmyContext): string[] => {
     if (!reason && id === 'jixing' && (c.defending || !['plain', 'grass'].includes(c.terrain))) reason = '仅平原/草地进攻（六角战为移动力）';
     if (!reason && id === 'congzhan' && (!['forest', 'hill'].includes(c.terrain) || !(mix.inf || mix.arc))) reason = '需森林/丘陵及步、弓兵';
     if (!reason && ['gushou', 'xiangyong', 'jianbi'].includes(id) && !c.defending) reason = '仅防守';
-    if (!reason && id === 'xiangyong' && !c.city.reserve) reason = '无藏兵';
+    if (!reason && id === 'xiangyong' && !c.city.reserve) reason = '无民兵';
     if (!reason && ['liaoyuan', 'chiyan'].includes(id) && !g.skills.includes('huoji')) reason = '需与火计同席';
     const conditional = ['buzhen', 'feichi', 'chuanyang', 'liannu', 'shanxing', 'hengdao', 'powei', 'mingxin', 'guanxing', 'chiyan', 'wushuang', 'xiaoyong', 'huwei', 'fenwei', 'menglie', 'duanhou', 'jianbi', 'huoji', 'shenji', 'qimou', 'lijian', 'shenshi', 'liaoyuan', 'liaodi', 'huobei', 'zhenxin', 'xiemou'].includes(id);
     return `${g.name}·${skill.name}：${reason ? `未生效（${reason}）` : conditional ? '条件触发' : '已生效'}`;
