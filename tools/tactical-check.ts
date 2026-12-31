@@ -208,6 +208,7 @@ check('兵临城下：开发与征兵减半，友军、远敌和溃军不影响'
 });
 check('交互提示与规则一致：移动、攻击、入驻、待确认、更多', () => {
   const s = arena();
+  s.game.month = 3;
   const a = Object.values(s.armies)[0];
   // 绿格：走得到停得下，文案写明格数、耗力与剩余
   const far = [...reachable(s, a)].find(([, r]) => r.path.length === 2)!;
@@ -224,6 +225,7 @@ check('交互提示与规则一致：移动、攻击、入驻、待确认、更�
   assert.ok(!occ.ok && occ.text.includes('敌军'));
   // 走不到的远敌：亮出走近格；弩兵贴身射不了
   const s3 = arena();
+  s3.game.month = 3;
   const a3 = Object.values(s3.armies)[0];
   const b3 = s3.armies.enemy; b3.q = 8; b3.r = 4;
   assert.ok(attackHint(s3, a3, { q: 8, r: 4 }).includes('亮格'));
@@ -284,14 +286,30 @@ check('非法兵额、重复军令和重复武将无副作用', () => {
   const result = applyCommand(s, { type: 'deploy', cityId: 'xuchang', officers: [a.officers[0]], weapon: 'spear', troops: -1000, food: 50, at: a });
   assert.equal(result.ok, false); assert.equal(serialize(s), before);
 });
+check('冬季行军逐格向上取整，三月恢复，预览与扣点一致', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  delete s.armies.enemy;
+  const at = { q: 5, r: 4 };
+  for (const month of [10, 11, 12, 1, 2, 3]) {
+    s.game.month = month;
+    const cost = month === 10 || month === 3 ? 2 : 4;
+    assert.equal(reachable(s, a).get(hexKey(at))?.cost, cost);
+    assert.ok(!reachable(s, a, cost - 1).has(hexKey(at)));
+    const moved = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at });
+    assert.ok(moved.ok, moved.message);
+    assert.equal(moved.state.armies[a.id].mp, a.mp - cost);
+  }
+});
 check('进入控制区耗尽MP；退出控制区额外消耗；敌占格不可走', () => {
   const s = arena(), a = Object.values(s.armies)[0]; a.q = 1; a.r = 4;
+  s.game.month = 3;
   const range = reachable(s, a);
   assert.equal(range.get('3,4')?.cost, a.mp); assert.equal(range.has('4,4'), false);
   a.q = 3; assert.equal(reachable(s, a).get('2,4')?.cost, 3);
 });
 check('移动扣MP但保留攻击；占格与低水军适性须走桥', () => {
   const s = arena(), a = Object.values(s.armies)[0]; a.q = 1; a.r = 4;
+  s.game.month = 3;
   s.tiles['2,4'].ground = 'water'; assert.equal(reachable(s, a).has('2,4'), false);
   s.tiles['2,4'].bridge = true;
   const r = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at: { q: 2, r: 4 } });
@@ -300,6 +318,7 @@ check('移动扣MP但保留攻击；占格与低水军适性须走桥', () => {
 });
 check('平原行军最远，山地按三席最高兵装适性扣点，山路减耗且器械只走山路', () => {
   const s = arena(), a = Object.values(s.armies)[0];
+  s.game.month = 3;
   delete s.armies.enemy;
   a.officers = ['caocao'];
   assert.equal(reachable(s, a).get('7,4')?.cost, 4);
@@ -320,6 +339,7 @@ check('平原行军最远，山地按三席最高兵装适性扣点，山路减�
 });
 check('涉水预览与结算一致，分次下令和恢复移动力都不能连续涉水', () => {
   const s = arena(), a = Object.values(s.armies)[0];
+  s.game.month = 3;
   delete s.armies.enemy;
   a.officers = ['caocao'];
   const river = s.tiles['4,4'];
@@ -347,6 +367,7 @@ check('涉水预览与结算一致，分次下令和恢复移动力都不能连�
 });
 check('舟师按水军适性航行且不能上岸', () => {
   const s = arena(), a = Object.values(s.armies)[0];
+  s.game.month = 3;
   delete s.armies.enemy;
   a.weapon = 'ship';
   a.mp = 5;

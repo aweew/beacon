@@ -102,7 +102,9 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
       const occupant = occupied.get(key);
       if (occupant && occupant.faction !== a.faction) continue;
       const leave = entry.path.length ? 0 : leaveCost;
-      const step = woodland && ['forest', 'hill'].includes(tile.ground) ? 1 : terrainCost(tile, a, grades, from);
+      const baseStep = woodland && ['forest', 'hill'].includes(tile.ground) ? 1 : terrainCost(tile, a, grades, from);
+      const step = [11, 12, 1, 2].includes(s.game.month) && Number.isFinite(baseStep)
+        ? Math.max(1, Math.ceil(baseStep * 1.2)) : baseStep;
       let cost = current.cost + step + leave;
       if (cost > budget) continue;
       if (enemyZones.has(key)) cost = budget;
