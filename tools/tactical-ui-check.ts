@@ -637,7 +637,7 @@ for (const [width, height] of [[956, 440], [667, 375], [1156, 740], [390, 400], 
   assert.ok(x + w >= (saved.width - .5) * Math.sqrt(3) * HEX_SIZE + 32, '天下视野包含东界');
   assert.ok(y + h >= (saved.height - 1) * 1.5 * HEX_SIZE + 32, '天下视野包含南界');
 }
-// 回合切换只提示阶段，敌军逐步行动时不把日志搬到顶部
+// 敌军行动期间只提示阶段，结束后显示当月结算
 const hadFeedback = !!app.querySelector('.tac-feedback');
 click('[data-ui="end"]');
 const turnDeadline = Date.now() + 10000;
@@ -648,6 +648,8 @@ do {
   assert.ok(Date.now() < turnDeadline, '敌军行动应正常结束');
 } while (app.querySelector<HTMLButtonElement>('[data-ui="end"]')!.disabled);
 assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
-assert.equal(app.querySelector('.tac-feedback')?.textContent, hadFeedback ? '我军行动' : undefined);
+const summary = app.querySelector('.tac-feedback')!.textContent!;
+assert.match(summary, /^184年2月 · 月结，技巧值 \+\d+$/);
+assert.ok(loadGame(dom.window.localStorage)!.messages.some(line => line.endsWith(summary)));
 restored.destroy(); dom.window.close();
 console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');

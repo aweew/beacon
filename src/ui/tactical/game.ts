@@ -43,7 +43,7 @@ import { FAR_VIEW_WIDTH, PAN_MARGIN, SCENERY_VIEW_WIDTH, mapViewMetrics, GROUND_
 import { playAct, planAct } from './act';
 import { settlementLegend, settlementMarker, settlementMarkerArt } from './markers';
 import { realmOverview } from './realm';
-import { countUp, DeltaBadgeLayer } from '../fx';
+import { countUp, DeltaBadgeLayer, turnBanner } from '../fx';
 
 /** 城池四档分别对应小、中、大、特大城池，非城据点直接展示类型 */
 const CITY_RANK = { small: 1, medium: 2, large: 3, mega: 4 } as const;
@@ -497,7 +497,7 @@ export class TacticalController {
         const replay: { prior?: TacticalState; command?: Command } = {};
         this.state = advanceAiBatch(this.state, 12, (draft, order) => {
           const at = order.at;
-          if (!at || !['attack', 'tactic'].includes(order.action)) return false;
+          if (!at || !['attack', 'tactic', 'enter'].includes(order.action)) return false;
           const player = draft.game.playerFaction;
           const city = draft.game.cities[draft.tiles[hexKey(at)].cityId ?? ''];
           if (armyAt(draft, at)?.faction !== player && city?.owner !== player && facilityAt(draft, at)?.faction !== player) return false;
@@ -516,13 +516,16 @@ export class TacticalController {
           this.scheduleAi();
           return;
         }
+        const important = this.state.messages.slice(-12).map(message => message.replace(/^第 \d+ 回合 · /, ''))
+          .filter(message => !/^(我军|敌军开始|敌军正在|移动 |待命)/.test(message)).at(-1);
         this.message = this.state.game.winner
           ? this.state.messages.at(-1) ?? '战役结束'
-          : (this.message ? '我军行动' : '');
+          : (important ?? '我军行动');
         const turnTitle = this.root.querySelector('.tac-act-turn b');
         if (turnTitle && !this.state.game.winner) turnTitle.textContent = '军帐 · 我军行动';
         this.save();
         this.render();
+        if (!this.state.game.winner && important) turnBanner('敌军行动结束', important);
         const scroll = monthScroll(this.state.game);
         if (!this.state.game.winner && scroll) {
           this.clearAct();

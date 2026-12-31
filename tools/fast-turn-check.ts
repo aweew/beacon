@@ -54,7 +54,10 @@ try {
     await new Promise(resolve => setTimeout(resolve, 5));
   }
   const elapsed = Math.round(performance.now() - began);
-  assert.ok(root.querySelector('#tac-hint:empty'), '回合结束不额外撑开军情栏');
+  const summary = root.querySelector('.tac-feedback')!.textContent!;
+  assert.match(summary, /月结，技巧值 \+\d+$/);
+  assert.equal(document.querySelector('.turn-banner .tb-text')?.textContent, '敌军行动结束');
+  assert.equal(document.querySelector('.turn-banner .tb-sub')?.textContent, summary);
   assert.equal(root.querySelector('.season-scroll'), null, '同季不播换季横卷');
   assert.equal(saves, 1);
   assert.equal(redraws, 1);
