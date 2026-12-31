@@ -235,8 +235,8 @@ export const TREASURES: Record<string, TreasureDef> = {
   },
   fangtianhuaji: {
     id: 'fangtianhuaji', name: '方天画戟', kind: 'spear', rarity: 'legend',
-    effects: { war: 8 },
-    desc: '武力+8',
+    effects: { war: 10 },
+    desc: '武力+10',
     lore: '手持画戟，威风凛凛；天下无对。',
     story: '温明园宴上，董卓议废立，丁原推案大言斥之。时李儒见丁原背后一人，生得器宇轩昂，威风凛凛，手执方天画戟，怒目而视——此吕布也，天下初识其戟。虎牢关下，布举画戟望公孙瓒后心便刺，张飞大喝：「三姓家奴休走！」飞与关公轮战，布不下。后败于下邳，擒于白门楼；布叫曰：「缚太急，乞缓之！」操曰：「缚虎不得不急。」——方天画戟，诚天下无对；而终不免白门楼之缚。',
   },
