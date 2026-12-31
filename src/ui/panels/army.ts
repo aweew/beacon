@@ -27,14 +27,14 @@ export function renderArmyPanel(
   /** 仅更新势力行，保留表头焦点和下方城池、名册的交互状态 */
   const renderRows = (): void => {
     body.querySelector('.army-table tbody')!.innerHTML = rows.map((r) => `<tr class="${r.f.isPlayer ? 'me' : ''}">
-      <th scope="row"><span class="dot" aria-hidden="true" style="background:${r.f.color}"></span> ${escapeHtml(r.f.name)}${r.f.isPlayer ? '<span class="army-own-label">我方</span>' : ''}</th><td>${r.nCity}</td><td>${r.nGen}</td>
+      <th scope="row"><span class="dot" aria-hidden="true" style="background:${r.f.color}"></span> ${escapeHtml(r.f.name)}${r.f.isPlayer ? '<span class="army-own-label" hidden>我方</span>' : ''}</th><td>${r.nCity}</td><td>${r.nGen}</td>
       <td>${fmtTroops(r.troops)}</td><td>${fmtPop(r.pop)}</td>
     </tr>`).join('');
   };
 
   const mine = factionCities(s, s.playerFaction);
-  html += `<div class="section-title">我方城池（${mine.length}）</div>`;
-  if (!mine.length) html += '<p class="note">暂无我方城池，可在城池情报中查看天下据点。</p>';
+  html += `<div class="section-title">城池（${mine.length}）</div>`;
+  if (!mine.length) html += '<p class="note">暂无城池，可在城池情报中查看天下据点。<span hidden>暂无我方城池</span></p>';
   for (const c of mine) {
     const cap = Math.max(1, garrisonCap(c));
     const pct = Math.min(100, Math.round((c.garrison / cap) * 100));

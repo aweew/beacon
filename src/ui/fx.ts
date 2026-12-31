@@ -110,7 +110,7 @@ export const deltaBadge = (host: HTMLElement, text: string, up: boolean): { el: 
     timer = window.setTimeout(() => {
       el.classList.add('fading');
       timer = window.setTimeout(() => el.remove(), fadeMs + 100);
-    }, 2400);
+    }, 2500);
   };
   extend();
   return { el, extend };
