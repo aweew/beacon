@@ -596,11 +596,11 @@ const resolveSearchEvent = (s: GameState, c: City, g: General): ActionResult => 
       addGarrisonMix(c, gain, recruitBias(c));
       detail = gain ? `说服盗匪加入我军，驻军 +${gain}` : '说服盗匪归降，驻军已满，遣其归乡';
     }
-  } else if (event < 76) {
+  } else if (event < 76 && c.commerce < 999) {
     const gain = Math.max(0, Math.min(999 - c.commerce, s.rng.int(4, 10)));
     c.commerce += gain;
     detail = gain ? `护送商队入城，市集兴旺，商业 +${gain}` : '护送商旅入城，市集兴盛，商业已至上限';
-  } else if (event < 86) {
+  } else if (event < 86 && c.agriculture < 999) {
     const gain = Math.max(0, Math.min(999 - c.agriculture, s.rng.int(4, 10)));
     c.agriculture += gain;
     detail = gain ? `访得老农，疏渠复垦荒田，农业 +${gain}` : '访得老农，巡看田渠，农业已至上限';
