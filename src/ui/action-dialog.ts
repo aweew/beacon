@@ -138,12 +138,19 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     hasRecruitChoice = !!result.onEnlist && result.highlights.some(item => item.generalId);
     dialog.classList.toggle('has-recruit-choice', hasRecruitChoice);
     dialog.classList.toggle('has-rewards', result.highlights.length > 0);
+    const hasDiscoveryProfile = result.highlights.some(item => item.discoveryProfile);
+    dialog.classList.toggle('has-discovery-profile', hasDiscoveryProfile);
+    if (hasDiscoveryProfile) dialog.style.removeProperty('height');
     const report = result.message.replace(/^第\s*\d+\s*(?:回合|旬)\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
-      ${result.highlights.map(item => `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
+      ${result.highlights.map(item => item.discoveryProfile ?? `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
       ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
+    if (hasDiscoveryProfile) {
+      const actions = dialog.querySelector('.action-result-actions');
+      if (actions) dialog.querySelector('.action-content')!.append(actions);
+    }
     if (hasRecruitChoice) {
-      const heading = dialog.querySelector<HTMLElement>('.action-reward h2')!;
+      const heading = dialog.querySelector<HTMLElement>('.discovery-heading h2, .action-reward h2')!;
       // 登用有独立操作区，按实际内容定高，避免沿用过程画面的矮窗口
       dialog.style.removeProperty('height');
       heading.classList.add('dialog-focus-root');

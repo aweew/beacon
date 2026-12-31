@@ -166,3 +166,78 @@
   .discovery-list .general-aptitudes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .discovery-list .aptitude-chip { padding: 4px; gap: 2px; }
 }
+
+/* 搜索名帖沿用武将档案的双栏结构，以纸面和在野题签区别正式档案 */
+.action-dialog.has-discovery-profile { width: min(820px, calc(100vw - 32px)); max-height: calc(100dvh - 24px); overflow: hidden; font-family: var(--font-ui); }
+.action-dialog.has-discovery-profile[data-complete] .action-content { padding: 0; flex: 1; max-height: calc(100dvh - 26px); }
+.action-dialog.has-discovery-profile .action-report { gap: 0; overflow: auto; justify-content: start; }
+.has-discovery-profile .action-result { padding: 12px 20px 0; }
+.discovery-profile { display: grid; grid-template-columns: 34% minmax(0, 1fr); text-align: left; }
+.discovery-portrait { min-width: 0; background: var(--art-paper); border-right: 1px solid var(--art-line-soft); }
+.discovery-portrait-art { aspect-ratio: 1; overflow: hidden; mask-image: linear-gradient(#000 78%, transparent); }
+.discovery-portrait-art .portrait-svg { display: block; width: 100%; height: 100%; }
+.discovery-portrait-art .portrait-frame { display: none; }
+.discovery-profile .general-bio { padding: 0 20px 18px; border: 0; }
+.discovery-profile .general-bio h2 { font: 500 12px/1.5 var(--font-ui); color: var(--art-ochre); margin: 0 0 6px; }
+.discovery-profile .general-bio small { font-size: 10px; color: var(--art-muted); font-weight: 400; }
+.discovery-profile .general-bio p { font: 400 12px/1.8 var(--font-ui); color: var(--art-muted); margin: 0; }
+.discovery-record { min-width: 0; padding: 22px 24px 14px; display: flex; flex-direction: column; gap: 12px; }
+.discovery-eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--art-muted); font-size: 11px; }
+.discovery-status { padding: 2px 6px; color: var(--art-cinnabar); border: 1px solid var(--art-line-soft); border-radius: 2px; white-space: nowrap; }
+.discovery-heading h2 { margin: 7px 0 0; font: 600 26px/1.3 var(--font-ui); color: var(--art-ink); }
+.discovery-heading .general-courtesy { margin-left: 12px; font: 400 13px/1.5 var(--font-ui); color: var(--art-muted); }
+.has-discovery-profile .general-aptitudes { padding: 9px 0; border-block: 1px solid var(--art-line-soft); }
+.has-discovery-profile .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.discovery-profile .aptitude-chip { display: grid; grid-template-columns: auto auto; gap: 3px; border: 0; border-radius: 0; background: none; padding: 0; font-size: 11px; }
+.discovery-profile .aptitude-chip svg { width: 16px; height: 16px; }
+.discovery-profile .general-aptitudes .aptitude-chip b { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; background: none; text-align: center; font-size: 16px; }
+.discovery-ability { display: grid; grid-template-columns: 48% minmax(0, 1fr); gap: 16px; align-items: center; }
+.discovery-ability figure { margin: 0; min-width: 0; }
+.discovery-ability .radar-svg { display: block; width: 100%; }
+.discovery-ability dl { display: grid; gap: 7px; margin: 0; }
+.discovery-ability dl > div { display: grid; grid-template-columns: 1fr auto; gap: 3px; font-size: 12px; }
+.discovery-ability dt { color: var(--art-muted); }
+.discovery-ability dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.discovery-ability dl span { grid-column: 1 / -1; height: 3px; background: var(--art-line-soft); }
+.discovery-ability dl i { display: block; height: 100%; background: var(--art-pine); }
+.discovery-skills { display: grid; gap: 8px; border-top: 1px solid var(--art-line-soft); padding-top: 10px; }
+.discovery-skills > div { display: flex; align-items: center; gap: 10px; }
+.discovery-skills .skill-badge { flex: none; font-size: 11px; }
+.discovery-profile .discovery-skills p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--art-ink); }
+.discovery-profile .discovery-invitation { margin: 0; font-size: 11px; line-height: 1.7; color: var(--art-muted); }
+.has-discovery-profile .action-result-actions { display: flex; flex: none; justify-content: flex-end; gap: 10px; margin: 0; padding: 12px 24px; border-top: 1px solid var(--art-line-soft); }
+.has-discovery-profile .action-result-actions button { width: auto; min-width: 100px; min-height: 36px; margin: 0; padding: 6px 16px; border-radius: 3px; font: 400 13px/1.4 var(--font-ui); }
+.has-discovery-profile .action-enlist { background: var(--art-cinnabar); border-color: var(--art-cinnabar); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .discovery-profile { grid-template-columns: 31% minmax(0, 1fr); }
+  .discovery-portrait-art { width: min(100%, 48dvh); margin: auto; }
+  .discovery-profile .general-bio { padding: 0 14px 10px; }
+  .discovery-profile .general-bio p { font-size: 11px; line-height: 1.6; }
+  .discovery-record { padding: 12px 18px 10px; gap: 7px; }
+  .discovery-heading h2 { font-size: 23px; margin-top: 3px; }
+  .has-discovery-profile .general-aptitudes { padding: 5px 0; }
+  .discovery-profile .aptitude-chip { display: flex; gap: 4px; font-size: 11px; }
+  .discovery-profile .aptitude-chip b { font-size: 14px; min-width: 0; }
+  .discovery-ability { grid-template-columns: 43% minmax(0, 1fr); }
+  .discovery-ability .radar-svg { max-height: 138px; }
+  .discovery-ability dl { gap: 4px; }
+  .discovery-skills { padding-top: 6px; gap: 5px; }
+  .has-discovery-profile .action-result-actions { padding: 8px 18px; }
+}
+@media (max-width: 600px) {
+  .discovery-profile { grid-template-columns: 1fr; }
+  .discovery-portrait { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; padding: 12px; border-right: 0; border-bottom: 1px solid var(--art-line-soft); }
+  .discovery-profile .general-bio { padding: 0 0 0 12px; }
+  .discovery-record { padding: 14px 18px; }
+  .discovery-heading h2 { font-size: 23px; }
+  .discovery-ability .radar-svg { max-height: 165px; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .discovery-record { gap: 5px; padding-block: 8px; }
+  .discovery-heading h2 { font-size: 21px; }
+  .discovery-ability .radar-svg { max-height: 105px; }
+  .discovery-ability dl { gap: 3px; }
+  .discovery-ability dl > div { line-height: 1.2; gap: 2px; font-size: 11px; }
+  .discovery-profile .discovery-skills p { font-size: 11px; line-height: 1.4; }
+  .discovery-profile .discovery-invitation { line-height: 1.4; }
+}

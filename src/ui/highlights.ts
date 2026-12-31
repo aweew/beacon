@@ -8,8 +8,9 @@ import { sfx } from './audio';
 import { icon } from './icons';
 import { focusDialog, openDialog } from './dialog-focus';
 import { cityScene } from './art/atlas';
+import { discoveryProfileHTML } from './discovery-profile';
 
-export type Highlight = { profile?: string; generalId?: string; kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
+export type Highlight = { discoveryProfile?: string; profile?: string; generalId?: string; kind: 'general' | 'city' | 'treasure'; title: string; name: string; detail: string; art: string; stats: string[] };
 
 /** 仅记录已归属玩家的成果；不消费游戏随机数 */
 export const captureHighlights = (s: GameState) => ({
@@ -42,6 +43,7 @@ const enlistDetail = (s: GameState, g: General): string => {
  */
 export const discoveryHighlight = (g: General, s?: GameState): Highlight => ({
   generalId: g.id, kind: 'general', title: '搜索发现 · 贤才在野', name: g.name,
+  discoveryProfile: discoveryProfileHTML(g, s && g.discovery ? enlistDetail(s, g).replace(/^ · /, '') : '', s),
   profile: `${courtesyNameHTML(g)}${aptitudeHTML(g)}`,
   detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · ') + (s && g.discovery ? enlistDetail(s, g) : ''), art: portraitSVG(g),
   stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`],
