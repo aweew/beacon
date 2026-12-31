@@ -329,7 +329,7 @@ click(app.querySelector('#btn-close-gen2'));
 click(app.querySelector('button[data-rf="pending"]'));
 assert(rosterRows().some((r) => r.dataset.gid === 'jiangwei'), '未登场筛选包含姜维');
 click(app.querySelector('.roster-row[data-gid="jiangwei"]'));
-assert(app.querySelector('.gm-loc')!.textContent!.includes('228年'), '未登场详情标注年份');
+assert(app.querySelector('.gm-loc')!.textContent!.includes('189年'), '未登场详情标注当前剧本登场年份');
 assert(app.querySelector('.gm-loc')!.textContent!.includes('尚未登场'), '未登场详情不会显示在野可招募');
 click(app.querySelector('#btn-close-gen2'));
 click(app.querySelector('[data-intel="treasures"]'));

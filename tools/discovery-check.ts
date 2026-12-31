@@ -126,7 +126,9 @@ for (const full of [false, true]) {
     const goldGain = event < 14 ? 120 : event >= 42 && event < 52 ? 100 : 0;
     assert.doesNotMatch(result.msg, /费钱|钱 -0/);
     const bandits = (event >= 52 && event < 66) || (event >= 92 && event < 96);
-    if (event >= 66 && event < 76) assert.match(result.msg, full ? /商业已至上限/ : /护送商队入城，市集兴旺，商业 \+4/);
+    // 商业、农业满级时沿用现有分支，继续尝试城防收益
+    if (event >= 66 && event < 86 && full) assert.match(result.msg, /城防已至上限/);
+    if (event >= 66 && event < 76 && !full) assert.match(result.msg, /护送商队入城，市集兴旺，商业 \+4/);
     if (bandits) assert.match(result.msg, full ? /驻军已满/ : /说服盗匪加入我军/);
     assert.equal(c.gold, before.gold + goldGain);
     assert.equal(c.food, before.food + (event >= 14 && event < 28 ? 200 : 0));
