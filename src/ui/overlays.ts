@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import { TreasureDef } from '../core/types';
 import { KIND_LABEL, RARITY } from './labels';
 import { bindBackdropDismiss } from './dialog-focus';
@@ -13,9 +14,9 @@ export function showTreasureFound(overlayRoot: HTMLElement, def: TreasureDef): v
       <div class="tf-rays"></div>
       <div class="tf-art">${treasureArtHTML(def, 128)}</div>
       <div class="tf-rarity">${r.label}出土</div>
-      <div class="tf-name">${def.name}</div>
+      <div class="tf-name">${entityText(def.name)}</div>
       <div class="tf-meta">${KIND_LABEL[def.kind] ?? def.kind} · ${def.desc}</div>
-      <div class="tf-lore">${def.lore}</div>
+      <div class="tf-lore">${entityText(def.lore)}</div>
       <div class="btnrow"><button id="btn-treasure-ok" class="primary">存入府库</button></div>
     </div>`;
     overlayRoot.appendChild(overlay);
@@ -40,7 +41,7 @@ export function showEndgame(
       <div class="endgame ${win ? 'win' : 'lose'}">
         <div class="end-seal">${win ? '鼎' : '旗'}</div>
         <h1>${title}</h1>
-        <p>${body}</p>
+        <p>${entityText(body).replace(/\n/g, '<br/>')}</p>
         <button class="primary" id="btn-restart">再开一局</button>
       </div>
     </div>`;

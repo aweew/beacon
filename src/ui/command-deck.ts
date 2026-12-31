@@ -1,4 +1,3 @@
-import { encounterButtonText } from './encounter-dialog';
 import { icon, IconName } from './icons';
 import { GameState } from '../core/types';
 import { DEVELOPMENT_COST, developmentError, captivesIn, cityCommandCap, cityGenerals, garrisonCap } from '../core/engine';
@@ -100,29 +99,28 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
       { id: 'settle', name: '安民', desc: '粮200', enabled: ready > 0 && c.food >= 200 },
     ],
     search: [
-      { id: 'visitors', name: encounterButtonText(s), desc: '来访记录与线索', enabled: true, icon: 'talent' },
       { id: 'search', name: '搜索', desc: '免费', enabled: ready > 0 },
       { id: 'seektreasure', name: '寻宝', desc: '钱150', enabled: ready > 0 && c.gold >= 150 },
     ],
     military: [
       {
         id: 'conscript',
-        name: '募兵',
+        name: '征兵',
         desc: '钱200·粮150',
         enabled: ready > 0 && c.gold >= 200 && c.food >= 150 && c.garrison < garrisonCap(c) && c.population >= 30000,
       },
       {
         id: 'reserve',
-        name: '团练',
-        desc: '钱150·粮150',
-        hint: tier.reserveCap > 0 ? `藏兵${fmtTroops(tier.reserveCap)}·钱150·粮150` : '此城不可藏兵',
-        enabled: ready > 0 && tier.reserveCap > 0 && c.reserve < tier.reserveCap && c.gold >= 150 && c.food >= 150 && c.population >= 30000,
+        name: c.reserve > 0 ? '遣散民兵' : '征调民兵',
+        desc: c.reserve > 0 ? '返乡恢复生产' : '钱150·粮150',
+        hint: c.reserve > 0 ? `遣散${fmtTroops(c.reserve)}人，返还人口` : '仅守城·服役三个月·本地税粮减20%',
+        enabled: ready > 0 && (c.reserve > 0 || tier.reserveCap > 0 && c.gold >= 150 && c.food >= 150 && c.population >= 30000),
       },
       {
         id: 'train',
-        name: '训兵',
+        name: '训练',
         desc: '钱100·粮100',
-        hint: '改练兵种·钱100粮100',
+        hint: '操练提升士气 / 改练兵种·钱100粮100',
         enabled: ready > 0 && c.gold >= 100 && c.food >= 100 && c.garrison >= 1000,
       },
       { id: 'attack', name: '出征', desc: '邻城会攻', enabled: canAttack, primary: true },
@@ -168,7 +166,7 @@ export function renderCommandDeck(el: HTMLElement, ctx: CommandDeckCtx): void {
     // 军令卡与结束回合同处一行：右侧圆钮与卡片垂直居中对齐，不随页签行上浮
     controls = `<div class="command-ops"><div class="command-tabs" role="tablist" aria-label="军令分类">${tabs}</div><div class="command-row"><div class="command-groups">${panels}</div>${endturn}</div></div>`;
   } else {
-    controls = `<div class="command-mode">${mine ? '据点驻防' : '敌境侦察 · 邻城出征'}<small>${nodeLabel(c)} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense}</small></div>${endturn}`;
+    controls = `<div class="command-mode">${mine ? '据点驻防' : '敌境侦察 · 邻城出征'}<small>${nodeLabel(c)} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 民兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense}</small></div>${endturn}`;
   }
 
   el.innerHTML = `<div class="command-city"><span class="command-seal">${mine ? '令' : '察'}</span><div><b>${c.name}</b><small>${

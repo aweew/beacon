@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import { aptitudeHTML, courtesyNameHTML } from './general-profile';
 import { effStats, enlistActor, enlistChance } from '../core/engine';
 import type { GameState, General, TreasureDef } from '../core/types';
@@ -89,7 +90,7 @@ export const showHighlights = (root: HTMLElement, items: Highlight[]): Promise<v
       dialog.innerHTML = `<section class="highlight hl-${item.kind}">
         <div class="hl-top"><span>捷报 · ${index + 1} / ${items.length}</span><button class="hl-sound" aria-label="切换庆功音效">${sfx.isMuted ? '开启声音' : '静音'}</button></div>
         <p class="hl-kicker">${escapeHtml(item.title)}</p><div class="hl-art">${item.art}</div>
-        <h1>${escapeHtml(item.name)}</h1>${item.profile ?? ''}<p class="hl-detail">${escapeHtml(item.detail)}</p>
+        <h1>${entityText(item.name)}</h1>${item.profile ?? ''}<p class="hl-detail">${entityText(item.detail)}</p>
         <div class="hl-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div>
         <button class="hl-next primary">${index < items.length - 1 ? '下一项战果' : '壮哉！继续征途'}</button><small>Enter 继续 · Esc 跳过演出</small>
       </section>`;

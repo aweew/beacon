@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 /**
  * 事件横幅母版：月度事件共用的整幅卷轴——插画铺满面板，下缘化入绢色承接跋文，
  * 题字钤印压在画上，跋文松烟墨字排在化绢处，画与跋一体不分层。
@@ -108,8 +109,8 @@ export function mountEventBanner(
           ${verse ? `<div class="eb-poem" aria-hidden="true">${escapeHtml(verse)}</div>` : ''}
         </div>
         <div class="eb-body">
-          ${brief ? `<p class="eb-brief">${escapeHtml(brief)}</p>` : ''}
-          <p class="eb-desc">${escapeHtml(ev.desc)}</p>
+          ${brief ? `<p class="eb-brief">${entityText(brief)}</p>` : ''}
+          <p class="eb-desc">${entityText(ev.desc)}</p>
           <div class="eb-choices">
             ${ev.choices
               .map(

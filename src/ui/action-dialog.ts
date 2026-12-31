@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import { sfx } from './audio';
 import { openDialog } from './dialog-focus';
 import { escapeHtml } from './labels';
@@ -39,7 +40,7 @@ const actionIcons: Record<string, IconName> = {
 /** 保留正负号并着色，先转义原文以免插入不可信标记
  * @param message 结算产生的纯文本
  */
-export const formatActionResult = (message: string): string => escapeHtml(message).replace(
+export const formatActionResult = (message: string): string => entityText(message).replace(
   /([+＋−－-])\s*\d+(?:[,，]\d{3})*(?:\.\d+)?%?/g,
   value => `<strong class="action-delta ${/^[+＋]/.test(value) ? 'is-gain' : 'is-loss'}">${value}</strong>`,
 );
@@ -65,7 +66,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
       <div class="action-milestones">${scene.beats.map(() => '<span></span>').join('')}</div>
       ${art ? `<img class="action-art-img" data-action-art src="${art}" alt="" />` : ''}
     </div>
-    <ol class="action-steps">${scene.beats.map(beat => `<li>${escapeHtml(beat)}</li>`).join('')}</ol>
+    <ol class="action-steps">${scene.beats.map(beat => `<li>${entityText(beat)}</li>`).join('')}</ol>
     <div class="action-report" role="status" aria-live="polite"><p class="action-beat"></p></div>
   </section>`;
   root.append(dialog);
@@ -118,7 +119,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     if (isClosed || isComplete) return;
     dialog.style.setProperty('--action-progress', String((index + 1) / scene.beats.length));
     dialog.dataset.step = String(index);
-    dialog.querySelector('.action-beat')!.textContent = narration?.[index] ?? scene.beats[index];
+    dialog.querySelector('.action-beat')!.innerHTML = entityText(narration?.[index] ?? scene.beats[index]);
     dialog.querySelectorAll('.action-steps li').forEach((el, i) => {
       el.classList.toggle('done', i < index);
       el.classList.toggle('current', i === index);
@@ -143,7 +144,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     if (hasDiscoveryProfile) dialog.style.removeProperty('height');
     const report = result.message.replace(/^第\s*\d+\s*(?:回合|旬)\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
-      ${result.highlights.map(item => item.discoveryProfile ?? `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${escapeHtml(item.name)}</h2>${item.profile ?? ''}<p>${escapeHtml(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
+      ${result.highlights.map(item => item.discoveryProfile ?? `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${entityText(item.name)}</h2>${item.profile ?? ''}<p>${entityText(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
       ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
     if (hasDiscoveryProfile) {
       const actions = dialog.querySelector('.action-result-actions');

@@ -11,6 +11,7 @@ const skillPaths: Record<string, string> = {
   chitu: '<path d="M2 5l11 7L2 19l4-7zm9 0 11 7-11 7 4-7z"/>',
   chuanyang: '<path d="M2 11h15l-3-4 8 5-8 5 3-4H2zM6 2q12 4 8 8h-3Q9 5 6 2m0 20q12-4 8-8h-3q-2 5-5 8"/>',
   feichi: '<path d="M1 4q13 1 20 15l-8-3-6-2 6-1-9-3 6-1z"/>',
+  dunzou: '<path d="M2 19 8 7l5 10 3-6 6 8H2zM3 3h13V1l6 4-6 4V7H3z"/>',
   powei: '<path d="M16 2h6v6l-2-2-9 9-2-2 9-9zM13 3v3A7 7 0 1 0 18 11h3A10 10 0 1 1 13 3"/>',
   jinfan: '<path d="M11 2v14H3zm2 2 8 12h-8zM2 18h20l-4 4H6z"/>',
   guanxing: '<path d="m10 3 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm9-2 1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/>',

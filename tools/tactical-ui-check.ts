@@ -36,9 +36,9 @@ assert.deepEqual(Array.from(app.querySelectorAll('.command-tabs > button span'),
   ['武将', '政务', '搜索', '军事']);
 for (const [category, actions] of Object.entries({
   personnel: ['discoveries', 'recruit', 'advisor'],
-  search: ['encounter', 'search', 'treasure'],
+  search: ['search', 'treasure'],
   city: ['commerce', 'agriculture', 'defense', 'settle'],
-  military: ['conscript', 'train', 'reserve', 'quick-deploy', 'deploy'],
+  military: ['produce', 'conscript', 'train', 'reserve', 'quick-deploy', 'deploy'],
 })) {
   click('#tac-cat-' + category);
   assert.equal(app.querySelector('#tac-cat-' + category)?.getAttribute('aria-expanded'), 'true');
@@ -86,7 +86,7 @@ for (const tab of ['gens', 'treasures', 'deeds', 'city']) {
   assert.ok(app.querySelector(`.tabbar [data-tab="${tab}"].active`));
 }
 assert.equal(app.querySelector('.tac-side input[type="search"]'), null);
-assert.match(app.querySelector('.tac-side .inspect-res')!.textContent, /器械/);
+assert.match(app.querySelector('.tac-side .tac-arsenal')!.textContent!, /兵装仓库/);
 assert.doesNotMatch(app.querySelector('.tac-side')!.textContent, /邻城/);
 esc();
 assert.equal(dom.window.document.activeElement?.getAttribute('data-ui'), 'faction-toggle');
@@ -183,8 +183,8 @@ assert.ok(app.querySelector('.tech-dialog[open] .tac-dialog-header h1')?.textCon
 click('.tac-dialog-header .tac-dialog-close');
 click('#tac-cat-military');
 click('#tac-group-military [data-ui="deploy"]');
-assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 180 金/);
-assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 250 金/);
+assert.match(app.querySelector('option[value="ram"]')!.textContent!, /库存 1台/);
+assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /库存 1台/);
 click('[data-ui="close-dialog"]');
 const pricingState = (controller as unknown as { state: import('../src/core/tactical/types').TacticalState }).state;
 const originalTechs = [...pricingState.realm.techs];
@@ -210,6 +210,9 @@ assert.equal(foodDays.textContent, '预计可支撑 138 天', '骑兵月耗 13�
 troops.value = '2000';
 troops.dispatchEvent(new dom.window.Event('input'));
 assert.equal(foodDays.textContent, '预计可支撑 69 天');
+assert.equal(troops.type, 'range');
+assert.equal(app.querySelector('[data-deployment-troops]')!.textContent, '2,000');
+assert.equal(troops.getAttribute('aria-valuetext'), '2000 人');
 food.value = '';
 food.dispatchEvent(new dom.window.Event('input'));
 assert.equal(foodDays.textContent, '预计可支撑 — 天');
@@ -222,18 +225,41 @@ deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /7200（S \+20%）/);
 deputySelect.value = '';
 deputySelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 6000');
+assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /编队上限 6000/);
 leaderSelect.value = 'machao';
 weaponSelect.value = 'spear';
 weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
-assert.equal(app.querySelector('[data-deployment-cap]')!.textContent, '兵力上限 5000');
+assert.match(app.querySelector('[data-deployment-cap]')!.textContent!, /编队上限 5000/);
 assert.equal(foodDays.textContent, '预计可支撑 90 天', '切换枪兵后按月耗 20 计算');
 pricingState.realm.techs.push('zhuanyun');
 pricingState.game.generals.machao.skills = ['jieliang'];
 leaderSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
 assert.equal(foodDays.textContent, '预计可支撑 112 天', '转运与节粮叠加后月耗向上取整为 16');
-assert.match(app.querySelector('option[value="ram"]')!.textContent!, /器械 90 金/, '霹雳车研发后显示冲车实际费用');
-assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /器械 125 金/, '霹雳车研发后显示投石车实际费用');
+assert.match(app.querySelector('option[value="ram"]')!.textContent!, /库存 1台/, '霹雳车不改变出征库存');
+assert.match(app.querySelector('option[value="catapult"]')!.textContent!, /库存 1台/, '投石车出征无需再次付费');
+// 兵源不足时禁用滑块；恢复兵源后允许出征，并收拢超出上限的人数。
+const deploymentCity = pricingState.game.cities.xuchang;
+const originalGarrison = deploymentCity.garrison;
+deploymentCity.garrison = 999;
+weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.equal(troops.disabled, true);
+assert.equal(troops.value, '0');
+assert.equal(app.querySelector<HTMLButtonElement>('#tac-deploy-form [type=submit]')!.disabled, true);
+assert.equal(foodDays.textContent, '预计可支撑 — 天');
+deploymentCity.garrison = 1501;
+weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.equal(troops.disabled, false);
+assert.equal(troops.value, '1000');
+assert.equal(troops.max, '1501');
+assert.equal(app.querySelector<HTMLButtonElement>('#tac-deploy-form [type=submit]')!.disabled, false);
+troops.value = '1501';
+troops.dispatchEvent(new dom.window.Event('input'));
+assert.equal(app.querySelector('[data-deployment-troops]')!.textContent, '1,501');
+deploymentCity.garrison = 1000;
+weaponSelect.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+assert.equal(troops.value, '1000');
+assert.equal(troops.disabled, false);
+deploymentCity.garrison = originalGarrison;
 click('[data-ui="close-dialog"]');
 pricingState.realm.techs = originalTechs;
 pricingState.game.generals.machao = originalMa;
@@ -292,20 +318,18 @@ assert.ok(app.querySelector('#realm-army-list .active'), '部队列表可定位�
 click('[data-realm-view="cities"]');
 assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '选中部队以军牌角标定位');
 assert.equal(app.querySelector('.tac-fx-pulse'), null, '出征后脚下无扩散圆圈');
+assert.equal(app.querySelector('.tac-act'), null, '出征直接进入指挥，不播放三步进度条');
 // 出征后直接进入指挥态：不再选模式，绿格、棋子状态、待命/设施同时就位
-click('[data-ui="army-detail"]');
-assert.ok(app.querySelector('.tac-army-dialog[open]'), '己方详情使用弹窗');
-assert.ok(app.querySelector('.tac-army-stats')?.textContent?.includes('携粮'));
-assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('士气'), '选中后的指挥栏承接地图移出的士气状态');
-click('[data-ui="close-dialog"]');
-assert.ok(app.querySelector('[data-ui="wait"]'), '部队底栏提供待命');
+assert.equal(app.querySelector('[data-ui="army-detail"]'), null, '选中部队不显示详情入口');
+assert.equal(app.querySelector('.tac-deck .command-army'), null, '底栏不再重复显示部队信息');
+assert.ok(app.querySelector('[data-ui="wait"]'), '部队操作菜单提供待命');
 assert.ok(!app.querySelector('[data-ui="more-toggle"]'));
-assert.equal(app.querySelectorAll('.tac-cmd-row [data-fac]').length, 4);
+assert.equal(app.querySelectorAll('.tac-deck [data-fac]').length, 4);
 for (const button of app.querySelectorAll('.tac-deck.has-army button')) {
   assert.ok(button.querySelector('svg.ui-icon[aria-hidden="true"]') && button.textContent?.trim(), '部队指令同时显示图标和名称');
 }
 assert.ok(app.querySelector('.tac-cost'), '指挥态直接铺出绿格与移动消耗数字');
-assert.ok(app.querySelector('.tac-army-status')?.textContent?.includes('移动力'), '指挥栏写出剩余移动力与能否出击');
+assert.equal(app.querySelector('.tac-army-menu:not([hidden])'), null, '未移动时不显示地图操作菜单');
 assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-token`), '出城后地图显示紧凑部队棋子');
 assert.equal(app.querySelector('[data-ui="deselect"]'), null);
 click(`[data-army="${army.id}"] .tac-army-token`);
@@ -389,13 +413,13 @@ click('[data-intel="army"]');
 click('.intel-content .mycity-row[data-cid="xuchang"]');
 assert.ok(app.querySelector('[data-realm-city="xuchang"][aria-pressed="true"]'), '势力情报仍可选择己方城池');
 click(`[data-select-army="${army.id}"]`);
-assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '选中部队后军令台显示部队横档');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '选中部队后地图显示部队选中标记');
 // 金圈与入驻判定一致：相邻己城可入驻时标金圈
 const xuchangKey = hexKey(saved.cityHex.xuchang);
 assert.equal(!!app.querySelector('.tac-gold'), enterHint(saved, saved.armies[army.id], saved.cityHex.xuchang).ok, '金圈与入驻判定一致');
 // 点城不再抢走部队：能进城进确认，进不去说明原因，部队仍在指挥态
 click(`[data-hex="${xuchangKey}"]`);
-assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '点己城不抢走部队');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '点己城不抢走部队');
 const farCity = Object.values(saved.game.cities).find(c => {
   const el = app.querySelector(`[data-hex="${hexKey(saved.cityHex[c.id])}"]`);
   return el && c.id !== 'xuchang' && distance(saved.armies[army.id], saved.cityHex[c.id]) >= 2;
@@ -403,7 +427,7 @@ const farCity = Object.values(saved.game.cities).find(c => {
 assert.ok(farCity, '视野内找得到另一座城');
 click(`[data-hex="${hexKey(saved.cityHex[farCity!.id])}"]`);
 assert.ok(app.querySelector('.tac-cmd-card')?.textContent?.includes('还差'), '打不到的城说明先走到城边');
-assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '点远城后部队仍选中');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '点远城后部队仍选中');
 assert.ok(!app.querySelector('.tac-deck .command-preview'), '点非法目标不生成军令');
 // 指挥态点空地不退出：走不到的格子只说明原因，不生成军令、不丢选择
 const badHex = [...app.querySelectorAll('[data-hex].tac-hex')].map(el => el.getAttribute('data-hex')!).map(k => {
@@ -416,7 +440,7 @@ assert.ok(badHex, '视野内找得到走不到的地格');
 click(`[data-hex="${hexKey(badHex!)}"]`);
 assert.ok(app.querySelector('.tac-cmd-card')?.textContent, '走不到的地格在目标旁说明原因');
 assert.ok(!app.querySelector('.tac-deck .command-preview'), '非法移动不生成军令');
-assert.ok(app.querySelector('.tac-deck .command-city b')?.textContent?.endsWith('队'), '非法点击后部队仍选中');
+assert.ok(app.querySelector(`[data-army="${army.id}"] .tac-army-selection`), '非法点击后部队仍选中');
 
 const destination = [...reachable(saved, saved.armies[army.id])].find(([key, reach]) => reach.path.length && !armyAt(saved, saved.tiles[key]))!;
 assert.ok(destination);
@@ -430,7 +454,10 @@ const targetHex = `[data-hex="${destination[0]}"]`;
 const atTarget = `${targetHex} [data-army="${army.id}"] .tac-army-token`;
 click(targetHex);
 assert.ok(app.querySelector(atTarget));
-assert.ok(app.querySelector('.tac-cmd-card')?.hasAttribute('hidden'));
+assert.ok(!app.querySelector('.tac-cmd-card')?.hasAttribute('hidden'));
+assert.ok(app.querySelector('.tac-army-menu [data-ui="wait"]'));
+assert.equal(app.querySelector('.tac-army-menu [data-ui="army-detail"]'), null, '移动后菜单不包含详情');
+assert.equal(app.querySelector('.tac-deck [data-ui="wait"], .tac-deck [data-more], .tac-deck [data-ui="undo-march"]'), null);
 assert.ok(!app.querySelector('.command-preview, [data-ui="confirm"]'));
 assert.ok(app.querySelector('.tac-march-route')?.hasAttribute('stroke-dasharray'));
 assert.ok(Number(app.querySelector('.tac-march-route')?.getAttribute('stroke-width')) < 2);
@@ -449,19 +476,19 @@ assert.ok(app.querySelector('[data-ui="attack"]') && app.querySelector('[data-ui
 assert.equal(app.querySelector('[data-ui="undo-march"]')?.textContent, '撤销移动');
 click('[data-ui="undo-march"]');
 assert.ok(!app.querySelector(atTarget));
+assert.equal(app.querySelector('.tac-army-menu:not([hidden])'), null, '撤销移动后收起地图操作菜单');
 // 落点旁放置敌方军营，攻击从新位置发起。取消攻击不回滚已完成的行军。
 const adjacentSite = neighbors(saved.tiles[destination[0]]).find(h => distance(h, army) > 1 && !liveState.tiles[hexKey(h)].cityId)!;
 liveState.facilities['march-test'] = { ...adjacentSite, id: 'march-test', faction: Object.keys(saved.game.factions).find(id => id !== army.faction)!, kind: 'camp', hp: 100, progress: 1, food: 0 };
 click(targetHex);
 assert.ok(app.querySelector('[data-ui="attack"].ready'));
 click('[data-ui="attack"]');
-assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 军营/);
-for (const panel of ['.command-preview', '.tac-cmd-card']) {
-  assert.match(app.querySelector(panel)!.textContent!, /普通攻击/);
-  assert.doesNotMatch(app.querySelector(panel)!.textContent!, /出兵/);
-  assert.ok(!app.querySelector(`${panel} [data-ui="cancel"]`));
-  assert.ok(app.querySelector(`${panel} [data-ui="surround"]:disabled`));
-}
+assert.match(app.querySelector('.tac-cmd-card')!.textContent!, /普攻 军营/);
+assert.match(app.querySelector('.tac-cmd-card')!.textContent!, /普通攻击/);
+assert.doesNotMatch(app.querySelector('.tac-cmd-card')!.textContent!, /出兵/);
+assert.ok(!app.querySelector('.tac-cmd-card [data-ui="cancel"]'));
+assert.ok(app.querySelector('.tac-cmd-card [data-ui="surround"]:disabled'));
+assert.equal(app.querySelector('.tac-deck .command-preview'), null);
 click(`[data-hex="${hexKey(army)}"]`);
 assert.ok(!app.querySelector('.command-preview, .tac-march-route'));
 saved = loadGame(dom.window.localStorage)!;
@@ -472,10 +499,16 @@ assert.equal(seal()?.textContent?.trim(), '未');
 assert.ok(app.querySelector(atTarget));
 assert.ok(!app.querySelector('.tac-march-route, [data-ui="undo-march"]'));
 delete (controller as unknown as { state: typeof saved }).state.facilities['march-test'];
-// 无军师时设施与交粮直接可选，切换指令不经过菜单
+// 建造默认收起，支持展开、Esc 收起和重新选择；补给保持直接可选
 assert.ok(!app.querySelector('[data-more="fire"]'));
 click('[data-more="transfer"]');
 assert.ok(app.querySelector('[data-more="transfer"][aria-pressed="true"]'));
+assert.equal(app.querySelector<HTMLElement>('#tac-build-options')!.hidden, true);
+click('[data-ui="build-menu"]');
+assert.equal(app.querySelector<HTMLElement>('#tac-build-options')!.hidden, false);
+esc();
+assert.equal(app.querySelector<HTMLElement>('#tac-build-options')!.hidden, true);
+click('[data-ui="build-menu"]');
 click('[data-fac="tower"]');
 assert.ok(app.querySelector('[data-fac="tower"][aria-pressed="true"]'));
 assert.match(app.querySelector('#tac-hint')!.textContent!, /箭楼 · 400金/);
@@ -489,7 +522,7 @@ assert.match(app.querySelector<HTMLButtonElement>('[data-fac="camp"]')!.title, /
 assert.match(app.querySelector<HTMLButtonElement>('[data-fac="depot"]')!.title, /180金/);
 buildingState.realm.techs = buildingTechs;
 click('[data-fac="camp"]');
-assert.ok(!app.querySelector('.tac-cmd-row [aria-pressed="true"]'), '再点同一设施取消选址');
+assert.ok(!app.querySelector('.tac-army-menu [aria-pressed="true"]'), '再点同一设施取消选址');
 click('[data-ui="attack"]');
 assert.match(app.querySelector('.tac-command-error[open]')!.textContent!, /暂无可攻击目标/);
 click('.tac-command-error .tac-primary');
@@ -502,10 +535,27 @@ nearby.forEach((h, i) => {
   const id = 'test-' + i;
   buildingState.facilities[id] = { ...h, id, faction: Object.keys(buildingState.game.factions).find(id => id !== unit.faction)!, kind: i ? 'tower' : 'camp', hp: 100, progress: 1, food: 0 };
 });
+const targetRevision = buildingState.revision;
 click('[data-ui="attack"]');
-assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 军营/);
-click('.command-preview [data-ui="attack"]');
-assert.match(app.querySelector('.command-preview')!.textContent!, /普攻 箭楼/);
+assert.ok(app.querySelector('.tac-attack-dialog[open]'));
+assert.equal(app.querySelectorAll('[data-attack-target]').length, 2);
+assert.equal((controller as unknown as { selection: { pending: unknown } }).selection.pending, null, '多个目标不能默认选中第一项');
+assert.match(app.querySelector('.tac-attack-dialog')!.textContent!, /军营/);
+assert.match(app.querySelector('.tac-attack-dialog')!.textContent!, /箭楼/);
+click(`[data-attack-target="${hexKey(nearby[1])}"]`);
+assert.match(app.querySelector('.tac-cmd-card')!.textContent!, /普攻 箭楼/);
+click('.tac-cmd-card [data-ui="attack"]');
+assert.ok(app.querySelector('.tac-attack-dialog[open]'));
+click(`[data-attack-target="${hexKey(nearby[0])}"]`);
+assert.match(app.querySelector('.tac-cmd-card')!.textContent!, /普攻 军营/);
+click('.tac-cmd-card [data-ui="attack"]');
+click('.tac-attack-dialog footer [data-ui="close-dialog"]');
+assert.equal((controller as unknown as { selection: { pending: unknown } }).selection.pending, null, '取消换目标后不残留旧攻击');
+assert.equal(buildingState.revision, targetRevision, '选择和取消不提交军令');
+delete buildingState.facilities['test-1'];
+click('[data-ui="attack"]');
+assert.ok(!app.querySelector('.tac-attack-dialog[open]'), '单目标直接预览');
+assert.match(app.querySelector('.tac-cmd-card')!.textContent!, /普攻 军营/);
 esc();
 assert.ok(unit.ap && buildingState.facilities['test-0'].hp === 100);
 delete buildingState.facilities['test-0'];
@@ -566,6 +616,16 @@ assert.equal(seal()?.textContent?.trim(), '完');
 assert.equal(seal()?.querySelector('rect')?.getAttribute('fill'), '#646968');
 assert.ok(app.querySelector('[data-ui="next"]') === null, '底栏不再放「下一队」按钮');
 assert.ok(app.querySelector('.tac-deck > .endturn'), '结束本月朱印是底栏直接子元素');
+// 已行动己军点地图或列表都直接查看详情，不显示操作菜单
+click(`[data-army="${army.id}"] .tac-army-token`);
+assert.ok(app.querySelector('.tac-army-dialog[open]'), '已行动部队点击直接显示详情');
+assert.equal(app.querySelector('.tac-army-menu:not([hidden])'), null);
+assert.equal(app.querySelector('.tac-deck .command-army'), null);
+click('[data-ui="close-dialog"]');
+click('[data-realm-view="armies"]');
+click(`#realm-army-list [data-select-army="${army.id}"]`);
+assert.ok(app.querySelector('.tac-army-dialog[open]'), '已行动部队列表点击直接显示详情');
+click('[data-ui="close-dialog"]');
 // 手动存档槽互不覆盖，读取恢复回合与军令
 click('[data-ui="save"]'); click('[data-slot="1"]');
 assert.ok(loadGame(dom.window.localStorage, '1'));
@@ -593,7 +653,7 @@ const postQuick = loadGame(dom.window.localStorage)!;
 assert.equal(Object.keys(postQuick.armies).length, preCount + 1, '快速出征一键出一队');
 const quickArmy = postQuick.armies[`army-${postQuick.nextId - 1}`];
 assert.ok(quickArmy?.officers[0] === sug!.officer.id && quickArmy?.troops === sug!.troops, '快速出征使用建议武将与兵力');
-assert.equal(app.querySelector('.tac-deck .command-city b')?.textContent, `${sug!.officer.name}队`, '军令台横档显示新队主将');
+assert.equal(app.querySelector('.tac-army-menu:not([hidden])'), null, '快速出征后先选移动落点');
 // 不同屏幕比例下，天下视野必须包含整张地图
 const svg = app.querySelector<SVGSVGElement>('.tac-map')!;
 // jsdom 无原生触摸设备；捕获 API 另由真机验证。
@@ -616,6 +676,17 @@ pointer('pointerdown', tx, ty); pointer('pointerup', tx, ty);
 assert.ok(app.querySelector(`[data-hex="${touchDestination[0]}"] [data-army="${quickArmy.id}"]`), '触摸预选落点');
 assert.ok(app.querySelector('.tac-march-route'));
 assert.ok(!app.querySelector('.command-preview'));
+const touchMenu = app.querySelector<HTMLElement>('.tac-army-menu')!;
+assert.ok(touchMenu && !touchMenu.hidden, '触摸移动后就近显示军令');
+// 结束回合的提醒不提交预览移动，取消后仍可撤销
+click('[data-ui="end"]');
+assert.ok(app.querySelector('.tac-end-turn-dialog[open]'));
+assert.equal(loadGame(dom.window.localStorage)!.phase, 'player');
+assert.equal(hexKey(loadGame(dom.window.localStorage)!.armies[quickArmy.id]), hexKey(quickArmy));
+click('.tac-end-turn-dialog .tac-dialog-actions [data-ui="close-dialog"]');
+assert.ok(app.querySelector('.tac-march-route'), '继续指挥保留预选路径');
+assert.equal(Number.parseFloat(touchMenu.style.left), Math.round(Math.max(8, Math.min(tx + 12, 390 - 232 - 80))), '浮层以触点定位并避开右侧功能栏');
+assert.ok(Number.parseFloat(touchMenu.style.top) >= 8, '浮层不越过地图上缘');
 click(`[data-hex="${touchDestination[0]}"]`);
 assert.equal(hexKey(loadGame(dom.window.localStorage)!.armies[quickArmy.id]), hexKey(quickArmy), '合成 click 不重复执行触摸军令');
 click('[data-ui="undo-march"]');
@@ -640,6 +711,15 @@ for (const [width, height] of [[956, 440], [667, 375], [1156, 740], [390, 400], 
 // 敌军行动期间只提示阶段，结束后显示当月结算
 const hadFeedback = !!app.querySelector('.tac-feedback');
 click('[data-ui="end"]');
+const readyCount = Object.values(loadGame(dom.window.localStorage)!.armies).filter(a => a.faction === postQuick.game.playerFaction && a.ap).length;
+assert.ok(readyCount > 0);
+assert.match(app.querySelector('.tac-end-turn-dialog')!.textContent!, new RegExp(`尚有 ${readyCount} 支部队`));
+assert.equal(loadGame(dom.window.localStorage)!.phase, 'player', '首次点击不能进入敌军回合');
+click('.tac-end-turn-dialog .tac-dialog-close');
+assert.equal(app.querySelector('.tac-end-turn-dialog[open]'), null, '关闭提示取消结束回合');
+click('[data-ui="end"]');
+click('[data-end-turn-confirm]');
+assert.equal(app.querySelector('.tac-end-turn-dialog[open]'), null);
 const turnDeadline = Date.now() + 10000;
 do {
   assert.equal(app.querySelector('.date-badge')!.textContent, '敌军行动中');
@@ -652,5 +732,19 @@ const summary = app.querySelector('.tac-feedback')!.textContent!;
 assert.ok(loadGame(dom.window.localStorage)!.messages.some(line => /184年2月 · 月结，技巧值 \+\d+$/.test(line)));
 assert.match(summary, /^(184年2月 · 月结，技巧值 \+\d+|.+传闻：.+来访，停留3个月，可派将拜访。)$/);
 assert.ok(loadGame(dom.window.localStorage)!.messages.some(line => line.endsWith(summary)));
-restored.destroy(); dom.window.close();
-console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 平铺指令 → 待命 → 存档读取 → 快速出征 → 触摸手势');
+restored.destroy();
+// 无己方部队、己方全部行动完毕时，敌方未行动部队不应触发提醒
+for (const hasActedArmy of [false, true]) {
+  dom.window.localStorage.clear();
+  const direct = new TacticalController(app);
+  const internals = direct as unknown as { state: import('../src/core/tactical/types').TacticalState; paused: boolean };
+  internals.paused = true;
+  internals.state.armies = Object.fromEntries(Object.entries(internals.state.armies).filter(([, a]) => a.faction !== internals.state.game.playerFaction));
+  if (hasActedArmy) internals.state.armies[quickArmy.id] = { ...quickArmy, ap: false };
+  click('[data-ui="end"]');
+  assert.equal(app.querySelector('.tac-end-turn-dialog[open]'), null);
+  assert.equal(internals.state.phase, 'ai', '无待行动己军时直接结束回合');
+  direct.destroy();
+}
+dom.window.close();
+console.log('tactical UI passed: 指挥态三层标记 → 点城不丢部队 → 非法点击只说明 → 虚线预选/撤回/衔接攻击 → 落点军令浮层 → 待命 → 存档读取 → 快速出征 → 触摸手势');

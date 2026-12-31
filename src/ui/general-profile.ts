@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import { hasDebuted } from '../core/general-origins';
 import { BIRTH_YEARS } from '../core/general-births';
 import type { GameState, General } from '../core/types';
@@ -45,7 +46,7 @@ export const courtesyNameHTML = (g: General): string => {
  */
 export const generalTitleHTML = (g: General): string => {
   const courtesy = courtesyNameOf(g);
-  return escapeHtml(g.name) + (courtesy ? `<span class="general-courtesy">（${escapeHtml(courtesy)}）</span>` : '');
+  return entityText(g.name) + (courtesy ? `<span class="general-courtesy">（${escapeHtml(courtesy)}）</span>` : '');
 };
 
 /** 兵种图标、名称与适性等级共用展示，等级文字保证不只靠颜色辨认 */
@@ -62,5 +63,5 @@ export const bioHTML = (g: General, game?: Pick<GameState, 'year' | 'month' | 's
   const age = birth && game?.scenario === 'classic' && !g.dead && hasDebuted(game, g) && game.year >= birth
     ? ` · ${game.year - birth}岁` : '';
   const life = birth ? `${birth}年生${age}` : '生年不详';
-  return bio ? `<section class="general-bio" aria-label="列传"><h2>列传 <small>${life}</small></h2><p>${escapeHtml(bio)}</p></section>` : '';
+  return bio ? `<section class="general-bio" aria-label="列传"><h2>列传 <small>${life}</small></h2><p>${entityText(bio)}</p></section>` : '';
 };

@@ -35,7 +35,7 @@ for (const [id, name] of Object.entries({
 for (const id of ['unknown', 'toString', '__proto__', 'dianwei', 'diaochan']) {
   assert.equal(courtesyNameOf({ id }), '');
   assert.equal(courtesyNameHTML({ ...guanyu, id }), '', '资料缺失不渲染表字占位');
-  assert.equal(generalTitleHTML({ ...guanyu, id }), guanyu.name);
+  assert.equal(new JSDOM(generalTitleHTML({ ...guanyu, id })).window.document.body.textContent, guanyu.name);
 }
 assert.equal(aptitudesOf(guanyu).spear, 'S');
 assert.equal(aptitudesOf({ id: 'unknown', lead: 79, war: 79 }).spear, 'C');

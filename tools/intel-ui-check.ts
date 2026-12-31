@@ -101,13 +101,13 @@ assert.equal(body.querySelector('[data-intel="skills"]')?.textContent, '特技')
 assert.ok(body.querySelector('[aria-label="特技分类"]'));
 assert.equal(body.querySelector('.skill-owners:not(:has(.skill-owner))'), null);
 const skillEntries = [...body.querySelectorAll('.skill-entry')];
-assert.ok(skillEntries.every(entry => !entry.textContent?.includes('百分点')));
-assert.equal(skillEntries.length, 58);
+assert.match(skillEntries.find(entry => entry.textContent?.includes('清誉'))!.textContent, /5 个百分点/);
+assert.equal(skillEntries.length, 59);
 for (const entry of skillEntries) assert.doesNotMatch(entry.querySelector('.skill-description')!.textContent, /城市战|六角战|单挑|本路/);
-assert.equal(skillEntries.find(entry => entry.textContent?.includes('募勇'))?.querySelector('.is-increase')?.textContent, '+15%');
+assert.match(skillEntries.find(entry => entry.textContent?.includes('募勇'))!.textContent, /增加 15%/);
 assert.equal(skillEntries.find(entry => entry.textContent?.includes('节粮'))?.querySelector('.is-decrease')?.textContent, '-10%');
-assert.equal(skillEntries.find(entry => entry.textContent?.includes('募勇'))?.querySelector('.is-limit')?.textContent, '6%');
-assert.match(skillEntries.find(entry => entry.textContent?.includes('明心'))!.textContent, /免疫扰乱/);
+assert.match(skillEntries.find(entry => entry.textContent?.includes('募勇'))!.textContent, /征兵人数增加/);
+assert.match(skillEntries.find(entry => entry.textContent?.includes('明心'))!.textContent, /免疫敌军计略/);
 const skill = body.querySelectorAll<HTMLButtonElement>('[data-skill-cat]')[1];
 skill.click();
 const armorBreak = [...body.querySelectorAll('.skill-entry')].find(entry => entry.querySelector('.skill-badge')?.textContent === '破阵')!;

@@ -22,7 +22,7 @@ export const mountDeploymentChoices = (form: HTMLFormElement): void => {
       for (const option of seat.options) option.disabled = !!option.value && seats.some(other => other !== seat && other.value === option.value);
     }
     const exit = form.elements.namedItem('exit') as HTMLSelectElement;
-    form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = !seats[0].value || !exit.value;
+    form.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = !seats[0].value || !exit.value || (form.elements.namedItem('troops') as HTMLInputElement).disabled;
     for (const [select, button] of buttons) {
       button.textContent = select.selectedOptions[0]?.textContent ?? '暂无可用位置';
       button.disabled = !select.options.length;

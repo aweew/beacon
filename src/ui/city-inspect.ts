@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import { rankBadge, skillBadge } from './general-badges';
 import { City, GameState, General } from '../core/types';
 import {
@@ -103,8 +104,8 @@ export function renderCityBrief(
       <i title="${c.kind === 'city' ? tierOfCity(c).desc : ''}">${nodeLabel(c)}</i>
       <button type="button" class="brief-more" id="brief-more" title="打开详情">详情</button>
     </div>
-    <div class="brief-bar" title="驻军 ${fmtTroops(c.garrison)} / ${fmtTroops(cap)}${c.reserve > 0 ? `｜藏兵 ${fmtTroops(c.reserve)}` : ''}"><span style="width:${pct}%"></span></div>
-    <div class="brief-meta">${TERRAINS[c.terrain].name} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense} · 士气 ${c.morale}</div>
+    <div class="brief-bar" title="驻军 ${fmtTroops(c.garrison)} / ${fmtTroops(cap)}${c.reserve > 0 ? `｜民兵 ${fmtTroops(c.reserve)}` : ''}"><span style="width:${pct}%"></span></div>
+    <div class="brief-meta">${TERRAINS[c.terrain].name} · 驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 民兵 ${fmtTroops(c.reserve)}` : ''} · 城防 ${c.defense} · 士气 ${c.morale}</div>
     <div class="brief-gens">${faces || '<span class="brief-empty">无将镇守</span>'}</div>
   `;
   el.querySelector('#brief-more')!.addEventListener('click', onOpenDetail);
@@ -118,7 +119,7 @@ export function renderCityDetail(
   mode: CommandMode,
   onOpenGen: (gid: string) => void,
   onStartMove: (gid: string) => void,
-  opts?: { allowMove?: boolean; showNeighbors?: boolean },
+  opts?: { allowMove?: boolean; showNeighbors?: boolean; militaryHTML?: string },
 ): void {
   if (!cityId || !s.cities[cityId]) {
     body.innerHTML = '<div class="placeholder">点选舆图上的城池查阅详情。</div>';
@@ -135,7 +136,7 @@ export function renderCityDetail(
 
   let html = `
     <div class="city-head">
-      <h2>${c.name}</h2>
+      <h2>${entityText(c.name)}</h2>
       <span class="kind-tag k-${c.kind}" title="${c.kind === 'city' ? tier.desc : ''}">${nodeLabel(c)}</span>
       <span class="owner" style="--faction-color:${owner ? owner.color : 'var(--ink-3)'}">${icon('flag')}${owner ? owner.name : '无主之地'}</span>
     </div>
@@ -158,10 +159,10 @@ export function renderCityDetail(
         <span>${icon('grain')}粮 <b>${fmtTroops(c.food)}</b></span>
         <span>${icon('coin')}钱 <b>${fmtTroops(c.gold)}</b></span>
         ${owner ? `<span class="${salary > c.gold ? 'warn-v' : ''}">${icon('stamp')}月俸 <b>${fmtTroops(salary)}</b></span>` : ''}
-        ${tier.reserveCap > 0 ? `<span title="藏兵上限 ${fmtTroops(tier.reserveCap)}">${icon('helmet')}藏兵 <b>${fmtTroops(c.reserve)}</b></span>` : ''}
+        ${tier.reserveCap > 0 ? `<span title="民兵上限 ${fmtTroops(tier.reserveCap)}">${icon('helmet')}民兵 <b>${fmtTroops(c.reserve)}</b>${c.reserve > 0 ? `<em>服役余${Math.max(0, (c.reserveUntil ?? s.year * 12 + s.month + 3) - (s.year * 12 + s.month))}月 · 税粮−20%</em>` : ''}</span>` : ''}
       </div>
       <div class="inspect-res">
-        <span title="${tier.desc}">器械 <b>${tier.siegeName || '无'}</b>${tier.siegeBonus > 1 ? `<em>攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%</em>` : ''}</span>
+        ${opts?.militaryHTML !== undefined ? '' : `<span title="${tier.desc}">器械 <b>${tier.siegeName || '无'}</b>${tier.siegeBonus > 1 ? `<em>攻城 +${Math.round((tier.siegeBonus - 1) * 100)}%</em>` : ''}</span>`}
         ${opts?.showNeighbors === false ? '' : `<span>邻城 <b>${c.neighbors.map((n) => s.cities[n].name).join('、')}</b></span>`}
       </div>
     `;
@@ -201,7 +202,7 @@ export function renderCityDetail(
     }
   }
 
-  html += mixSection(c);
+  html += opts?.militaryHTML ?? mixSection(c);
 
   body.innerHTML = html;
   body.querySelectorAll<HTMLButtonElement>('button[data-movegen]').forEach((b) => {

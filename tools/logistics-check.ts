@@ -68,7 +68,7 @@ for (const receiver of ['army', 'supply', 'depot'] as const) for (const senderFo
   }
   const before = serialize(state);
   const preview = pendingView(state, command);
-  assert.equal(preview.title, `交粮 ${amount}`, '确认卡显示实际可交接数量，而非仅显示携粮');
+  assert.equal(preview.title, `运粮补给 ${amount}`, '确认卡显示实际可交接数量，而非仅显示携粮');
   assert.ok(preview.notes.some(note => note.includes(receiver === 'depot' ? '本队本月行动结束' : '双方本月行动结束')), '提前告知接收部队也会结束行动');
   assert.ok(preview.notes.some(note => note.includes(`本队余粮 ${senderFood - amount}`)));
   assert.equal(serialize(state), before, '交粮预览不得修改原局');

@@ -17,7 +17,8 @@ const finishBySteps = (start: TacticalState): TacticalState => {
 };
 
 let state = createTacticalGame(42, 'classic');
-for (let i = 0; i < 6; i++) state = finishBySteps(applyCommand(state, { type: 'end' }).state);
+// 出征现在取决于士气与钱粮准备；等待真实敌军出场，再验证批次与恢复。
+for (let i = 0; i < 18 && (i < 6 || !Object.values(state.armies).length); i++) state = finishBySteps(applyCommand(state, { type: 'end' }).state);
 const start = applyCommand(state, { type: 'end' }).state;
 const before = serialize(start);
 const prepared = advanceAiBatch(start, 0);
@@ -55,9 +56,11 @@ try {
   }
   const elapsed = Math.round(performance.now() - began);
   const summary = root.querySelector('.tac-feedback')!.textContent!;
-  assert.match(summary, /月结，技巧值 \+\d+$/);
-  assert.equal(document.querySelector('.turn-banner .tb-text')?.textContent, '敌军行动结束');
-  assert.equal(document.querySelector('.turn-banner .tb-sub')?.textContent, summary);
+  assert.ok(summary.length > 0, '末条反馈可为月结或本月访客消息');
+  assert.equal(root.querySelector('.turn-report h1')?.textContent, '天下大事');
+  assert.equal(document.querySelector('.turn-banner'), null);
+  assert.match(root.querySelector('.turn-report')!.textContent!, /我方月结/);
+  root.querySelector<HTMLElement>('.turn-report')!.click();
   assert.equal(root.querySelector('.season-scroll'), null, '同季不播换季横卷');
   assert.equal(saves, 1);
   assert.equal(redraws, 1);
@@ -65,11 +68,11 @@ try {
   const expectedState = JSON.parse(expected);
   assert.deepEqual(JSON.parse(serialize(view.state)), expectedState, '界面结算与逐步执行一致');
   assert.deepEqual(JSON.parse(serialize(loadGame(window.localStorage)!)), expectedState, '自动档完整恢复本回合');
-  console.log(`第七个月 ${prepared.aiArmyIds.length} 队，点击至结束 ${elapsed} ms（jsdom），存档与地图刷新各一次`);
-  // 从前一个月下令，换季和收成各播一次，日常重绘不得重播。
-  for (const [month, title, note] of [
+  console.log(`第 ${state.game.turnCount + 1} 回合 ${prepared.aiArmyIds.length} 项敌军行动，点击至结束 ${elapsed} ms（jsdom），存档与地图刷新各一次`);
+  // 换季与收成归入同一月报，日常重绘不得重播。
+  for (const [month, , note] of [
     [2, '春', '四月可多收金'], [3, '金', '四月收金'], [5, '夏', '夏日'],
-    [8, '秋', '十月可多收粮'], [9, '米', '十月收米'], [11, '冬', '冬日'],
+    [8, '秋', '十月可多收粮'], [9, '米', '十月收米'], [11, '冬', '冬日'], [12, '', '185 年'],
   ] as const) {
     view.state = createTacticalGame(42);
     view.state.game.month = month;
@@ -80,12 +83,14 @@ try {
       assert.ok(performance.now() < deadline);
       await new Promise(resolve => setTimeout(resolve, 5));
     }
-    const banner = root.querySelector('.season-scroll')!;
-    assert.equal(banner.querySelector('b')!.textContent, title);
+    const banner = root.querySelector('.turn-report')!;
+    assert.equal(root.querySelector('.season-scroll'), null);
+    assert.equal(document.querySelector('.turn-banner'), null);
     assert.ok(banner.textContent!.includes(note));
     controller['render']();
-    assert.equal(root.querySelector('.season-scroll'), banner);
-    assert.equal(root.querySelectorAll('.season-scroll').length, 1);
+    assert.equal(root.querySelector('.turn-report'), banner);
+    assert.equal(root.querySelectorAll('.turn-report').length, 1);
+    root.querySelector<HTMLElement>('.turn-report')!.click();
   }
 } finally {
   controller.destroy();

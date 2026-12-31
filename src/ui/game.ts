@@ -1,4 +1,6 @@
-import { beginEncounter, chooseEncounter } from '../core/encounters';
+import { entityText } from './entity-text';
+import { militiaDialogContent } from './militia-dialog';
+import { activeEncounter, beginEncounter, chooseEncounter } from '../core/encounters';
 import { openEncounterDialog } from './encounter-dialog';
 import { debutDateText, hasDebuted } from '../core/general-origins';
 import { aptitudeHTML, bioHTML, generalTitleHTML } from './general-profile';
@@ -24,6 +26,7 @@ import {
   actSettle,
   actUnequip,
   actTrain,
+  actDrill,
   actAppointAdvisor,
   actDismissAdvisor,
   checkVictory,
@@ -85,9 +88,9 @@ const ACTION_PLAY: Record<string, { title: string; pref: 'pol' | 'int'; beats: r
   agriculture: { title: '屯田', pref: 'pol', beats: ['丈量田亩', '督民垦殖', '秋成入簿'] },
   defense: { title: '筑城', pref: 'pol', beats: ['察看城垣', '征发修缮', '城防入簿'] },
   settle: { title: '安民', pref: 'pol', beats: ['开仓放粮', '招抚流民', '户口入籍'] },
-  conscript: { title: '募兵', pref: 'pol', beats: ['张榜募兵', '点验壮丁', '编入部曲'] },
-  reserve: { title: '团练', pref: 'pol', beats: ['挑选勇壮', '团练于郊', '隐卒藏籍'] },
-  train: { title: '训兵', pref: 'pol', beats: ['挑选勇壮', '更易器械旗识', '部阵成军'] },
+  conscript: { title: '征兵', pref: 'pol', beats: ['张榜征兵', '点验壮丁', '编入部曲'] },
+  reserve: { title: '征调民兵 / 遣散', pref: 'pol', beats: ['清点乡勇', '登记兵籍', '落实军令'] },
+  train: { title: '训练', pref: 'pol', beats: ['挑选勇壮', '更易器械旗识', '部阵成军'] },
   search: { title: '搜索', pref: 'int', beats: ['巡访乡野', '探访人才与民情', '回城呈报见闻'] },
   seektreasure: { title: '寻宝', pref: 'int', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
   recruit: { title: '劝降', pref: 'pol', beats: ['开谕俘虏', '晓以利害', '听其去就'] },
@@ -579,7 +582,7 @@ export class GameController {
       <div class="tip-head"><b>${c.name}</b><i title="${c.kind === 'city' ? tierOfCity(c).desc : ''}">${nodeLabel(c)}</i>
         <i class="tip-terrain" title="${TERRAINS[c.terrain].desc}">${TERRAINS[c.terrain].name}</i>
         <span style="color:${owner ? owner.color : 'var(--ink-3)'}">${owner ? owner.name : '无主'}</span></div>
-      <div class="tip-row">驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 藏兵 ${fmtTroops(c.reserve)}` : ''}<span class="tip-bar"><span style="width:${pct}%"></span></span></div>
+      <div class="tip-row">驻军 ${fmtTroops(c.garrison)}${c.reserve > 0 ? ` + 民兵 ${fmtTroops(c.reserve)}` : ''}<span class="tip-bar"><span style="width:${pct}%"></span></span></div>
       <div class="tip-row tip-mix">${TROOP_ORDER.map((t) => `${TROOP_TYPES[t].name} ${fmtTroops(c.mix[t])}`).join(' · ')}</div>
       <div class="tip-row">城防 ${c.defense} · 士气 ${c.morale}${c.kind === 'city' ? ` · 商${c.commerce} 农${c.agriculture}` : ''}</div>
       <div class="tip-row">${gens.length ? `守将 ${gens.map((g) => g.name).join('、')}` : c.kind === 'city' ? '无将镇守' : ''}</div>
@@ -655,7 +658,7 @@ export class GameController {
   }
 
   private logEntryHtml(l: LogEntry, animate: boolean): string {
-    return `<div class="entry ${l.kind}${animate ? ' log-in' : ''}"><span class="date">${l.year}年${l.month}月</span>${escapeHtml(l.text)}</div>`;
+    return `<div class="entry ${l.kind}${animate ? ' log-in' : ''}"><span class="date">${l.year}年${l.month}月</span>${entityText(l.text)}</div>`;
   }
 
   private logEntryEl(l: LogEntry, animate: boolean): HTMLElement {
@@ -1089,6 +1092,19 @@ export class GameController {
       case 'attack':
         this.startAttack(cid);
         return;
+      case 'reserve': {
+        const overlay = document.createElement('div');
+        overlay.className = 'overlay';
+        overlay.innerHTML = `<div class="modal">${militiaDialogContent(this.s.cities[cid])}</div>`;
+        this.els.overlayRoot.appendChild(overlay);
+        overlay.querySelector('[data-militia-cancel]')!.addEventListener('click', () => overlay.remove());
+        bindBackdropDismiss(overlay, () => overlay.remove());
+        overlay.querySelector('[data-militia-confirm]')!.addEventListener('click', () => {
+          overlay.remove();
+          this.beginAction('reserve', cid);
+        });
+        return;
+      }
       case 'train':
         this.openTrainDialog(cid);
         return;
@@ -1129,12 +1145,15 @@ export class GameController {
       actor: `${this.s.cities[cid].name} · ${actor.name}`, title: play.title,
       action: act.split(':')[0], beats: play.beats,
       art: cityScene(this.s.cities[cid], this.s.factions[this.s.playerFaction].color, 'action-city'),
-    }, () => { this.stopActionPlay(); this.render(); });
+    }, () => {
+      this.stopActionPlay(); this.render();
+      if (act === 'search' && activeEncounter(this.s)?.actorId) this.onAction('visitors');
+    });
     this.showActionBeat();
     this.armActionBeat();
   }
 
-  /** 训兵：择兵种改练驻军（水兵唯江河之城可练） */
+  /** 训练：择兵种改练驻军（水兵唯江河之城可练） */
   private openTrainDialog(cid: string): void {
     const s = this.s;
     const c = s.cities[cid];
@@ -1143,11 +1162,12 @@ export class GameController {
     overlay.className = 'overlay';
     overlay.innerHTML = `
       <div class="modal">
-        <h2>训兵 · ${c.name}</h2>
+        <h2>训练 · ${c.name}</h2>
         <div class="target-brief">
-          耗钱100、粮100，将驻军至多四成改练为目标兵种（水兵唯江河之城可练）。<br/>
+          每次耗钱100、粮100。操练提升士气（上限100）；改练调整兵种，比例随武将能力提高（水兵限江河城池）。<br/>
           现有构成：${TROOP_ORDER.map((t) => `${TROOP_TYPES[t].name} ${fmtTroops(c.mix[t])}`).join('、')}｜守地${TERRAINS[c.terrain].name}
         </div>
+        <button class="troop-pick" data-troop="drill" ${c.morale >= 100 ? 'disabled' : ''}>操练驻军 · 士气 ${c.morale}/100</button>
         ${TROOP_ORDER.map((t) => {
           const banned = t === 'nav' && !canTrainNaval(c);
           const f = TERRAIN_MATRIX[t][c.terrain];
@@ -1284,7 +1304,7 @@ export class GameController {
         r = actReserve(s, cid);
         break;
       case 'train':
-        r = actTrain(s, cid, (arg ?? '') as TroopTypeId);
+        r = arg === 'drill' ? actDrill(s, cid) : actTrain(s, cid, (arg ?? '') as TroopTypeId);
         break;
       case 'search':
         r = actSearch(s, cid);
@@ -1340,7 +1360,7 @@ export class GameController {
     if (!r.ok) return { text: '', cls: '' };
     if (act.startsWith('train:')) {
       const t = TROOP_TYPES[act.slice(6) as TroopTypeId];
-      return { text: t ? `练成${t.name}` : '训兵', cls: 'good' };
+      return { text: t ? `练成${t.name}` : '训练', cls: 'good' };
     }
     let text = '';
     let cls = '';
@@ -1366,14 +1386,14 @@ export class GameController {
         break;
       }
       case 'conscript': {
-        const m = r.msg.match(/募兵 (\d+) 人/);
+        const m = r.msg.match(/征兵 (\d+) 人/);
         if (m) text = `征兵 +${fmtTroops(Number(m[1]))}`;
         break;
       }
       case 'reserve': {
-        const m = r.msg.match(/团练藏兵 (\d+) 人/);
+        const m = r.msg.match(/动员民兵 (\d+) 人/);
         if (m) {
-          text = `藏兵 +${fmtTroops(Number(m[1]))}`;
+          text = `民兵 +${fmtTroops(Number(m[1]))}`;
           cls = 'good';
         }
         break;
@@ -1476,7 +1496,7 @@ export class GameController {
         <h2>进攻 · ${target.name}（${nodeLabel(target)}）</h2>
         <div class="target-brief">
           守军：<b style="color:${target.owner ? s.factions[target.owner].color : 'var(--ink-2)'}">${target.owner ? s.factions[target.owner].name : '无主'}</b>
-          ｜驻军 ${fmtTroops(target.garrison)}${target.reserve > 0 ? ` + 藏兵 ${fmtTroops(target.reserve)}` : ''}｜城防 ${target.defense}｜士气 ${target.morale}｜人口 ${fmtPop(target.population)}<br/>
+          ｜驻军 ${fmtTroops(target.garrison)}${target.reserve > 0 ? ` + 民兵 ${fmtTroops(target.reserve)}` : ''}｜城防 ${target.defense}｜士气 ${target.morale}｜人口 ${fmtPop(target.population)}<br/>
           守地<b>${TERRAINS[target.terrain].name}</b>：${TERRAINS[target.terrain].desc}${defNotes.length ? `（守军：${defNotes.join('、')}）` : ''}<br/>
           ${targetTier.wallBonus > 1 ? `${targetTier.name}城高墙厚：守军战力 +${Math.round((targetTier.wallBonus - 1) * 100)}%。<br/>` : ''}
           ${target.kind === 'pass' ? '关隘扼险：守军战力 +55%。<br/>' : ''}
@@ -1702,7 +1722,7 @@ export class GameController {
 
       const appendRound = (text: string): void => {
         const div = document.createElement('div');
-        div.textContent = text;
+        div.innerHTML = entityText(text);
         logEl.appendChild(div);
         logEl.scrollTop = logEl.scrollHeight;
       };
@@ -1819,7 +1839,7 @@ export class GameController {
             ${report.lines
               .map(
                 (l, i) =>
-                  `<div class="line-in ${l.includes('陷落') || l.includes('平定') ? 'cap' : ''}" style="animation-delay:${i * 160}ms">${escapeHtml(l)}</div>`,
+                  `<div class="line-in ${l.includes('陷落') || l.includes('平定') ? 'cap' : ''}" style="animation-delay:${i * 160}ms">${entityText(l)}</div>`,
               )
               .join('')}
             <div style="margin-top:8px;color:var(--dim)">出兵：${fromNames} 共 ${fmtTroops(report.troops)} · ${report.captured ? '占领' : '撤离'}${toName}</div>
@@ -1863,6 +1883,7 @@ export class GameController {
   private async onEndTurn(): Promise<void> {
     if (this.acting || this.battling) return;
     if (this.els.overlayRoot.childElementCount > 0) return;
+    if (activeEncounter(this.s)?.actorId) { this.onAction('visitors'); return; }
     sfx.drum();
     endTurn(this.s);
     this.cancelModeSilently();
@@ -1922,7 +1943,7 @@ export class GameController {
   private checkEndgame(): void {
     const s = this.s;
     if (s.winner === s.playerFaction) {
-      this.showEndgame(true, '天下已定', `${s.factions[s.playerFaction].name}扫平群雄，一统山河！<br/>${s.year}年${s.month}月，历时 ${s.turnCount} 回合。`);
+      this.showEndgame(true, '天下已定', `${s.factions[s.playerFaction].name}扫平群雄，一统山河！\n${s.year}年${s.month}月，历时 ${s.turnCount} 回合。`);
     } else if (s.winner === 'none') {
       this.showEndgame(false, '乱世烟尘', '群雄俱灭，江山无人收…');
     } else if (playerDefeated(s)) {
@@ -1964,7 +1985,7 @@ export class GameController {
 
   private toast(msg: string): void {
     const t = this.els.toast;
-    t.textContent = msg;
+    t.innerHTML = entityText(msg);
     t.classList.add('show');
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => t.classList.remove('show'), 2600);

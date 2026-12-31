@@ -1,4 +1,6 @@
 import { garrisonCap, isFactionLord } from '../../core/engine';
+import { monthlyArmyFood } from '../../core/tactical/turn';
+import { icon } from '../icons';
 import { fmtNum } from '../../core/format';
 import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
 import { armyName, armyRange, canAttack } from '../../core/tactical/combat';
@@ -13,7 +15,7 @@ import { cityFlag } from '../art/city-flag';
 import { artDefinitions, facilityArt, structureFlagLayout, structureKey, unitArt } from '../art/atlas';
 import { CITY_ART_META, cityArt } from '../art/city-art.generated';
 import { artVariant, MAP_PALETTE } from '../art/manifest';
-import { fieldWash, paintedTerrain, shorelineArt, terrainArt } from '../art/terrain';
+import { cityVergeTerrain, fieldWash, paintedTerrain, shorelineArt, terrainArt } from '../art/terrain';
 import { settlementMarker, settlementMarkerArt } from './markers';
 
 export interface Viewport { x: number; y: number; w: number; h: number; screenWidth?: number; /** 当前缩放层级 0–15，由控制器写入；渲染工具未写入时按最高细节档处理 */ level?: number }
@@ -33,6 +35,18 @@ const polygon = (h: Hex): string => {
     const angle = Math.PI / 180 * (60 * i - 30);
     return `${(p.x + HEX_SIZE * Math.cos(angle)).toFixed(1)},${(p.y + HEX_SIZE * Math.sin(angle)).toFixed(1)}`;
   }).join(' ');
+};
+
+const geometryCache = new WeakMap<Tile, { q: number; r: number; points: string; edges: string }>();
+/** 缓存地格顶点与三条共用格线，坐标变化时重算；战局释放后自动回收 */
+const tileGeometry = (tile: Tile) => {
+  let geometry = geometryCache.get(tile);
+  if (!geometry || geometry.q !== tile.q || geometry.r !== tile.r) {
+    const points = polygon(tile);
+    geometry = { q: tile.q, r: tile.r, points, edges: 'M' + points.split(' ', 4).join(' ') };
+    geometryCache.set(tile, geometry);
+  }
+  return geometry;
 };
 
 /** 按第一种颜色的占比调和势力色与底色 */
@@ -56,6 +70,8 @@ const lordSurname = (s: TacticalState, factionId: string): string => {
 export const CITY_ART_MIN_LEVEL = 10;
 /** 渲染工具不写层级时按最高细节档处理，保证美术回归能覆盖位图分支 */
 const VIEW_LEVEL_FALLBACK = 15;
+/** 12 级起恢复地物，阈值与界面显示的四舍五入层级一致 */
+export const TERRAIN_MIN_LEVEL = 12;
 
 /** 两种城图共用题签，按城名和驻军数字长度留出边距，进度条与题签等宽。 */
 const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: number): string => {
@@ -182,16 +198,21 @@ export const SCENERY_VIEW_WIDTH = FAR_VIEW_WIDTH * .8;
 export const PAN_MARGIN = 140;
 
 /** 两格内仅保留排序最靠前的山丘，取样与视口边界无关。 */
+const peakCache = new WeakMap<Tile, { q: number; r: number; rank: number; peak: boolean }>();
+/** 山峰取样只依赖坐标，跨平移及缩放复用邻格比较结果 */
 const isPeak = (tile: Tile, isClose: boolean): boolean => {
+  const cached = peakCache.get(tile);
+  if (cached && cached.q === tile.q && cached.r === tile.r) return cached.peak && cached.rank < (isClose ? 2200 : 400);
   const rank = artVariant(tile.r, tile.q, 10000);
-  if (rank >= (isClose ? 2200 : 400)) return false;
-  for (let dr = -2; dr <= 2; dr++) {
+  let peak = rank < 2200;
+  for (let dr = -2; peak && dr <= 2; dr++) {
     for (let dq = Math.max(-2, -2 - dr); dq <= Math.min(2, 2 - dr); dq++) {
       const other = artVariant(tile.r + dr, tile.q + dq, 10000);
-      if (other < rank || (other === rank && (dr < 0 || (dr === 0 && dq < 0)))) return false;
+      if (other < rank || (other === rank && (dr < 0 || (dr === 0 && dq < 0)))) { peak = false; break; }
     }
   }
-  return true;
+  peakCache.set(tile, { q: tile.q, r: tile.r, rank, peak });
+  return peak && rank < (isClose ? 2200 : 400);
 };
 
 /** 山丘按坐标固定取样，中景保留近景的一部分，其余格子显示地形底色。
@@ -331,6 +352,25 @@ const farLabels = (s: TacticalState, selection: MapSelection, u: number): FarLab
   return placed;
 };
 
+/** 携粮不超过一个月时提示己方野外部队；耗粮复用实际月结口径
+ * @param s 当前战局
+ * @param army 地图上的野外部队
+ * @param y 提示相对部队中心的纵坐标
+ * @param scale 远景缩放比例
+ * @returns 不拦截地图操作的粮草预警标记
+ */
+const armyFoodWarning = (s: TacticalState, army: Army, y: number, scale = 1): string => {
+  if (army.faction !== s.game.playerFaction || army.troops <= 0) return '';
+  const need = monthlyArmyFood(s, army);
+  if (need <= 0 || army.food > need) return '';
+  return `<g class="tac-army-food-warning" transform="translate(0 ${y}) scale(${scale})" pointer-events="none" role="img" aria-label="缺粮：携粮仅够一个月或更少">
+    <title>缺粮 · 携粮 ${army.food}，每月需粮 ${need}，请及时补给</title>
+    <rect x="-16" y="0" width="32" height="11" rx="3" fill="#fff6e6" stroke="#a13a2c" stroke-width=".6"/>
+    ${icon('grain').replace('<svg ', '<svg x="-14" y="1" width="9" height="9" ')}
+    <text x="4.5" y="5.7" dominant-baseline="central" text-anchor="middle" font-size="7">缺粮</text>
+  </g>`;
+};
+
 /** 远观底图：合并地形 + 道路航路 + 城池/部队简记号；按修订、选中态与视野宽度缓存 */
 const renderFarMap = (s: TacticalState, selection: MapSelection, view: Viewport): string => {
   // 记号尺寸随视野宽缩放，保持天下视野下城池与部队仍可读
@@ -354,7 +394,7 @@ const renderFarMap = (s: TacticalState, selection: MapSelection, view: Viewport)
     }
     for (const a of Object.values(s.armies)) {
       const p = hexPixel(a), color = s.game.factions[a.faction].color, selected = selection.army === a.id;
-      result += `<g data-hex="${hexKey(a)}" class="tac-far-city" transform="translate(${Math.round(p.x)} ${Math.round(p.y)})"><rect x="${(-9 * u).toFixed(1)}" y="${(-9 * u).toFixed(1)}" width="${(18 * u).toFixed(1)}" height="${(18 * u).toFixed(1)}" rx="${(3 * u).toFixed(1)}" fill="${selected ? '#344f42' : '#f2f6f2'}" stroke="${selected ? '#173e30' : color}" stroke-width="${((selected ? 3.5 : 2.5) * u).toFixed(1)}"/><text class="tac-far-icon" y="${(4 * u).toFixed(1)}" style="font-size:${(10 * u).toFixed(1)}px">${WEAPONS[a.weapon].icon}</text></g>`;
+      result += `<g data-hex="${hexKey(a)}" class="tac-far-city" transform="translate(${Math.round(p.x)} ${Math.round(p.y)})"><rect x="${(-9 * u).toFixed(1)}" y="${(-9 * u).toFixed(1)}" width="${(18 * u).toFixed(1)}" height="${(18 * u).toFixed(1)}" rx="${(3 * u).toFixed(1)}" fill="${selected ? '#344f42' : '#f2f6f2'}" stroke="${selected ? '#173e30' : color}" stroke-width="${((selected ? 3.5 : 2.5) * u).toFixed(1)}"/><text class="tac-far-icon" y="${(4 * u).toFixed(1)}" style="font-size:${(10 * u).toFixed(1)}px">${WEAPONS[a.weapon].icon}</text>${armyFoodWarning(s, a, -23 * u, u)}</g>`;
     }
     // 题名统一铺在记号之上：消重后的名字才落笔，且保留 data-hex 供点选与悬停命中
     for (const l of farLabels(s, selection, u)) {
@@ -380,6 +420,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   if (view.w > FAR_VIEW_WIDTH) return renderFarMap(s, selection, view) + '<g class="tac-overlay"></g>';
   const { opacity, cellWidth } = mapViewMetrics(view);
   const isClose = view.w <= SCENERY_VIEW_WIDTH;
+  const showTerrain = Math.round(view.level ?? VIEW_LEVEL_FALLBACK) >= TERRAIN_MIN_LEVEL;
   const cityArtDetailed = Math.round(view.level ?? (isClose ? VIEW_LEVEL_FALLBACK : 0)) >= CITY_ART_MIN_LEVEL;
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
@@ -390,34 +431,37 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   const approachKey = cmd && selection.approach && !selection.more ? hexKey(selection.approach) : null;
   const armies = Object.values(s.armies);
   const enemies = armies.filter(a => a.faction !== s.game.playerFaction);
+  const threats = selection.threat ? enemies.map(army => ({ army, range: armyRange(s, army) })) : [];
   const occupants = new Map(armies.map(a => [hexKey(a), a]));
   const facilities = new Map(Object.values(s.facilities).map(f => [hexKey(f), f]));
   // 城池字形与军旗高出地格不少，可视区判定留出更大的余量
   const visible = visibleMapTiles(s, view, PAN_MARGIN + 60);
   const colors = GROUND_COLORS;
   let result = artDefinitions();
-  if (isClose) result += fieldWash + paintedTerrain;
+  if (isClose) result += fieldWash;
+  if (isClose && showTerrain) result += paintedTerrain;
+  else if (cityArtDetailed) result += cityVergeTerrain;
   result += `<rect pointer-events="none" x="${view.x - 200}" y="${view.y - 200}" width="${view.w + 400}" height="${view.h + 400}" fill="${isClose ? 'url(#valley-fields)' : MAP_PALETTE.plain}"/>`;
   let grid = '', objects = '', scenery = '', shores = '', markings = '', cities = '';
   const pixelsPerUnit = cellWidth / (Math.sqrt(3) * HEX_SIZE);
   for (const tile of visible) {
     const key = hexKey(tile), p = hexPixel(tile), occupant = occupants.get(key), f = facilities.get(key);
-    const sparseSurface = sparseMountainSurface(tile, isClose);
+    const sparseSurface = showTerrain ? sparseMountainSurface(tile, isClose) : undefined;
     const surface = sparseSurface ?? (tile.ground === 'water' ? colors.water : 'transparent');
     const wash = isClose && sparseSurface ? ' opacity=".32"' : '';
-    const points = polygon(tile);
+    const geometry = tileGeometry(tile), points = geometry.points;
     // 每格只描连续三条边，邻格补齐另三条，避免共边重复着墨
-    if (opacity > 0) grid += 'M' + points.split(' ', 4).join(' ');
-    if (!sparseSurface && !isClose && tile.ground !== 'plain' && tile.ground !== 'water') {
+    if (opacity > 0) grid += geometry.edges;
+    if (showTerrain && !sparseSurface && !isClose && tile.ground !== 'plain' && tile.ground !== 'water') {
       scenery += `<ellipse cx="${p.x}" cy="${p.y}" rx="38" ry="30" fill="url(#wash-${tile.ground})"/>`;
     }
     const moving = range.has(key) && range.get(key)?.path.length && !occupant && !approachSet.has(key);
     const attacking = !!cmd && !selection.more && !approachSet.has(key) && canAttack(s, cmd, tile, false);
     const gold = !!cmd && !selection.more && !!tile.cityId && enterHint(s, cmd, tile).ok;
-    const threat = selection.threat && enemies.some(e => distance(e, tile) <= armyRange(s, e));
+    const threat = threats.some(({ army, range }) => distance(army, tile) <= range);
     result += `<g data-hex="${key}" class="tac-hex" tabindex="0" role="button" aria-label="${GROUND_NAMES[tile.ground]} ${tile.q},${tile.r}${tile.cityId ? ` ${escapeHtml(s.game.cities[tile.cityId].name)}` : ''}${occupant ? ` ${escapeHtml(armyName(s, occupant))} ${occupant.troops}人` : ''}"><polygon points="${points}" fill="${surface}"${wash} class="tac-ground" stroke="${surface}" stroke-width="1"/>`;
     result += '</g>';
-    if (!sparseSurface && isClose) scenery += terrainArt(tile);
+    if (showTerrain && !sparseSurface && isClose) scenery += terrainArt(tile);
     shores += shorelineArt(s, tile);
     if (moving) markings += `<polygon class="tac-move" points="${points}" fill="#477a66" fill-opacity=".2" stroke="#386a58" stroke-opacity=".7" stroke-dasharray="3 3"/><text x="${p.x}" y="${p.y + 4}" class="tac-cost">${range.get(key)!.cost}</text>`;
     if (approachSet.has(key)) markings += `<polygon class="tac-approach" points="${points}" fill="#3a7f8c" fill-opacity=".2" stroke="#2d6470" stroke-opacity=".85" stroke-dasharray="4 3"/>`;
@@ -472,6 +516,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
           <rect x="-16" y="14.6" width="32" height="1.5" fill="#d2dfdc"/>
           <rect x="-16" y="14.6" width="${32 * energy / 100}" height="1.5" fill="#398eaa"/>
         </g>
+        ${armyFoodWarning(s, occupant, 19)}
       </g>`;
     }
     if (entity) objects += `<g data-hex="${key}" class="tac-entity" pointer-events="none">${entity}</g>`;
@@ -479,7 +524,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   // 道路层垫在地格之上、实体之下：先浅描边，桥梁压上桥面，最后深色路面保持连贯；
   // 海程航路最后叠上，与沿海岸的陆路栈道区分
   if (!isClose) {
-    for (const ground of ['forest', 'hill', 'mountain'] as const) {
+    for (const ground of showTerrain ? ['forest', 'hill', 'mountain'] as const : []) {
       result += `<radialGradient id="wash-${ground}"><stop stop-color="${colors[ground]}"/><stop offset="1" stop-color="${colors[ground]}" stop-opacity="0"/></radialGradient>`;
     }
     result += silk;

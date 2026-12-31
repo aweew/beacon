@@ -20,8 +20,9 @@ for (const options of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, {
   assert.equal(press(' ', options).defaultPrevented, false, '组合键和输入法按键保留默认处理');
   assert.equal(root.querySelector('[data-ui="confirm"]'), null, '组合键不能建立待命军令');
 }
-assert.equal(press(' ').defaultPrevented, true);
-assert.ok(root.querySelector('[data-ui="confirm"]'), '普通空格仍建立待命预览');
+// 使用合法待命预览隔离 Enter 提交；空格当前直接执行待命，另行检查。
+const army = Object.values(loadGame(dom.window.localStorage)!.armies)[0];
+(controller as unknown as { preview(command: import('../src/core/tactical/types').Command): void }).preview({ type: 'army', armyId: army.id, action: 'wait', at: army });
 const handled = new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
 handled.preventDefault();
 document.body.dispatchEvent(handled);
@@ -46,6 +47,11 @@ for (const key of ['Enter', ' ']) {
 root.querySelector<HTMLButtonElement>('[data-ui="intel-toggle"]')!.click();
 press('Enter');
 assert.equal(loadGame(dom.window.localStorage)!.revision, revision + 1, '普通 Enter 仍提交军令');
+root.querySelector<HTMLElement>('[data-realm-city="xuchang"]')!.click();
+root.querySelector<HTMLButtonElement>('[data-ui="quick-deploy"]')!.click();
+const beforeWait = loadGame(dom.window.localStorage)!.revision;
+assert.equal(press(' ').defaultPrevented, true);
+assert.equal(loadGame(dom.window.localStorage)!.revision, beforeWait + 1, '普通空格直接提交待命');
 controller.destroy();
 dom.window.close();
 console.log('keyboard-check: 浏览器组合键、输入法与输入框隔离，普通空格/Enter 军令通过');

@@ -120,17 +120,18 @@
 .tactical-app .topinfo .delta { right: 10%; }
 .topinfo .res-label, .tactical-app .realm-chip i { font-size: max(10px, .9em); }
 .tactical-app .topbtns .icon-btn { background: none; border: none; box-shadow: none; }
-/* 军情浮在两侧菜单之间，显隐和换行不改变战场尺寸。 */
-.tactical-app .hint {
-  position: absolute; z-index: 5; top: var(--edge);
-  left: calc(max(var(--edge), env(safe-area-inset-left)) + var(--realm-width) + 8px);
-  right: calc(max(var(--edge), env(safe-area-inset-right)) + 72px);
-  width: fit-content; margin-inline: auto; max-height: 3.6em; overflow-y: auto;
-  background: var(--map-paper); border-radius: 4px; overflow-wrap: anywhere;
+/* 即时反馈并入事件记录，不再独占战场或底部高度。 */
+.tactical-app .tac-events .hint {
+  display: flex; flex-direction: column; gap: 2px; min-height: 0;
+  padding: 4px 0; margin: 0 0 4px; border: 0; border-bottom: 1px solid var(--art-line-soft);
+  background: transparent; color: var(--art-ink); font: 400 11px/1.5 var(--font-ui);
 }
-@media (max-width: 520px) and (orientation: portrait) {
-  .tactical-app .hint { left: var(--edge); top: calc(var(--edge) + min(30dvh, 240px) + 8px); }
-}
+.tactical-app .tac-events .hint[hidden],
+.tactical-app .tac-events .hint.is-recorded .tac-feedback { display: none; }
+.tactical-app .tac-events .hint .tac-feedback { flex: none; }
+.tactical-app .tac-events .hint .tac-save-status { display: block; margin: 0; font-size: 10px; }
+.tactical-app .tac-events > summary.is-warning { outline: 1px solid var(--art-cinnabar); }
+.tactical-app .tac-events > summary.is-warning span { color: var(--art-cinnabar); }
 
 /* 城防簿 */
 .tactical-app .tac-map-stage { --realm-width: clamp(210px, 25vw, 315px); }
@@ -147,19 +148,40 @@
 }
 .tactical-app .tac-realm::after { left: auto; right: -1px; transform: rotate(180deg); }
 .tactical-app .realm-switch {
-  gap: 0; background: #f4e6ce; border-bottom: 1px solid #bc9a66a3; padding-bottom: 2px;
+  gap: 0; background: #f4e6ce; border-bottom: 1px solid #bc9a66a3; padding-bottom: 2px; padding-right: 20px;
 }
 .tactical-app .realm-switch button {
-  position: relative; min-height: clamp(32px, 5dvh, 42px); color: #664b32; font-size: var(--hud-type);
+  position: relative; min-height: 32px; color: #664b32; font-size: var(--hud-type);
 }
 .tactical-app .realm-switch button + button { border-left: 1px solid #c2a87d80; }
 .tactical-app .realm-switch button[aria-pressed=true] {
   background: var(--red-lacquer); box-shadow: inset 0 0 0 1px #a83c26, inset 0 0 0 2px #e09458;
   color: #fff6e2; border-radius: 4px;
 }
+/* 折叠箭头嵌入页签右端，保持面板外轮廓完整。 */
+.tactical-app .tac-realm-toggle {
+  position: absolute; top: 5px; right: 5px; z-index: 2;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 20px; min-height: 32px; padding: 0; border: 0; border-radius: 2px;
+  background: transparent; color: var(--art-muted); font: 400 11px/1.2 var(--font-ui);
+}
+.tactical-app .tac-realm-toggle:hover { color: var(--art-cinnabar); }
+.tactical-app .tac-realm-toggle:focus-visible { outline: 2px solid var(--art-cinnabar); outline-offset: -2px; }
+.tac-realm-toggle-label { display: none; }
+.tac-realm-chevron {
+  width: 6px; height: 6px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); pointer-events: none;
+}
+.tactical-app .tac-realm-body[hidden] { display: none; }
+.tactical-app .tac-realm.is-collapsed { width: auto; padding: 3px 5px; }
+.tactical-app .tac-realm.is-collapsed .tac-realm-toggle {
+  position: static; width: auto; min-height: 26px; padding: 0 6px; border: 0; background: transparent;
+}
+.tac-realm.is-collapsed .tac-realm-toggle-label { display: inline; }
+.tac-realm.is-collapsed .tac-realm-chevron { transform: rotate(225deg); }
 .tactical-app .realm-switch .ui-icon { width: 1.26em; height: 1.26em; }
 .tactical-app .realm-row {
-  min-height: clamp(32px, 6.8dvh, 49px); padding: 2px 8px; color: #483625;
+  min-height: 32px; padding: 2px 8px; color: #483625;
   font-size: var(--hud-type); gap: 4px; border-color: #b4945c52;
 }
 .tactical-app .realm-row.active { background: linear-gradient(90deg, #e6b48677, #e7c18a30); }
@@ -167,23 +189,24 @@
 .tactical-app .realm-row[data-realm-city].is-unavailable.active { box-shadow: inset 3px 0 var(--art-cinnabar); }
 .realm-city-name { gap: .4em; }
 .realm-city-name img, .realm-city-name .realm-city-icon {
-  width: 2.85em; height: 2.12em; object-fit: contain; flex: none; color: #967448;
+  width: 2.5em; height: 24px; object-fit: contain; flex: none; color: #967448;
 }
 .tactical-app .realm-row b { font: 400 1em/1.3 var(--hud-title); }
 .tactical-app .realm-city-count { color: #765733; }
+/* 事件区复用城防簿页签的浅米色纸面，正文保持褐色墨字。 */
+.tactical-app .tac-events { box-shadow: 0 2px 5px #4129161a; }
 .tactical-app .tac-events > summary {
-  white-space: nowrap; font-family: var(--hud-title);
-  background: var(--paper-grain), linear-gradient(105deg, #d9b782, #efd6aa 55%, #dbb985);
-  box-shadow: inset 0 0 0 2px #efd5a6, inset 0 0 0 3px #b48853;
+  white-space: nowrap; font-family: var(--font-ui); color: var(--art-ink);
+  background: var(--paper-grain), #f4e6ce; border-color: var(--art-line-soft); box-shadow: none;
 }
 /* 上下边距随框固定，剩余 60 或 80px 正好容纳三或四行。 */
 .tactical-app .tac-events .log {
   padding: 0 10px; border: 6px solid transparent; border-inline-width: 1px;
-  background: var(--paper-grain), #edd6af;
-  min-width: min(280px, 75vw);
-  outline: 1px solid #987044; outline-offset: -1px;
+  background: var(--paper-grain), #f4e6ce;
+  width: 100%; min-width: 0;
+  outline: 1px solid var(--art-line-soft); outline-offset: -1px;
 }
-.tactical-app .tac-events .entry { padding: 0; line-height: 20px; }
+.tactical-app .tac-events .entry { padding: 0; line-height: 20px; color: var(--art-ink); }
 .tactical-app .tac-events > summary span { font-family: var(--font-ui); }
 .tactical-app .realm-city-name.long-name .realm-city-icon { width: 1.6em; }
 .tactical-app .tac-deck:not(.has-city-nav) {
@@ -356,7 +379,6 @@
 }
 @media (orientation: landscape) and (max-height: 380px) {
   .tactical-app .tac-rail::after { height: 24px; }
-  .tactical-app .hint { max-height: 24px; overflow-y: auto; }
   .tactical-app .tac-map-area:has(.has-army) .tac-rail { top: 4px; padding-block: 2px; }
   .tactical-app .tac-map-area:has(.has-army) .tac-rail::before { display: none; }
   .tactical-app .tac-rail { top: 10px; }
@@ -446,17 +468,45 @@
   }
 }
 
-/* 军师在下令前献策，沿用搜索菜单，不占用战场顶部空间。 */
+/* 搜索以军师建议和双操作分层，保持横屏下紧凑的纸面菜单。 */
 .tactical-app #tac-group-search {
-  flex-direction: column; align-items: center;
+  flex-direction: column; align-items: stretch; width: min(310px, 100%); padding: 10px;
+  border: 1px solid var(--art-line-soft); border-radius: 4px;
+  background: var(--art-paper-raised); box-shadow: 0 3px 12px #41291626;
 }
 .search-advice {
-  display: flex; align-items: center; gap: 8px; padding: 4px 10px 6px;
-  border-bottom: 1px solid #ba8d556e; color: var(--art-ink);
-  font: 400 max(11px, var(--hud-type))/1.45 var(--font-ui);
+  display: flex; align-items: center; gap: 8px; padding: 0 0 8px;
+  color: var(--art-ink); font: 400 max(11px, var(--hud-type))/1.5 var(--font-ui);
 }
-.search-advice b { display: block; color: #8e3928; font-weight: 500; }
+.search-advice-copy { min-width: 0; }
+.search-advice b { display: flex; align-items: baseline; gap: 8px; font-weight: 500; }
+.search-advice b span { color: var(--art-muted); font-size: 10px; font-weight: 400; }
+.search-advice p { margin: 3px 0 0; color: var(--art-muted); overflow-wrap: anywhere; }
 .search-advice .avatar { flex: none; border-radius: 50%; overflow: hidden; }
+.tactical-app .tac-deck #tac-group-search .command-group {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%; gap: 8px; padding: 0;
+}
+.tactical-app .tac-deck #tac-group-search .cmd-card {
+  width: 100%; min-height: 36px; padding: 4px 8px; gap: 8px;
+  border: 1px solid var(--art-line-soft); border-radius: 4px;
+  background: var(--art-paper); color: var(--art-ink); box-shadow: none;
+}
+.tactical-app .tac-deck #tac-group-search .cmd-card + .cmd-card::before { display: none; }
+.tactical-app .tac-deck #tac-group-search .cmd-tx {
+  display: flex; flex: 1; min-width: 0; align-items: baseline;
+  justify-content: space-between; gap: 6px; text-align: left;
+}
+.tactical-app .tac-deck #tac-group-search .cmd-tx b { font-family: var(--font-ui); font-weight: 500; }
+.tactical-app .tac-deck #tac-group-search .cmd-tx small { color: var(--art-muted); font-weight: 400; }
+.tactical-app .tac-deck #tac-group-search .cmd-tx small[data-shortage] { color: var(--art-cinnabar); }
+.tactical-app .tac-deck #tac-group-search .cmd-card > .ui-icon { width: 16px; height: 16px; color: var(--art-ochre); }
+.tactical-app .tac-deck #tac-group-search .cmd-card:disabled { opacity: .55; }
+.tactical-app .tac-deck #tac-group-search .cmd-card:focus-visible { outline: 2px solid var(--art-cinnabar); outline-offset: 2px; }
+.tactical-app .tac-deck #tac-group-search .cmd-card:active:not(:disabled) { filter: brightness(.92); }
+@media (hover: hover) {
+  .tactical-app .tac-deck #tac-group-search .cmd-card:hover:not(:disabled) { filter: brightness(.96); }
+}
 
 /* 换季横卷只覆盖地图，不改变取景与军令位置。 */
 .season-scroll {

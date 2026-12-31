@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import type { GameState, General } from '../core/types';
 import { SKILLS } from '../core/data';
 import { aptitudeHTML, bioHTML, courtesyNameHTML } from './general-profile';
@@ -26,8 +27,8 @@ export const discoveryProfileHTML = (g: General, invitation: string, game?: Game
     </aside>
     <div class="discovery-record">
       <header class="discovery-heading">
-        <div class="discovery-eyebrow"><span>访贤 · ${city ? escapeHtml(city.name) : '搜索发现'}</span><span class="discovery-status">在野 · 待登用</span></div>
-        <h2>${escapeHtml(g.name)}${courtesyNameHTML(g)}</h2>
+        <div class="discovery-eyebrow"><span>访贤 · ${city ? entityText(city.name) : '搜索发现'}</span><span class="discovery-status">在野 · 待登用</span></div>
+        <h2>${entityText(g.name)}${courtesyNameHTML(g)}</h2>
       </header>
       ${aptitudeHTML(g)}
       <section class="discovery-ability" aria-label="五维能力">
@@ -35,7 +36,7 @@ export const discoveryProfileHTML = (g: General, invitation: string, game?: Game
         <dl>${axes.map(axis => `<div><dt>${axis.label}</dt><dd>${axis.value}</dd><span aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, axis.value))}%"></i></span></div>`).join('')}</dl>
       </section>
       <section class="discovery-skills" aria-label="本命特技">${skills.map(skill => `<div>${skillBadge(skill.id)}<p>${escapeHtml(skill.desc)}</p></div>`).join('') || '<p>暂无本命特技</p>'}</section>
-      ${invitation ? `<p class="discovery-invitation">${escapeHtml(invitation)}</p>` : ''}
+      ${invitation ? `<p class="discovery-invitation">${entityText(invitation)}</p>` : ''}
     </div>
   </article>`;
 };

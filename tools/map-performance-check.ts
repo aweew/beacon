@@ -21,6 +21,24 @@ for (const level of [10, 11, 12, 13]) {
 }
 const fade = [11.49, 11.6, 11.75, 12].map(level => mapViewMetrics({ ...views[0], level }).opacity);
 assert.ok(fade[0] === 0 && fade[1] > 0 && fade[1] < fade[2] && fade[2] < fade[3], '格线进入近景时渐显');
+// 山区、横屏和跨档边界：简绘只去掉装饰，命中区、水域与实体保持完整。
+for (const city of ['chengdu', 'hanzhong', 'jinyang']) {
+  const p = hexPixel(state.cityHex[city]);
+  for (const [screenWidth, screenHeight] of [[956, 440], [568, 320]]) {
+    const view = { x: p.x - 625, y: p.y - 300, w: 1250, h: 1250 * screenHeight / screenWidth, screenWidth };
+    const detailed = renderTacticalMap(state, selection, { ...view, level: 12 });
+    for (const level of [8, 9, 10, 11, 11.49, 11.5, 12]) {
+      const html = renderTacticalMap(state, selection, { ...view, level });
+      const scenery = html.match(/<g class="art-scenery"[^>]*>(.*?)<\/g>/s)![1];
+      assert.equal(scenery.includes('<use'), Math.round(level) >= 12, `${city} ${screenWidth}px 第 ${level} 级地物显隐`);
+      assert.equal(html.includes('art/landscape/mountain-'), Math.round(level) >= 12, '简绘档不声明山地位图');
+      assert.equal(html.match(/class="tac-hex"/g)?.length, detailed.match(/class="tac-hex"/g)?.length, '所有交互地格保留');
+      assert.equal(html.match(/fill="#a0cbd0"/g)?.length, detailed.match(/fill="#a0cbd0"/g)?.length, '水域底色保留');
+      assert.ok(html.includes('class="tac-road"'), '道路保留');
+      assert.equal(renderTacticalMap(state, selection, { ...view, level }), html, '热缓存绘制与首次结果一致');
+    }
+  }
+}
 // 半格偏移、奇偶行和视口恰好切过地格中心时，与全图裁剪保持一致
 for (const tile of tiles.filter((_, i) => i % 997 === 0)) {
   const p = hexPixel(tile);

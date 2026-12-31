@@ -19,12 +19,16 @@ export const fieldWash = `<defs>
 </defs>`;
 
 /** 每种地貌只声明三张图，失败时通过同编号矢量母版补位 */
-export const paintedTerrain = `<defs>${['mountain', 'hill', 'forest'].flatMap(ground =>
+const paintedSymbols = (grounds: string[]): string => `<defs>${grounds.flatMap(ground =>
   [0, 1, 2].map(v => `<symbol id="art-${ground}-${v}-wash" viewBox="0 0 64 56">
     <image data-terrain-art href="art/landscape/${ground}-${v}.webp" width="64" height="56"/>
     <use display="none" href="#art-${ground}-${v}" width="64" height="56"/>
   </symbol>`)
 ).join('')}</defs>`;
+
+export const paintedTerrain = paintedSymbols(['mountain', 'hill', 'forest']);
+/** 简绘档仅为城池前景保留林木，不声明山丘位图 */
+export const cityVergeTerrain = paintedSymbols(['forest']);
 
 /** 山林依地格稳定取样，高峰伸向后排，根部仍落在本格 */
 export const terrainArt = (tile: Tile): string => {

@@ -16,7 +16,7 @@ const renderCityRows = (list: HTMLElement, state: GameState, cities: City[], onP
   list.innerHTML = cities.length ? cities.map(c => `<button class="intel-entry intel-city-entry" data-city="${escapeHtml(c.id)}">
     <span class="intel-city-heading"${c.owner ? ` style="--city-owner-color:${escapeHtml(state.factions[c.owner].color)}"` : ''}>
       <b>${escapeHtml(c.name)}</b>
-      <span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 藏兵 ${fmtTroops(c.reserve)}` : ''}</span>
+      <span class="intel-city-meta" title="${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 民兵 ${fmtTroops(c.reserve)}` : ''}">${nodeLabel(c)} · ${TERRAINS[c.terrain].name}${c.reserve > 0 ? ` · 民兵 ${fmtTroops(c.reserve)}` : ''}</span>
       <span class="intel-city-owner ${c.owner === state.playerFaction ? 'is-mine' : ''}">${c.owner ? icon('flag') + escapeHtml(state.factions[c.owner].name) : '无主'}</span>
       <span class="intel-city-chevron" aria-hidden="true">›</span>
     </span>

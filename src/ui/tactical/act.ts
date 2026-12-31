@@ -5,11 +5,13 @@ import { FACILITIES, WEAPONS, type ArmyAction, type Command, type Hex, type Tact
 import { escapeHtml } from '../labels';
 import { pickActor } from '../../core/engine';
 import { sfx } from '../audio';
+import { reducedMotion } from '../fx';
 
 /** 军令演出的种类：行军、交锋、作业、内政、回合 */
 type ActKind = 'move' | 'clash' | 'work' | 'civic' | 'turn';
 
 export interface ActPlan {
+  armyId?: string;
   actor: string;
   title: string;
   beats: string[];
@@ -25,9 +27,10 @@ const CIVIC: Record<string, { title: string; beats: string[] }> = {
   agriculture: { title: '屯田', beats: ['丈量田亩', '督民垦殖', '秋成入簿'] },
   defense: { title: '修城', beats: ['察看城垣', '征发民夫', '城防入簿'] },
   settle: { title: '安民', beats: ['开仓放粮', '招抚流民', '户口入籍'] },
-  conscript: { title: '募兵', beats: ['张榜募兵', '点验壮丁', '编入部曲'] },
-  reserve: { title: '藏兵', beats: ['挑选勇壮', '团练于郊', '隐卒藏籍'] },
-  train: { title: '训兵', beats: ['校阅部曲', '更易器械', '部阵成军'] },
+  conscript: { title: '征兵', beats: ['张榜征兵', '点验壮丁', '编入部曲'] },
+  reserve: { title: '征调民兵 / 遣散', beats: ['清点乡勇', '登记兵籍', '落实军令'] },
+  drill: { title: '训练', beats: ['校阅驻军', '操练军阵', '提振士气'] },
+  train: { title: '训练', beats: ['校阅部曲', '更易器械', '部阵成军'] },
   search: { title: '搜索', beats: ['巡访乡野', '探访人才与民情', '回城呈报见闻'] },
   treasure: { title: '寻宝', beats: ['按图寻迹', '掘地寻藏', '回报府中'] },
   enlist: { title: '登用', beats: ['以礼相请', '授予官职', '入仕效力'] },
@@ -42,7 +45,7 @@ const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }
   enter: { title: '入城', beats: ['抵近城门', '整众入城', '府库交割'], kind: 'work' },
   wait: { title: '待命', beats: ['收兵扎营', '秣马歇息', '气力回复'], kind: 'work' },
   build: { title: '修筑', beats: ['勘定地形', '征发民夫', '营垒渐成'], kind: 'work' },
-  transfer: { title: '交粮', beats: ['清点粮车', '交接粮草', '入仓登册'], kind: 'work' },
+  transfer: { title: '运粮补给', beats: ['清点粮车', '交接粮草', '入仓登册'], kind: 'work' },
   fire: { title: '火计', beats: ['暗布火具', '乘风纵火', '烟起敌阵'], kind: 'clash' },
   discord: { title: '离间', beats: ['散布流言', '动摇军心', '敌将生疑'], kind: 'clash' },
   disrupt: { title: '扰乱', beats: ['奇谋既定', '骤扰敌阵', '敌军失序'], kind: 'clash' },
@@ -56,7 +59,7 @@ export function planAct(before: TacticalState, command: Command, message: string
   const color = game.factions[game.playerFaction].color;
   const label = message.length > 22 ? `${message.slice(0, 21)}…` : message;
   if (command.type === 'end') {
-    return { actor: '军帐', title: '结束回合', beats: ['收令归营', '诸军点卯', '月份更替'], at: null, label, route: null, color, kind: 'turn' };
+    return { actor: '军帐', title: '敌军回合', beats: ['我军收令', '敌军行动', '等待军报'], at: null, label, route: null, color, kind: 'turn' };
   }
   if (command.type === 'internal') {
     const play = CIVIC[command.action] ?? { title: '军令', beats: ['领令', '奉行', '回报'] };
@@ -68,6 +71,7 @@ export function planAct(before: TacticalState, command: Command, message: string
       label, route: null, color, kind: 'civic',
     };
   }
+  if (command.type === 'produce') return { actor: game.generals[command.generalId].name, title: '兵装生产', beats: ['拨付钱粮', '安排督造', '月末入库'], at: before.cityHex[command.cityId], label, route: null, color, kind: 'civic' };
   if (command.type === 'research') {
     return { actor: '主公', title: `研发·${TECHS[command.tech]?.name ?? '科技'}`, beats: ['召集工匠', '考究图籍', '新法颁行'], at: null, label, route: null, color, kind: 'civic' };
   }
@@ -96,7 +100,7 @@ export function planAct(before: TacticalState, command: Command, message: string
     : null;
   // 路线要含出发格，否则只走一步的军令画不出行进轨迹
   const route = steps && steps.length && a ? [{ q: a.q, r: a.r }, ...steps] : null;
-  return { actor, title: play.title, beats: play.beats, at, label, route, color: factionColor, kind: play.kind };
+  return { armyId: a?.id, actor, title: play.title, beats: play.beats, at, label, route, color: factionColor, kind: play.kind };
 }
 
 /** 地图上的行军虚线与棋子：沿提交前的路线走一遍，落点后再交还地图 */
@@ -135,6 +139,17 @@ export function playAct(host: HTMLElement, svg: SVGSVGElement, plan: ActPlan): (
   g.setAttribute('class', 'tac-fx');
   g.innerHTML = fxRoute(plan) + fxTarget(plan);
   svg.appendChild(g);
+  const still = reducedMotion();
+  if (still) g.querySelectorAll('animate, animateMotion').forEach(node => node.remove());
+  const token = plan.armyId ? svg.querySelector(`.tac-army[data-army="${plan.armyId}"]`) : null;
+  let march: Animation | undefined;
+  if (!still && plan.route?.length && token?.animate) {
+    const end = hexPixel(plan.route.at(-1)!);
+    march = token.animate(plan.route.map(at => {
+      const p = hexPixel(at);
+      return { translate: `${p.x - end.x}px ${p.y - end.y}px` };
+    }), { duration: 900, easing: 'linear' });
+  }
 
   const span = card.querySelector('span')!;
   const marksEl = card.querySelector('i')!;
@@ -151,6 +166,7 @@ export function playAct(host: HTMLElement, svg: SVGSVGElement, plan: ActPlan): (
   }
   const clear = (): void => {
     for (const t of timers) clearTimeout(t);
+    march?.cancel();
     card.remove();
     g.remove();
   };

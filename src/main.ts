@@ -10,6 +10,7 @@ import './ui/combat-fx.css';
 import './ui/art/tokens.css';
 import './ui/tactical/navigation.css';
 import './ui/tactical/hud.css';
+import './ui/tactical/turn-report.css';
 import { mountArtFallback } from './ui/art/manifest';
 import { mountActionArtFallback, preloadActionArt } from './ui/art/action-art';
 import { preloadCityArt } from './ui/art/city-art.generated';

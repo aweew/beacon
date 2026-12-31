@@ -132,6 +132,9 @@
 .tac-deck .command-mode.tac-enemy { color:var(--on-wood); }
 /* 已行动只淡化军阵，保留行动印和兵数的对比度 */
 .tac-army.tac-spent .art-unit { opacity:.72; }
+.tac-army-food-warning { color:#a13a2c; fill:currentColor; font-family:var(--font-ui); font-weight:400; }
+.tac-army-food-warning .ui-icon { width:9px; height:9px; animation:tac-food-blink 1.4s ease-in-out infinite; }
+@keyframes tac-food-blink { 0%, 100% { opacity:1; } 50% { opacity:.25; } }
 .tac-drop { cursor:pointer; }
 .tac-drop rect { fill:#f5f0dd; stroke:#8a7a5c; stroke-width:1; }
 .tac-drop text { fill:#5c4a32; }
@@ -300,6 +303,13 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-field { display:flex; flex-direction:column; gap:7px; margin:14px 0; color:#66775f; }
 .tac-field select,.tac-field input { width:100%; min-height:44px; border:1px solid #c3cbb7; background:#fffdf1; border-radius:4px; padding:8px; color:#2c4534; }
 .tac-form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.tac-form-row > .tac-field { min-width:0; font-family:var(--font-ui); }
+.tac-field input[type="range"] { min-width:0; height:32px; min-height:32px; margin:0; padding:0; border:0; background:transparent; accent-color:var(--art-cinnabar, #a34336); cursor:pointer; touch-action:pan-y; }
+.tac-field input[type="range"]:focus-visible { outline:2px solid var(--art-cinnabar, #a34336); outline-offset:2px; }
+.tac-field input[type="range"]:disabled { cursor:default; opacity:.5; }
+.tac-field [data-deployment-cap] { font-size:11px; line-height:1.4; }
+.tac-field [data-deployment-troops] { font-weight:600; font-variant-numeric:tabular-nums; }
+
 .tac-form-error { color:#a0402d!important; }
 .tac-slot-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr)); gap:8px; margin-top:12px; }
 .tac-slot-list + [data-advisor-dismiss] { margin-top:12px; }
@@ -611,4 +621,113 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 }
 @media (max-width:620px) {
   .strike-banner { left:calc(50% + 60px); }
+}
+
+/* 移动后的军令就近展开，紧凑排列并限制在地图视口内 */
+.tac-cmd-card.tac-army-menu { width:260px; min-width:0; max-width:calc(100% - 96px); overflow:auto; font-family:var(--font-ui); background:var(--art-paper-raised); border:1px solid var(--art-line); }
+.tac-army-menu > b { color:var(--art-ink); font-weight:500; }
+.tac-army-menu-actions { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin-top:6px; }
+.tac-army-menu .tac-army-menu-actions button { width:100%; min-width:0; max-width:none; min-height:32px; height:32px; margin:0; padding:3px 4px; font-family:var(--font-ui); font-size:12px; white-space:nowrap; }
+.tac-army-menu .tac-army-menu-actions button::before { content:none; }
+.tac-army-menu .tac-army-menu-actions button { color:var(--art-ink); background:var(--art-paper); border-color:var(--art-line-soft); font-weight:400; }
+.tac-army-menu-actions button b { font-weight:500; }
+.tac-army-menu-actions .ui-icon { width:16px; height:16px; flex-shrink:0; }
+.tac-army-menu .tac-army-menu-actions button:is(:hover,[aria-pressed="true"],[aria-expanded="true"]) { background:var(--art-paper-muted); border-color:var(--art-line); }
+.tac-build-menu { position:relative; }
+.tac-build-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; padding:8px; border:1px solid var(--art-line); border-radius:4px; background:var(--art-paper-raised); }
+.tac-build-options[hidden] { display:none; }
+.tac-cmd-row .tac-build-options { position:absolute; bottom:calc(100% + 8px); left:0; width:200px; z-index:9; }
+.tac-army-menu .tac-build-menu { display:contents; }
+.tac-army-menu .tac-build-options { grid-column:1 / -1; grid-row:2; }
+.tac-army-menu .tac-build-options button { width:100%; }
+
+/* 攻击目标列表保留紧凑行高，多目标时滚动选择 */
+.tac-dialog.tac-attack-dialog { width:440px; }
+.tac-attack-dialog[open] { display:flex; flex-direction:column; max-height:calc(100dvh - 16px); overflow:hidden; }
+.tac-attack-dialog > :is(.tac-dialog-header,p,footer) { flex-shrink:0; }
+.tac-attack-dialog > p { margin:8px 0; font:12px/1.5 var(--font-ui); }
+.tac-attack-targets { display:grid; gap:4px; min-height:0; overflow-y:auto; }
+.tac-attack-targets button {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; min-height:36px; padding:4px 8px; text-align:left; font:12px/1.4 var(--font-ui);
+}
+.tac-attack-targets button > span:last-child { text-align:right; }
+.tac-attack-targets small { display:block; font-size:10px; color:var(--ink-3); }
+
+/* 兵装生产：点选库存、武将与批次，底部军令始终可达 */
+.tactical-app .tac-production-dialog { width:700px; --dialog-pad:12px; font-family:var(--font-ui); }
+.tac-production-dialog[open] { display:flex; flex-direction:column; overflow:hidden; max-height:calc(100dvh - 16px); }
+.tac-production-dialog .tac-dialog-header { flex:none; margin:0; padding:0; }
+.tac-production-dialog .tac-dialog-header h1 { gap:12px; font-size:14px; }
+.tac-production-dialog .tac-dialog-header .tac-dialog-close { min-height:32px; height:32px; }
+.production-city { padding-right:12px; border-right:1px solid var(--art-line); color:var(--art-muted); font-size:12px; font-weight:400; }
+#tac-production-form { display:flex; flex-direction:column; min-height:0; }
+.production-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; padding:10px 0; overflow-y:auto; min-height:0; overscroll-behavior:contain; }
+.production-layout > * { min-width:0; }
+.production-section-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+.production-section-heading h2 { font-size:12px; font-weight:500; color:var(--art-ink); }
+.production-section-heading > span { font-size:10px; color:var(--art-muted); }
+.production-stock { padding-right:16px; border-right:1px solid var(--art-line-soft); }
+.production-stock-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.tac-production-dialog .production-stock-grid button { position:relative; display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 7px; min-height:32px; height:32px; border:1px solid var(--art-line-soft); border-radius:4px; background:transparent; text-align:left; }
+.production-weapon-name { display:flex; align-items:center; justify-content:space-between; font-size:11px; white-space:nowrap; }
+.production-stock-count { display:block; margin-top:0; font-size:10px; color:var(--art-muted); white-space:nowrap; }
+.production-weapon-name i { display:none; }
+.production-stock-count b { font-weight:500; }
+.tac-production-dialog i { font-style:normal; visibility:hidden; }
+.tac-production-dialog :is(.production-stock-grid,.production-officers) button[aria-pressed=true] { border-color:var(--art-cinnabar); background:var(--art-cinnabar-soft); color:var(--art-cinnabar); box-shadow:inset 2px 0 var(--art-cinnabar); }
+.tac-production-dialog button[aria-pressed=true] i { visibility:visible; }
+.tac-production-dialog button { touch-action:manipulation; }
+.tac-production-dialog button:active:not(:disabled) { background:var(--art-ochre-soft); }
+.production-officers { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:32px; gap:6px; max-height:72px; overflow-y:auto; overscroll-behavior:contain; padding:1px; scrollbar-width:thin; }
+.tac-production-dialog .production-officers button { display:flex; align-items:center; gap:6px; min-width:0; min-height:32px; padding:4px 7px; border-radius:3px; font-size:12px; text-align:left; background:transparent; border-color:var(--art-line-soft); }
+.production-officers button span { flex:1; white-space:nowrap; }
+.production-officers small { font-size:10px; color:var(--art-muted); white-space:nowrap; }
+.production-quantity-heading { margin-top:10px; }
+.production-stepper { display:grid; grid-template-columns:32px 1fr 32px; gap:8px; align-items:center; }
+.tac-production-dialog .production-stepper button { min-height:32px; height:32px; padding:4px; border-radius:4px; }
+.production-stepper .ui-icon { width:18px; height:18px; }
+.production-stepper output { display:flex; align-items:baseline; justify-content:center; gap:8px; }
+.production-stepper strong { font-size:20px; font-weight:500; font-variant-numeric:tabular-nums; }
+.production-stepper output span { font-size:11px; color:var(--art-muted); }
+.production-presets { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.tac-production-dialog .production-presets button { min-height:32px; padding:4px 10px; border-radius:4px; font-size:11px; }
+.production-presets > span { margin-left:auto; font-size:10px; color:var(--art-muted); }
+.tac-production-dialog p { font-size:11px; line-height:1.5; }
+.tac-production-dialog .production-consumption { margin:10px 0 0; color:var(--art-muted); font-size:10px; }
+.tac-production-dialog .production-order { margin:10px 0 4px; font-size:10px; }
+.production-order > span { margin-right:8px; color:var(--art-ink); }
+.production-rules { color:var(--art-muted); font-size:10px; }
+.production-rules summary { cursor:pointer; padding:6px 0; width:fit-content; }
+.production-rules p { margin:4px 0; }
+.production-footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:16px; border-top:1px solid var(--art-line-soft); padding-top:10px; }
+.production-footer > div { min-width:0; }
+.production-footer [data-production-preview] { display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+.production-footer strong { font-size:14px; font-weight:500; }
+.production-footer [data-production-preview] span { font-size:11px; color:var(--art-muted); }
+.tac-production-dialog .tac-form-error:empty { display:none; }
+.tac-production-dialog .tac-form-error:not(:empty) { margin-top:4px; font-size:11px; }
+.tactical-app .tac-production-dialog .production-footer .tac-primary { flex:none; min-width:96px; min-height:32px; padding:4px 12px; border-radius:4px; background:var(--art-cinnabar); border-color:var(--art-cinnabar); color:var(--art-paper-raised); font-size:12px; }
+.tac-production-dialog :is(button,summary):focus-visible { outline:2px solid var(--art-cinnabar); outline-offset:2px; }
+@media (max-width:700px) and (min-width:600px) {
+  .production-layout { gap:12px; }
+  .production-stock { padding-right:12px; }
+  .production-stock-grid { gap:6px; }
+  .tac-production-dialog .production-stock-grid button { padding:6px; }
+  .production-presets { gap:6px; }
+  .tac-production-dialog .production-presets button { padding-inline:7px; }
+}
+@media (max-height:400px) and (min-width:600px) {
+  .tactical-app .tac-production-dialog { --dialog-pad:12px; }
+  .production-layout { padding:8px 0; }
+  .production-quantity-heading { margin-top:10px; }
+  .tac-production-dialog .production-order { margin-top:6px; }
+  .production-footer { padding-top:8px; }
+}
+@media (max-width:599px) {
+  .production-layout { grid-template-columns:1fr; gap:16px; }
+  .production-stock { padding-right:0; border-right:0; }
+  .production-officers { max-height:110px; }
+  .production-footer { gap:8px; }
+  .tactical-app .tac-production-dialog .production-footer .tac-primary { min-width:96px; padding-inline:12px; }
 }

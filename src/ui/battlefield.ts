@@ -1,3 +1,4 @@
+import { entityText } from './entity-text';
 import type { BattleReport } from '../core/battle';
 import { BATTLE_PLANS } from '../core/siege';
 import { fmtNum } from '../core/format';
@@ -40,7 +41,7 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
   const oldFocus = document.activeElement as HTMLElement | null;
   const target = s.cities[report.toId];
   overlay.innerHTML = `<section class="modal battle-modal" role="dialog" aria-modal="true" aria-labelledby="battle-title">
-    <header class="battle-heading"><div><small>烽火逐鹿 / 城下交锋</small><h2 id="battle-title">${escapeHtml(target.name)}之战</h2></div><span>${BATTLE_PLANS[report.plan].name} · 战斗回放</span></header>
+    <header class="battle-heading"><div><small>烽火逐鹿 / 城下交锋</small><h2 id="battle-title">${entityText(target.name)}之战</h2></div><span>${BATTLE_PLANS[report.plan].name} · 战斗回放</span></header>
     <div class="battle-sides"><div><small>进攻 · ${escapeHtml(s.factions[report.attacker].name)}</small><strong id="battle-atk"></strong><progress id="battle-atk-bar" max="${report.troops}"></progress></div><span class="battle-versus">对阵</span><div><small>防守 · ${escapeHtml(report.defender ? s.factions[report.defender].name : '无主守军')}</small><strong id="battle-def"></strong><progress id="battle-def-bar" max="${Math.max(1, report.initialDefenders)}"></progress></div></div>
     <div id="battle-scene"></div>
     <nav class="battle-timeline" aria-label="战斗轮次">${report.rounds.map((r, i) => `<button data-round="${i}">${String(r.round).padStart(2, '0')}<span>${r.phase}</span></button>`).join('')}</nav>
@@ -66,8 +67,8 @@ export const showBattlefield = (root: HTMLElement, s: GameState, report: BattleR
     overlay.querySelector<HTMLProgressElement>('#battle-def-bar')!.value = d;
     overlay.querySelector('#battle-scene')!.innerHTML = fieldSVG(a, d, wall, wall === 0);
     overlay.querySelector('.battle-status')!.innerHTML = r
-      ? `<b>第 ${r.round} 轮 · ${r.phase}</b><span>本轮伤亡：攻 ${fmtNum(r.attackerLoss)} / 守 ${fmtNum(r.defenderLoss)} · 战斗士气 ${r.attackerMorale} / ${r.defenderMorale}</span><p>${r.text}</p>`
-      : `<b>两军列阵 · ${escapeHtml(target.name)}</b><span>城防 ${wall} · ${report.forces.length} 路合兵</span><p>${report.initialDefenders ? '军阵已就位，即将展开城下交锋。' : '此地无守军，联军直接入驻。'}</p>`;
+      ? `<b>第 ${r.round} 轮 · ${r.phase}</b><span>本轮伤亡：攻 ${fmtNum(r.attackerLoss)} / 守 ${fmtNum(r.defenderLoss)} · 战斗士气 ${r.attackerMorale} / ${r.defenderMorale}</span><p>${entityText(r.text)}</p>`
+      : `<b>两军列阵 · ${entityText(target.name)}</b><span>城防 ${wall} · ${report.forces.length} 路合兵</span><p>${report.initialDefenders ? '军阵已就位，即将展开城下交锋。' : '此地无守军，联军直接入驻。'}</p>`;
     overlay.querySelectorAll<HTMLButtonElement>('[data-round]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.round) === cursor)));
     pauseButton.textContent = paused ? '继续' : '暂停';
   };

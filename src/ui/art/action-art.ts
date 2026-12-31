@@ -9,6 +9,7 @@ export const ACTION_ART: Readonly<Record<string, string>> = {
   conscript: 'art/actions/conscript.jpg',
   reserve: 'art/actions/reserve.jpg',
   train: 'art/actions/train.jpg',
+  drill: 'art/actions/train.jpg',
   search: 'art/actions/search.jpg',
   treasure: 'art/actions/treasure.jpg',
   seektreasure: 'art/actions/treasure.jpg',

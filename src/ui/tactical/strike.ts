@@ -1,3 +1,4 @@
+import type { DefenseOrder } from '../../core/tactical/turn';
 import { armyName, surroundAttackers } from '../../core/tactical/combat';
 import { armyAt, facilityAt, hexKey, hexPixel } from '../../core/tactical/grid';
 import { WEAPONS, type Army, type Command, type Hex, type TacticalState } from '../../core/tactical/types';
@@ -50,7 +51,7 @@ const losses = (before: TacticalState, after: TacticalState, at: Hex, actor: Arm
 };
 
 /** 在两格连线上绘制随兵装变化的突刺、箭束或投石。 */
-const trail = (army: Army, at: Hex, tactic: boolean): string => {
+const trail = (army: Hex & Pick<Army, 'weapon'>, at: Hex, tactic: boolean): string => {
   if (!tactic && army.weapon !== 'bow' && army.weapon !== 'catapult') return '';
   const a = hexPixel(army), b = hexPixel(at);
   const dx = b.x - a.x, dy = b.y - a.y;
@@ -178,5 +179,43 @@ export const playStrike = (host: HTMLElement, svg: SVGSVGElement, before: Tactic
   }
   if (tactic) sfx.whoosh();
   tick();
+  return clear;
+};
+
+/** 城防箭束与损失读数复用交锋演出，兵力只读取核心的实际结算结果 */
+export const playDefense = (host: HTMLElement, svg: SVGSVGElement, before: TacticalState, after: TacticalState, order: DefenseOrder, fallen: Map<string, Element>): (() => void) => {
+  const duration = 1100;
+  const rows: Loss[] = order.targets.flatMap(id => {
+    const army = before.armies[id];
+    if (!army) return [];
+    return [{ at: army, end: army, name: armyName(before, army), from: army.troops, to: after.armies[id]?.troops ?? 0, army }];
+  });
+  const card = document.createElement('div');
+  card.className = 'tac-act';
+  card.innerHTML = `<b>${escapeHtml(order.name)} · 放箭反击</b><span>${rows.map(row => `${escapeHtml(row.name)} −${row.from - row.to}`).join(' · ')}</span>`;
+  host.appendChild(card);
+  const layer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  layer.setAttribute('class', 'tac-fx strike defense-strike');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.setProperty('--flight', '240ms');
+  for (const token of fallen.values()) layer.appendChild(token);
+  layer.insertAdjacentHTML('beforeend', rows.map((row, i) => trail({ ...order.at, weapon: 'bow' }, row.at, false) + impact(row, false, i, 240, duration)).join(''));
+  svg.appendChild(layer);
+  const animations: Animation[] = [];
+  const still = reducedMotion();
+  for (const row of rows) {
+    const token = svg.querySelector(`.tac-army[data-army="${row.army!.id}"]`);
+    if (!still && token?.animate) animations.push(token.animate([
+      { translate: '0px', opacity: 1 }, { translate: '3px', opacity: 1 }, { translate: '0px', opacity: row.to ? 1 : 0 },
+    ], { delay: 240, duration: 380, fill: 'forwards' }));
+  }
+  const sound = setTimeout(() => sfx.clash(), 240);
+  /** 清理城防动画和延迟音效，避免跨回合残留 */
+  const clear = (): void => {
+    clearTimeout(sound); clearTimeout(timer);
+    animations.forEach(animation => animation.cancel());
+    layer.remove(); card.remove();
+  };
+  const timer = setTimeout(clear, duration);
   return clear;
 };

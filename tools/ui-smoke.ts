@@ -46,7 +46,7 @@ const closeEventIfAny = async (): Promise<void> => {
 };
 const app = w.document.getElementById('app')!;
 w.localStorage.removeItem('fhzl_campaign_open_v1');
-new GameController(app);
+const controller = new GameController(app);
 
 // 初始状态：默认宽图军帐
 assert(app.querySelector('.title')?.textContent === '烽火逐鹿', '顶栏标题渲染');
@@ -201,6 +201,11 @@ assert(app.querySelector('.action-dialog') === null, '点击后关闭寻宝回�
 // 开局许昌两将已行动，推进一月后验证商业
 click(app.querySelector('#btn-endturn'));
 await closeEventIfAny();
+// 界面操作测试固定钱粮，避免 AI 决策改变随机事件后耗尽府库
+const fixture = controller as unknown as { s: import('../src/core/types').GameState; render(): void };
+fixture.s.cities.xuchang.gold = 1000;
+fixture.s.cities.xuchang.food = 1000;
+fixture.render();
 click(app.querySelector('[data-command="commerce"]'));
 assert(app.querySelector('.action-dialog')?.textContent?.includes('清点市肆') === true, '兴商从清点市肆做起');
 toast = await waitFor(() => {
@@ -210,18 +215,18 @@ toast = await waitFor(() => {
 assert(toast !== null, '内政行动产生反馈');
 click(app.querySelector('.action-result'));
 
-// 训兵：内陆之城可改练骑兵，水兵不可练
+// 训练：内陆之城可改练骑兵，水兵不可练
 click(app.querySelector('[data-command="train"]'));
-assert(app.querySelector('.troop-pick') !== null, '训兵弹出兵种选择');
+assert(app.querySelector('.troop-pick') !== null, '训练弹出兵种选择');
 const navPick = app.querySelector<HTMLElement>('.troop-pick[data-troop="nav"]');
 assert(navPick?.classList.contains('disabled') === true, '内陆许昌不可练水兵');
 click(app.querySelector('.troop-pick[data-troop="cav"]'));
-assert(app.querySelector('.command-process')?.textContent?.includes('训兵') === true, '训兵先走出行事步骤');
+assert(app.querySelector('.command-process')?.textContent?.includes('训练') === true, '训练先走出行事步骤');
 const trainToast = await waitFor(() => {
   const t = app.querySelector('.action-result');
   return t?.textContent?.includes('改练为骑兵') ? t : null;
 });
-assert(trainToast !== null, '训兵结算：改练为骑兵');
+assert(trainToast !== null, '训练结算：改练为骑兵');
 click(app.querySelector('.action-result'));
 
 // 音效开关
@@ -336,7 +341,7 @@ click(app.querySelector('[data-intel="treasures"]'));
 assert(app.querySelector('.intel-content')!.textContent!.includes('传国玉玺'), '宝物图鉴包含未出土宝物');
 click(app.querySelector('[data-intel="skills"]'));
 assert(app.querySelector('.intel-content')!.textContent!.includes('无双'), '技能图鉴显示技能说明');
-assert(app.querySelectorAll('#skill-list .intel-entry').length === 58, '技能图鉴列出58项特技');
+assert(app.querySelectorAll('#skill-list .intel-entry').length === 59, '技能图鉴列出59项特技');
 click(app.querySelector('[data-skill-cat="谋略反制"]'));
 assert(app.querySelectorAll('#skill-list .intel-entry').length === 12, '技能分类筛选出12项谋略');
 
