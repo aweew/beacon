@@ -111,8 +111,8 @@ for (const scenario of ['classic', 'heroes'] as const) {
   }
   if (scenario === 'classic') {
     for (const [id, expected] of Object.entries({
-      xunyu: [189, 'xuchang'], dianwei: [191, 'chenliu'], xuchu: [193, 'qiao'], guojia: [196, 'xuchang'],
-      zhaoyun: [191, 'julu'], zhouyu: [194, 'lujiang'], zhugeliang: [207, 'xuzhou'], jiangwei: [228, 'tianshui'],
+      xunyu: [185, 'xuchang'], dianwei: [185, 'chenliu'], xuchu: [186, 'qiao'], guojia: [186, 'xuchang'],
+      zhaoyun: [185, 'julu'], zhouyu: [186, 'lujiang'], zhugeliang: [187, 'xuzhou'], jiangwei: [189, 'tianshui'],
     })) {
       const g = game.generals[id];
       assert.deepEqual([g.debutYear, g.birthCityId], expected, g.name);

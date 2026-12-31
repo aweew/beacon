@@ -8,9 +8,10 @@ import { aptitudeHTML, bioHTML, courtesyNameHTML, generalTitleHTML } from '../sr
 
 const game = createNewGame(42, 'heroes');
 const classic = createNewGame(42);
+// 历史生年是独立资料，玩法登场可早于历史出生，不据此改写生年
 for (const [id, year] of Object.entries(BIRTH_YEARS)) {
   const general = classic.generals[id];
-  assert.ok(general && year && year < general.debutYear, id);
+  assert.ok(general && year && Number.isInteger(year) && year > 0, id);
 }
 assert.match(bioHTML(classic.generals.caocao, classic), /155年生 · 29岁/);
 assert.match(bioHTML(classic.generals.zhugeliang, classic), /181年生<\/small>/);

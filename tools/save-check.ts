@@ -189,6 +189,15 @@ for (const objectType of ['army', 'facility', 'fire', 'city'] as const) for (con
   assert.throws(() => deserialize(JSON.stringify(invalid)), /无效/, `${objectType} 的 ${axis} 字符串不能通过地图键匹配进入战局`);
 }
 
+const legacyDebut = JSON.parse(serialize(base));
+legacyDebut.game.generals.zhugeliang.debutYear = 207;
+legacyDebut.game.generals.zhugeliang.debutMonth = 1;
+legacyDebut.game.generals.sunquan.debutYear = 200;
+legacyDebut.game.generals.sunquan.debutMonth = 4;
+const restoredDebut = deserialize(JSON.stringify(legacyDebut));
+assert.equal(restoredDebut.game.generals.zhugeliang.debutYear, 207, '旧档保留原登场年，不套用新局节奏');
+assert.deepEqual([restoredDebut.game.generals.sunquan.debutYear, restoredDebut.game.generals.sunquan.debutMonth], [200, 4], '旧档保留年内开放月份');
+
 const legacyOrigin = JSON.parse(serialize(base));
 const legacyGeneralId = Object.keys(legacyOrigin.game.generals)[0];
 delete legacyOrigin.game.generals[legacyGeneralId].birthCityId;

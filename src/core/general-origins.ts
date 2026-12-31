@@ -866,12 +866,29 @@ export const birthCityOf = (generalId: string, scenario: ScenarioId): string => 
   return origin ? origin[scenario === 'heroes' ? 1 : 0] : 'luoyang';
 };
 
-/** 取剧本下登场年：史诗剧本沿用人物配表，英雄集结用独立分年 */
-export const debutYearOf = (generalId: string, scenario: ScenarioId, classicYear: number): number => {
-  return scenario === 'heroes' ? GENERAL_ORIGINS[generalId]?.[2] ?? classicYear : classicYear;
+/** 常用名将最晚开放年；只提前，不推迟原本更早或开局可用的人物 */
+const EARLY_DEBUT_YEARS: Readonly<Partial<Record<string, number>>> = {
+  xunyu: 185, xunyou: 185, dianwei: 185, zhaoyun: 185, taishici: 185,
+  guojia: 186, xuchu: 186, sunce: 186, zhouyu: 186, machao: 186,
+  ganning: 186, zhangliao: 186, xuhuang: 186, lvmeng: 186,
+  zhugeliang: 187, simayi: 187, pangtong: 187, xushu: 187, fazheng: 187,
+  luxun: 188, weiyan: 188,
+  jiangwei: 189, dengai: 189, zhonghui: 189,
 };
 
-/** 三国剧本按代表事件所在月开放。仅能确定年份的按正月开放，英雄集结沿用独立批次。 */
+/** 新局按玩法压缩等待：三国每五个原配表年份合为一年，英雄集结两年批次改为每年。
+ * 历史生年独立保留；开局人物仍在184年，旧存档不重新计算。
+ * @param generalId 武将编号
+ * @param scenario 剧本
+ * @param classicYear 三国原始登场年，用于保持大致先后顺序
+ */
+export const debutYearOf = (generalId: string, scenario: ScenarioId, classicYear: number): number => {
+  const originalYear = scenario === 'heroes' ? GENERAL_ORIGINS[generalId]?.[2] ?? classicYear : classicYear;
+  const year = 184 + Math.ceil(Math.max(0, originalYear - 184) / (scenario === 'heroes' ? 2 : 5));
+  return Math.min(year, EARLY_DEBUT_YEARS[generalId] ?? year);
+};
+
+/** 三国保留原有事件月份作为年内节奏，不再代表历史事件的实际日期 */
 const CLASSIC_DEBUT_MONTHS: Readonly<Partial<Record<string, number>>> = {
   lisu: 8, // 董卓入洛，演义中李肃说吕布
   diaochan: 4, // 演义连环计，借《武帝纪》初平三年诛董卓之月

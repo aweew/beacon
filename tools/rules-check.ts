@@ -457,15 +457,19 @@ const assert = (cond: boolean, msg: string): void => {
     assert(Object.values(game.generals).filter(g => g.lead >= 90).length <= 12, '顶级统率保持稀缺');
     assert(Object.values(game.generals).filter(g => isFactionLord(game, g)).every(g => g.lead >= 64), '各地君主有基本统兵能力');
   }
-  assert(s.generals.machao.debutYear === 193 && !s.generals.machao.faction && heroes.generals.machao.faction === 'mateng', '马超在三国按年登场，英雄集结随马腾出阵');
+  assert(s.generals.machao.debutYear === 186 && !s.generals.machao.faction && heroes.generals.machao.faction === 'mateng', '马超在三国按年登场，英雄集结随马腾出阵');
   assert(heroes.scenario === 'heroes', '英雄集结剧本标识正确');
-  // 各批对应的史诗登场年上限。十城补足开局人选，孙策与周瑜同期登场。
-  const batchEnds = [191, 193, 196, 200, 204, 208, 212, 216, 220, 225, 230, 239, 249, 259, 280];
-  const opening = new Set(['zhouyu', 'lvmeng', 'xugong', 'zerong', 'pangxi', 'chendao', 'liuba', 'yongkai', 'miheng', 'panjun', 'sunce']);
-  for (const g of heroGens) {
-    if (g.faction) continue;
-    const batch = opening.has(g.id) ? 0 : batchEnds.findIndex(year => s.generals[g.id].debutYear <= year);
-    assert(batch >= 0 && g.debutYear === 184 + batch * 2 && g.debutMonth === 1, g.name + ' 按英雄集结年代批次登场');
+  // 全部在野名额放出前，每年均有新增人才；首年之后名将也持续登场。
+  for (const game of [s, heroes]) {
+    const wild = Object.values(game.generals).filter(g => !g.faction);
+    const lastYear = Math.max(...wild.map(g => g.debutYear));
+    assert(lastYear === (game.scenario === 'classic' ? 204 : 198), '控制全部人才开放所需年数');
+    for (let year = 184; year <= lastYear; year++) {
+      assert(wild.some(g => g.debutYear === year), game.scenario + ' ' + year + '年有新增在野人才');
+    }
+    for (const id of ['zhaoyun', 'guojia', 'zhouyu']) assert(game.generals[id].debutYear <= 186, id + ' 前两年可用');
+    for (const id of ['zhugeliang', 'simayi', 'pangtong']) assert(game.generals[id].debutYear <= 187, id + ' 前三年可用');
+    for (const id of ['jiangwei', 'dengai', 'zhonghui']) assert(game.generals[id].debutYear <= 189, id + ' 五年内可用');
   }
   for (const game of [s, heroes]) {
     for (const g of Object.values(game.generals)) {
@@ -487,12 +491,12 @@ const assert = (cond: boolean, msg: string): void => {
   for (const [id, city] of Object.entries({ sunce: 'jianye', sunquan: 'jianye', zhouyu: 'lujiang', luxun: 'wu' })) {
     assert(!heroes.generals[id].faction && heroes.generals[id].birthCityId === city, id + ' 在江东活动地等待搜访');
   }
-  const beforeSunQuan = { ...heroes, year: 189, month: 12 };
+  const beforeSunQuan = { ...heroes, year: 186, month: 12 };
   assert(!freeGenerals(beforeSunQuan).includes(heroes.generals.sunquan), '英雄集结孙权不早于所属批次');
-  assert(advanceCalendar(beforeSunQuan).includes('孙权') && freeGenerals(beforeSunQuan, 'jianye').includes(heroes.generals.sunquan), '英雄集结孙权于190年正月开放，不受三国登场月限制');
+  assert(advanceCalendar(beforeSunQuan).includes('孙权') && freeGenerals(beforeSunQuan, 'jianye').includes(heroes.generals.sunquan), '英雄集结孙权于187年正月开放，不受三国登场月限制');
   const calendar = createGame(123);
   for (const [id, year, month, harvest] of [
-    ['sunquan', 200, 4, '四月收金'], ['liucong', 208, 8, ''], ['caomao', 254, 10, '十月收粮'],
+    ['sunquan', 188, 4, '四月收金'], ['liucong', 189, 8, ''], ['caomao', 198, 10, '十月收粮'],
   ] as const) {
     const g = calendar.generals[id];
     calendar.year = year;
@@ -511,11 +515,11 @@ const assert = (cond: boolean, msg: string): void => {
   assert(!freeGenerals(s).some((g) => ['zhugeliang', 'jiangwei', 'sunce'].includes(g.id)), '开局不能招募后期武将');
   const locals = freeGenerals(s, 'xuchang');
   assert(locals.length > 0 && locals.every((g) => g.birthCityId === 'xuchang'), '在野人才可按出生城市限定搜索池');
-  s.year = 206;
+  s.year = 186;
   s.month = 12;
   s.generals.zhugeliang.dead = false;
   endTurn(s);
-  assert(s.year === 207 && s.month === 1 && freeGenerals(s).some((g) => g.id === 'zhugeliang'), '跨入207年开放诸葛亮');
+  assert(s.year === 187 && s.month === 1 && freeGenerals(s).some((g) => g.id === 'zhugeliang'), '跨入187年开放诸葛亮');
   assert(s.log.some((l) => l.text.includes('贤才出世') && l.text.includes('诸葛亮')), '跨年登场写入军情日志');
   const arrivals = s.log.filter((l) => l.text.includes('贤才出世')).length;
   endTurn(s);
@@ -527,8 +531,8 @@ const assert = (cond: boolean, msg: string): void => {
   const gold = t.cities.xuchang.gold;
   t.rng.int = () => 99; // 固定空手而归事件，验证免费搜索
   assert(actSearch(t, 'xuchang').ok && t.cities.xuchang.gold === gold, '只剩未登场人才时仍可免费搜索事件');
-  t.year = 228;
-  assert(freeGenerals(t).some((g) => g.id === 'jiangwei'), '姜维在228年进入人才池');
+  t.year = 189;
+  assert(freeGenerals(t).some((g) => g.id === 'jiangwei'), '姜维在189年进入人才池');
   assert(t.generals.jiangwei.birthCityId !== 'xuchang' && !freeGenerals(t, 'xuchang').some((g) => g.id === 'jiangwei'), '姜维只在出生城市进入搜索池');
   assert(!freeGenerals(t).some((g) => g.id === 'lukang'), '未来人才仍不进入人才池');
 }
