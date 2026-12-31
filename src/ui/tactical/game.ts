@@ -1759,7 +1759,8 @@ export class TacticalController {
       const cityId = this.state.game.generals[gid]?.cityId;
       if (!army && !(cityId && this.state.cityHex[cityId])) { this.openTacGen(gid); return; }
       if (this.view.w > FAR_VIEW_WIDTH) this.view.w = this.defaultViewWidth();
-      if (army) { this.setPanelOpen(false); this.selectArmy(army.id, true); this.render(); }
+      if (army?.ap) { this.setPanelOpen(false); this.selectArmy(army.id, true); this.render(); }
+      else if (army) { this.openArmyDetail(army.id); }
       else if (cityId) this.pickCity(cityId);
       return;
     }
