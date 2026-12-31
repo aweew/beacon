@@ -304,7 +304,7 @@ export class TacticalController {
 
   /** 保存失败独立显示，不把运行成功冒充落盘成功 */
   private save(slot = 'auto'): void {
-    try { saveGame(this.state, window.localStorage, slot); this.saveMessage = slot === 'auto' ? '' : `已保存到手动槽 ${slot}`; }
+    try { saveGame(this.state, window.localStorage, slot); this.saveMessage = slot === 'auto' ? '已自动保存' : `已保存到手动槽 ${slot}`; }
     catch (error) { this.saveMessage = `尚未保存：${error instanceof Error ? error.message : '存储失败'}，请导出存档`; }
   }
 
@@ -370,7 +370,12 @@ export class TacticalController {
     const prior = this.state;
     const before = captureHighlights(prior.game);
     const highlights = collectHighlights(before, result.state.game);
-    if (command.type === 'internal' || command.type === 'research' || command.type === 'advisor') {
+    if (command.type === 'research') {
+      // 研发命令立即落档，时间成本由月度节奏承担，避免弹窗占住战场操作。
+      this.acceptCommand(command, result);
+      if (highlights.length) showHighlights(this.root, highlights);
+      sfx.confirm();
+    } else if (command.type === 'internal' || command.type === 'advisor') {
       this.clearAct();
       const discoveries = command.type === 'internal' && command.action === 'search'
         ? Object.values(result.state.game.generals).filter(g => g.faction === null && g.discovery?.factionId === prior.game.playerFaction && g.discovery.cityId === command.cityId && JSON.stringify(g.discovery) !== JSON.stringify(prior.game.generals[g.id]?.discovery)) : [];
@@ -381,7 +386,6 @@ export class TacticalController {
         art: city ? cityScene(city, plan.color, 'action-city') : icon('book'),
       }, () => {
         this.clearAct();
-        if (command.type === 'research') this.techDialog();
       });
       const beatMs = command.type === 'internal' && ['commerce', 'agriculture'].includes(command.action) ? 750 : ACTION_BEAT_MS;
       const timers = plan.beats.slice(1).map((_, i) => setTimeout(() => scene.step(i + 1), (i + 1) * beatMs));
