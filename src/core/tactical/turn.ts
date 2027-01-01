@@ -88,6 +88,7 @@ const defenses = (s: TacticalState, faction: string): void => {
 };
 /** 月末支俸、人口增长与行动重置 */
 const monthly = (s: TacticalState, event: string): void => {
+  let salaryPaid = 0, salaryOwed = 0, populationGrowth = 0;
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner) continue;
     const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
@@ -95,6 +96,10 @@ const monthly = (s: TacticalState, event: string): void => {
     const paid = [...gs, ...field];
     const salary = paid.reduce((n, g) => n + (RANKS[g.rank]?.salary ?? 0), 0);
     const enough = c.gold >= salary;
+    if (c.owner === s.game.playerFaction) {
+      salaryPaid += Math.min(c.gold, salary);
+      salaryOwed += Math.max(0, salary - c.gold);
+    }
     c.gold = Math.max(0, c.gold - salary);
     // 主公无忠诚一说：俸禄照支，忠诚不增不减
     const reassured = !enough && gs.some(g => hasDebuted(s.game, g) && g.skills.includes('fuzhong'));
@@ -102,7 +107,9 @@ const monthly = (s: TacticalState, event: string): void => {
       if (isFactionLord(s.game, g) || (reassured && g.cityId === c.id)) continue;
       g.loyalty = Math.max(0, Math.min(100, g.loyalty + (enough ? 1 : -3)));
     }
+    const populationBefore = c.population;
     if (c.kind === 'city') c.population = Math.min(popCap(c), c.population + Math.round(c.population * .005));
+    if (c.owner === s.game.playerFaction) populationGrowth += c.population - populationBefore;
   }
   const candidates: string[] = [];
   for (const g of Object.values(s.game.generals)) {
@@ -124,6 +131,7 @@ const monthly = (s: TacticalState, event: string): void => {
   const income = skillIncome(s);
   s.realm.skill += income;
   s.game.turnCount++;
+  record(s, `我方月结 · 俸禄实付 ${salaryPaid} 金，欠俸 ${salaryOwed} 金；人口 ${populationGrowth >= 0 ? '+' : ''}${populationGrowth} 人`);
   record(s, `${s.game.year}年${s.game.month}月 · 月结，技巧值 +${income}`);
   if (event) record(s, event);
 };
@@ -142,14 +150,19 @@ const finishTurn = (s: TacticalState): void => {
     if (f) { f.hp -= 80; if (f.hp <= 0) delete s.facilities[f.id]; }
     if (fire.expires <= s.turn + 1) delete s.fires[key];
   }
-  const event = advanceCalendar(s.game);
+  const event = advanceCalendar(s.game).replace(/四月收金[。]?|十月收粮[。]?/g, '').trim();
+  const harvests: string[] = [];
+  let goldIncome = 0, foodIncome = 0, harvestFood = 0, harvestGold = 0;
+  let cityFoodUsed = 0, armyFoodUsed = 0, foodShortfall = 0, supplyFood = 0;
   for (const c of Object.values(s.game.cities)) {
     if (!c.owner) continue;
     const gs = cityGenerals(s.game, c.id).filter(g => g.faction === c.owner);
+    const goldBefore = c.gold, foodBefore = c.food;
     if (c.kind === 'city') {
       if (hasTech(s, c.owner, 'shisi')) c.gold += 5;
       if (hasTech(s, c.owner, 'changping')) c.food += 25;
     }
+    const harvestGoldBefore = c.gold, harvestFoodBefore = c.food;
     if (c.kind === 'city' && s.game.month === 4) {
       const base = c.commerce / 20 + gs.reduce((n, g) => n + g.pol, 0) / 40;
       c.gold += militiaYield(c, annualYield(base * (hasTech(s, c.owner, 'junshu') ? 1.2 : 1)) + populationYield(c));
@@ -160,8 +173,21 @@ const finishTurn = (s: TacticalState): void => {
       c.food += advisorProvision(s.game, c.owner);
       c.food += militiaYield(c, annualYield(c.agriculture / 2 * (hasTech(s, c.owner, 'tuntian') ? 1.2 : 1)) + populationYield(c) * 2);
     }
+    if (c.owner === s.game.playerFaction) {
+      goldIncome += c.gold - goldBefore;
+      foodIncome += c.food - foodBefore;
+      harvestGold += c.gold - harvestGoldBefore;
+      harvestFood += c.food - harvestFoodBefore;
+      if (c.kind === 'city' && (s.game.month === 4 || s.game.month === 10)) {
+        harvests.push(`${c.name} +${s.game.month === 4 ? c.gold - harvestGoldBefore : c.food - harvestFoodBefore}`);
+      }
+    }
     const ration = hasTech(s, c.owner, 'canglin') ? .9 : 1;
     const need = Math.ceil(ration * (c.garrison + c.reserve) / 100 * (gs.some(g => g.skills.includes('jieliang')) ? .9 : 1));
+    if (c.owner === s.game.playerFaction) {
+      cityFoodUsed += Math.min(c.food, need);
+      foodShortfall += Math.max(0, need - c.food);
+    }
     if (c.food < need) {
       c.morale = Math.max(0, c.morale - 5);
       if (!gs.some(g => hasDebuted(s.game, g) && g.skills.includes('jizhen'))) removeGarrisonMix(c, Math.ceil(c.garrison * .01));
@@ -180,6 +206,11 @@ const finishTurn = (s: TacticalState): void => {
       if (!supplyConnected(s, a, source.at)) continue;
       const n = Math.min(source.object.food - source.reserve, Math.max(0, need * 6 - a.food));
       source.object.food -= n; a.food += n;
+      if (a.faction === s.game.playerFaction) supplyFood += n;
+    }
+    if (a.faction === s.game.playerFaction) {
+      armyFoodUsed += Math.min(a.food, need);
+      foodShortfall += Math.max(0, need - a.food);
     }
     if (a.food < need) {
       a.hungry++; a.morale = Math.max(0, a.morale - 10);
@@ -195,6 +226,11 @@ const finishTurn = (s: TacticalState): void => {
   }
   s.turn++;
   finishProduction(s);
+  if (s.game.month === 4 || s.game.month === 10) {
+    const isFood = s.game.month === 10;
+    record(s, `我方${isFood ? '十月收粮' : '四月收金'} · 入库 +${isFood ? harvestFood : harvestGold} ${isFood ? '粮' : '金'}${harvests.length ? `（${harvests.join('、')}）` : ''}`);
+  }
+  record(s, `我方月结 · 金钱收入 +${goldIncome}，粮草收入 +${foodIncome}；驻军实耗 ${cityFoodUsed} 粮，部队实耗 ${armyFoodUsed} 粮，缺粮 ${foodShortfall}；补给转运 ${supplyFood} 粮（城池／粮站转入部队，非消耗）`);
   monthly(s, event);
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
