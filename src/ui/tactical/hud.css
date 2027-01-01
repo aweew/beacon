@@ -215,7 +215,7 @@
 .tactical-app .tac-deck.has-army .tac-cmd-row button:not(.ready, [aria-pressed=true]) {
   background: #fcf1dd; color: var(--art-ink); border-color: #b4945c85;
 }
-.tactical-app .tac-deck.has-army > .endturn { padding: 0 8px; box-shadow: inset 0 0 0 1px #df9b58; }
+.tactical-app .tac-deck.has-army > .endturn { margin-left: auto; padding: 0 8px; box-shadow: inset 0 0 0 1px #df9b58; }
 .tactical-app .topbar:not(:has(.realm-resources)) { align-self: flex-start; max-width: 95%; }
 .realm-rank {
   flex: none; padding: 1px 4px; font-size: max(10px, .8em);

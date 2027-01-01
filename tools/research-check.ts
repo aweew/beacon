@@ -194,34 +194,40 @@ for (const discounted of [false, true]) for (const kind of Object.keys(FACILITIE
   const builder = state.armies[army.id];
   const at = neighbors(builder).find(h => state.tiles[hexKey(h)] && !state.tiles[hexKey(h)].cityId && state.tiles[hexKey(h)].ground !== 'water')!;
   assert.ok(at);
-  const def = FACILITIES[kind], stepCost = def.cost / def.steps * (discounted ? .6 : 1);
+  const def = FACILITIES[kind], cost = buildCost(state, builder.faction, def.cost);
   const command: Command = { type: 'army', armyId: builder.id, action: 'build', facility: kind, at };
-  state.game.cities[builder.home].gold = stepCost * def.steps;
-  for (let step = 1; step <= def.steps; step++) {
-    state.armies[builder.id].ap = true;
-    const poor = cloneState(state);
-    poor.game.cities[builder.home].gold = stepCost - 1;
-    const beforePoor = serialize(poor);
-    const rejected = applyCommand(poor, command);
-    assert.equal(rejected.ok, false, '每次开工或续建均检查实际单次费用');
-    assert.match(rejected.message, /城市金不足/);
-    assert.equal(serialize(poor), beforePoor);
-    const before = serialize(state), view = pendingView(state, command);
-    assert.equal(view.error, null);
-    assert.ok(view.notes.join().includes(`费金 ${stepCost}`));
-    assert.equal(serialize(state), before, '修筑预览不改变状态');
-    const result = applyCommand(state, command);
-    assert.ok(result.ok, result.message);
-    state = result.state;
-    const facility = Object.values(state.facilities).find(f => hexKey(f) === hexKey(at))!;
-    assert.equal(facility.progress, step);
-    assert.equal(state.game.cities[builder.home].gold, stepCost * (def.steps - step));
-    assert.equal(state.armies[builder.id].ap, false);
-  }
+  state.game.cities[builder.home].gold = cost;
+  const poor = cloneState(state);
+  poor.game.cities[builder.home].gold = cost - 1;
+  const beforePoor = serialize(poor);
+  assert.match(applyCommand(poor, command).message, /城市金不足/);
+  assert.equal(serialize(poor), beforePoor);
+  const before = serialize(state), view = pendingView(state, command);
+  assert.equal(view.error, null);
+  assert.ok(view.notes.join().includes(`费金 ${cost}`));
+  assert.ok(view.notes.join().includes(`工期 ${def.steps} 个月`));
+  assert.equal(serialize(state), before, '修筑预览不改变状态');
+  const result = applyCommand(state, command);
+  assert.ok(result.ok, result.message);
+  state = result.state;
+  const id = Object.values(state.facilities).find(f => hexKey(f) === hexKey(at))!.id;
+  assert.equal(state.facilities[id].progress, 0, '开工当月不立即完工');
+  assert.equal(state.game.cities[builder.home].gold, 0, '开工一次扣清总费用');
+  assert.equal(state.armies[builder.id].ap, false);
   state.armies[builder.id].ap = true;
-  state.game.cities[builder.home].gold = 1000;
+  assert.match(applyCommand(state, command).message, /正在施工/);
+  for (let month = 1; month <= def.steps; month++) {
+    // 模拟敌方行动队列已经耗尽，经过真实月结入口推进施工
+    state.phase = 'ai'; state.aiPrepared = true; state.aiArmyIds = []; state.aiIndex = 0;
+    state = advanceAi(state);
+    assert.equal(state.facilities[id].progress, month, '每次月结只增加一个月');
+    state = deserialize(serialize(state));
+    assert.equal(state.facilities[id].progress, month, '存读档不增加施工进度');
+  }
+  assert.ok(state.messages.some(message => message.includes(`${def.name}（`) && message.includes('竣工')));
+  state.armies[builder.id].ap = true;
   const completed = serialize(state);
   assert.match(applyCommand(state, command).message, /不能继续修筑/);
-  assert.equal(serialize(state), completed, '完工后不能再次扣费');
+  assert.equal(serialize(state), completed);
 }
-console.log('research-check: 四类设施原价/营寨折扣、逐次预览与扣费、不足费用和完工重复拒绝通过');
+console.log('research-check: 四类设施原价/折扣、一次扣费、1–3月施工、读档续建和重复开工拒绝通过');

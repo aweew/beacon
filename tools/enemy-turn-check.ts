@@ -74,7 +74,7 @@ const tower = siege();
 const target = tower.state.armies[tower.armyId];
 target.troops = 100;
 const towerAt = { q: target.q - 1, r: target.r };
-tower.state.facilities.watch = { id: 'watch', faction: tower.state.game.cities[tower.cityId].owner!, kind: 'tower', ...towerAt, hp: 800, progress: 2, food: 0 };
+tower.state.facilities.watch = { id: 'watch', faction: tower.state.game.cities[tower.cityId].owner!, kind: 'tower', ...towerAt, hp: 800, progress: 3, food: 0 };
 Object.assign(tower.state, { phase: 'ai', aiPrepared: true, aiArmyIds: ['defense:tower:watch'], aiIndex: 0 });
 const destroyed = advanceAiBatch(tower.state, Infinity, undefined, () => true);
 assert.equal(destroyed.armies[tower.armyId], undefined);

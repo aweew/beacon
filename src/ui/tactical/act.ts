@@ -44,7 +44,7 @@ const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }
   tactic: { title: '战法', beats: ['军师运筹', '战法骤发', '胜负已分'], kind: 'clash' },
   enter: { title: '入城', beats: ['抵近城门', '整众入城', '府库交割'], kind: 'work' },
   wait: { title: '待命', beats: ['收兵扎营', '秣马歇息', '气力回复'], kind: 'work' },
-  build: { title: '修筑', beats: ['勘定地形', '征发民夫', '营垒渐成'], kind: 'work' },
+  build: { title: '开工修筑', beats: ['勘定地形', '调集工料', '工地开工'], kind: 'work' },
   transfer: { title: '运粮补给', beats: ['清点粮车', '交接粮草', '入仓登册'], kind: 'work' },
   fire: { title: '火计', beats: ['暗布火具', '乘风纵火', '烟起敌阵'], kind: 'clash' },
   discord: { title: '离间', beats: ['散布流言', '动摇军心', '敌将生疑'], kind: 'clash' },

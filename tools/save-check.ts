@@ -197,6 +197,26 @@ assert.throws(() => deserialize(JSON.stringify(facilityState)), /设施/, '同�
 facilityState.facilities.second.q++;
 assert.equal(Object.keys(deserialize(JSON.stringify(facilityState)).facilities).length, 2, '不同格设施正常恢复');
 
+// 设施工期版本独立于地图版本，旧档已完工箭楼不重新施工
+for (const progress of [0, 1, 2]) {
+  const legacy = JSON.parse(serialize(deployed.state));
+  delete legacy.facilityVersion;
+  legacy.facilities.watch = { id: 'watch', faction: standingArmy.faction, kind: 'tower', q: standingArmy.q, r: standingArmy.r, hp: 500, progress, food: 0 };
+  const restored = deserialize(JSON.stringify(legacy));
+  assert.equal(restored.facilityVersion, 1);
+  assert.equal(restored.facilities.watch.progress, progress === 2 ? 3 : progress);
+  assert.equal(restored.facilities.watch.hp, 500, '迁移不修复受损耐久');
+  assert.equal(deserialize(serialize(restored)).facilities.watch.progress, restored.facilities.watch.progress, '重复读档不增加工期');
+}
+const currentFacility = JSON.parse(serialize(deployed.state));
+currentFacility.facilities.watch = { id: 'watch', faction: standingArmy.faction, kind: 'tower', q: standingArmy.q, r: standingArmy.r, hp: 500, progress: 2, food: 0 };
+assert.equal(deserialize(JSON.stringify(currentFacility)).facilities.watch.progress, 2, '新档施工2月箭楼仍需1月');
+currentFacility.facilities.watch.progress = 4;
+assert.throws(() => deserialize(JSON.stringify(currentFacility)), /设施无效/);
+currentFacility.facilities.watch.progress = 2;
+currentFacility.facilityVersion = 2;
+assert.throws(() => deserialize(JSON.stringify(currentFacility)), /设施版本无效/);
+
 for (const objectType of ['army', 'facility', 'fire', 'city'] as const) for (const axis of ['q', 'r'] as const) {
   const invalid = JSON.parse(serialize(deployed.state));
   const army = Object.values(invalid.armies)[0] as { q: number; r: number; faction: string };

@@ -1,5 +1,5 @@
 import { marchGrades, type MarchGrades } from './aptitude';
-import type { Army, Hex, TacticalState, Tile } from './types';
+import { isFacilityComplete, type Army, type Hex, type TacticalState, type Tile } from './types';
 
 export const DIRECTIONS: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
 /** 六角地格边长（世界坐标）：区域块显示尺寸的唯一定数，渲染与天下视野共用 */
@@ -80,7 +80,7 @@ export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string,
   const freeMarch = hasFreeMarch(s, a);
   // 索引只在本次查询内使用，移动、溃退和设施变化无需跨命令维护缓存
   const occupied = new Map(Object.values(s.armies).map(army => [hexKey(army), army]));
-  const barriers = new Set(Object.values(s.facilities).filter(f => f.kind === 'barrier').map(hexKey));
+  const barriers = new Set(Object.values(s.facilities).filter(f => f.kind === 'barrier' && isFacilityComplete(f)).map(hexKey));
   const enemyZones = new Set<string>();
   for (const enemy of occupied.values()) {
     if (freeMarch || !controlsEnemyZone(enemy, a)) continue;

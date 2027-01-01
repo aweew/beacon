@@ -10,7 +10,7 @@ import { applyAiOrder, commandError } from './commands';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
 import { suggestDeployment } from './world';
-import { FACILITIES, WEAPONS, type Army, type Command, type Hex, type TacticalState } from './types';
+import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type Command, type Hex, type TacticalState } from './types';
 
 /** 按已结算月数计算开局休整期，兼容旧存档的战术回合计数 */
 const AI_DEPLOYMENT_START_MONTH = 6;
@@ -27,7 +27,7 @@ export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6):
     if (n >= max) continue;
     for (const p of neighbors(h)) {
       const key = hexKey(p), tile = s.tiles[key];
-      if (!tile || seen.has(key) || inEnemyZone(s, a, p) || facilityAt(s, p)?.kind === 'barrier') continue;
+      if (!tile || seen.has(key) || inEnemyZone(s, a, p) || (facilityAt(s, p)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, p)))) continue;
       if (tile.ground === 'water' && !tile.bridge && a.weapon !== 'ship') continue;
       if (a.weapon === 'ship' && tile.ground !== 'water' && key !== hexKey(a)) continue;
       if (tile.cityId && s.game.cities[tile.cityId].owner !== a.faction) continue;
@@ -55,7 +55,7 @@ const defenseOrders = (s: TacticalState, faction: string): DefenseOrder[] => {
       id: `defense:city:${c.id}`, name: `${c.name}守军`, at: s.cityHex[c.id], amount: Math.min(350, 80 + Math.round(c.garrison / 40)),
       count: c.reserve > 0 && hasDefender(s, c.id, 'xiangyong') ? 2 : 1,
     })),
-    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && f.progress === FACILITIES.tower.steps).map(f => ({
+    ...Object.values(s.facilities).filter(f => f.faction === faction && f.kind === 'tower' && isFacilityComplete(f)).map(f => ({
       id: `defense:tower:${f.id}`, name: '箭楼', at: { q: f.q, r: f.r }, amount: 180, count: 1,
     })),
   ];
@@ -199,7 +199,7 @@ const finishTurn = (s: TacticalState): void => {
     const need = monthlyArmyFood(s, a);
     const sources = [
       ...Object.values(s.game.cities).filter(c => c.owner === a.faction).map(c => ({ object: c, at: s.cityHex[c.id], reserve: Math.ceil((c.garrison + c.reserve) / 100) * 2 })),
-      ...Object.values(s.facilities).filter(f => f.faction === a.faction && f.kind === 'depot' && f.progress === 2).map(f => ({ object: f, at: f, reserve: 0 })),
+      ...Object.values(s.facilities).filter(f => f.faction === a.faction && f.kind === 'depot' && isFacilityComplete(f)).map(f => ({ object: f, at: f, reserve: 0 })),
     ].filter(x => x.object.food > x.reserve && distance(a, x.at) <= 6).sort((x, y) => distance(a, x.at) - distance(a, y.at));
     for (const source of sources) {
       if (a.food >= need * 6) break;
@@ -225,6 +225,16 @@ const finishTurn = (s: TacticalState): void => {
     else a.routed = 0;
   }
   s.turn++;
+  for (const facility of Object.values(s.facilities)) {
+    if (isFacilityComplete(facility)) continue;
+    facility.progress++;
+    if (facility.faction === s.game.playerFaction) {
+      const def = FACILITIES[facility.kind];
+      record(s, isFacilityComplete(facility)
+        ? `${def.name}（${facility.q},${facility.r}）竣工，设施效果已生效`
+        : `${def.name}（${facility.q},${facility.r}）施工 ${facility.progress}/${def.steps} 个月，还需 ${def.steps - facility.progress} 个月`);
+    }
+  }
   finishProduction(s);
   if (s.game.month === 4 || s.game.month === 10) {
     const isFood = s.game.month === 10;

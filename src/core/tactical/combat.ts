@@ -3,7 +3,7 @@ import { earnExperience } from '../experience';
 import { creditBattle, veteranBonus } from '../battle-record';
 import { addMerit, cityGenerals, effStats, equippedTreasure } from '../engine';
 import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
-import { FACILITIES, WEAPONS, type Army, type Hex, type TacticalState, type Weapon } from './types';
+import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type Hex, type TacticalState, type Weapon } from './types';
 import { hasTech, type TechId } from './tech';
 
 const weaponTraining: Partial<Record<Weapon, TechId>> = {
@@ -63,12 +63,17 @@ const treasureFieldMax = (s: TacticalState, officers: string[], field: 'move' | 
 };
 /** 部队实际射程：弩兵随军佩良弓类宝物时射程 +N，其余兵种不变 */
 export const armyRange = (s: TacticalState, a: Army): number => WEAPONS[a.weapon].max + (a.weapon === 'bow' ? treasureFieldMax(s, a.officers, 'range') : 0);
-/** 射程与地形遮挡，弩兵贴身仍可弱近战 */
-export const canAttack = (s: TacticalState, a: Army, at: Hex, tactic = false): boolean => {
+/** 可攻击的地格范围，包含空格；复用实际射程、行动状态与地形遮挡规则 */
+export const inAttackRange = (s: TacticalState, a: Army, at: Hex, tactic = false): boolean => {
   const def = WEAPONS[a.weapon], d = distance(a, at);
   if (!def.attack || !a.ap || a.morale <= 0) return false;
   if (d < def.min && !(a.weapon === 'bow' && d === 1 && !tactic)) return false;
   if (d > armyRange(s, a) || d < 1 || (!lineOfSight(s, a, at) && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang')))) return false;
+  return true;
+};
+/** 射程内存在可攻击的敌方目标，弩兵贴身仍可弱近战 */
+export const canAttack = (s: TacticalState, a: Army, at: Hex, tactic = false): boolean => {
+  if (!inAttackRange(s, a, at, tactic)) return false;
   const enemy = armyAt(s, at), facility = facilityAt(s, at), cityId = s.tiles[hexKey(at)]?.cityId;
   if (tactic && tacticTargetError(a.weapon, !!enemy)) return false;
   // 结算优先命中部队，再命中设施；不能借下层敌对目标绕过上层友军保护
@@ -136,7 +141,7 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
   if (distance(a, b) !== 1) return null;
   const h = { q: b.q + b.q - a.q, r: b.r + b.r - a.r };
   const tile = s.tiles[hexKey(h)];
-  return tile && !tile.cityId && !armyAt(s, h) && facilityAt(s, h)?.kind !== 'barrier' && Number.isFinite(terrainCost(tile, b)) ? h : null;
+  return tile && !tile.cityId && !armyAt(s, h) && !(facilityAt(s, h)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, h))) && Number.isFinite(terrainCost(tile, b)) ? h : null;
 };
 /** 免疫与识破优先，再判必成；特技不叠加成功率 */
 export const strategyChance = (s: TacticalState, a: Army, b: Army, action?: 'disrupt' | 'fire' | 'discord'): number => {

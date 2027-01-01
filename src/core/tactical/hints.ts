@@ -4,7 +4,7 @@ import { armyAt, distance, facilityAt, hasFreeMarch, hexKey, inEnemyZone, lineOf
 import { armyName, armyRange, attackPreview, canAttack, hasSkill, knowsStrategy, fireSpread, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
-import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
+import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type ArmyAction, type Command, type FacilityKind, type Hex, type TacticalState } from './types';
 
 /** 交互提示与预览文案的唯一出处：地图浮层、目标旁确认卡与底栏共用同一函数生成，
  *  避免地图写一套、底栏写另一套。规则判定仍以 commands.ts / combat.ts 为准。 */
@@ -48,7 +48,7 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
       ? '涉水后须先上岸或上桥' : '步骑需水军适性 A 以上才能涉水，其他部队请走桥' };
     return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}须走山路` };
   }
-  if (facilityAt(s, h)?.kind === 'barrier') return { ok: false, text: '有障碍挡路，绕开走' };
+  if (facilityAt(s, h)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, h))) return { ok: false, text: '有障碍挡路，绕开走' };
   // 超出本月移动力：用更大的预算探一次真实距离，告诉玩家差多少
   const probe = reachable(s, a, a.mp + 14).get(key);
   if (probe && probe.path.length) return { ok: false, text: `这里要 ${probe.cost} 点移动力，这队还剩 ${a.mp}` };
@@ -144,7 +144,7 @@ export const tacticBlock = (s: TacticalState, a: Army): string | null => {
 
 /** 待命实际收益：两格内完工友军营加成与鼓励特技均受 100 上限约束 */
 export const waitGain = (s: TacticalState, a: Army): { energy: number; morale: number; camp: boolean } => {
-  const camp = Object.values(s.facilities).some(f => f.faction === a.faction && f.kind === 'camp' && f.progress === 2 && distance(a, f) <= 2);
+  const camp = Object.values(s.facilities).some(f => f.faction === a.faction && f.kind === 'camp' && isFacilityComplete(f) && distance(a, f) <= 2);
   return { energy: Math.min(100 - a.energy, 12 + (camp ? 5 : 0)), morale: hasSkill(s, a, 'guli', 'all') ? Math.min(100 - a.morale, 5) : 0, camp };
 };
 
@@ -253,9 +253,9 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     case 'build': {
       const kind = cmd.facility ?? 'barrier';
       const def = FACILITIES[kind];
-      const f = facilityAt(s, at);
-      notes.push(`费金 ${buildCost(s, a.faction, def.cost / def.steps).toLocaleString()} · 进度 ${f ? f.progress : 0}/${def.steps} · 消耗本月行动`);
-      return { title: `修筑${def.name} ${Math.min(def.steps, (f?.progress ?? 0) + 1)}/${def.steps}`, notes, confirmLabel: '修筑', tactic: null, error: null };
+      notes.push(`费金 ${buildCost(s, a.faction, def.cost).toLocaleString()} · 工期 ${def.steps} 个月 · 消耗本月行动`);
+      notes.push('开工后月结自动施工，完工后生效');
+      return { title: `修筑${def.name}`, notes, confirmLabel: '开工', tactic: null, error: null };
     }
     case 'transfer': {
       const b = armyAt(s, at);

@@ -62,5 +62,5 @@ export const researchError = (s: TacticalState, id: TechId): string | null => {
 /** 器械费用，霹雳车减半 */
 export const weaponCost = (s: TacticalState, faction: string, base: number): number => hasTech(s, faction, 'pili') ? Math.round(base / 2) : base;
 
-/** 修筑单次费用，营寨 -40% */
+/** 修筑开工总费用，营寨 -40% */
 export const buildCost = (s: TacticalState, faction: string, base: number): number => Math.round(base * (hasTech(s, faction, 'yingzhai') ? .6 : 1));

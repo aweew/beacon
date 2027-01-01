@@ -8,7 +8,7 @@ import { attackHint, approachHexes, enterHint, moreBlock, moveHint, pendingView,
 import { advanceAi, advanceAiBatch, supplyConnected } from '../src/core/tactical/turn';
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../src/core/tactical/state';
 import { armyAt, isCityBesieged, distance, hexKey, hexPixel, neighbors, pixelToHex, reachable, terrainCost } from '../src/core/tactical/grid';
-import { armyMp, attackPreview, canAttack, damage, fireSpread, ignitionRate, resolveAttack, strategyChance, tacticCritical } from '../src/core/tactical/combat';
+import { armyMp, attackPreview, canAttack, inAttackRange, damage, fireSpread, ignitionRate, resolveAttack, strategyChance, tacticCritical } from '../src/core/tactical/combat';
 import { actInternal, effStats, factionAdvisor } from '../src/core/engine';
 import { WEAPONS, type Army, type Command, type TacticalState } from '../src/core/tactical/types';
 
@@ -62,7 +62,7 @@ check('野战战法只打部队，破门只打城防和设施，抛石兼用', (
     const attack = { type: 'army', armyId: a.id, action: 'attack', at } as const;
     const tactic = { ...attack, action: 'tactic' } as const;
     const siege = weapon === 'ram' || weapon === 'catapult';
-    s.facilities.target = { ...at, id: 'target', faction: b.faction, kind: 'tower', hp: 800, progress: 2, food: 0 };
+    s.facilities.target = { ...at, id: 'target', faction: b.faction, kind: 'tower', hp: 800, progress: 3, food: 0 };
     assert.equal(applyCommand(s, tactic).ok, weapon !== 'ram', '设施上优先命中部队');
     delete s.armies[b.id];
     assert.equal(applyCommand(s, tactic).ok, siege, weapon);
@@ -492,6 +492,26 @@ check('弩兵射程、贴身弱攻、山地阻挡', () => {
   assert.equal(canAttack(s, a, b), true); s.tiles['5,4'].ground = 'mountain'; assert.equal(canAttack(s, a, b), false);
   b.q = 4; assert.equal(canAttack(s, a, b, true), false); assert.equal(canAttack(s, a, b), true);
 });
+check('攻击范围包含空地并遵守近远射程、山地及不可行动状态', () => {
+  const s = arena(), a = Object.values(s.armies)[0];
+  const empty = { q: 3, r: 5 }, distant = { q: 3, r: 6 };
+  assert.equal(inAttackRange(s, a, empty), true);
+  assert.equal(canAttack(s, a, empty), false, '射程内空格不能执行攻击');
+  assert.equal(inAttackRange(s, a, a), false);
+  assert.equal(inAttackRange(s, a, distant), false);
+  a.weapon = 'bow';
+  assert.equal(inAttackRange(s, a, distant), true);
+  assert.equal(inAttackRange(s, a, empty), true, '弩兵允许贴身普攻');
+  s.tiles[hexKey(empty)].ground = 'mountain';
+  assert.equal(inAttackRange(s, a, distant), false);
+  s.tiles[hexKey(empty)].ground = 'plain';
+  a.ap = false;
+  assert.equal(inAttackRange(s, a, distant), false);
+  a.ap = true; a.morale = 0;
+  assert.equal(inAttackRange(s, a, distant), false);
+  a.morale = 80; a.weapon = 'supply';
+  assert.equal(inAttackRange(s, a, empty), false);
+});
 check('部队与设施同格时按实际受击者判敌我，禁止借敌方设施攻击友军', () => {
   const s = arena(), a = Object.values(s.armies)[0], b = s.armies.enemy;
   const enemyFaction = b.faction;
@@ -768,16 +788,18 @@ check('月结俸禄只及诸将：主公忠诚不增不减', () => {
   assert.equal(s.game.generals.xiahuiyuan.loyalty, loyBefore.xiahuiyuan + 1, '月结：足俸诸将忠诚 +1');
   assert.equal(s.game.generals.caohong.loyalty, loyBefore.caohong + 1, '月结：足俸诸将忠诚 +1');
 });
-check('设施分次扣费、完工后禁止重复修建', () => {
-  let s = deploy(copy()); let a = Object.values(s.armies)[0];
+check('设施开工预付费用，施工不能被重复下令加速', () => {
+  let s = deploy(copy()); const a = Object.values(s.armies)[0];
   const at = neighbors(a).find(h => s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId && s.tiles[hexKey(h)].ground !== 'water' && !armyAt(s, h))!;
   s.game.cities[a.home].gold = 1000;
   const command: Command = { type: 'army', armyId: a.id, action: 'build', at, facility: 'tower' };
-  let r = applyCommand(s, command); assert.equal(r.ok, true, r.message); s = r.state;
-  assert.equal(s.game.cities[a.home].gold, 800); assert.equal(Object.values(s.facilities)[0].progress, 1);
-  s.armies[a.id].ap = true; r = applyCommand(s, command); assert.equal(r.ok, true);
-  assert.equal(Object.values(r.state.facilities)[0].progress, 2); assert.equal(r.state.game.cities[a.home].gold, 600);
-  r.state.armies[a.id].ap = true; assert.equal(applyCommand(r.state, command).ok, false);
+  const result = applyCommand(s, command); assert.ok(result.ok, result.message); s = result.state;
+  assert.equal(s.game.cities[a.home].gold, 600);
+  assert.equal(Object.values(s.facilities)[0].progress, 0);
+  s.armies[a.id].ap = true;
+  const before = serialize(s);
+  assert.match(applyCommand(s, command).message, /正在施工/);
+  assert.equal(serialize(s), before);
 });
 check('鼓舞每目标每月一次，扰乱必须有军师且实际消耗气力', () => {
   const s = arena(), a = Object.values(s.armies)[0];

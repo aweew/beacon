@@ -3,9 +3,9 @@ import { monthlyArmyFood } from '../../core/tactical/turn';
 import { icon } from '../icons';
 import { fmtNum } from '../../core/format';
 import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
-import { armyName, armyRange, canAttack } from '../../core/tactical/combat';
+import { armyName, armyRange, canAttack, inAttackRange } from '../../core/tactical/combat';
 import { approachHexes, enterHint, strategyTargets } from '../../core/tactical/hints';
-import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type FacilityKind, type Ground, type Hex, type TacticalState, type Tile } from '../../core/tactical/types';
+import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type ArmyAction, type Command, type FacilityKind, type Ground, type Hex, type TacticalState, type Tile } from '../../core/tactical/types';
 import { tierOfCity } from '../../core/data';
 import type { City } from '../../core/types';
 import { escapeHtml } from '../labels';
@@ -471,7 +471,10 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     if (approachKey === key) markings += `<polygon class="tac-approach-mark" points="${points}" fill="none" stroke="#7d7d6d" stroke-width="2.4" stroke-dasharray="2 3"/>`;
     let entity = '';
     if (s.fires[key]) entity += `<g class="art-fire" transform="translate(${p.x} ${p.y})" pointer-events="none"><path d="M-8 10Q-15 0-4-13Q-6-3 1-5Q8-14 8-19Q23 3 11 13Z" fill="#b95b36"/><path d="M-2 10Q-5 3 2-5Q12 7 4 13Z" fill="#edbc77"/><text x="0" y="27" text-anchor="middle" font-size="9" fill="#8c3e2b">火</text></g>`;
-    if (f) entity += `${facilityArt(f.kind, p.x, p.y, s.game.factions[f.faction].color)}<text x="${p.x}" y="${p.y + 25}" class="tac-small">${FACILITIES[f.kind].name} ${f.progress}/${FACILITIES[f.kind].steps} · ${f.hp}</text>`;
+    if (f) {
+      const completed = isFacilityComplete(f), def = FACILITIES[f.kind];
+      entity += `<g${completed ? '' : ' opacity=".55"'}>${facilityArt(f.kind, p.x, p.y, s.game.factions[f.faction].color)}</g><text x="${p.x}" y="${p.y + 25}" class="tac-small">${def.name} ${completed ? '已完工' : `施工${f.progress}/${def.steps}月`} · ${f.hp}</text>`;
+    }
     if (tile.cityId) {
       const c = s.game.cities[tile.cityId];
       const city = cityEntity(c, c.owner ? s.game.factions[c.owner].color : null, selection.city === c.id, p.x, p.y, c.owner ? lordSurname(s, c.owner) : '', cellWidth, cityArtDetailed, (view.y + view.h - p.y) * pixelsPerUnit);
@@ -545,8 +548,20 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
 };
 
 /** 悬停路线与待确认军令的覆盖层：独立于地格层，鼠标移动只重绘这一小段 */
-export const renderTacticalOverlay = (s: TacticalState, selection: MapSelection, hoverKey?: string | null): string => {
+export const renderTacticalOverlay = (s: TacticalState, selection: MapSelection, hoverKey?: string | null, showAttackRange = false): string => {
   const cmd = commandArmy(s, selection);
+  if (cmd && showAttackRange && !selection.pending) {
+    const radius = armyRange(s, cmd);
+    let cells = '';
+    for (let q = cmd.q - radius; q <= cmd.q + radius; q++) {
+      for (let r = cmd.r - radius; r <= cmd.r + radius; r++) {
+        const tile = s.tiles[hexKey({ q, r })];
+        if (!tile || !inAttackRange(s, cmd, tile)) continue;
+        cells += `<polygon class="tac-attack-range" data-range-hex="${hexKey(tile)}" points="${polygon(tile)}" fill="#a83a26" fill-opacity=".18" stroke="#a83a26" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+      }
+    }
+    return `<g pointer-events="none">${cells}</g>`;
+  }
   const range = cmd && !selection.more && !selection.pending ? reachable(s, cmd) : new Map();
   let result = '';
   // 悬停预览：选中部队时直接画出光标所在地格的路线与目标框，不必先点击

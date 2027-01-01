@@ -11,7 +11,7 @@ import { settleAwards } from './awards';
 import { addPrestige } from '../awards';
 import { deploymentCap, deployOfficers, deployTiles } from './world';
 import { TECHS, buildCost, researchError } from './tech';
-import { FACILITIES, WEAPONS, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
+import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type Command, type CommandResult, type Facility, type TacticalState } from './types';
 
 /**
  * 按实际接粮对象的剩余容量计算交接量，供校验、预览与结算共用
@@ -114,17 +114,17 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
     if (distance(a, at) > 1 || a.weapon === 'ship') return '需陆军在相邻格修筑';
     const t = s.tiles[hexKey(at)], f = facilityAt(s, at);
     if (t.cityId || t.ground === 'water' || armyAt(s, at) || s.fires[hexKey(at)]) return '此格不能修筑';
-    if (f && (f.faction !== actor || f.kind !== command.facility || f.progress >= FACILITIES[f.kind].steps)) return '此处设施不能继续修筑';
+    if (f) return isFacilityComplete(f) ? '此处已有设施，不能继续修筑' : '此处设施正在施工，月结自动推进，不能重复开工';
     const c = s.game.cities[a.home];
     if (c.owner !== actor || distance(s.cityHex[c.id], a) > 6) return '修筑须在原属友城六格内';
-    if (c.gold < buildCost(s, actor, FACILITIES[command.facility].cost / FACILITIES[command.facility].steps)) return '城市金不足';
+    if (c.gold < buildCost(s, actor, FACILITIES[command.facility].cost)) return '城市金不足';
     if (!f && Object.values(s.facilities).filter(f => f.faction === actor).length >= 6 * Object.values(s.game.cities).filter(c => c.owner === actor).length) return '设施数量已达城池限额';
     return null;
   }
   if (command.action === 'transfer') {
     // 与结算一致：格上有部队时交给部队，不透过敌军向其脚下的粮站交粮
     const target = armyAt(s, at) ?? facilityAt(s, at);
-    if (distance(a, at) !== 1 || !a.food || !target || target.faction !== actor || ('troops' in target ? target.id === a.id : target.kind !== 'depot')) return '需要相邻友军或粮站，并携有粮草';
+    if (distance(a, at) !== 1 || !a.food || !target || target.faction !== actor || ('troops' in target ? target.id === a.id : target.kind !== 'depot' || !isFacilityComplete(target))) return '需要相邻友军或粮站，并携有粮草';
     if (transferAmount(a, target) === 0) return '目标粮草容量已满，无需交粮';
     return null;
   }
@@ -260,17 +260,16 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
     } else {
       a.ap = false; a.mp = 0;
       if (command.action === 'wait') {
-        const camp = Object.values(next.facilities).some(f => f.faction === actor && f.kind === 'camp' && f.progress === 2 && distance(a, f) <= 2);
+        const camp = Object.values(next.facilities).some(f => f.faction === actor && f.kind === 'camp' && isFacilityComplete(f) && distance(a, f) <= 2);
         a.energy = Math.min(100, a.energy + 12 + (camp ? 5 : 0));
         if (hasSkill(next, a, 'guli', 'all')) a.morale = Math.min(100, a.morale + 5);
         if (actor === next.game.playerFaction) record(next, `${armyName(next, a)}待命整队，气力 ${a.energy}`);
       } else if (command.action === 'build') {
         const def = FACILITIES[command.facility!];
-        next.game.cities[a.home].gold -= buildCost(next, actor, def.cost / def.steps);
+        next.game.cities[a.home].gold -= buildCost(next, actor, def.cost);
         let f = facilityAt(next, at);
         if (!f) { f = { id: `facility-${next.nextId++}`, faction: actor, kind: command.facility!, q: at.q, r: at.r, hp: def.hp, progress: 0, food: 0 }; next.facilities[f.id] = f; }
-        f.progress++;
-        record(next, `${armyName(next, a)}修筑${def.name} ${f.progress}/${def.steps}`);
+        record(next, `${armyName(next, a)}开工修筑${def.name}，工期 ${def.steps} 个月，月结自动推进`);
       } else if (command.action === 'transfer') {
         const target = armyAt(next, at) ?? facilityAt(next, at)!;
         const amount = transferAmount(a, target);

@@ -180,12 +180,17 @@ export const deserialize = (raw: string): TacticalState => {
     const cap = a.troops > BASE_ARMY_CAP ? deploymentCap(a.officers.map(gid => s.game.generals[gid]), a.weapon) : BASE_ARMY_CAP;
     if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
   }
+  if (s.facilityVersion !== undefined && s.facilityVersion !== 1) throw new Error('设施版本无效');
+  const legacyFacilities = s.facilityVersion === undefined;
   const facilityPositions = new Set<string>();
   for (const [id, f] of Object.entries(s.facilities)) {
-    if (f.id !== id || !Object.hasOwn(FACILITIES, f.kind) || !s.game.factions[f.faction] || !s.tiles[hexKey(f)] || !integer(f.hp, FACILITIES[f.kind].hp) || !integer(f.progress, FACILITIES[f.kind].steps) || !integer(f.food)) throw new Error('设施无效');
+    if (f.id !== id || !Object.hasOwn(FACILITIES, f.kind) || !s.game.factions[f.faction] || !s.tiles[hexKey(f)] || !integer(f.hp, FACILITIES[f.kind].hp) || !integer(f.progress, legacyFacilities && f.kind === 'tower' ? 2 : FACILITIES[f.kind].steps) || !integer(f.food)) throw new Error('设施无效');
     if (facilityPositions.has(hexKey(f))) throw new Error('设施位置重复');
     facilityPositions.add(hexKey(f));
+    // 旧档已完工箭楼保持可用；未完工设施沿用已投入进度，余下月份自动施工
+    if (legacyFacilities && f.kind === 'tower' && f.progress === 2) f.progress = FACILITIES.tower.steps;
   }
+  s.facilityVersion = 1;
   // 部队与设施共用递增序号；回退的计数器会在后续命令中覆盖已有对象
   if (s.nextId >= Number.MAX_SAFE_INTEGER) throw new Error('存档对象编号无效');
   for (const [prefix, objects] of [['army', s.armies], ['facility', s.facilities]] as const) {

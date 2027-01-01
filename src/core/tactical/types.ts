@@ -31,12 +31,15 @@ export interface Army extends Hex {
   burned?: string[];
 }
 export type FacilityKind = 'barrier' | 'tower' | 'camp' | 'depot';
+/** progress 为已施工月数；steps 为所需工期（月） */
 export interface Facility extends Hex { id: string; faction: string; kind: FacilityKind; hp: number; progress: number; food: number }
 export interface Fire extends Hex { expires: number }
 export interface TacticalState {
   /** 7 = 400×300 舆图与二十格城距；1–6 读取时迁移至现行布局 */
   version: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   equipmentVersion: 1;
+  /** 1 = 开工预付费用，progress 按月结累计工期 */
+  facilityVersion: 1;
   arsenals: Record<string, Arsenal>;
   revision: number;
   game: GameState;
@@ -88,7 +91,10 @@ export const WEAPONS: Record<Weapon, WeaponDef> = {
 };
 export const FACILITIES: Record<FacilityKind, { name: string; cost: number; steps: number; hp: number }> = {
   barrier: { name: '障碍', cost: 100, steps: 1, hp: 500 },
-  tower: { name: '箭楼', cost: 400, steps: 2, hp: 800 },
+  tower: { name: '箭楼', cost: 400, steps: 3, hp: 800 },
   camp: { name: '军营', cost: 300, steps: 2, hp: 700 },
   depot: { name: '粮站', cost: 300, steps: 2, hp: 600 },
 };
+
+/** 设施完工后才提供阻路、防御、休整和补给效果 */
+export const isFacilityComplete = (facility: Facility | undefined): boolean => !!facility && facility.progress >= FACILITIES[facility.kind].steps;
