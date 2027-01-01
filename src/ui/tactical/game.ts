@@ -1,3 +1,4 @@
+import { PROVINCES } from '../../core/provinces';
 import { entityText } from '../entity-text';
 import { EQUIPMENT, EQUIPMENT_IDS, equippedTroopLimit, productionCapacity, productionCost, productionOfficers } from '../../core/tactical/armaments';
 import type { Equipment } from '../../core/tactical/types';
@@ -216,7 +217,7 @@ export class TacticalController {
               <button data-ui="overview" title="天下全览">${icon('expand')}天下</button>
               <button data-ui="threat" aria-pressed="false" title="显示或隐藏敌军射程">敌射界<span class="tac-tool-switch" aria-hidden="true"></span></button>
             </div>
-            <details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>点绿格移动，再选攻击、计略或待命。下令前可点「撤销移动」返回原位。</p></div></details>
+            <details class="tac-map-key"><summary>${icon('legend')}<span>地图图例</span></summary><div class="tac-key-body">${settlementLegend()}<div class="tac-key-factions"><span>● 己军</span><span>◆ 敌军</span></div><dl><div><dt><i class="tac-key-mark move" aria-hidden="true">2</i>可移动</dt><dd>绿格数字为移动力消耗</dd></div><div><dt><i class="tac-key-mark attack" aria-hidden="true"></i>可攻击</dt><dd>红圈内的敌军可直接攻击</dd></div><div><dt><i class="tac-key-mark enter" aria-hidden="true"></i>可进城</dt><dd>金圈城池可入驻或占领</dd></div><div><dt><i class="tac-key-mark approach" aria-hidden="true"></i>接近敌军</dt><dd>先走到青格，再攻击</dd></div><div><dt><i class="tac-key-mark threat" aria-hidden="true"></i>敌射界</dt><dd>开启「敌射界」后以虚线显示</dd></div></dl><p>州名与虚线州界固定，色块随据点归属变化；点击州名查看城池。分区为游戏地理示意。</p><p>点绿格移动，再选攻击、计略或待命。下令前可点「撤销移动」返回原位。</p></div></details>
           </div>
         </details>
         <details class="top-more tac-rail-menu" id="tac-top-more">
@@ -628,17 +629,33 @@ export class TacticalController {
     }
   }
 
-  /** 按实际地图尺寸和屏幕比例容纳全国，兼容旧档 */
+  /** 天下图为调度、右栏与底部军令留出阅读空间 */
+  private overviewFrame = (rect = this.svg.getBoundingClientRect()) => {
+    const width = rect.width || 956, height = rect.height || 440;
+    const realm = this.root.querySelector('.tac-realm')?.getBoundingClientRect();
+    const rail = this.root.querySelector('.tac-rail')?.getBoundingClientRect();
+    const left = Math.min(width * .34, (realm?.width || 0) + 16);
+    const right = Math.min(width * .15, (rail?.width || 0) + 24);
+    const top = 32, bottom = Math.min(64, height * .2);
+    return { width, height, left, top, availableWidth: Math.max(1, width - left - right), availableHeight: Math.max(1, height - top - bottom) };
+  };
+
+  /** 按实际地图尺寸和可读区域容纳全国，兼容旧档 */
   private overviewWidth(rect = this.svg.getBoundingClientRect()): number {
-    const ratio = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.5;
-    return Math.max(this.state.width * Math.sqrt(3) * HEX_SIZE + 120, (this.state.height * 1.5 * HEX_SIZE + 120) * ratio);
+    const frame = this.overviewFrame(rect);
+    const scale = Math.max((this.state.width * Math.sqrt(3) * HEX_SIZE + 120) / frame.availableWidth,
+      (this.state.height * 1.5 * HEX_SIZE + 120) / frame.availableHeight);
+    return scale * frame.width;
   }
 
-  /** 天下视野保持地图中心，宽高适应横竖屏 */
+  /** 天下视野置于菜单之间，给边缘势力题签保留余量 */
   private showOverview(): void {
+    const frame = this.overviewFrame();
     this.view.w = this.overviewWidth();
-    this.view.x = (this.state.width - 1) * Math.sqrt(3) * HEX_SIZE / 2 - this.view.w / 2;
-    this.view.y = (this.state.height - 1) * 1.5 * HEX_SIZE / 2 - this.view.h / 2;
+    this.view.h = this.view.w * frame.height / frame.width;
+    const scale = this.view.w / frame.width;
+    this.view.x = (this.state.width - 1) * Math.sqrt(3) * HEX_SIZE / 2 - (frame.left + frame.availableWidth / 2) * scale;
+    this.view.y = (this.state.height - 1) * 1.5 * HEX_SIZE / 2 - (frame.top + frame.availableHeight / 2) * scale;
     this.renderMap();
   }
 
@@ -2016,11 +2033,31 @@ export class TacticalController {
     this.root.querySelectorAll<HTMLDetailsElement>('.tac-rail-menu').forEach(menu => { menu.open = false; });
   };
 
+  /** 州域入口只移动镜头，不改变选城、部队或待执行军令
+   * @param id 固定州域编号
+   */
+  private showProvince = (id: string): void => {
+    const province = PROVINCES.find(item => item.id === id);
+    const points = province?.cities.flatMap(city => this.state.cityHex[city] ? [hexPixel(this.state.cityHex[city])] : []);
+    if (!points?.length) return;
+    const x = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+    const y = points.reduce((sum, point) => sum + point.y, 0) / points.length;
+    const { overview, step } = this.zoomScale();
+    this.view.w = overview / step ** 5;
+    const frame = this.overviewFrame();
+    this.view.h = this.view.w * frame.height / frame.width;
+    this.view.x = x - this.view.w * (frame.left + frame.availableWidth / 2) / frame.width;
+    this.view.y = y - this.view.w * (frame.top + frame.availableHeight / 2) / frame.width;
+    this.renderMap();
+  };
+
   /** 所有按钮从稳定根节点代理 */
   private handleClick = (event: MouseEvent): void => {
     const el = event.target instanceof Element ? event.target : null;
     if (!el || el.closest('.highlight-dialog') || this.root.querySelector('.action-dialog')) return;
     if (this.svg.contains(el) && Date.now() < this.suppressMapClickUntil) return;
+    const province = el.closest<SVGElement>('[data-province]');
+    if (province) { if (this.dragMoved) { this.dragMoved = false; return; } this.showProvince(province.dataset.province!); return; }
     const tile = el.closest<SVGGElement>('[data-hex]');
     if (tile) { if (this.dragMoved) { this.dragMoved = false; return; } const [q, r] = tile.dataset.hex!.split(',').map(Number); this.selectHex({ q, r }, event); return; }
     const tabButton = el.closest<HTMLElement>('[data-tab]');
@@ -2360,13 +2397,14 @@ export class TacticalController {
       else this.clearSelection();
       return;
     }
+    if (event.target instanceof Element && event.target.hasAttribute('data-province') && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); this.showProvince(event.target.getAttribute('data-province')!); return; }
     if (event.target instanceof Element && event.target.closest('button, summary, a, .tac-side')) return;
     if (event.key === 'Enter') {
       if (this.selection.pending) { event.preventDefault(); this.commit(this.selection.pending, this.pendingRevision); }
       else if (event.target instanceof Element && event.target.hasAttribute('data-hex')) { event.preventDefault(); const [q, r] = event.target.getAttribute('data-hex')!.split(',').map(Number); this.selectHex({ q, r }); }
       return;
     }
-    if (event.key === 'Tab' && !event.shiftKey && (event.target === document.body || this.svg.contains(event.target as Node))) { event.preventDefault(); this.nextArmy(); return; }
+    if (event.key === 'Tab' && !event.shiftKey && !(event.target instanceof Element && event.target.hasAttribute('data-province')) && (event.target === document.body || this.svg.contains(event.target as Node))) { event.preventDefault(); this.nextArmy(); return; }
     // 不再用 M、A 切换模式；预览普攻时 A 改为切换战法
     if (event.key.toLowerCase() === 'a') {
       const pending = this.selection.pending;

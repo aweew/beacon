@@ -16,6 +16,7 @@ import { artDefinitions, facilityArt, structureFlagLayout, structureKey, unitArt
 import { CITY_ART_META, cityArt } from '../art/city-art.generated';
 import { artVariant, MAP_PALETTE } from '../art/manifest';
 import { cityVergeTerrain, fieldWash, paintedTerrain, shorelineArt, terrainArt } from '../art/terrain';
+import { provinceLabels, politicalMap, renderProvinceLabels, type ProvinceLabel } from './political-map';
 import { settlementMarker, settlementMarkerArt } from './markers';
 
 export interface Viewport { x: number; y: number; w: number; h: number; screenWidth?: number; /** 当前缩放层级 0–15，由控制器写入；渲染工具未写入时按最高细节档处理 */ level?: number }
@@ -298,9 +299,10 @@ const farTerrain = (s: TacticalState): string => {
     if (ground !== 'plain') regions[ground].push(terrainStrip(first, end - i));
     i = end;
   }
-  let result = `<rect x="-200" y="-200" width="20000" height="20000" fill="${MAP_PALETTE.plain}"/>`;
+  const atlasColors = { plain: '#e8dfcb', forest: '#bdc1a9', hill: '#cec4ae', mountain: '#b8b3a3', water: '#c2d2cf' };
+  let result = `<rect x="-200" y="-200" width="20000" height="20000" fill="${atlasColors.plain}"/>`;
   for (const ground of ['forest', 'hill', 'mountain', 'water'] as const) {
-    if (regions[ground].length) result += `<path d="${regions[ground].join('')}" fill="${GROUND_COLORS[ground]}" stroke="${GROUND_COLORS[ground]}"/>`;
+    if (regions[ground].length) result += `<path d="${regions[ground].join('')}" fill="${atlasColors[ground]}" stroke="${atlasColors[ground]}"/>`;
   }
   farTerrainCache.set(s, result);
   return result;
@@ -318,12 +320,12 @@ const farRoutes = (s: TacticalState): { land: string; bridge: string; sea: strin
  *  其余名字与已落名字或记号相交即跳过；稀疏州域仍可整图读名。
  *  框尺寸随 u（记号缩放）同比放大，故随渲染档一并缓存，平移零重建。 */
 interface FarLabel { hex: string; x: number; y: number; text: string; kind: 'city' | 'army'; labelOffset: number }
-const farLabels = (s: TacticalState, selection: MapSelection, u: number): FarLabel[] => {
+const farLabels = (s: TacticalState, selection: MapSelection, u: number, provinces: ProvinceLabel[] = [], overview = false): FarLabel[] => {
   interface Cand { pri: number; hex: string; x: number; y: number; text: string; kind: 'city' | 'army'; font: number; halfWidth: number; halfHeight: number; labelOffset: number }
   const cand: Cand[] = [];
   for (const c of Object.values(s.game.cities)) {
     const h = s.cityHex[c.id];
-    if (!h) continue;
+    if (!h || (overview && selection.city !== c.id)) continue;
     const p = hexPixel(h);
     const pri = selection.city === c.id ? 0 : c.owner === s.game.playerFaction ? 10 + (6 - c.size) : 30 + (6 - c.size);
     const marker = settlementMarker(c), padding = selection.city === c.id ? 5 : 2;
@@ -337,7 +339,7 @@ const farLabels = (s: TacticalState, selection: MapSelection, u: number): FarLab
     cand.push({ pri: selection.army === a.id ? 0 : a.faction === s.game.playerFaction ? 5 : 40, hex: hexKey(a), x: p.x, y: p.y, text, kind: 'army', font: 10, halfWidth: 11, halfHeight: 11, labelOffset: 24 });
   }
   cand.sort((a, b) => a.pri - b.pri || a.x - b.x || a.y - b.y || a.hex.localeCompare(b.hex));
-  const boxes: Array<[number, number, number, number]> = [];
+  const boxes: Array<[number, number, number, number]> = provinces.map(l => [l.x - l.width * u / 2, l.y - 15 * u, l.x + l.width * u / 2, l.y + 15 * u]);
   const hits = (x0: number, y0: number, x1: number, y1: number): boolean => boxes.some(b => x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]);
   for (const c of cand) boxes.push([c.x - c.halfWidth * u, c.y - c.halfHeight * u, c.x + c.halfWidth * u, c.y + c.halfHeight * u]);
   const placed: FarLabel[] = [];
@@ -374,33 +376,36 @@ const armyFoodWarning = (s: TacticalState, army: Army, y: number, scale = 1): st
 /** 远观底图：合并地形 + 道路航路 + 城池/部队简记号；按修订、选中态与视野宽度缓存 */
 const renderFarMap = (s: TacticalState, selection: MapSelection, view: Viewport): string => {
   // 记号尺寸随视野宽缩放，保持天下视野下城池与部队仍可读
-  const u = Math.max(1, view.w / 1100);
-  const key = `${s.revision}|${selection.city ?? ''}|${selection.army ?? ''}|${view.w}`;
+  const u = Math.max(1, view.w / (view.screenWidth || 1100));
+  const overview = (view.level ?? 15) <= 3;
+  const key = `${s.revision}|${selection.city ?? ''}|${selection.army ?? ''}|${view.w}|${view.screenWidth}|${overview}`;
   const cache = farCache.get(s);
   let result = cache?.key === key ? cache.html : undefined;
   if (!result) {
-    result = farTerrain(s) + silk;
+    result = farTerrain(s) + politicalMap(s, overview) + silk;
+    const provinces = overview ? provinceLabels(s) : [];
     const routes = farRoutes(s);
     // 线宽随视野拉远收细：天下视野下一格仅余数像素，定宽 5px 的路桥会粗过地格、糊成蛛网
     const k = Math.max(.32, Math.min(1, 2600 / view.w));
-    if (routes.land) result += `<path class="tac-road-casing" style="stroke-width:${Math.max(2, 5 * k).toFixed(1)}px" d="${routes.land}"/><path class="tac-road" style="stroke-width:${Math.max(1, 2 * k).toFixed(1)}px" d="${routes.land}"/>`;
-    if (routes.bridge) result += `<path class="tac-bridge" style="stroke-width:${Math.max(1.6, 5.5 * k).toFixed(1)}px" d="${routes.bridge}"/>`;
-    result += routes.sea;
+    if (!overview && routes.land) result += `<path class="tac-road-casing" style="stroke-width:${Math.max(2, 5 * k).toFixed(1)}px" d="${routes.land}"/><path class="tac-road" style="stroke-width:${Math.max(1, 2 * k).toFixed(1)}px" d="${routes.land}"/>`;
+    if (!overview && routes.bridge) result += `<path class="tac-bridge" style="stroke-width:${Math.max(1.6, 5.5 * k).toFixed(1)}px" d="${routes.bridge}"/>`;
+    if (!overview) result += routes.sea;
     for (const c of Object.values(s.game.cities)) {
       const h = s.cityHex[c.id], p = hexPixel(h), color = c.owner ? s.game.factions[c.owner].color : '#8a7a5c';
       const selected = selection.city === c.id;
       const marker = settlementMarker(c);
-      result += `<g data-hex="${hexKey(h)}" class="tac-far-city" transform="translate(${Math.round(p.x)} ${Math.round(p.y)}) scale(${u})"><title>${escapeHtml(c.name)} · ${marker.label}</title><rect x="${-marker.width - 4}" y="${-marker.height - 4}" width="${marker.width * 2 + 8}" height="${marker.height * 2 + 8}" fill="transparent"/>${settlementMarkerArt(marker, color, mixColor(color, MAP_PALETTE.plain, .45), selected)}</g>`;
+      result += `<g data-hex="${hexKey(h)}" class="tac-far-city" transform="translate(${Math.round(p.x)} ${Math.round(p.y)}) scale(${u})"><title>${escapeHtml(c.name)} · ${marker.label}</title><rect x="${-marker.width - 4}" y="${-marker.height - 4}" width="${marker.width * 2 + 8}" height="${marker.height * 2 + 8}" fill="transparent"/>${overview && !selected ? `<circle r="2.8" fill="${color}" stroke="#faf1db" stroke-width="1"/>` : settlementMarkerArt(marker, color, mixColor(color, MAP_PALETTE.plain, .45), selected)}</g>`;
     }
     for (const a of Object.values(s.armies)) {
       const p = hexPixel(a), color = s.game.factions[a.faction].color, selected = selection.army === a.id;
       result += `<g data-hex="${hexKey(a)}" class="tac-far-city" transform="translate(${Math.round(p.x)} ${Math.round(p.y)})"><rect x="${(-9 * u).toFixed(1)}" y="${(-9 * u).toFixed(1)}" width="${(18 * u).toFixed(1)}" height="${(18 * u).toFixed(1)}" rx="${(3 * u).toFixed(1)}" fill="${selected ? '#344f42' : '#f2f6f2'}" stroke="${selected ? '#173e30' : color}" stroke-width="${((selected ? 3.5 : 2.5) * u).toFixed(1)}"/><text class="tac-far-icon" y="${(4 * u).toFixed(1)}" style="font-size:${(10 * u).toFixed(1)}px">${WEAPONS[a.weapon].icon}</text>${armyFoodWarning(s, a, -23 * u, u)}</g>`;
     }
     // 题名统一铺在记号之上：消重后的名字才落笔，且保留 data-hex 供点选与悬停命中
-    for (const l of farLabels(s, selection, u)) {
+    for (const l of farLabels(s, selection, u, provinces, overview)) {
       const font = l.kind === 'city' ? 11 : 10;
       result += `<text class="tac-far-name tac-far-city" data-hex="${l.hex}" x="${Math.round(l.x)}" y="${(l.y + l.labelOffset * u).toFixed(1)}" style="font-size:${(font * u).toFixed(1)}px;stroke-width:${(3 * u).toFixed(1)}px">${escapeHtml(l.text)}</text>`;
     }
+    result += renderProvinceLabels(provinces, u, (view.screenWidth ?? 1100) < 800);
     farCache.set(s, { key, html: result });
   }
   return result;

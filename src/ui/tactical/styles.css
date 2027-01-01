@@ -763,3 +763,7 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-map.is-attack-range .art-ranges { visibility:hidden; }
 
 .tac-army-menu .tac-build-duration { margin-left:auto; font-size:9px; color:var(--art-muted); white-space:nowrap; }
+
+
+.tac-province-label { cursor:pointer; font-family:var(--font-ui); }
+.tac-province-label:hover rect, .tac-province-label:focus-visible rect { fill:#fff8e8; stroke:#a13a2c; stroke-width:1.5; }
