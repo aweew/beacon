@@ -613,7 +613,7 @@ const assert = (cond: boolean, msg: string): void => {
 // ---------- 道路地形配表 ----------
 {
   const s = createNewGame(42);
-  assert(routeTerrain(s.cities.sanjiangkou, s.cities.jingkou) === 'sea', '港口之间水程为水路');
+  assert(!s.cities.sanjiangkou.neighbors.includes('jingkou') && !s.cities.sanjiangkou.water.includes('jingkou'), '三江口不得跨城直达濡须口');
   assert(routeTerrain(s.cities.zhuo, s.cities.jinyang) === 'mountain', '邺至晋阳为太行山道');
   assert(!s.cities.chenliu.neighbors.includes('jingxing'), '陈留不直连虎牢关');
   assert(routeTerrain(s.cities.chenliu, s.cities.guandu) === 'plain', '陈留至官渡为平原');

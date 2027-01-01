@@ -2,8 +2,20 @@ import type { GameState } from '../types';
 import { hexKey, hexPixel, pixelToHex } from './grid';
 import type { Hex } from './types';
 
-/** 旧边及其替代路段，兼容最初直连与上一版公安连接江陵的存档 */
+/** 旧边及其替代路段，兼容历次道路调整前的存档 */
 const ROUTE_CORRECTIONS = [
+  { old: ['guiyang', 'longbian'], next: [['guiyang', 'lingling'], ['lingling', 'longbian'], ['weixian', 'longbian']] },
+  { old: ['zhuoxian', 'xiangping'], next: [['zhuoxian', 'jixian'], ['jixian', 'xiangping']] },
+  { old: ['changan', 'hangu'], next: [['changan', 'hongnong'], ['hongnong', 'hangu']] },
+  { old: ['luoyang', 'wuguan'], next: [['luoyang', 'hongnong'], ['hongnong', 'wuguan']] },
+  { old: ['wuguan', 'wancheng'], next: [['wuguan', 'xinye'], ['xinye', 'wancheng']] },
+  { old: ['jingxing', 'luoyang'], next: [['luoyang', 'hangu'], ['hangu', 'jingxing']] },
+  { old: ['changsha', 'chaisang'], next: [['changsha', 'sanjiangkou'], ['sanjiangkou', 'chaisang']] },
+  { old: ['hefei', 'jianye'], next: [['hefei', 'jingkou'], ['jingkou', 'jianye'], ['chaisang', 'hefei']] },
+  { old: ['lujiang', 'jianye'], next: [['lujiang', 'jingkou'], ['jingkou', 'jianye'], ['chaisang', 'hefei']] },
+  { old: ['chaisang', 'jingkou'], next: [['chaisang', 'hefei'], ['hefei', 'jingkou']] },
+  { old: ['sanjiangkou', 'jingkou'], next: [['sanjiangkou', 'chaisang'], ['chaisang', 'hefei'], ['hefei', 'jingkou']] },
+  { old: ['shouchun', 'hefei'], next: [['shouchun', 'lujiang'], ['lujiang', 'hefei']] },
   { old: ['jiangxia', 'gongan'], next: [['jiangxia', 'jiangling'], ['jiangzhou', 'gongan']] },
   { old: ['jiangling', 'gongan'], next: [['jiangzhou', 'gongan']] },
   { old: ['changan', 'tianshui'], next: [['changan', 'chencang'], ['chencang', 'tianshui']] },
@@ -34,9 +46,11 @@ export const splitLegacyRoutes = (game: GameState): Array<[string, string]> => {
   for (const { old: [from, to], next } of ROUTE_CORRECTIONS) {
     const a = game.cities[from], b = game.cities[to];
     if (!a || !b || next.some(([start, end]) => !game.cities[start] || !game.cities[end]) ||
-        (!a.neighbors.includes(to) && !b.neighbors.includes(from))) continue;
+        (!a.neighbors.includes(to) && !b.neighbors.includes(from) && !a.water.includes(to) && !b.water.includes(from))) continue;
     a.neighbors = a.neighbors.filter(id => id !== to);
     b.neighbors = b.neighbors.filter(id => id !== from);
+    a.water = a.water.filter(id => id !== to);
+    b.water = b.water.filter(id => id !== from);
     for (const [start, end] of next) {
       const first = game.cities[start], second = game.cities[end];
       if (!first.neighbors.includes(end)) first.neighbors.push(end);

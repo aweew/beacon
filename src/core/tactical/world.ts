@@ -28,6 +28,18 @@ const VARIANTS: Record<Ground, Array<[Ground, number]>> = {
   water: [],
 };
 
+/** 按固定地格散列恢复区域纹理，新建地图与撤销人工水路共用
+ * @param tile 地格坐标
+ * @param base 区域基础地形
+ * @returns 确定性的局部地形
+ */
+const groundVariant = (tile: Hex, base: Ground): Ground => {
+  const hash = Math.abs(Math.imul(tile.q + 71, 374761393) ^ Math.imul(tile.r + 19, 668265263)) >>> 0;
+  const variants = VARIANTS[base], roll = hash % 1000;
+  return variants.length && roll < variants[0][1] * 1000 ? variants[0][0]
+    : variants.length > 1 && roll < (variants[0][1] + variants[1][1]) * 1000 ? variants[1][0] : base;
+};
+
 /** 按剧本城池地理生成全新地格、城址与道路水网；新局与旧档迁移共用同一套布局 */
 const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'height' | 'tiles' | 'cityHex'> => {
   // 扩大地理投影，配合二十格间距为中原与江淮城群保留机动空间
@@ -42,11 +54,8 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
   // 区域地貌优先：平原只点缀少量林地，盆地周边山脉连续成带
   for (const t of Object.values(tiles)) {
     const base = geographicGround(tileGeo(t, width, height));
-    const hash = Math.abs(Math.imul(t.q + 71, 374761393) ^ Math.imul(t.r + 19, 668265263)) >>> 0;
-    const variants = VARIANTS[base], roll = hash % 1000;
     t.base = base;
-    t.ground = variants.length && roll < variants[0][1] * 1000 ? variants[0][0]
-      : variants.length > 1 && roll < (variants[0][1] + variants[1][1]) * 1000 ? variants[1][0] : base;
+    t.ground = groundVariant(t, base);
   }
   // 河道沿现有地理采样铺格；道路跨水仍通过桥格通行
   for (const river of [YANGTZE, YELLOW_RIVER, HAN, WEI, HUAI]) {
@@ -152,14 +161,20 @@ const nearestFreeTile = (from: Hex, tiles: TacticalState['tiles'], taken: Set<st
  * @param s 已完成结构校验的战局
  */
 export const migrateLegacyRoutes = (s: TacticalState): void => {
+  const oldWater = new Set(Object.values(s.game.cities).flatMap(city =>
+    city.water.map(id => [city.id, id].sort().join('|'))));
   const removed = splitLegacyRoutes(s.game);
   if (!removed.length) return;
   const affected = new Set(removed.flatMap(([a, b]) => [...routeTileKeys(s.cityHex[a], s.cityHex[b])]));
+  const removedWater = new Set(removed.filter(([a, b]) => oldWater.has([a, b].sort().join('|')))
+    .flatMap(([a, b]) => [...routeTileKeys(s.cityHex[a], s.cityHex[b])]));
   for (const key of affected) {
     const tile = s.tiles[key];
     if (!tile || tile.cityId) continue;
     delete tile.road;
     delete tile.bridge;
+    // 撤销旧水路人工铺设的水格，天然河道仍以 base 保留
+    if (removedWater.has(key)) tile.ground = groundVariant(tile, tile.base ?? geographicGround(tileGeo(tile, s.width, s.height)));
   }
   // 重新覆盖保留与新增路线，共用路段及水路交点仍保持可通行
   const seen = new Set<string>();
@@ -176,6 +191,19 @@ export const migrateLegacyRoutes = (s: TacticalState): void => {
       }
     }
   }
+  // 保留其他剧本的水路及港口出船格
+  for (const city of Object.values(s.game.cities)) {
+    for (const id of city.water) {
+      for (const key of routeTileKeys(s.cityHex[city.id], s.cityHex[id])) {
+        const tile = s.tiles[key];
+        if (tile && !tile.cityId) { tile.ground = 'water'; tile.bridge = !!tile.road; }
+      }
+    }
+    if (city.kind === 'port') {
+      const h = neighbors(s.cityHex[city.id]).find(h => s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId);
+      if (h) s.tiles[hexKey(h)].ground = 'water';
+    }
+  }
   const taken = new Set([...Object.values(s.armies), ...Object.values(s.facilities)].map(hexKey));
   for (const army of Object.values(s.armies)) {
     if (!affected.has(hexKey(army)) || Number.isFinite(terrainCost(s.tiles[hexKey(army)], army))) continue;
@@ -190,7 +218,7 @@ export const migrateLegacyRoutes = (s: TacticalState): void => {
     Object.assign(facility, at);
     taken.add(hexKey(at));
   }
-  s.messages.push('道路校正：公安连接江州、武陵，不再直连江夏、江陵或长沙；长安经陈仓至天水；撤路后无法通行的部队与设施已就近安置。');
+  s.messages.push('道路校正：已同步据点连接与道路地格；撤路后无法通行的部队与设施已就近安置。');
 };
 
 /** v1–v6 旧档保留剧本进度，按最近旧城的相对位置迁至新布局合法格 */

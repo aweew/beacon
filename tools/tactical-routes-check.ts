@@ -21,6 +21,17 @@ for (const scenario of ['classic', 'heroes'] as const) {
       }
     }
   }
+  assert.deepEqual([...state.game.cities.chaisang.neighbors].sort(), ['hefei', 'sanjiangkou']);
+  assert.deepEqual([...state.game.cities.hefei.neighbors].sort(), ['chaisang', 'jingkou', 'lujiang']);
+  assert.deepEqual([...state.game.cities.jingkou.neighbors].sort(), ['hefei', 'jianye', 'lujiang']);
+  assert.deepEqual(state.game.cities.sanjiangkou.water, [], '取消越过柴桑与合肥的水路捷径');
+  assert.ok(!state.game.cities.shouchun.neighbors.includes('hefei'), '寿春经庐江接合肥');
+  assert.ok(!state.game.cities.lujiang.neighbors.includes('jianye'), '庐江经濡须口至建业');
+  assert.ok(!state.game.cities.changsha.neighbors.includes('chaisang'), '长沙不得越过三江口直连柴桑');
+  assert.deepEqual([...state.game.cities.sanjiangkou.neighbors].sort(), ['chaisang', 'changsha', 'jiangxia']);
+  assert.deepEqual([...state.game.cities.longbian.neighbors].sort(), ['lingling', 'weixian'], '交趾西接建宁、东接零陵');
+  assert.deepEqual([...state.game.cities.guiyang.neighbors].sort(), ['changsha', 'lingling'], '桂阳经零陵接交趾');
+  assert.ok(state.game.cities.weixian.neighbors.includes('longbian'), '建宁接通南部走廊');
   const visited = new Set<string>();
   const pending = [cities[0].id];
   for (const id of pending) {
@@ -65,11 +76,15 @@ for (const scenario of ['classic', 'heroes'] as const) {
       const a = hexPixel(state.cityHex[from]), b = hexPixel(state.cityHex[to]);
       const dx = b.x - a.x, dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
-      if (Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) < 2 * Math.sqrt(3) * HEX_SIZE) {
+      const length = Math.hypot(dx, dy);
+      const before = Math.hypot(p.x - a.x, p.y - a.y), after = Math.hypot(p.x - b.x, p.y - b.y);
+      // 除穿城净距外，还拦截中间有据点、分段仅增加少量路程的长捷径
+      const skipsCity = Math.max(before, after) < length * .85 && before + after < length * 1.12;
+      if (skipsCity || Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy) < 2 * Math.sqrt(3) * HEX_SIZE) {
         near.push(`${city.name}附近：${state.game.cities[from].name}—${state.game.cities[to].name}`);
       }
     }
   }
   console.log(`${scenario}: ${cities.length} 个据点、${edges.size} 条陆路，端点、连通性与逐点道路检查通过`);
-  assert.deepEqual(near, [], '直连道路不得从中间城池两格内掠过');
+  assert.deepEqual(near, [], '直连道路不得穿城或绕过沿途据点');
 }

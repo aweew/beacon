@@ -427,9 +427,10 @@ const CITY_SEEDS: CitySeed[] = [
 const EDGE_PAIRS: [string, string][] = [
   // 名城主干：精简支点后接续道路，巴蜀经梓潼与白帝城出入
   ['beihai', 'xiaopei'],
-  ['changsha', 'chaisang'],
+  ['changsha', 'sanjiangkou'],
   ['lingling', 'longbian'],
-  ['guiyang', 'longbian'],
+  ['lingling', 'guiyang'],
+  ['weixian', 'longbian'],
   ['tianshui', 'wuwei'],
   ['jiange', 'zitong'],
   ['zitong', 'chengdu'],
@@ -441,7 +442,7 @@ const EDGE_PAIRS: [string, string][] = [
   ['nanpi', 'beihai'],
   ['chenliu', 'xuchang'],
   ['chenliu', 'guandu'],
-  ['jingxing', 'luoyang'],
+  ['hangu', 'jingxing'],
   ['puyang', 'xiaopei'],
   ['xuchang', 'luoyang'],
   ['xuchang', 'guandu'],
@@ -450,10 +451,10 @@ const EDGE_PAIRS: [string, string][] = [
   ['zhuo', 'guandu'],
   ['xuchang', 'wancheng'],
   ['chencang', 'tianshui'],
-  ['changan', 'hangu'],
+  ['hongnong', 'hangu'],
   ['hangu', 'luoyang'],
-  ['luoyang', 'wuguan'],
-  ['wuguan', 'wancheng'],
+  ['hongnong', 'wuguan'],
+  ['wuguan', 'xinye'],
   ['wancheng', 'xiangyang'],
   ['wancheng', 'xinye'],
   ['xinye', 'xiangyang'],
@@ -468,13 +469,13 @@ const EDGE_PAIRS: [string, string][] = [
   ['xiaopei', 'xiapi'],
   ['xiapi', 'jianye'],
   ['shouchun', 'jianye'],
-  ['shouchun', 'hefei'],
-  ['hefei', 'jianye'],
+  ['lujiang', 'hefei'],
+  ['hefei', 'jingkou'],
   ['jianye', 'wu'],
   ['lujiang', 'jingkou'],
   // ----- 扩充：幽燕辽东 -----
   ['zhuoxian', 'jinyang'],
-  ['zhuoxian', 'xiangping'],
+  ['jixian', 'xiangping'],
   // ----- 扩充：荆南四郡、岭南 -----
   ['changsha', 'guiyang'],
   ['changsha', 'wuling'],
@@ -490,8 +491,9 @@ const EDGE_PAIRS: [string, string][] = [
   ['jiangxia', 'shouchun'],
   ['jiangxia', 'sanjiangkou'],
   ['sanjiangkou', 'chaisang'],
+  ['chaisang', 'hefei'],
   ['shouchun', 'lujiang'],
-  ['lujiang', 'jianye'],
+  ['jingkou', 'jianye'],
   // ----- 扩充：南中 -----
   ['chengdu', 'weixian'],
   // ----- 扩充：西面（关中通道） -----
@@ -518,17 +520,16 @@ const EDGE_PAIRS: [string, string][] = [
   ['langzhong', 'jiangzhou'],
 ];
 
-// 海水路：港口之间可水行奇袭（渲染为曲线水程）
-const WATER_EDGES: [string, string][] = [
-  ['sanjiangkou', 'jingkou'],
-];
+// 独立水路须逐据点接续，暂不设置跨越柴桑、合肥的港口捷径
+const WATER_EDGES: [string, string][] = [];
 
 /** 道路地形配表（地理抽象）：key 为两城 id 排序后以 | 相连；水路恒为「水路」，不在此表 */
 const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['beihai', 'xiaopei', 'plain'], // 北海通小沛
-  ['changsha', 'chaisang', 'hill'], // 长沙通柴桑
+  ['changsha', 'sanjiangkou', 'river'], // 长沙经三江口接柴桑，不跨据点直连
   ['lingling', 'longbian', 'mountain'], // 岭南通交趾的战略抽象通道
-  ['guiyang', 'longbian', 'mountain'], // 桂阳通交趾的战略抽象通道
+  ['lingling', 'guiyang', 'forest'], // 按相邻据点接续
+  ['weixian', 'longbian', 'mountain'], // 按相邻据点接续
   ['tianshui', 'wuwei', 'grass'], // 西凉与陇右
   ['jiange', 'zitong', 'mountain'], // 剑阁南下梓潼
   ['zitong', 'chengdu', 'plain'], // 梓潼入成都平原
@@ -543,7 +544,7 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   // 豫州、司隶：中原四达；函谷、武关扼险，入关之道皆山
   ['chenliu', 'xuchang', 'plain'],
   ['chenliu', 'guandu', 'plain'], // 陈留南接官渡，中原平野
-  ['jingxing', 'luoyang', 'hill'],
+  ['hangu', 'jingxing', 'hill'], // 按相邻据点接续
   ['puyang', 'xiaopei', 'plain'], // 濮阳东出小沛，鲁豫平野
   ['xuchang', 'luoyang', 'plain'],
   ['xuchang', 'guandu', 'plain'],
@@ -552,10 +553,10 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['zhuo', 'guandu', 'plain'], // 邺南趋官渡，河朔平野
   ['xuchang', 'wancheng', 'plain'],
   ['chencang', 'tianshui', 'grass'], // 长安经陈仓通陇右
-  ['changan', 'hangu', 'plain'], // 渭道通达
+  ['hongnong', 'hangu', 'mountain'], // 按相邻据点接续
   ['hangu', 'luoyang', 'mountain'],
-  ['luoyang', 'wuguan', 'mountain'],
-  ['wuguan', 'wancheng', 'mountain'],
+  ['hongnong', 'wuguan', 'mountain'], // 按相邻据点接续
+  ['wuguan', 'xinye', 'hill'], // 按相邻据点接续
   // 荆襄：宛郢平原，江陵、江夏、襄阳皆江滨
   ['wancheng', 'xiangyang', 'plain'],
   ['wancheng', 'xinye', 'plain'],
@@ -573,13 +574,13 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['xiaopei', 'xiapi', 'plain'],
   ['xiapi', 'jianye', 'river'], // 逾淮而南
   ['shouchun', 'jianye', 'river'], // 渡江
-  ['shouchun', 'hefei', 'plain'],
-  ['hefei', 'jianye', 'plain'],
+  ['lujiang', 'hefei', 'plain'],
+  ['hefei', 'jingkou', 'river'],
   ['jianye', 'wu', 'plain'],
   ['lujiang', 'jingkou', 'river'], // 濡须口江津
   // 扩充：幽燕辽东——燕山、辽西走廊
   ['zhuoxian', 'jinyang', 'mountain'], // 出蓟北度太行之阻，山险
-  ['zhuoxian', 'xiangping', 'plain'], // 辽西走廊车马可行
+  ['jixian', 'xiangping', 'plain'], // 按相邻据点接续
   // 扩充：荆南四郡、岭南——湘南林泽、南岭之险
   ['changsha', 'guiyang', 'forest'], // 湘东南林野深阻
   ['changsha', 'wuling', 'forest'], // 洞庭之阻林野
@@ -604,8 +605,9 @@ const EDGE_TERRAIN_SEEDS: [string, string, TerrainId][] = [
   ['jiangxia', 'shouchun', 'hill'], // 江夏北出大别山，趋寿春
   ['jiangxia', 'sanjiangkou', 'river'], // 樊口三江之会
   ['sanjiangkou', 'chaisang', 'river'], // 循江而东，直至柴桑
+  ['chaisang', 'hefei', 'river'], // 江淮逐城接续，经合肥至濡须口
   ['shouchun', 'lujiang', 'plain'], // 淮河南逾庐江，陂湖相间的
-  ['lujiang', 'jianye', 'plain'], // 庐江至建业，陵坡官道
+  ['jingkou', 'jianye', 'river'], // 濡须口渡江接建业
   // 补入要冲：幽蓟平原、河朔官道、淮泗、中原、蜀道与岭南
   ['zhuoxian', 'jixian', 'plain'], // 幽州治所，燕山南麓官道
   ['zhuo', 'julu', 'plain'], // 邺北趋巨鹿，河北平野

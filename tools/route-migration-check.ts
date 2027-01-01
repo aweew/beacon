@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { createTacticalGame, deployTiles } from '../src/core/tactical/world';
+import { createTacticalGame, deployTiles, migrateLegacyRoutes } from '../src/core/tactical/world';
 import { deserialize, serialize } from '../src/core/tactical/state';
 import { routeTileKeys } from '../src/core/tactical/routes';
 import { hexKey, terrainCost } from '../src/core/tactical/grid';
 import { applyCommand } from '../src/core/tactical/commands';
 
-for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['original', 'jiangling'] as const) {
+for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['original', 'jiangling', 'jianghuai', 'jianghuai-direct', 'changsha', 'regional'] as const) {
   const expected = createTacticalGame(42, scenario);
   const city = expected.game.cities.xuchang;
   const officer = Object.values(expected.game.generals).find(g => g.cityId === city.id && g.faction === city.owner && !g.acted)!;
@@ -16,12 +16,14 @@ for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['or
   assert.ok(deployed.ok, deployed.message);
   const legacy = deployed.state;
   const before = { turn: legacy.turn, rng: legacy.game.rng.snapshot(), cities: legacy.cityHex, resources: Object.values(legacy.game.cities).map(c => [c.id, c.owner, c.gold, c.food, c.garrison]) };
-  const oldEdges = layout === 'original'
+  const oldEdges = layout === 'regional' ? [['guiyang', 'longbian'], ['zhuoxian', 'xiangping'], ['changan', 'hangu'], ['luoyang', 'wuguan'], ['wuguan', 'wancheng'], ['jingxing', 'luoyang']] : layout === 'changsha' ? [['changsha', 'chaisang']] : layout === 'original'
     ? [['jiangxia', 'gongan'], ['changan', 'tianshui'], ['gongan', 'changsha']]
-    : [['jiangling', 'gongan']];
-  const addedEdges = layout === 'original'
+    : layout === 'jiangling' ? [['jiangling', 'gongan']] : layout === 'jianghuai' ? [['hefei', 'jianye'], ['lujiang', 'jianye'], ['shouchun', 'hefei'], ['sanjiangkou', 'jingkou']]
+      : [['chaisang', 'jingkou'], ['shouchun', 'hefei'], ['sanjiangkou', 'jingkou']];
+  const addedEdges = layout === 'regional' ? [['lingling', 'guiyang'], ['weixian', 'longbian'], ['jixian', 'xiangping'], ['hongnong', 'hangu'], ['hongnong', 'wuguan'], ['wuguan', 'xinye'], ['hangu', 'jingxing']] : layout === 'changsha' ? [['changsha', 'sanjiangkou']] : layout === 'original'
     ? [['jiangzhou', 'gongan'], ['chencang', 'tianshui'], ['gongan', 'wuling']]
-    : [['jiangzhou', 'gongan']];
+    : layout === 'jiangling' ? [['jiangzhou', 'gongan']] : layout === 'jianghuai' ? [['hefei', 'jingkou'], ['jingkou', 'jianye'], ['chaisang', 'hefei'], ['lujiang', 'hefei']]
+      : [['chaisang', 'hefei'], ['lujiang', 'hefei']];
   for (const [from, to] of addedEdges) {
     legacy.game.cities[from].neighbors = legacy.game.cities[from].neighbors.filter(id => id !== to);
     legacy.game.cities[to].neighbors = legacy.game.cities[to].neighbors.filter(id => id !== from);
@@ -29,6 +31,14 @@ for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['or
   for (const [from, to] of oldEdges) {
     legacy.game.cities[from].neighbors.push(to);
     legacy.game.cities[to].neighbors.push(from);
+  }
+  if (layout.startsWith('jianghuai')) {
+    legacy.game.cities.sanjiangkou.water = ['jingkou'];
+    legacy.game.cities.jingkou.water = ['sanjiangkou'];
+    for (const key of routeTileKeys(legacy.cityHex.sanjiangkou, legacy.cityHex.jingkou)) {
+      const tile = legacy.tiles[key];
+      if (!tile.cityId) tile.ground = 'water';
+    }
   }
   for (const tile of Object.values(legacy.tiles)) {
     delete tile.road;
@@ -60,6 +70,14 @@ for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['or
   for (const city of Object.values(expected.game.cities)) {
     assert.deepEqual([...restored.game.cities[city.id].neighbors].sort(), [...city.neighbors].sort(), `${city.name} 旧档分段路线与新局一致`);
   }
+  for (const city of Object.values(expected.game.cities)) {
+    assert.deepEqual(restored.game.cities[city.id].water, city.water, '旧水路邻接同步');
+  }
+  if (layout.startsWith('jianghuai')) {
+    for (const key of routeTileKeys(legacy.cityHex.sanjiangkou, legacy.cityHex.jingkou)) {
+      assert.equal(restored.tiles[key].ground, expected.tiles[key].ground, '撤销人工水格并保留天然河道');
+    }
+  }
   for (const tile of obsolete) {
     assert.ok(!restored.tiles[hexKey(tile)].road, '移除旧路地格加速');
     assert.ok(!restored.tiles[hexKey(tile)].bridge, '移除旧路桥格');
@@ -77,4 +95,29 @@ for (const scenario of ['classic', 'heroes'] as const) for (const layout of ['or
   assert.deepEqual({ turn: restored.turn, rng: restored.game.rng.snapshot(), cities: restored.cityHex, resources: Object.values(restored.game.cities).map(c => [c.id, c.owner, c.gold, c.food, c.garrison]) }, before);
   assert.equal(serialize(deserialize(serialize(restored))), serialize(restored), '重复读档不再次迁移');
   console.log(`${scenario}/${layout}: 旧路线迁移、道路同步、撤桥安置、战局守恒和重复读档通过`);
+}
+
+// 舟师原本停在旧捷径的人工水格上，撤销水格后必须安置回可通行水域
+{
+  const state = createTacticalGame(42);
+  const keys = [...routeTileKeys(state.cityHex.sanjiangkou, state.cityHex.jingkou)];
+  const start = keys.map(key => state.tiles[key]).find(tile => !tile.cityId && tile.ground !== 'water')!;
+  state.armies.ship = { id: 'ship', q: start.q, r: start.r, faction: 'cao', officers: [], troops: 1000,
+    food: 60, weapon: 'ship', home: 'xuchang', mp: 4, energy: 100, morale: 80, hungry: 0,
+    disrupted: 0, immunity: 0, routed: 0, ap: true, counter: false };
+  for (const [a, b] of [['sanjiangkou', 'jingkou'], ['jingkou', 'sanjiangkou']]) {
+    state.game.cities[a].neighbors.push(b);
+    state.game.cities[a].water.push(b);
+  }
+  for (const key of keys) {
+    const tile = state.tiles[key];
+    if (!tile.cityId) { tile.ground = 'water'; tile.road = true; tile.bridge = true; }
+  }
+  migrateLegacyRoutes(state);
+  const ship = state.armies.ship;
+  assert.notEqual(hexKey(ship), hexKey(start), '舟师离开已撤销人工水格');
+  assert.ok(Number.isFinite(terrainCost(state.tiles[hexKey(ship)], ship)), '舟师安置在可通行地格');
+  assert.equal(ship.troops, 1000);
+  assert.equal(ship.food, 60);
+  console.log('撤销水路后舟师安置与兵粮保留通过');
 }
