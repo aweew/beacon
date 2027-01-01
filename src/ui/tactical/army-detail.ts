@@ -1,4 +1,7 @@
-import { armyName } from '../../core/tactical/combat';
+import { SKILLS } from '../../core/skills';
+import { weaponAptitude } from '../../core/tactical/aptitude';
+import { monthlyArmyFood } from '../../core/tactical/turn';
+import { armyRange, armyName, combatStats } from '../../core/tactical/combat';
 import { WEAPONS, type Army, type TacticalState } from '../../core/tactical/types';
 import { armyScene } from '../art/atlas';
 import { icon } from '../icons';
@@ -19,27 +22,36 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
   const status = routed ? '溃退' : army.ap ? '可行动' : '已行动';
   const meters = [['士气', army.morale, 'flag'], ['气力', army.energy, 'energy']] as const;
   const leader = game.generals[army.officers[0]];
-  const officers = army.officers.slice(1).map((id, index) => {
+  const monthlyFood = monthlyArmyFood(state, army);
+  const days = monthlyFood > 0 ? Math.floor(Math.max(0, army.food) * 30 / monthlyFood) : null;
+  const team = army.officers.map(id => game.generals[id]).filter(Boolean);
+  const aptitude = weaponAptitude(team, army.weapon);
+  const attributes = leader && team.length === army.officers.length ? combatStats(state, army) : null;
+  const officers = army.officers.slice(1, 3).map((id, index) => {
     const general = game.generals[id];
-    return `<div>${general ? avatarHTML(general, faction.color, 36, '', undefined, { art: true }) : ''}<span>${['副将', '军师'][index] ?? '随军武将'}</span><strong>${escapeHtml(general?.name ?? '未配置')}</strong></div>`;
+    return general ? `<span>${['副将', '军师'][index]} <strong>${escapeHtml(general.name)}</strong></span>` : '';
   }).join('');
+  const skills = [...new Set(team.flatMap((general, index) => general.skills.filter(id => {
+    const seat = SKILLS[id]?.seat;
+    return seat === 'any' || (seat === 'warrior' && index < 2) || (seat === 'strategist' && index === 2);
+  })))].map(id => SKILLS[id]).filter(Boolean);
   return `<article class="art-general-profile tac-army-profile" style="--general-faction:${escapeHtml(faction.color)}">
   <aside class="art-general-portrait">
     <div class="art-general-portrait-frame">${leader ? avatarHTML(leader, faction.color, 120, '', undefined, { art: true }) : armyScene(army.weapon, faction.color)}</div>
-    <div class="tac-army-leader">主将<strong>${escapeHtml(leader?.name ?? '未配置')}</strong></div>
   </aside>
   <div class="art-general-record">
   <header class="art-general-identity">
-    <div class="art-general-name-row"><h1>${escapeHtml(armyName(state, army))}</h1></div>
-    <div class="art-general-tags"><span class="art-general-role${ours ? ' is-friendly' : ''}">${ours ? '己方' : '敌方'}</span>${icon('flag')}${escapeHtml(faction.name)}</div>
+    <div class="art-general-name-row"><span class="tac-army-allegiance">${ours ? '己方' : '敌方'}</span><h1>${escapeHtml(armyName(state, army))}</h1></div>
+    <div class="tac-army-readiness"><span class="tac-army-action${routed ? ' is-routed' : ''}">${icon(routed ? 'flag' : army.ap ? 'attack' : 'hourglass')}${status}</span></div>
   </header>
-  <div class="tac-army-weapon-line"><strong>${weapon.name}</strong>${weapon.tactic}</div>
+  <div class="tac-army-weapon-line"><strong>${weapon.name}${aptitude ? `[${aptitude}]` : ''}</strong><span class="tac-army-tactic">${weapon.tactic}</span>${weapon.max > 1 ? `<span>射程 ${weapon.min}–${armyRange(state, army)} 格</span>` : ''}${army.ap && !routed ? `<span>移动 ${army.mp}</span>` : ''}</div>
   <dl class="tac-army-stats">
     <div><dt>${icon('troops')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
-    <div><dt>${icon('grain')}携粮</dt><dd>${army.food.toLocaleString()}</dd></div>
+    <div class="tac-army-food${monthlyFood > 0 && army.food < monthlyFood ? ' is-routed' : ''}"><dt>${icon('grain')}粮草</dt><dd><strong>${days === null ? '无需耗粮' : `${days} 天`}</strong></dd></div>
   </dl>
-  <div class="tac-army-meters">${meters.map(([label, value, symbol]) => `<div class="tac-army-meter${label === '士气' && routed ? ' is-routed' : ''}"><div><span>${icon(symbol)}${label}</span><strong>${value}<small> / 100</small></strong></div><meter min="0" max="100" value="${Math.max(0, Math.min(100, value))}" aria-label="${label}">${value} / 100</meter></div>`).join('')}</div>
-  <div class="tac-army-readiness"><span>${icon('route')}剩余移动力 <strong>${army.mp}</strong></span><span class="tac-army-action${routed ? ' is-routed' : ''}">${icon(routed ? 'flag' : army.ap ? 'attack' : 'hourglass')}${status}</span></div>
-  ${officers ? `<section class="tac-army-officers" aria-label="随军武将">${officers}</section>` : ''}
+  <div class="tac-army-meters">${meters.map(([label, value, symbol]) => `<div class="tac-army-meter${label === '士气' && routed ? ' is-routed' : ''}"><div><span>${icon(symbol)}${label}</span><strong>${value}</strong></div><meter min="0" max="100" value="${Math.max(0, Math.min(100, value))}" aria-label="${label}">${value} / 100</meter></div>`).join('')}</div>
+  ${attributes ? `<dl class="tac-army-abilities" aria-label="部队战斗属性">${([['lead', '统率'], ['war', '武力'], ['int', '智力']] as const).map(([key, label]) => `<div><dt>${label}</dt><dd>${Math.round(attributes[key] * 10) / 10}</dd></div>`).join('')}</dl>` : ''}
+  ${officers ? `<section class="tac-army-roster" aria-label="随军武将">${officers}</section>` : ''}
+  ${skills.length ? `<section class="tac-army-skills" aria-label="部队特技">${skills.map(skill => `<details class="tac-army-skill"${skills.length === 1 ? ' open' : ''}><summary>${icon('book')}<strong>${escapeHtml(skill.name)}</strong></summary><p>${escapeHtml(skill.desc)}</p></details>`).join('')}</section>` : ''}
   </div></article>`;
 };

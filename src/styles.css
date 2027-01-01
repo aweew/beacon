@@ -2862,5 +2862,9 @@ html, body { overscroll-behavior: none; }
 /* 仅正文渲染器生成；不增加字号、字重、留白或点击热区 */
 .entity-name { font-family: var(--font-ui); }
 .entity-name.entity-general { color: var(--entity-general); }
+.art-general-name-row h1 .entity-general,
+.discovery-heading h2 .entity-general,
+.action-reward-info h2 .entity-general,
+.hl-general h1 .entity-general { color: inherit; }
 .entity-name.entity-city { color: var(--entity-city); }
 .entity-name.entity-treasure { color: var(--entity-treasure); }

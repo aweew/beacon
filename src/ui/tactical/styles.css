@@ -483,59 +483,83 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 .tac-fx-label { font-size:13px; fill:#8a3b28; stroke:#f5efd9; stroke-width:3px; paint-order:stroke; }
 @media (prefers-reduced-motion:reduce) { .tac-act span { animation:none; } }
 
-/* 部队情报沿用武将档案的原画、题名和势力底色 */
+/* 部队档案：肖像与军情分区，复用原画和势力色 */
 .tactical-app .tac-dialog.art-profile-dialog.tac-army-dialog {
-  width: min(800px, 94vw);
-  --font-size-body: clamp(12px, 1.6vw, 14px);
+  width: min(820px, 94vw);
+  --font-size-body: 12px;
   overflow: auto;
 }
-.art-general-profile.tac-army-profile { grid-template-columns: 40% minmax(0, 1fr); }
-.tac-army-profile .art-general-portrait { min-height: 0; padding-top: 0; overflow: hidden; }
-.tac-army-profile .art-general-portrait-frame { width: min(100%, 84dvh); margin: auto; }
+.art-general-profile.tac-army-profile { grid-template-columns: 36% minmax(0, 1fr); }
+.tac-army-profile .art-general-portrait { min-height: 0; padding: 0; overflow: hidden; }
+.tac-army-profile .art-general-portrait-frame { width: min(116%, 84dvh); left: -8%; margin: 0; }
 .tac-army-scene { width: 100%; height: 100%; }
-.tac-army-leader {
-  position: relative; width: 100%; padding: 44px 8px 18px; text-align: center;
-  color: var(--gold); background: linear-gradient(transparent, var(--scene-shadow) 85%);
+.tac-army-profile .art-general-record {
+  min-height: min(360px, 82dvh); align-content: center; gap: 12px;
+  padding: 22px 34px 22px 20px; font-family: var(--font-ui); font-variant-numeric: tabular-nums;
 }
-.tac-army-leader strong { margin-left: 10px; color: var(--silk); font: 600 22px "Kaiti SC", STKaiti, KaiTi, serif; letter-spacing: .12em; }
-.tac-army-profile .art-general-record { min-height: min(352px, 81dvh); gap: clamp(12px, 3.5dvh, 22px); padding: 20px 42px 20px 16px; }
-.tac-army-profile .art-general-tags { gap: 6px; }
-.tac-army-profile .art-general-role.is-friendly { background: var(--art-pine); }
-.tac-army-profile .ui-icon { width: 16px; height: 16px; flex: none; color: var(--gold); }
-.tac-army-weapon-line, .tac-army-officers, .tac-army-officers > div,
-.tac-army-stats dt, .tac-army-meter span, .tac-army-readiness > span { display: flex; align-items: center; gap: 6px; }
-.tac-army-weapon-line strong { padding-right: 12px; margin-right: 6px; border-right: 1px solid var(--rule); color: var(--gold); }
-.tac-army-stats, .tac-army-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6%; margin: 0; }
-.tac-army-stats > div, .tac-army-meter > div, .tac-army-readiness {
-  display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: wrap;
+.tac-army-profile .art-general-identity {
+  justify-content: space-between; gap: 8px; padding: 0 0 10px; border: 0;
+  border-bottom: 1px solid var(--rule); background: none;
 }
-.tac-army-stats dd { margin: 0; font-size: 1.5em; font-weight: 600; }
-.tac-army-profile small { font-size: var(--font-size-body); font-weight: 400; color: #d4cebc; }
-.tac-army-stats small { margin-left: 4px; }
+.tac-army-profile .art-general-name-row { display: flex; align-items: center; gap: 10px; }
+.tac-army-allegiance { font-size: 10px; color: var(--gold); border: 1px solid var(--rule); padding: 2px 4px; }
+.tac-army-profile .ui-icon { width: 14px; height: 14px; flex: none; color: var(--gold); }
+.tac-army-weapon-line, .tac-army-stats dt, .tac-army-meter span, .tac-army-action { display: flex; align-items: center; gap: 6px; }
+.tac-army-weapon-line { flex-wrap: wrap; gap: 6px 12px; }
+.tac-army-weapon-line > strong { color: var(--gold); border: 1px solid var(--rule); padding: 3px 8px; font-weight: 500; }
+.tac-army-tactic { color: var(--silk); }
+.tac-army-stats, .tac-army-meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 0; }
+.tac-army-stats > div, .tac-army-meter > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.tac-army-stats { padding-top: 2px; }
+.tac-army-stats dt, .tac-army-meter span { color: #d4cebc; }
+.tac-army-stats dd { margin: 0; font-size: 25px; font-weight: 500; white-space: nowrap; }
+.tac-army-profile small { margin-left: 4px; font-size: 12px; font-weight: 400; color: #d4cebc; }
+.tac-army-food strong { color: #a7dfc4; font-size: 22px; font-weight: 500; }
+.tac-army-food.is-routed strong { color: inherit; }
+.tac-army-meter strong { font-size: 14px; font-weight: 500; }
 .tac-army-meter meter {
   --meter-color: #e2b96e;
-  display: block; appearance: none; width: 100%; height: 5px; margin-top: 8px; border: 0; background: #ffffff26;
+  display: block; appearance: none; width: 100%; height: 4px; margin-top: 7px; border: 0; background: #ffffff1a;
 }
 .tac-army-meter:nth-child(2) meter { --meter-color: #8ccbb7; }
 .tac-army-meter meter::-webkit-meter-bar { height: 100%; background: transparent; border: 0; border-radius: 0; }
 .tac-army-meter meter::-webkit-meter-optimum-value { background: var(--meter-color); }
 .tac-army-meter meter::-moz-meter-bar { background: var(--meter-color); }
-.tac-army-readiness, .tac-army-officers { padding-top: 12px; border-top: 1px solid var(--rule); }
-.tac-army-action { color: #a7dfc4; }
+.tac-army-action { color: #a7dfc4; font-size: 11px; padding: 3px 7px; background: #a7dfc40c; border: 1px solid #a7dfc42b; }
 .tac-army-profile .is-routed { color: #ffab94; }
-.tac-army-officers { flex-wrap: wrap; gap: 8px 20px; }
-.tac-army-officers span:not(.avatar) { color: var(--gold); }
-@media (max-height: 400px), (max-width: 720px) {
-  .tac-army-profile .art-general-record { gap: 10px; padding: 12px 36px 12px 8px; }
-  .art-general-profile.tac-army-profile { grid-template-columns: 34% minmax(0, 1fr); }
+.tac-army-abilities { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; padding: 10px 0; border-block: 1px solid var(--rule); }
+.tac-army-abilities > div { display: flex; align-items: baseline; justify-content: center; gap: 14px; }
+.tac-army-abilities > div + div { border-left: 1px solid var(--rule); }
+.tac-army-abilities dt { color: #d4cebc; font-size: 12px; }
+.tac-army-abilities dd { margin: 0; font-size: 22px; font-weight: 500; line-height: 1.2; }
+.tac-army-roster { display: flex; flex-wrap: wrap; gap: 6px 18px; color: #d4cebc; }
+.tac-army-roster strong { color: var(--silk); font-weight: 500; }
+.tac-army-skills { display: flex; align-items: start; flex-wrap: wrap; gap: 6px 12px; }
+.tac-army-skill { min-width: 0; }
+.tac-army-skill[open] { flex-basis: 100%; }
+.tac-army-skill summary { display: flex; align-items: center; gap: 6px; min-height: 28px; width: fit-content; padding: 0 8px; border: 1px solid var(--rule); cursor: pointer; list-style: none; color: var(--gold); }
+.tac-army-skill summary::-webkit-details-marker { display: none; }
+.tac-army-skill summary::after { content: '+'; margin-left: 6px; font-size: 14px; }
+.tac-army-skill[open] summary::after { content: '−'; }
+.tac-army-skill summary strong { font-weight: 500; }
+.tac-army-skill summary:focus-visible { outline: 1px solid var(--gold); outline-offset: 3px; }
+.tactical-app .tac-army-profile .tac-army-skill p { margin: 6px 0 0; padding-left: 8px; border-left: 2px solid var(--rule); color: #d4cebc; font-size: 12px; line-height: 1.5; }
+@media (max-height: 440px), (max-width: 720px) {
+  .tac-army-profile .art-general-record { gap: 10px; padding: 16px 36px 16px 16px; }
+  .tactical-app .tac-army-profile .art-general-name-row h1 { font-size: 24px; }
 }
-@media (max-width: 600px) {
+@media (max-height: 400px), (max-width: 720px) {
+  .art-general-profile.tac-army-profile { grid-template-columns: 32% minmax(0, 1fr); }
+  .tac-army-profile .art-general-record { gap: 8px; padding: 12px 34px 12px 12px; }
+  .tac-army-stats, .tac-army-meters { gap: 16px; }
+  .tac-army-abilities { padding-block: 8px; }
+  .tac-army-abilities > div { gap: 8px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
   .art-general-profile.tac-army-profile { grid-template-columns: 100%; }
-  .tac-army-profile .art-general-portrait { display: block; }
-  .tac-army-profile .art-general-portrait-frame { position: static; width: 100%; aspect-ratio: auto; mask-image: none; }
-  .tac-army-profile .art-general-portrait .avatar, .tac-army-scene { max-width: min(240px, 30dvh); margin: auto; aspect-ratio: 1; }
-  .tac-army-leader { position: absolute; inset: auto 0 0; padding-bottom: 10px; }
-  .tac-army-profile .art-general-record { min-height: 0; padding: 12px 16px 20px; gap: 16px; }
+  .tac-army-profile .art-general-portrait { display: block; height: 160px; }
+  .tac-army-profile .art-general-portrait-frame { width: 220px; left: calc(50% - 110px); }
+  .tac-army-profile .art-general-record { min-height: 0; padding: 12px 16px 20px; }
 }
 
 /* 开局选将：只滚动君主列表，横屏时仍可直接确认。 */
