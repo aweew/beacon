@@ -2,7 +2,8 @@ import { entityText } from '../entity-text';
 import type { TacticalState } from '../../core/tactical/types';
 import { escapeHtml } from '../labels';
 import { visibleEvents } from './event-log';
-import { monthScroll } from './season';
+import { monthlyArmyFood } from '../../core/tactical/turn';
+import { armyName } from '../../core/tactical/combat';
 
 /** 只保留月报需要的开局数值，不复制地形或影响核心结算 */
 export const captureTurnReport = (state: TacticalState, isResumed = false) => {
@@ -15,6 +16,8 @@ export const captureTurnReport = (state: TacticalState, isResumed = false) => {
     food: cities.reduce((sum, city) => sum + city.food, 0),
     troops: cities.reduce((sum, city) => sum + city.garrison + city.reserve, 0) + armies.reduce((sum, army) => sum + army.troops, 0),
     skill: state.realm.skill,
+    population: cities.reduce((sum, city) => sum + city.population, 0),
+    cityTroops: Object.fromEntries(cities.map(city => [city.id, city.garrison + city.reserve])),
     owners: Object.fromEntries(Object.values(state.game.cities).map(city => [city.id, city.owner])),
     events: [] as string[],
   };
@@ -28,51 +31,93 @@ export const collectTurnEvents = (report: TurnReport, before: readonly string[],
   report.events.push(...after.filter(message => !known.has(message)));
 };
 
-/** 月报展示真实净变化及本回合要闻；收成、换季合并展示，不另开横卷 */
+/** 将实际变动写为带符号的完整数值 */
+const signed = (value: number): string => `${value > 0 ? '+' : ''}${value.toLocaleString('zh-CN')}`;
+
+/** 回合战报只展示实际收支、归属变化和当前需要处理的军情 */
 export const renderTurnReport = (state: TacticalState, before: TurnReport): string => {
   const after = captureTurnReport(state);
-  const scroll = monthScroll(state.game);
-  const metrics = [['府库金钱', after.gold, before.gold], ['城储粮草', after.food, before.food],
-    ['我方总兵力', after.troops, before.troops], ['技巧值', after.skill, before.skill]] as const;
+  const events = [...new Set(visibleEvents(before.events).map(message => message
+    .replace(/^第 \d+ (?:回合|旬) · /, '')
+    .replace(/(?<!我方)(?:四月收金|十月收粮)(?:。|$)/g, '').trim()).filter(Boolean))];
+  const ledger = events.join('\n');
+  const income = ledger.match(/金钱收入 \+(\d+)，粮草收入 \+(\d+)；驻军实耗 (\d+) 粮，部队实耗 (\d+) 粮，缺粮 (\d+)；补给转运 (\d+)/);
+  const salary = ledger.match(/俸禄实付 (\d+) 金，欠俸 (\d+) 金；人口 ([+-]\d+) 人/);
+  const harvest = events.filter(message => /^我方(?:十月收粮|四月收金)/.test(message));
   const changes = Object.values(state.game.cities).filter(city => before.owners[city.id] !== city.owner).map(city => {
     const previous = before.owners[city.id];
     return `${city.name}：${previous ? state.game.factions[previous]?.name ?? previous : '无主'} → ${city.owner ? state.game.factions[city.owner]?.name ?? city.owner : '无主'}`;
   });
-  const events = [...new Set(visibleEvents(before.events).map(message => message
-    .replace(/^第 \d+ (?:回合|旬) · /, '')
-    .replace(/四月收金[。]?|十月收粮[。]?/g, '').trim())
-    .filter(message => message && !/月结，技巧值/.test(message)))];
-  const ownCities = Object.values(state.game.cities).filter(city => city.kind === 'city' && city.owner === state.game.playerFaction).length;
-  const forces = new Set(Object.values(state.game.cities).filter(city => city.owner).map(city => city.owner));
-  Object.values(state.armies).forEach(army => forces.add(army.faction));
-  return `<h1>天下大事</h1><div class="turn-report-date">${state.game.year} 年 · ${state.game.month} 月 · 敌军行动结束</div>
-    <div class="turn-report-body">
-      ${scroll ? `<p class="turn-report-season">${escapeHtml(scroll.note)}</p>` : ''}
-      <section><h2>我方月结</h2><dl class="turn-report-metrics">${metrics.map(([label, value, previous]) => {
-        const delta = value - previous;
-        return `<div><dt>${label}</dt><dd>${value.toLocaleString('zh-CN')}<span>${delta > 0 ? '+' : ''}${delta.toLocaleString('zh-CN')}</span></dd></div>`;
-      }).join('')}</dl><p class="turn-report-note">${before.isResumed ? '从敌军阶段存档恢复，仅统计恢复后的变化与要闻。' : '与结束回合前相比的净变化。'}含收成、俸禄、耗粮、补给、战损和据点得失；城储粮草不含部队携粮。</p></section>
-      <section><h2>天下局势</h2><p>现存 ${forces.size} 方势力 · 我方据有 ${ownCities} 座城池</p>
-        ${changes.length ? `<ul>${changes.map(text => `<li>${entityText(text)}</li>`).join('')}</ul>` : '<p class="turn-report-note">本回合城池、关隘与港口归属未变。</p>'}</section>
-      <section><h2>本回合要闻${events.length ? ` · ${events.length}` : ''}</h2>${events.length
-        ? `<ul>${events.map(text => `<li>${entityText(text)}</li>`).join('')}</ul>`
-        : '<p class="turn-report-note">本回合暂无新增军情与人物消息。</p>'}</section>
-    </div><footer class="turn-report-hint">5 秒后自动收卷 · 点击任意位置关闭</footer>`;
+  const alerts: string[] = [];
+  for (const city of Object.values(state.game.cities).filter(city => city.owner === state.game.playerFaction)) {
+    if (city.food === 0 && city.garrison + city.reserve > 0) {
+      const lost = before.owners[city.id] === city.owner ? (before.cityTroops[city.id] ?? 0) - city.garrison - city.reserve : 0;
+      alerts.push(`${city.name}粮仓已空${lost > 0 ? `，本回合驻兵净减 ${lost} 人` : `，驻兵 ${city.garrison + city.reserve} 人`}，需补充粮草`);
+    }
+  }
+  for (const army of Object.values(state.armies).filter(army => army.faction === state.game.playerFaction)) {
+    const need = monthlyArmyFood(state, army);
+    if (need > 0 && army.food < need) alerts.push(`${armyName(state, army)}携粮 ${army.food}，不足一月所需 ${need}，需接通粮道`);
+  }
+  if (salary && +salary[2] > 0) alerts.push(`本月欠俸 ${salary[2]} 金，需补充府库以稳定军心`);
+  const news = events.filter(message => !/^我方(?:月结|十月收粮|四月收金)/.test(message)
+    && !/月结，技巧值|烽火未息|逐鹿方长/.test(message));
+  const metrics = [
+    { label: '金钱', delta: after.gold - before.gold, total: after.gold, detail: income && salary ? `收入 ${income[1]} · 俸禄实付 ${salary[1]}` : '府库净变化' },
+    { label: '城储粮草', delta: after.food - before.food, total: after.food, detail: income ? `入粮 ${income[2]} · 驻军耗粮 ${income[3]}` : '城储净变化' },
+    { label: '总兵力', delta: after.troops - before.troops, total: after.troops, detail: '含驻军、民兵与在外部队' },
+    { label: '人口', delta: after.population - before.population, total: after.population, detail: salary ? `自然增长 ${signed(+salary[3])}` : '所辖人口净变化' },
+  ];
+  const notes = [
+    income && +income[4] > 0 ? `在外部队耗粮 ${income[4]}` : '',
+    income && +income[6] > 0 ? `补给转运 ${income[6]}（转入部队携粮）` : '',
+    after.skill !== before.skill ? `技巧 ${signed(after.skill - before.skill)}` : '',
+  ].filter(Boolean);
+  return `<div class="turn-report-painting" aria-hidden="true"></div>
+    <header class="turn-report-heading"><span class="turn-report-date">${state.game.year} 年 · ${state.game.month} 月</span><h1>天下大事</h1><span class="turn-report-seal" aria-hidden="true">军报</span></header>
+    <div class="turn-report-body" tabindex="0" aria-label="本月战报内容">
+      <section class="turn-report-account"><h2>本月收支<span>较回合结束前</span></h2>
+        <dl class="turn-report-metrics">${metrics.map(metric => `<div><dt>${metric.label}</dt><dd class="${metric.delta < 0 ? 'is-loss' : ''}">${signed(metric.delta)}<small>现有 ${metric.total.toLocaleString('zh-CN')}</small></dd><p>${metric.detail}</p></div>`).join('')}</dl>
+        ${notes.length ? `<p class="turn-report-note">${escapeHtml(notes.join(' · '))}</p>` : ''}
+        ${harvest.length ? `<div class="turn-report-harvest">${harvest.map(text => `<p>${entityText(text.replace(/^我方/, ''))}</p>`).join('')}</div>` : ''}
+        ${before.isResumed ? '<p class="turn-report-note">仅统计恢复后的变化</p>' : ''}
+      </section>
+      ${alerts.length || changes.length || news.length ? `<section class="turn-report-dispatch">
+        ${alerts.length ? `<h2 class="turn-report-urgent">急务 · ${alerts.length}</h2><ul class="turn-report-alerts">${alerts.map(text => `<li>${entityText(text)}</li>`).join('')}</ul>` : ''}
+        ${changes.length ? `<h2>城池易手</h2><ul>${changes.map(text => `<li>${entityText(text)}</li>`).join('')}</ul>` : ''}
+        ${news.length ? `<h2>军情纪要</h2><ul>${news.map(text => `<li>${entityText(text)}</li>`).join('')}</ul>` : ''}
+      </section>` : ''}
+    </div><footer class="tac-dialog-actions turn-report-actions"><span>阅毕收卷 · Esc 关闭</span><button class="tac-primary" data-close-report>继续行军</button></footer>`;
 };
 
-/** 展开月结画卷；点击任意位置只收卷，避免误触底层军令，返回生命周期清理函数 */
+/** 展开月结画卷，显式收卷或点卷外关闭；阅读和滚动不会误触底层军令 */
 export const mountTurnReport = (root: HTMLElement, state: TacticalState, report: TurnReport): (() => void) => {
   const document = root.ownerDocument;
   const banner = document.createElement('aside');
   banner.className = 'turn-report';
-  banner.setAttribute('role', 'status');
+  banner.setAttribute('role', 'dialog');
+  banner.setAttribute('aria-modal', 'true');
+  const previousFocus = document.activeElement as HTMLElement | null;
   banner.setAttribute('aria-label', '天下大事');
   banner.innerHTML = renderTurnReport(state, report);
+  const reducedMotion = document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  const clouds = document.createElement('div');
+  clouds.className = 'turn-clouds';
+  clouds.setAttribute('aria-hidden', 'true');
+  clouds.innerHTML = '<i class="turn-cloud-bank turn-cloud-left"></i><i class="turn-cloud-bank turn-cloud-right"></i><i class="turn-cloud-wisp"></i>';
+  if (!reducedMotion) {
+    root.append(clouds);
+    banner.classList.add('turn-report-after-clouds');
+  }
   root.append(banner);
+  banner.querySelector<HTMLElement>('.turn-report-body')?.focus({ preventScroll: true });
+  const cloudTimer = setTimeout(() => clouds.remove(), 1200);
   /** 收卷时同时释放计时器和全局监听 */
   const close = (): void => {
-    clearTimeout(timer);
+    clearTimeout(cloudTimer);
+    clouds.remove();
     banner.remove();
+    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     document.removeEventListener('click', dismiss, true);
     document.removeEventListener('pointerdown', blockPointer, true);
     document.removeEventListener('keydown', handleKey, true);
@@ -83,13 +128,20 @@ export const mountTurnReport = (root: HTMLElement, state: TacticalState, report:
   const dismiss = (event: Event): void => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    close();
+    const target = event.target;
+    if (event.type === 'keydown' || !(target instanceof document.defaultView!.Element) || !banner.contains(target) || target.closest('[data-close-report]')) close();
   };
   /** 支持键盘提前收卷 */
   const handleKey = (event: KeyboardEvent): void => {
+    event.stopImmediatePropagation();
     if (event.key === 'Escape') dismiss(event);
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const body = banner.querySelector<HTMLElement>('.turn-report-body')!;
+      const button = banner.querySelector<HTMLElement>('[data-close-report]')!;
+      (document.activeElement === button ? body : button).focus({ preventScroll: true });
+    }
   };
-  const timer = setTimeout(close, 5000);
   document.addEventListener('click', dismiss, true);
   document.addEventListener('pointerdown', blockPointer, true);
   document.addEventListener('keydown', handleKey, true);

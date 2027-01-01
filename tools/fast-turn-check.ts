@@ -59,8 +59,8 @@ try {
   assert.ok(summary.length > 0, '末条反馈可为月结或本月访客消息');
   assert.equal(root.querySelector('.turn-report h1')?.textContent, '天下大事');
   assert.equal(document.querySelector('.turn-banner'), null);
-  assert.match(root.querySelector('.turn-report')!.textContent!, /我方月结/);
-  root.querySelector<HTMLElement>('.turn-report')!.click();
+  assert.match(root.querySelector('.turn-report')!.textContent!, /本月收支/);
+  root.querySelector<HTMLElement>('[data-close-report]')!.click();
   assert.equal(root.querySelector('.season-scroll'), null, '同季不播换季横卷');
   assert.equal(saves, 1);
   assert.equal(redraws, 1);
@@ -70,10 +70,8 @@ try {
   assert.deepEqual(JSON.parse(serialize(loadGame(window.localStorage)!)), expectedState, '自动档完整恢复本回合');
   console.log(`第 ${state.game.turnCount + 1} 回合 ${prepared.aiArmyIds.length} 项敌军行动，点击至结束 ${elapsed} ms（jsdom），存档与地图刷新各一次`);
   // 换季与收成归入同一月报，日常重绘不得重播。
-  for (const [month, , note] of [
-    [2, '春', '四月可多收金'], [3, '金', '四月收金'], [5, '夏', '夏日'],
-    [8, '秋', '十月可多收粮'], [9, '米', '十月收米'], [11, '冬', '冬日'], [12, '', '185 年'],
-  ] as const) {
+  for (const [month, note] of [[2, '本月收支'], [3, '四月收金'], [5, '本月收支'],
+    [8, '本月收支'], [9, '十月收粮'], [11, '本月收支'], [12, '185 年']] as const) {
     view.state = createTacticalGame(42);
     view.state.game.month = month;
     controller['render']();
@@ -90,7 +88,7 @@ try {
     controller['render']();
     assert.equal(root.querySelector('.turn-report'), banner);
     assert.equal(root.querySelectorAll('.turn-report').length, 1);
-    root.querySelector<HTMLElement>('.turn-report')!.click();
+    root.querySelector<HTMLElement>('[data-close-report]')!.click();
   }
 } finally {
   controller.destroy();
