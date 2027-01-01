@@ -29,7 +29,7 @@ const arena = (): TacticalState => {
   const s = deploy(copy());
   s.tiles = {};
   for (let q = 0; q < 12; q++) for (let r = 0; r < 10; r++) s.tiles[hexKey({ q, r })] = { q, r, ground: 'plain' };
-  const a = Object.values(s.armies)[0]; a.q = 3; a.r = 4; a.troops = 3000; a.morale = 80;
+  const a = Object.values(s.armies)[0]; a.mp = 4; a.q = 3; a.r = 4; a.troops = 3000; a.morale = 80;
   const g = Object.values(s.game.generals).find(g => g.faction && g.faction !== a.faction && !g.dead && !g.captive)!;
   g.cityId = null;
   const b: Army = { ...a, id: 'enemy', q: 4, r: 4, faction: g.faction!, officers: [g.id], home: 'wancheng' };
@@ -161,16 +161,16 @@ check('事件只提醒我方受袭，同一回合去重，第三方交火照常�
   s.messages = [];
   const player = s.game.playerFaction;
   s.game.playerFaction = Object.keys(s.game.factions).find(id => id !== player && id !== enemy.faction)!;
-  resolveAttack(s, enemy, mine, false);
+  enemy.ap = true; resolveAttack(s, enemy, mine, false);
   assert.ok(mine.troops < 3000 && enemy.troops < 3000);
   assert.deepEqual(s.messages, []);
   s.game.playerFaction = player;
-  resolveAttack(s, enemy, mine, false);
-  resolveAttack(s, enemy, mine, false);
+  enemy.ap = true; resolveAttack(s, enemy, mine, false);
+  enemy.ap = true; resolveAttack(s, enemy, mine, false);
   assert.equal(s.messages.length, 1);
   assert.match(s.messages[0], /队受袭$/);
   s.game.turnCount++;
-  resolveAttack(s, enemy, mine, false);
+  enemy.ap = true; resolveAttack(s, enemy, mine, false);
   assert.equal(s.messages.filter(m => m.endsWith('受袭')).length, 2);
 });
 check('兵临城下：开发与征兵减半，友军、远敌和溃军不影响', () => {
@@ -226,7 +226,7 @@ check('交互提示与规则一致：移动、攻击、入驻、待确认、更�
   // 走不到的远敌：亮出走近格；弩兵贴身射不了
   const s3 = arena();
   s3.game.month = 3;
-  const a3 = Object.values(s3.armies)[0];
+  const a3 = Object.values(s3.armies)[0]; a3.mp = 6;
   const b3 = s3.armies.enemy; b3.q = 8; b3.r = 4;
   assert.ok(attackHint(s3, a3, { q: 8, r: 4 }).includes('亮格'));
   const appr = approachHexes(s3, a3, { q: 8, r: 4 });
@@ -288,13 +288,14 @@ check('非法兵额、重复军令和重复武将无副作用', () => {
   const result = applyCommand(s, { type: 'deploy', cityId: 'xuchang', officers: [a.officers[0]], weapon: 'spear', troops: -1000, food: 50, at: a });
   assert.equal(result.ok, false); assert.equal(serialize(s), before);
 });
-check('冬季行军逐格向上取整，三月恢复，预览与扣点一致', () => {
+check('冬季只折减恢复总额，逐格费用与预览扣点一致', () => {
   const s = arena(), a = Object.values(s.armies)[0];
   delete s.armies.enemy;
   const at = { q: 5, r: 4 };
   for (const month of [10, 11, 12, 1, 2, 3]) {
     s.game.month = month;
-    const cost = month === 10 || month === 3 ? 2 : 4;
+    const cost = 2;
+    assert.equal(armyMp(s, a.faction, a.weapon, []), month === 10 || month === 3 ? 8 : 6);
     assert.equal(reachable(s, a).get(hexKey(at))?.cost, cost);
     assert.ok(!reachable(s, a, cost - 1).has(hexKey(at)));
     const moved = applyCommand(s, { type: 'army', armyId: a.id, action: 'move', at });
@@ -302,12 +303,12 @@ check('冬季行军逐格向上取整，三月恢复，预览与扣点一致', (
     assert.equal(moved.state.armies[a.id].mp, a.mp - cost);
   }
 });
-check('进入控制区耗尽MP；退出控制区额外消耗；敌占格不可走', () => {
+check('进入普通控制区加耗；退出加一；敌占格不可走', () => {
   const s = arena(), a = Object.values(s.armies)[0]; a.q = 1; a.r = 4;
   s.game.month = 3;
   const range = reachable(s, a);
   assert.equal(range.get('3,4')?.cost, a.mp); assert.equal(range.has('4,4'), false);
-  a.q = 3; assert.equal(reachable(s, a).get('2,4')?.cost, 3);
+  a.q = 3; assert.equal(reachable(s, a).get('2,4')?.cost, 2);
 });
 check('移动扣MP但保留攻击；占格与低水军适性须走桥', () => {
   const s = arena(), a = Object.values(s.armies)[0]; a.q = 1; a.r = 4;
@@ -340,7 +341,7 @@ check('遁走按平地耗力，连续穿越控制区，预览与分次移动一�
   assert.ok(leave.ok, leave.message);
   assert.equal(leave.state.armies[a.id].mp, a.mp - 3, '退出控制区没有额外消耗');
   s.game.month = 12;
-  assert.equal(reachable(s, a).get('2,4')?.cost, 2, '冬季仍按平地的冬季耗力');
+  assert.equal(reachable(s, a).get('2,4')?.cost, 1, '冬季逐格费用不变');
 });
 check('遁走遵守席位、水陆、障碍和城池边界', () => {
   const s = arena(), a = Object.values(s.armies)[0];
@@ -1064,7 +1065,7 @@ check('飞驰只在主将位免除脱离消耗，赤焰只引燃相邻可燃空�
   b.officers = ['zhangfei', 'zhaoyun', 'zhugeliang'];
   const cost = reachable(s, a).get('2,4')!.cost;
   a.officers = ['guanyu', 'lvbu', 'zhouyu'];
-  assert.equal(reachable(s, a).get('2,4')!.cost, cost + 2);
+  assert.equal(reachable(s, a).get('2,4')!.cost, cost + 1);
   s.tiles['5,4'].ground = 'water';
   s.tiles['4,5'].road = true;
   assert.equal(fireSpread(s, a, b).length, 3);

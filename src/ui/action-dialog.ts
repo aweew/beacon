@@ -145,12 +145,12 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
     const report = result.message.replace(/^第\s*\d+\s*(?:回合|旬)\s*·\s*/, '');
     dialog.querySelector('.action-report')!.innerHTML = `${hasRecruitChoice ? '' : `${result.ok ? '' : '<p class="action-result-title">未能成事</p>'}<p class="action-result">${formatActionResult(report)}</p>`}
       ${result.highlights.map(item => item.discoveryProfile ?? `<div class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${entityText(item.name)}</h2>${item.profile ?? ''}<p>${entityText(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${formatActionResult(stat)}</span>`).join('')}</div></div></div>`).join('')}
-      ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : ''}`;
+      ${hasRecruitChoice ? `<div class="action-result-actions"><button type="button" class="action-later">暂不登用</button>${result.highlights.filter(item => item.generalId).map(item => `<button type="button" class="action-enlist" data-enlist="${escapeHtml(item.generalId!)}">登用</button>`).join('')}</div>` : hasDiscoveryProfile ? '<footer class="action-result-actions tac-dialog-actions"><button type="button" class="action-dismiss tac-primary">知道了</button></footer>' : ''}`;
     if (hasDiscoveryProfile) {
       const actions = dialog.querySelector('.action-result-actions');
       if (actions) dialog.querySelector('.action-content')!.append(actions);
     }
-    if (hasRecruitChoice) {
+    if (hasRecruitChoice || hasDiscoveryProfile) {
       const heading = dialog.querySelector<HTMLElement>('.discovery-heading h2, .action-reward h2')!;
       // 登用有独立操作区，按实际内容定高，避免沿用过程画面的矮窗口
       dialog.style.removeProperty('height');
@@ -167,6 +167,7 @@ export const createActionDialog = (root: HTMLElement, scene: ActionScene, onClos
         result.onEnlist?.(id);
       });
     });
+    dialog.querySelector('.action-dismiss')?.addEventListener('click', event => { event.stopPropagation(); dismiss(); });
     dialog.querySelector('.action-later')?.addEventListener('click', event => { event.stopPropagation(); dismiss(); });
     dialog.querySelectorAll('.action-steps li').forEach(el => { el.className = 'done'; el.removeAttribute('aria-current'); });
     if (result.highlights.length) sfx.celebrate(result.highlights[0].kind);

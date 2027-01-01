@@ -3,7 +3,7 @@ import { hasDebuted } from '../general-origins';
 import { createNewGame, cityGenerals, commandCapOf, effStats } from '../engine';
 import { HAN, HUAI, MAP_HEIGHT, MAP_WIDTH, WEI, YANGTZE, YELLOW_RIVER, projectGeo } from '../geography';
 import { geographicGround, tileGeo } from './geography';
-import { HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
+import { canStopAt, HEX_SIZE, distance, hexKey, hexPixel, neighbors, pixelToHex, terrainCost } from './grid';
 import { isFacilityComplete, type Army, type Ground, type Hex, type TacticalState, type Tile, type Weapon } from './types';
 import { weaponAptitude } from './aptitude';
 export { weaponAptitude } from './aptitude';
@@ -136,7 +136,7 @@ const buildTacticalWorld = (game: GameState): Pick<TacticalState, 'width' | 'hei
 /** 从现有剧本建立独立战术存档；舆图是抽象网格，城市人物仍采用原剧本 */
 export const createTacticalGame = (seed = 1841213, scenario: ScenarioId = 'classic', playerFaction?: FactionId): TacticalState => {
   const game = createNewGame(seed, scenario, playerFaction);
-  const s: TacticalState = { version: 7, equipmentVersion: 1, facilityVersion: 1, arsenals: Object.fromEntries(Object.values(game.cities).map(c => [c.id, initialArsenal(c)])), revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
+  const s: TacticalState = { version: 7, mobilityVersion: 1, equipmentVersion: 1, facilityVersion: 1, arsenals: Object.fromEntries(Object.values(game.cities).map(c => [c.id, initialArsenal(c)])), revision: 0, game, armies: {}, facilities: {}, fires: {}, turn: 0, phase: 'player', aiIndex: 0, aiArmyIds: [], aiPrepared: false, nextId: 1, messages: [], claimedAwards: [], landless: 0, realm: { ap: 0, skill: 0, techs: [] }, ...buildTacticalWorld(game) };
   s.realm.ap = apMax(s);
   s.messages.push(scenario === 'heroes'
     ? '英雄集结：在野群英分批登场，可在对应势力的初始领地或活动地搜访。选城编队出征。'
@@ -263,10 +263,10 @@ export const migrateLegacyLayout = (legacy: TacticalState): TacticalState => {
 export const deployOfficers = (s: TacticalState, cityId: string) => cityGenerals(s.game, cityId).filter(g => !g.acted && hasDebuted(s.game, g) && g.faction === s.game.cities[cityId].owner && !Object.values(s.armies).some(a => a.officers.includes(g.id)));
 /** 寻找相邻合法出征点 */
 export const deployTiles = (s: TacticalState, cityId: string, weapon: Weapon): Hex[] => {
-  const mock = { weapon } as Army;
+  const mock = { weapon, faction: s.game.cities[cityId].owner } as Army;
   return neighbors(s.cityHex[cityId]).filter(h => {
     const t = s.tiles[hexKey(h)];
-    return t && !t.cityId && Number.isFinite(terrainCost(t, mock)) && !Object.values(s.armies).some(a => hexKey(a) === hexKey(h)) && !Object.values(s.facilities).some(f => hexKey(f) === hexKey(h) && f.kind === 'barrier' && isFacilityComplete(f));
+    return t && !t.cityId && Number.isFinite(terrainCost(t, mock)) && canStopAt(s, mock, h);
   });
 };
 

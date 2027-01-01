@@ -1,4 +1,5 @@
-import { reachable, hexKey, hexPixel } from '../../core/tactical/grid';
+import { isMovementAction, marchReachable, movementMode } from '../../core/tactical/mobility';
+import { hexKey, hexPixel } from '../../core/tactical/grid';
 import { armyName } from '../../core/tactical/combat';
 import { TECHS } from '../../core/tactical/tech';
 import { FACILITIES, WEAPONS, type ArmyAction, type Command, type Hex, type TacticalState } from '../../core/tactical/types';
@@ -38,6 +39,12 @@ const CIVIC: Record<string, { title: string; beats: string[] }> = {
 };
 
 const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }> = {
+  march: { title: '长途行军', beats: ['整队启行', '沿途行军', '驻步'], kind: 'move' },
+  rush: { title: '急行军', beats: ['轻装疾进', '抢占位置', '驻步'], kind: 'move' },
+  fortify: { title: '固守', beats: ['列阵守备'], kind: 'work' },
+  stop: { title: '结束行动', beats: ['驻步'], kind: 'work' },
+  plan: { title: '路线计划', beats: ['规划行程'], kind: 'work' },
+  'cancel-plan': { title: '取消路线', beats: ['取消行程'], kind: 'work' },
   move: { title: '行军', beats: ['整队启行', '循路推进', '列阵到位'], kind: 'move' },
   attack: { title: '交锋', beats: ['鼓噪而进', '两军交锋', '胜负已分'], kind: 'clash' },
   surround: { title: '围攻', beats: ['各队就位', '合力进攻', '战果已定'], kind: 'clash' },
@@ -54,7 +61,7 @@ const ARMY: Record<ArmyAction, { title: string; beats: string[]; kind: ActKind }
 };
 
 /** 从一条已结算的军令里提炼演出：谁在做、做到哪几步、作用在哪个格子 */
-export function planAct(before: TacticalState, command: Command, message: string): ActPlan {
+export function planAct(before: TacticalState, command: Command, message: string, after?: TacticalState): ActPlan {
   const game = before.game;
   const color = game.factions[game.playerFaction].color;
   const label = message.length > 22 ? `${message.slice(0, 21)}…` : message;
@@ -94,12 +101,21 @@ export function planAct(before: TacticalState, command: Command, message: string
   const a = before.armies[command.armyId];
   const actor = a ? armyName(before, a) : '我军';
   const factionColor = a ? game.factions[a.faction]?.color ?? color : color;
-  const at = command.at ?? (a ? { q: a.q, r: a.r } : null);
-  const steps = command.action === 'move' && a && command.at
-    ? reachable(before, a).get(hexKey(command.at))?.path ?? null
+  let at = command.at ?? (a ? { q: a.q, r: a.r } : null);
+  const steps = isMovementAction(command.action) && a && command.at
+    ? marchReachable(before, a, movementMode(a, command.action)).get(hexKey(command.at))?.path ?? null
     : null;
   // 路线要含出发格，否则只走一步的军令画不出行进轨迹
-  const route = steps && steps.length && a ? [{ q: a.q, r: a.r }, ...steps] : null;
+  let route = steps && steps.length && a ? [{ q: a.q, r: a.r }, ...steps] : null;
+  // 火格等途中事件可能提前停止，演出只走实际完成的路径。
+  if (after && isMovementAction(command.action) && route) {
+    const actual = after.armies[command.armyId];
+    if (actual) {
+      const end = route.findIndex(h => hexKey(h) === hexKey(actual));
+      route = end >= 0 ? route.slice(0, end + 1) : null;
+      at = { q: actual.q, r: actual.r };
+    } else { route = null; at = null; }
+  }
   return { armyId: a?.id, actor, title: play.title, beats: play.beats, at, label, route, color: factionColor, kind: play.kind };
 }
 

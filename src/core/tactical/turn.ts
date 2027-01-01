@@ -1,9 +1,11 @@
+import { monthlyArmyFood, marchMode, marchReachable, isMovementAction } from './mobility';
+export { monthlyArmyFood } from './mobility';
 import { finishProduction } from './armaments';
 import { aiCityNeeds, runAiCityAffairs } from './ai-civic';
 import { hasDebuted } from '../general-origins';
 import { militiaYield, advanceCalendar, annualYield, populationYield, advisorProvision, cityGenerals, isFactionLord, popCap, promoteOfficer, removeGarrisonMix } from '../engine';
 import { RANKS, nextRankOf } from '../data';
-import { armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
+import { facilityBlocks, routeTo, armyAt, distance, facilityAt, hexKey, inEnemyZone, lineOfSight, neighbors, reachable } from './grid';
 import { armyMp, armyName, canAttack, damage, hasDefender, hasSkill, hurt, record, recordUnderAttack } from './combat';
 import { apMax, hasTech, skillIncome } from './tech';
 import { applyAiOrder, commandError } from './commands';
@@ -27,7 +29,7 @@ export const supplyConnected = (s: TacticalState, a: Army, start: Hex, max = 6):
     if (n >= max) continue;
     for (const p of neighbors(h)) {
       const key = hexKey(p), tile = s.tiles[key];
-      if (!tile || seen.has(key) || inEnemyZone(s, a, p) || (facilityAt(s, p)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, p)))) continue;
+      if (!tile || seen.has(key) || inEnemyZone(s, a, p) || facilityBlocks(facilityAt(s, p), a)) continue;
       if (tile.ground === 'water' && !tile.bridge && a.weapon !== 'ship') continue;
       if (a.weapon === 'ship' && tile.ground !== 'water' && key !== hexKey(a)) continue;
       if (tile.cityId && s.game.cities[tile.cityId].owner !== a.faction) continue;
@@ -135,12 +137,6 @@ const monthly = (s: TacticalState, event: string): void => {
   record(s, `${s.game.year}年${s.game.month}月 · 月结，技巧值 +${income}`);
   if (event) record(s, event);
 };
-/** 按当前兵力、兵装、科技和全队特技计算每月所需军粮，所有修正后统一向上取整 */
-export const monthlyArmyFood = (s: TacticalState, a: Pick<Army, 'faction' | 'troops' | 'weapon' | 'officers'>): number => {
-  const ration = hasTech(s, a.faction, 'zhuanyun') ? .85 : 1;
-  return Math.ceil(ration * a.troops / 100 * (a.weapon === 'horse' ? 1.3 : 1) * (hasSkill(s, a, 'jieliang', 'all') ? .9 : 1));
-};
-
 /** 月末持续伤害、兵粮与士气；所有兵员只属于一个耗粮位置 */
 const finishTurn = (s: TacticalState): void => {
   for (const [key, fire] of Object.entries(s.fires)) {
@@ -244,6 +240,9 @@ const finishTurn = (s: TacticalState): void => {
   monthly(s, event);
   for (const a of Object.values(s.armies)) {
     a.ap = true; a.counter = true; a.burned = [];
+    a.marchMode = 'normal'; a.moved = false; a.rushPaid = false;
+    if (a.faction === s.game.playerFaction) a.fortified = false;
+    delete a.charge;
     a.disrupted = Math.max(0, a.disrupted - 1); a.immunity = Math.max(0, a.immunity - 1);
     const mp = armyMp(s, a.faction, a.weapon, a.officers);
     a.mp = a.disrupted > 0 ? Math.floor(mp / 2) : mp;
@@ -262,9 +261,11 @@ const finishTurn = (s: TacticalState): void => {
 };
 /** 每支 AI 部队从可达终点与合法攻击中选行动，不使用旧自动战斗 */
 export const chooseArmyCommand = (s: TacticalState, a: Army): Extract<Command, { type: 'army' }> => {
+  if (marchMode(a) !== 'normal') return { type: 'army', armyId: a.id, action: 'stop' };
   const enemies = Object.values(s.armies).filter(b => b.faction !== a.faction);
+  const retreat = a.morale < 20 || a.troops < 800 || a.food === 0 || a.weapon === 'supply';
   const targets = enemies.filter(b => canAttack(s, a, b)).sort((x, y) => damage(s, a, y) / y.troops - damage(s, a, x) / x.troops);
-  if (targets[0] && a.morale > 0) {
+  if (targets[0] && a.morale > 0 && (!retreat || damage(s, a, targets[0]) >= targets[0].troops)) {
     const tactic: Command = { type: 'army', armyId: a.id, action: 'tactic', at: targets[0] };
     return commandError(s, tactic, a.faction) ? { ...tactic, action: 'attack' } : tactic;
   }
@@ -273,7 +274,6 @@ export const chooseArmyCommand = (s: TacticalState, a: Army): Extract<Command, {
     const enter: Command = { type: 'army', armyId: a.id, action: 'enter', at: s.cityHex[c.id] };
     if ((c.owner !== a.faction || a.troops < 800 || a.morale <= 0 || a.food === 0) && !commandError(s, enter, a.faction)) return enter;
   }
-  const retreat = a.morale < 20 || a.troops < 800 || a.food === 0 || a.weapon === 'supply';
   // 行军时在队伍附近集结，攻城时只计算城外三格内可作战的友军。
   const allies = Object.values(s.armies).filter(b => b.faction === a.faction && b.weapon !== 'supply' && b.morale >= 20 && b.troops >= 800 && b.food > 0);
   const cityTargets = cities.filter(c => {
@@ -287,20 +287,47 @@ export const chooseArmyCommand = (s: TacticalState, a: Army): Extract<Command, {
   const targetCity = cityTargets.sort((x, y) => distance(a, s.cityHex[x.id]) - distance(a, s.cityHex[y.id]))[0];
   if (!retreat && targetCity && canAttack(s, a, s.cityHex[targetCity.id])) return { type: 'army', armyId: a.id, action: 'attack', at: s.cityHex[targetCity.id] };
   const nearestEnemy = enemies.sort((x, y) => distance(a, x) - distance(a, y))[0];
-  // 224×168 舆图配六格城距，追击与应援阈值随地图尺度同步放宽
-  const goal = !retreat && nearestEnemy && distance(a, nearestEnemy) <= 14 ? nearestEnemy : targetCity ? s.cityHex[targetCity.id] : null;
+  // 按双方本轮常规机动选择战区目标，避免固定格数与地图尺度脱节
+  const rescueEnemy = !retreat ? enemies.filter(e => cities.some(c => c.owner === a.faction && distance(e, s.cityHex[c.id]) <= 3) && distance(a, e) <= armyMp(s, a.faction, a.weapon, a.officers) * 3).sort((x, y) => distance(a, x) - distance(a, y))[0] : undefined;
+  const goal = rescueEnemy ?? (!retreat && nearestEnemy && distance(a, nearestEnemy) <= Math.max(armyMp(s, a.faction, a.weapon, a.officers), armyMp(s, nearestEnemy.faction, nearestEnemy.weapon, nearestEnemy.officers)) + 3 ? nearestEnemy : targetCity ? s.cityHex[targetCity.id] : null);
   if (goal && a.mp > 0) {
-    const options = [...reachable(s, a)].filter(([key, value]) => value.path.length && !armyAt(s, s.tiles[key]));
+    let action: 'move' | 'march' | 'rush' = 'move';
+    let range = reachable(s, a);
+    if (!a.moved && !retreat && distance(a, goal) > a.mp + 5) {
+      const safe = marchReachable(s, a, 'march');
+      if (safe.size > 1) { action = 'march'; range = safe; }
+      const rescue = cities.some(c => c.owner === a.faction && enemies.some(e => distance(e, s.cityHex[c.id]) <= 3) && distance(goal, s.cityHex[c.id]) <= 5);
+      const rush = rescue && a.energy >= 40 && a.morale >= 70 ? marchReachable(s, a, 'rush') : new Map();
+      if (rush.size > range.size) { action = 'rush'; range = rush; }
+    }
+    const options = [...range].filter(([, value]) => value.path.length);
+    const goals = !armyAt(s, goal) && !s.tiles[hexKey(goal)]?.cityId ? [goal] : neighbors(goal);
+    let strategic: ReturnType<typeof routeTo> = null;
+    for (const h of goals.sort((x, y) => distance(a, x) - distance(a, y))) {
+      strategic = routeTo(s, { ...a, marchMode: 'normal' }, h, 18000);
+      if (strategic?.length) break;
+    }
+    const waypoint = strategic ? [...strategic].reverse().find(h => range.has(hexKey(h))) : undefined;
+    const ranged = ['bow', 'catapult'].includes(a.weapon);
+    /** 候选只评分一次，位置收益与未来受击风险分开计 */
     const score = (key: string): number => {
       const h = s.tiles[key], d = distance(h, goal);
-      const danger = enemies.filter(e => distance(e, h) <= 2).length;
-      const preferred = a.weapon === 'bow' || a.weapon === 'catapult' ? 2 : 1;
-      return Math.abs(d - (retreat ? 1 : preferred)) * 10 + danger * (retreat || a.weapon === 'bow' ? 8 : 1) + (s.fires[key] ? 50 : 0);
+      const danger = enemies.filter(e => distance(e, h) <= Math.max(2, WEAPONS[e.weapon].max) && lineOfSight(s, e, h)).length;
+      const preferred = ranged ? 2 : 1;
+      const projected = { ...a, ...h };
+      const attacks = action === 'move' ? enemies.filter(e => canAttack(s, projected, e)) : [];
+      const output = attacks.length && !retreat ? Math.max(...attacks.map(e => damage(s, projected, e) / Math.max(1, e.troops))) : 0;
+      const protectedPosition = ranged && allies.some(ally => ally.id !== a.id && ['spear', 'halberd'].includes(ally.weapon) && distance(h, ally) <= 2);
+      const adjacentDanger = ranged && enemies.some(e => distance(e, h) === 1) ? 40 : 0;
+      return (waypoint ? distance(h, waypoint) : Math.abs(d - (retreat ? 1 : preferred))) * 10
+        - Math.min(40, output * 80) - Number(protectedPosition) * 8 + adjacentDanger
+        + danger * (retreat || ranged || ['ram', 'supply'].includes(a.weapon) ? 10 : 2) + (s.fires[key] ? 50 : 0);
     };
-    options.sort((x, y) => score(x[0]) - score(y[0]) || x[1].cost - y[1].cost || x[0].localeCompare(y[0]));
-    if (options[0] && score(options[0][0]) < score(hexKey(a))) return { type: 'army', armyId: a.id, action: 'move', at: s.tiles[options[0][0]] };
+    const scored = options.map(([key, entry]) => ({ key, entry, score: score(key) }));
+    scored.sort((x, y) => x.score - y.score || x.entry.cost - y.entry.cost || x.key.localeCompare(y.key));
+    if (scored[0] && scored[0].score < score(hexKey(a))) return { type: 'army', armyId: a.id, action, at: s.tiles[scored[0].key] };
   }
-  return { type: 'army', armyId: a.id, action: 'wait' };
+  return { type: 'army', armyId: a.id, action: ['spear', 'halberd'].includes(a.weapon) && !a.disrupted && a.morale > 0 && enemies.some(e => distance(a, e) <= 3) ? 'fortify' : 'wait' };
 };
 /** 分步 AI 状态机可在每步保存、刷新恢复，不一次黑箱结算战局 */
 export const advanceAi = (state: TacticalState): TacticalState => {
@@ -327,6 +354,7 @@ export const advanceAiBatch = (state: TacticalState, budgetMs = 12, yieldOrder?:
 /** 在当前批次副本上执行原状态机的一步，保留军令顺序、版本号和随机流 */
 const advanceAiStep = (s: TacticalState, yieldOrder?: YieldOrder, yieldDefense?: (draft: TacticalState, order: DefenseOrder) => boolean): boolean | void => {
   if (!s.aiPrepared) {
+    for (const army of Object.values(s.armies)) if (army.faction !== s.game.playerFaction) army.fortified = false;
     const factions = Object.keys(s.game.factions).filter(f => f !== s.game.playerFaction);
     const defenseIds = factions.flatMap(faction => defenseOrders(s, faction).map(order => order.id));
     for (const faction of factions) {
@@ -366,7 +394,7 @@ const advanceAiStep = (s: TacticalState, yieldOrder?: YieldOrder, yieldDefense?:
   const command = chooseArmyCommand(s, a);
   const pause = yieldOrder?.(s, command);
   const ok = applyAiOrder(s, command, a.faction);
-  if (!ok || command.action !== 'move') s.aiIndex++;
+  if (!ok || !isMovementAction(command.action)) s.aiIndex++;
   s.revision++;
   return pause && ok;
 };

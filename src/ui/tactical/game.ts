@@ -1,3 +1,4 @@
+import { marchMode, marchReachable, MARCH_NAMES } from '../../core/tactical/mobility';
 import { PROVINCES } from '../../core/provinces';
 import { entityText } from '../entity-text';
 import { EQUIPMENT, EQUIPMENT_IDS, equippedTroopLimit, productionCapacity, productionCost, productionOfficers } from '../../core/tactical/armaments';
@@ -27,7 +28,7 @@ import { advanceAiBatch, chooseArmyCommand, monthlyArmyFood, type DefenseOrder }
 import { applyCommand, commandError } from '../../core/tactical/commands';
 import { armyName, canAttack } from '../../core/tactical/combat';
 import { STRATEGY_NAMES, attackHint, enterHint, moreBlock, moveHint, pendingView } from '../../core/tactical/hints';
-import { HEX_SIZE, distance, armyAt, facilityAt, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
+import { routeTo, HEX_SIZE, distance, armyAt, facilityAt, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
 import { playDefense, playStrike, strikeDuration } from './strike';
 import { cloneState, deserialize, loadGame, saveGame, serialize } from '../../core/tactical/state';
 import { createTacticalGame, deploymentCap, deployOfficers, deployTiles, suggestDeployment, weaponAptitude } from '../../core/tactical/world';
@@ -36,7 +37,7 @@ import { FACILITIES, WEAPONS, type Army, type ArmyAction, type Command, type Com
 import type { General, ScenarioId, TreasureDef } from '../../core/types';
 import { escapeHtml, fmtPop, SEASON } from '../labels';
 import { icon, type IconName } from '../icons';
-import { avatarHTML, moodOf } from '../portrait';
+import { avatarHTML, moodOf, portraitSVG } from '../portrait';
 import { radarSVG } from '../radar';
 import { renderCityDetail } from '../city-inspect';
 import { cityArt } from '../art/city-art.generated';
@@ -496,7 +497,7 @@ export class TacticalController {
     if (command.type === 'army' && command.action === 'wait') return;
     // 月结由天下大事承载，出征直接进入部队指挥。
     if (command.type === 'end' || command.type === 'deploy') return;
-    const plan = planAct(prior, command, message);
+    const plan = planAct(prior, command, message, this.state);
     const stage = this.root.querySelector<HTMLElement>('.tac-map-stage');
     if (!stage || !this.svg) return;
     const strike = playStrike(stage, this.svg, prior, this.state, command, fallen);
@@ -774,12 +775,12 @@ export class TacticalController {
     const army = menu ? this.field.armies[menu.armyId] : undefined;
     const showMenu = !!menu && !pending && !toast && (!!army || !!this.march);
     card.classList.toggle('tac-army-menu', showMenu);
-    const anchor = pending?.type === 'army' ? pending.at : toast?.at;
+    const anchor = pending?.type === 'army' ? pending.at ?? this.field.armies[pending.armyId] : toast?.at;
     if ((!anchor && !showMenu) || this.view.w > FAR_VIEW_WIDTH || this.disposed) { card.hidden = true; card.innerHTML = ''; return; }
     let html: string;
     if (showMenu) {
       const cmd = commandArmy(this.field, this.selection);
-      html = `<b>${army ? escapeHtml(armyName(this.field, army)) : '行军将全军覆没'}</b><div class="tac-army-menu-actions">${cmd ? this.armyCommandButtons(cmd) : ''}${army ? '' : '<button data-ui="confirm-loss">继续行军</button>'}${this.march ? '<button data-ui="undo-march">撤销移动</button>' : ''}</div>`;
+      html = `<b>${army ? escapeHtml(armyName(this.field, army)) + ` · 移动 ${army.mp} · ${marchMode(army) === 'normal' ? army.ap && army.morale > 0 && WEAPONS[army.weapon].attack ? '可攻击' : '不可攻击' : MARCH_NAMES[marchMode(army)]}` : '行军将全军覆没'}</b><div class="tac-army-menu-actions">${cmd ? this.armyCommandButtons(cmd) : ''}${army ? '' : '<button data-ui="confirm-loss">继续行军</button>'}${this.march ? '<button data-ui="undo-march">撤销移动</button>' : ''}</div>`;
     } else if (pending && pending.type === 'army' && !toast) {
       const view = pendingView(this.state, pending);
       const notes = view.notes.filter(Boolean).map(n => `<div class="tac-cc-note">${escapeHtml(n)}</div>`).join('');
@@ -1157,8 +1158,11 @@ export class TacticalController {
   /** 部队军令统一在地图浮层展示，保持目标与禁用规则一致 */
   private armyCommandButtons = (a: Army): string => {
     const count = this.attackTargets(a).length;
+    if (marchMode(a) !== 'normal') return `<span class="tac-cc-note">${MARCH_NAMES[marchMode(a)]} · 余 ${a.mp} · 不可主动攻击</span><button data-ui="stop">${icon('hourglass')}结束行动</button>`;
     return `<button data-ui="attack" class="cmd-card${count ? ' ready' : ''}">${icon('attack')}<b>攻击${count ? ' ' + count : ''}</b></button>
       <button data-ui="wait" class="cmd-card" title="恢复气力，本月不能再走打">${icon('hourglass')}待命</button>${this.armyActions(a)}
+      ${['spear', 'halberd'].includes(a.weapon) ? `<button data-ui="fortify">${icon('camp')}固守</button>` : ''}
+      <button data-more="plan" title="设置跨轮目的地">${icon('flag')}路线计划</button>${a.destination ? `<button data-ui="continue-route">${icon('flag')}继续路线</button><button data-ui="cancel-plan">${icon('hourglass')}取消路线</button>` : ''}
       <button data-ui="auto-army" title="共用 AI 军令委任一步">${icon('general')}委任</button>`;
   };
 
@@ -1171,7 +1175,7 @@ export class TacticalController {
       const info = `修筑${f.name} · ${total}金 · 工期${f.steps}个月`;
       return `<button class="mini" data-more="build" data-fac="${id}" aria-pressed="${selected?.facility === id}" title="${info}">${icon(id)}${f.name}<small class="tac-build-duration">${f.steps}月</small></button>`;
     }).join('');
-    const actions: [ArmyAction, IconName, string][] = [['transfer', 'grain', '将本队携粮送给相邻友军或粮站；送粮队与接粮部队均结束本月行动']];
+    const actions: [ArmyAction, IconName, string][] = [['march', 'flag', '1.5 倍机动 · 安全区域 · 本轮不可攻击'], ['rush', 'flag', '2 倍机动 · 气力 −20 · 士气 −10 · 本轮不可攻击'], ['transfer', 'grain', '将本队携粮送给相邻友军或粮站；送粮队与接粮部队均结束本月行动']];
     if (a.officers[2]) actions.push(
       ['fire', 'energy', '20 气力 · 点燃地格'], ['discord', 'people', '20 气力 · 降敌军士气'],
       ['disrupt', 'disrupt', '25 气力 · 移动减半禁战法'], ['rally', 'flag', '20 气力 · 友军士气 +10'],
@@ -1350,7 +1354,11 @@ export class TacticalController {
     // 远观不下命令：点选即收近到能看清六角的距离，并进入指挥或情报
     if (this.view.w > FAR_VIEW_WIDTH) {
       this.view.w = this.defaultViewWidth(); this.focus(h);
+      if (cmd && this.selection.more?.action === 'plan') { this.render(); this.selectHex(h, pointer); return; }
       this.selection.pending = null; this.selection.more = null; this.selection.approach = null;
+      if (other && cmd && other.faction !== cmd.faction) {
+        this.render(); this.selectHex(h, pointer); return;
+      }
       if (other) {
         this.selectArmy(other.id);
       } else if (cityId) { this.selection.city = cityId; this.selection.army = null; this.renderCitySelection(); return; }
@@ -1395,7 +1403,8 @@ export class TacticalController {
       }
       // 空地：绿格即移动，否则说明原因
       const hint = moveHint(s, cmd, h);
-      if (hint.ok) this.stageMarch(cmd, h, [hint.text, hint.note].filter(Boolean).join(' · '), pointer);
+      if (hint.ok && marchMode(cmd) !== 'normal') this.preview({ type: 'army', armyId: cmd.id, action: 'move', at: h });
+      else if (hint.ok) this.stageMarch(cmd, h, [hint.text, hint.note].filter(Boolean).join(' · '), pointer);
       else { this.selection.pending = null; this.selection.approach = null; this.reject(h, hint.text); }
       return;
     }
@@ -1472,7 +1481,16 @@ export class TacticalController {
     const candidates = Object.values(game.generals).filter(g => !g.dead && !g.captive && g.faction === null && hasDebuted(game, g) && g.discovery?.factionId === game.playerFaction && game.cities[g.discovery.cityId]?.owner === game.playerFaction);
     const dialog = this.dialog(`<h1>登用</h1><div class="discovery-list">${candidates.map(g => {
       const item = discoveryHighlight(g, game);
-      return `<article class="action-reward"><div class="action-reward-art">${item.art}</div><div class="action-reward-info"><h2>${entityText(g.name)}</h2>${item.profile ?? ''}<p>${entityText(game.cities[g.discovery!.cityId].name)} · ${entityText(item.detail)}</p><div class="action-stats">${item.stats.map(stat => `<span>${escapeHtml(stat)}</span>`).join('')}</div><button class="action-enlist" data-enlist="${escapeHtml(g.id)}" ${this.state.phase === 'player' && !game.winner && g.discovery!.enlistAttemptMonth !== game.year * 12 + game.month ? '' : 'disabled'}>${g.discovery!.enlistAttemptMonth === game.year * 12 + game.month ? '下月再访' : '登用'}</button></div></article>`;
+      return `<article class="discovery-candidate">
+        <div class="discovery-candidate-portrait">${portraitSVG(g, { art: true, year: game.year })}</div>
+        <div class="discovery-candidate-info">
+          <header><h2>${entityText(g.name)}${courtesyNameHTML(g)}</h2><span class="discovery-candidate-city">${entityText(game.cities[g.discovery!.cityId].name)}</span></header>
+          <dl class="discovery-candidate-stats">${[['统率', g.lead], ['武力', g.war], ['智力', g.int], ['政治', g.pol], ['魅力', g.charm]].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          ${aptitudeHTML(g)}
+          <p class="discovery-candidate-detail">${entityText(item.detail)}</p>
+          <div class="tac-dialog-actions"><button class="tac-primary" data-enlist="${escapeHtml(g.id)}" ${this.state.phase === 'player' && !game.winner && g.discovery!.enlistAttemptMonth !== game.year * 12 + game.month ? '' : 'disabled'}>${g.discovery!.enlistAttemptMonth === game.year * 12 + game.month ? '下月再访' : '登用'}</button></div>
+        </div>
+      </article>`;
     }).join('') || '<p>暂无待登用的贤才，可先搜索。</p>'}</div>`, 'discovery-dialog');
     dialog.querySelectorAll<HTMLButtonElement>('[data-enlist]').forEach(button => button.addEventListener('click', () => {
       if (button.disabled) return;
@@ -2058,6 +2076,8 @@ export class TacticalController {
     if (this.svg.contains(el) && Date.now() < this.suppressMapClickUntil) return;
     const province = el.closest<SVGElement>('[data-province]');
     if (province) { if (this.dragMoved) { this.dragMoved = false; return; } this.showProvince(province.dataset.province!); return; }
+    const token = el.closest<SVGGElement>('[data-army]');
+    if (token) { const army = this.field.armies[token.dataset.army!]; if (army && !this.dragMoved) this.selectHex(army, event); return; }
     const tile = el.closest<SVGGElement>('[data-hex]');
     if (tile) { if (this.dragMoved) { this.dragMoved = false; return; } const [q, r] = tile.dataset.hex!.split(',').map(Number); this.selectHex({ q, r }, event); return; }
     const tabButton = el.closest<HTMLElement>('[data-tab]');
@@ -2109,7 +2129,7 @@ export class TacticalController {
       const cancel = this.selection.more?.action === action && this.selection.more.facility === facility;
       this.selection.more = cancel ? null : { action, facility };
       this.selection.pending = null; this.selection.approach = null; this.toast = null;
-      this.message = cancel ? '已取消指令' : `${actionButton.title} · 点紫色格，再点指令取消`;
+      this.message = cancel ? '已取消指令' : `${actionButton.title} · ${action === 'plan' ? '点目的地' : '点紫色格'}，再点指令取消`;
       this.render(); return;
     }
     const internal = el.closest<HTMLButtonElement>('[data-internal]');
@@ -2181,6 +2201,32 @@ export class TacticalController {
       }
       case 'attack': this.buildMenuArmyId = null; this.previewAttack(); break;
       // 待命无需选择目标，直接结算并退出指挥
+      case 'fortify':
+      case 'stop':
+      case 'cancel-plan': {
+        if (!this.finishMarch()) break;
+        const cmd = commandArmy(this.state, this.selection);
+        if (!cmd) break;
+        const action = button.dataset.ui as 'fortify' | 'stop' | 'cancel-plan';
+        if (action === 'fortify') this.preview({ type: 'army', armyId: cmd.id, action });
+        else this.commit({ type: 'army', armyId: cmd.id, action });
+        break;
+      }
+      case 'continue-route': {
+        if (!this.finishMarch()) break;
+        const cmd = commandArmy(this.state, this.selection);
+        if (!cmd?.destination) break;
+        if (cmd.food < monthlyArmyFood(this.state, cmd)) { this.showCommandError('携粮不足，路线暂停'); break; }
+        const safe = marchReachable(this.state, cmd, 'march');
+        const action = safe.size > 1 ? 'march' : 'move';
+        const range = action === 'march' ? safe : reachable(this.state, cmd);
+        const path = routeTo(this.state, { ...cmd, marchMode: action === 'march' ? 'march' : 'normal' }, cmd.destination)
+          ?? routeTo(this.state, { ...cmd, marchMode: 'normal' }, cmd.destination);
+        const at = path && [...path].reverse().find(h => range.has(hexKey(h)));
+        if (!at) { this.showCommandError('敌情或道路变化，路线暂停；请重新选择目的地'); break; }
+        this.preview({ type: 'army', armyId: cmd.id, action, at });
+        break;
+      }
       case 'wait': {
         const cmd = commandArmy(this.state, this.selection);
         if (cmd) this.commit({ type: 'army', armyId: cmd.id, action: 'wait' });
@@ -2227,7 +2273,7 @@ export class TacticalController {
         const link = document.createElement('a'); link.href = url; link.download = `烽火逐鹿-${this.state.game.year}-${this.state.game.month}-${this.state.turn + 1}.json`; link.click(); URL.revokeObjectURL(url); break;
       }
       case 'new': this.chooseRuler(false); break;
-      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>点未行动的己方部队直接下令。绿格移动，红圈攻击，金圈进城。移动后可攻击、使用战法或计略，也可直接待命。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点「撤销移动」、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标先从列表选择，点「换目标」可重新选择。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵要隔开才能射。</li><li>军令菜单点「建造」展开设施，或直接点运粮补给、计略，再点紫色格选目标。障碍工期1个月，军营与粮站2个月，箭楼3个月；开工一次付清金钱并消耗本队当月行动，后续月结自动施工，完工后才生效，部队无需留守。运粮补给将本队携粮送给相邻友军或粮站，送粮队与接粮部队均结束本月行动。再点同一指令取消。</li><li>点待命立即恢复气力并结束本队行动；主动攻击或计略后本月不能再动。进入敌近战控制区会停住。</li><li>军事菜单可生产兵装：消耗金钱、1军令和督造武将行动，月末入库。出征使用统一兵员和库存兵装，回城按剩余人数返还普通兵装，存活器械每队返还一台。城池失守时未完成订单作废，库存由占领方接收。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，在野武将按登场年月出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，移动后在落点旁选择下一步军令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机扰乱必成，但不能突破识破和免疫。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
+      case 'help': this.dialog('<h1>亲自指挥每一支部队</h1><p>点未行动的己方部队直接下令。绿格移动，红圈攻击，金圈进城。移动后可攻击、使用战法或计略，也可直接待命。</p><ol><li>点一支己方部队；按 Tab 轮选下一队。绿格数字是移动消耗。</li><li>平原和桥每格耗 1 点。山地看全队最高兵种适性，骑兵多耗 1 点，器械和辎重只能走山路。舟师航行看水军适性，步骑水军适性达到 A 可涉水一格，随后须上岸或上桥。</li><li>点绿格预选落点，下一步操作前可点「撤销移动」、按 Esc 或右键返回原位。点「攻击」或红色目标预览伤亡，多个目标先从列表选择，点「换目标」可重新选择。点普通攻击、围攻或可用战法直接执行，A 键切换预览。围攻时能攻击该目标的己军依次普攻，出手各耗本月行动。点空地取消攻击预览，点金圈入驻或占领城。</li><li>打不到的敌军会亮出青格：先走到青格，再打他。弩兵邻格仅可弱近战。</li><li>军令菜单点「建造」展开设施，或直接点运粮补给、计略，再点紫色格选目标。障碍工期1个月，军营与粮站2个月，箭楼3个月；开工一次付清金钱并消耗本队当月行动，后续月结自动施工，完工后才生效，部队无需留守。运粮补给将本队携粮送给相邻友军或粮站，送粮队与接粮部队均结束本月行动。再点同一指令取消。</li><li>点待命立即恢复气力并结束本队行动；主动攻击或计略后本月不能再动。普通控制区每步加耗，交叉封锁或枪阵迫停。长途行军为 1.5 倍，急行军为 2 倍并耗 20 气力、10 士气；两者本轮不能攻击，急行军接敌即停。</li><li>军事菜单可生产兵装：消耗金钱、1军令和督造武将行动，月末入库。出征使用统一兵员和库存兵装，回城按剩余人数返还普通兵装，存活器械每队返还一台。城池失守时未完成订单作废，库存由占领方接收。</li><li>城防和守军清零后，相邻陆军点金圈即可占领。每回合一个月，在野武将按登场年月出现，四月收金，十月收粮，每月按驻兵耗粮、按官职发俸；部队携粮不足会掉士气和逃兵。</li></ol><p>手机：单指点选或拖图、双指缩放，确认卡就在目标格旁，移动后在落点旁选择下一步军令；点「详情」查看城池与武将。桌面：滚轮缩放、拖动平移；Enter 确认、Esc 逐级取消、A 切换战法、空格待命、Tab 下一队。</p><p>当前地图为抽象六角舆图，全图情报公开。连续六个月无城将败北。军师须配置在第三席；奇谋可扰乱敌军，神机扰乱必成，但不能突破识破和免疫。协谋可借用相邻友军军师的火计、离间和奇谋。</p>'); break;
     }
   };
 
@@ -2275,7 +2321,9 @@ export class TacticalController {
     this.pointerType = event.pointerType;
     if (this.mapFrame !== null) this.renderMap(false);
     const hit = event.target instanceof Element ? event.target.closest<SVGElement>('.tac-entity, .tac-far-city, .tac-hex') : null;
-    const key = hit?.dataset.hex;
+    const token = event.target instanceof Element ? event.target.closest<SVGElement>('[data-army]') : null;
+    const army = token ? this.field.armies[token.dataset.army!] : undefined;
+    const key = army ? hexKey(army) : hit?.dataset.hex;
     this.pointerEntity = key ? { q: Number(key.split(',')[0]), r: Number(key.split(',')[1]) } : null;
     // 触摸 SVG 内的按钮时，在抬起时处理
     this.pointerUi = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-ui]') : null;

@@ -1,8 +1,9 @@
+import { marchMode, marchReachable, movementMode, isMovementAction, MARCH_NAMES } from '../../core/tactical/mobility';
 import { garrisonCap, isFactionLord } from '../../core/engine';
 import { monthlyArmyFood } from '../../core/tactical/turn';
 import { icon } from '../icons';
 import { fmtNum } from '../../core/format';
-import { HEX_SIZE, armyAt, distance, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
+import { movementContext, HEX_SIZE, armyAt, distance, hexKey, hexPixel, pixelToHex, reachable } from '../../core/tactical/grid';
 import { armyName, armyRange, canAttack, inAttackRange } from '../../core/tactical/combat';
 import { approachHexes, enterHint, strategyTargets } from '../../core/tactical/hints';
 import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type ArmyAction, type Command, type FacilityKind, type Ground, type Hex, type TacticalState, type Tile } from '../../core/tactical/types';
@@ -73,6 +74,8 @@ export const CITY_ART_MIN_LEVEL = 10;
 const VIEW_LEVEL_FALLBACK = 15;
 /** 12 级起恢复地物，阈值与界面显示的四舍五入层级一致 */
 export const TERRAIN_MIN_LEVEL = 12;
+/** 7 级起显示城际连线，与界面显示的四舍五入层级一致 */
+const showMapRoutes = (view: Viewport): boolean => Math.round(view.level ?? VIEW_LEVEL_FALLBACK) >= 7;
 
 /** 两种城图共用题签，按城名和驻军数字长度留出边距，进度条与题签等宽。 */
 const cityPlate = (c: City, color: string | null, selected: boolean, cellWidth: number): string => {
@@ -378,18 +381,21 @@ const renderFarMap = (s: TacticalState, selection: MapSelection, view: Viewport)
   // 记号尺寸随视野宽缩放，保持天下视野下城池与部队仍可读
   const u = Math.max(1, view.w / (view.screenWidth || 1100));
   const overview = (view.level ?? 15) <= 3;
-  const key = `${s.revision}|${selection.city ?? ''}|${selection.army ?? ''}|${view.w}|${view.screenWidth}|${overview}`;
+  const showRoutes = showMapRoutes(view);
+  const key = `${s.revision}|${selection.city ?? ''}|${selection.army ?? ''}|${view.w}|${view.screenWidth}|${overview}|${showRoutes}`;
   const cache = farCache.get(s);
   let result = cache?.key === key ? cache.html : undefined;
   if (!result) {
     result = farTerrain(s) + politicalMap(s, overview) + silk;
     const provinces = overview ? provinceLabels(s) : [];
-    const routes = farRoutes(s);
-    // 线宽随视野拉远收细：天下视野下一格仅余数像素，定宽 5px 的路桥会粗过地格、糊成蛛网
-    const k = Math.max(.32, Math.min(1, 2600 / view.w));
-    if (!overview && routes.land) result += `<path class="tac-road-casing" style="stroke-width:${Math.max(2, 5 * k).toFixed(1)}px" d="${routes.land}"/><path class="tac-road" style="stroke-width:${Math.max(1, 2 * k).toFixed(1)}px" d="${routes.land}"/>`;
-    if (!overview && routes.bridge) result += `<path class="tac-bridge" style="stroke-width:${Math.max(1.6, 5.5 * k).toFixed(1)}px" d="${routes.bridge}"/>`;
-    if (!overview) result += routes.sea;
+    if (showRoutes) {
+      const routes = farRoutes(s);
+      // 线宽随视野拉远收细：天下视野下一格仅余数像素，定宽 5px 的路桥会粗过地格、糊成蛛网
+      const k = Math.max(.32, Math.min(1, 2600 / view.w));
+      if (routes.land) result += `<path class="tac-road-casing" style="stroke-width:${Math.max(2, 5 * k).toFixed(1)}px" d="${routes.land}"/><path class="tac-road" style="stroke-width:${Math.max(1, 2 * k).toFixed(1)}px" d="${routes.land}"/>`;
+      if (routes.bridge) result += `<path class="tac-bridge" style="stroke-width:${Math.max(1.6, 5.5 * k).toFixed(1)}px" d="${routes.bridge}"/>`;
+      result += routes.sea;
+    }
     for (const c of Object.values(s.game.cities)) {
       const h = s.cityHex[c.id], p = hexPixel(h), color = c.owner ? s.game.factions[c.owner].color : '#8a7a5c';
       const selected = selection.city === c.id;
@@ -430,6 +436,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   // 指挥态三层标记同时铺开：绿格是走、红圈是打、金圈是进城；「更多」选中时只留该命令的合法格
   const cmd = commandArmy(s, selection);
   const range = cmd && !selection.more ? reachable(s, cmd) : new Map();
+  const controls = cmd ? movementContext(s, cmd).zones : new Map();
   const moreTargets = cmd && selection.more ? strategyTargets(s, cmd, selection.more) : new Set<string>();
   const approachList = cmd && selection.approach && !selection.more && !selection.pending ? approachHexes(s, cmd, selection.approach) : [];
   const approachSet = new Set(approachList.map(hexKey));
@@ -468,6 +475,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
     result += '</g>';
     if (showTerrain && !sparseSurface && isClose) scenery += terrainArt(tile);
     shores += shorelineArt(s, tile);
+    if (cmd && controls.has(key)) markings += `<polygon class="tac-control" points="${points}" fill="none" stroke="#a17745" stroke-opacity=".6" stroke-dasharray="2 5"/><text x="${p.x}" y="${p.y - 10}" class="tac-small">${controls.get(key)!.strong ? '止' : '+2'}</text>`;
     if (moving) markings += `<polygon class="tac-move" points="${points}" fill="#477a66" fill-opacity=".2" stroke="#386a58" stroke-opacity=".7" stroke-dasharray="3 3"/><text x="${p.x}" y="${p.y + 4}" class="tac-cost">${range.get(key)!.cost}</text>`;
     if (approachSet.has(key)) markings += `<polygon class="tac-approach" points="${points}" fill="#3a7f8c" fill-opacity=".2" stroke="#2d6470" stroke-opacity=".85" stroke-dasharray="4 3"/>`;
     if (moreTargets.has(key)) markings += `<polygon class="tac-more-target" points="${points}" fill="#6b5b95" fill-opacity=".18" stroke="#5b4b85" stroke-opacity=".8" stroke-width="1.6"/>`;
@@ -492,12 +500,12 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
       // 姓名与行动印共用首行，长姓名仅压缩横向间距，保持行高一致。
       const nameWidth = Math.min(general.name.length * 6.6, ours ? 14.3 : 21);
       const energy = Math.max(0, Math.min(100, occupant.energy));
-      const action = occupant.ap ? '未行动' : '已行动';
+      const action = occupant.fortified ? '固守' : marchMode(occupant) !== 'normal' ? MARCH_NAMES[marchMode(occupant)] : occupant.ap ? '未行动' : '已行动';
       const status = ours ? ` · ${action} · 移动力 ${occupant.mp}` : '';
       // 上方为军阵与将旗，下方军牌保留完整兵数。行动印只对己方显示。
-      entity += `<g class="tac-army${ours && !occupant.ap ? ' tac-spent' : ''}" data-army="${occupant.id}" data-general="${general.id}" transform="translate(${p.x} ${p.y})" text-anchor="middle" font-weight="400">
+      entity += `<g class="tac-army${ours && !occupant.ap ? ' tac-spent' : ''}" pointer-events="auto" data-army="${occupant.id}" data-general="${general.id}" transform="translate(${p.x} ${p.y})" text-anchor="middle" font-weight="400">
         <title>${ours ? '我军' : '敌军'} · ${escapeHtml(general.name)} · ${WEAPONS[occupant.weapon].name} · ${occupant.troops}人 · 气力 ${energy} · 士气 ${occupant.morale}${occupant.morale <= 0 ? ' · 溃退' : ''}${status}</title>
-        <rect class="tac-army-token" x="-20" y="-18" width="40" height="35" fill="none" stroke="none" stroke-width="0"/>
+        <rect class="tac-army-token" pointer-events="all" x="-20" y="-18" width="40" height="35" fill="transparent" stroke="none" stroke-width="0"/>
         ${isSel ? '' : '<ellipse cx="-1" cy="-2.3" rx="10" ry="2" fill="#435341" opacity=".16"/>'}
         ${unitArt(occupant.weapon, occupant.troops, color)}
         <g class="tac-army-banner">
@@ -516,7 +524,7 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
         <text class="tac-army-name" x="-3" y="2.9" dominant-baseline="central" text-anchor="start" font-size="6.6" textLength="${nameWidth}" lengthAdjust="spacingAndGlyphs" fill="#293b30">${escapeHtml(general.name)}</text>
         ${ours ? `<g class="tac-army-action-seal" aria-label="${action}" transform="translate(${nameWidth - 2.2} 2.9)">
           <rect x="0" y="-3.2" width="6.4" height="6.4" rx=".7" fill="${occupant.ap ? '#197044' : '#646968'}"/>
-          <text x="3.2" y="0" dominant-baseline="central" font-size="5.5" fill="#fffdf0">${occupant.ap ? '未' : '完'}</text>
+          <text x="3.2" y="0" dominant-baseline="central" font-size="5.5" fill="#fffdf0">${occupant.fortified ? '守' : marchMode(occupant) === 'rush' ? '急' : marchMode(occupant) === 'march' ? '行' : occupant.ap ? '未' : '完'}</text>
         </g>` : ''}
         <svg class="tac-army-weapon" x="-3" y="7.4" width="6.4" height="6.4" viewBox="0 0 24 24" ${troopIconAttrs(occupant.weapon)} color="#64795d" role="img" aria-label="${WEAPONS[occupant.weapon].name}">${weaponIconPaths(occupant.weapon)}</svg>
         <text class="tac-army-troops" x="4" y="10.6" dominant-baseline="central" text-anchor="start" font-size="5.8" fill="#2d4336" style="font-variant-numeric:tabular-nums">${occupant.troops}</text>
@@ -524,7 +532,8 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
           <rect x="-16" y="14.6" width="32" height="1.5" fill="#d2dfdc"/>
           <rect x="-16" y="14.6" width="${32 * energy / 100}" height="1.5" fill="#398eaa"/>
         </g>
-        ${armyFoodWarning(s, occupant, 19)}
+        ${isSel ? `<text x="0" y="25" class="tac-small">移 ${occupant.mp} · ${marchMode(occupant) === 'normal' ? occupant.ap ? '可攻击' : '已行动' : '不可攻击'}</text>` : ''}
+        ${armyFoodWarning(s, occupant, isSel ? 34 : 19)}
       </g>`;
     }
     if (entity) objects += `<g data-hex="${key}" class="tac-entity" pointer-events="none">${entity}</g>`;
@@ -539,12 +548,14 @@ export const renderTacticalMap = (s: TacticalState, selection: MapSelection, vie
   }
   if (grid) result += `<path class="tac-grid" d="${grid}" stroke="#827960" stroke-width="${cmd ? 1.1 : .8}" stroke-opacity="${opacity}" stroke-linecap="round" fill="none" pointer-events="none"/>`;
   result += `<g class="art-scenery" pointer-events="none" opacity="${cmd ? .58 : .92}">${scenery}${shores}</g>`;
-  const routes = farRoutes(s);
-  result += '<g pointer-events="none">';
-  if (routes.land) result += `<path class="tac-road-casing" d="${routes.land}"/>`;
-  if (routes.bridge) result += `<path class="tac-bridge" d="${routes.bridge}"/>`;
-  if (routes.land) result += `<path class="tac-road" d="${routes.land}"/>`;
-  result += routes.sea + '</g>';
+  if (showMapRoutes(view)) {
+    const routes = farRoutes(s);
+    result += '<g pointer-events="none">';
+    if (routes.land) result += `<path class="tac-road-casing" d="${routes.land}"/>`;
+    if (routes.bridge) result += `<path class="tac-bridge" d="${routes.bridge}"/>`;
+    if (routes.land) result += `<path class="tac-road" d="${routes.land}"/>`;
+    result += routes.sea + '</g>';
+  }
   // 城体延伸到邻格时，行动消耗、可达范围和部队仍处于上层
   result += cities + `<g class="art-ranges" pointer-events="none">${markings}</g>`;
   if (march) result += marchLine(march, 'tac-march-route');
@@ -577,6 +588,16 @@ export const renderTacticalOverlay = (s: TacticalState, selection: MapSelection,
     if (route?.path.length && !armyAt(s, { q: hq, r: hr })) {
       result += marchLine([cmd, ...route.path], 'tac-hover-route');
       result += `<polygon class="tac-hover-target" points="${polygon({ q: hq, r: hr })}" fill="#386a58" fill-opacity=".16" pointer-events="none"/>`;
+    }
+  }
+  if (cmd && selection.pending?.type === 'army' && selection.pending.at && isMovementAction(selection.pending.action)) {
+    const route = marchReachable(s, cmd, movementMode(cmd, selection.pending.action)).get(hexKey(selection.pending.at));
+    if (route) {
+      result += marchLine([cmd, ...route.path], 'tac-hover-route');
+      for (const [i, h] of route.path.entries()) {
+        const p = hexPixel(h), step = route.steps[i];
+        result += `<text x="${p.x}" y="${p.y + 5}" class="tac-cost" pointer-events="none">${step.cost}${step.stop ? '止' : ''}</text>`;
+      }
     }
   }
   if (selection.pending?.type === 'army' && selection.pending.at && selection.pending.action !== 'move') {

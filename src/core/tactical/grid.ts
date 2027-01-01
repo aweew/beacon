@@ -1,5 +1,7 @@
+import { equippedTreasure } from '../engine';
+import { MinHeap } from './heap';
 import { marchGrades, type MarchGrades } from './aptitude';
-import { isFacilityComplete, type Army, type Hex, type TacticalState, type Tile } from './types';
+import { WEAPONS, isFacilityComplete, type Facility, type Army, type Hex, type TacticalState, type Tile } from './types';
 
 export const DIRECTIONS: Hex[] = [{ q: 1, r: 0 }, { q: 1, r: -1 }, { q: 0, r: -1 }, { q: -1, r: 0 }, { q: -1, r: 1 }, { q: 0, r: 1 }];
 /** 六角地格边长（世界坐标）：区域块显示尺寸的唯一定数，渲染与天下视野共用 */
@@ -63,66 +65,146 @@ export const terrainCost = (tile: Tile | undefined, a: Army, grades?: MarchGrade
   if (tile.ground === 'forest' || tile.ground === 'hill') return a.weapon === 'horse' || isHeavy ? 3 : 2;
   return 1;
 };
-/** 判断敌军是否具有近战控制能力，舟师的水域限制在目标格判断 */
-const controlsEnemyZone = (enemy: Army, army: Army): boolean => enemy.faction !== army.faction && enemy.morale > 0 && ['spear', 'halberd', 'horse', 'ship'].includes(enemy.weapon);
-/** 活跃近战部队施加控制区 */
-export const inEnemyZone = (s: TacticalState, a: Army, h: Hex): boolean => Object.values(s.armies).some(e => controlsEnemyZone(e, a) && distance(e, h) === 1 && (e.weapon !== 'ship' || s.tiles[hexKey(h)]?.ground === 'water'));
-/** 主将或副将的遁走免除地形耗力与控制区行军限制，不改变粮道封锁
- * @param s 当前战局
- * @param a 行军部队
- * @returns 战将席是否提供遁走
- */
-export const hasFreeMarch = (s: TacticalState, a: Army): boolean =>
-  a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('dunzou'));
-export interface Reach { cost: number; path: Hex[] }
-/** Dijkstra：路径和预览共用，进入控制区耗尽移动力，友军可穿但不可停 */
+/** 地格范围，避免为小半径威胁扫描全国 */
+export const hexesWithin = (at: Hex, radius: number): Hex[] => {
+  const out: Hex[] = [];
+  for (let q = -radius; q <= radius; q++) for (let r = Math.max(-radius, -q - radius); r <= Math.min(radius, -q + radius); r++) out.push({ q: at.q + q, r: at.r + r });
+  return out;
+};
+/** 活跃近战部队产生控制，扰乱和溃退立即失效 */
+const controlsEnemyZone = (enemy: Army, army: Army): boolean => enemy.faction !== army.faction && enemy.troops > 0 && enemy.morale > 0 && !enemy.disrupted && ['spear', 'halberd', 'horse', 'ship'].includes(enemy.weapon);
+/** 控制不能跨非法水陆边界 */
+const controlsTile = (s: TacticalState, enemy: Army, h: Hex): boolean => {
+  const tile = s.tiles[hexKey(h)];
+  return !!tile && Number.isFinite(terrainCost(tile, enemy, marchGrades(s, enemy), s.tiles[hexKey(enemy)]));
+};
+export interface Zone { count: number; strong: boolean }
+/** 查询单格敌控制区，供补给和单步规则使用 */
+export const enemyZone = (s: TacticalState, a: Army, h: Hex): Zone => {
+  const sources = Object.values(s.armies).filter(e => controlsEnemyZone(e, a) && distance(e, h) === 1 && controlsTile(s, e, h));
+  const cityControl = Object.values(s.game.cities).some(c => c.owner !== null && c.owner !== a.faction && c.garrison + c.reserve > 0 && s.cityHex[c.id] && distance(s.cityHex[c.id], h) === 1 &&
+    (s.tiles[hexKey(h)]?.ground !== 'water' || s.tiles[hexKey(h)]?.bridge || c.kind === 'port'));
+  return { count: sources.length + Number(cityControl), strong: sources.length >= 2 || sources.some(e => e.weapon === 'spear' && e.fortified) };
+};
+/** 补给始终禁止敌控制区，即使部队有遁走 */
+export const inEnemyZone = (s: TacticalState, a: Army, h: Hex): boolean => enemyZone(s, a, h).count > 0;
+/** 主副将遁走只豁免软牵制，不改变硬占位 */
+export const hasFreeMarch = (s: TacticalState, a: Army): boolean => a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('dunzou'));
+/** 完工硬设施占格，未完工只能穿过，友营/粮站可驻军 */
+export const facilityBlocks = (f: Facility | undefined, a: Army, stopping = false): boolean => !!f && f.hp > 0 &&
+  (isFacilityComplete(f) ? f.kind === 'barrier' || f.kind === 'tower' || f.faction !== a.faction : stopping);
+/** 公共落点规则：部署、位移、移动均不得占用非法设施 */
+export const canStopAt = (s: TacticalState, a: Army, h: Hex): boolean => !!s.tiles[hexKey(h)] && !s.tiles[hexKey(h)].cityId && !armyAt(s, h) && !facilityBlocks(facilityAt(s, h), a, true);
+
+export interface MovementStep { cost: number; terrain: number; pressure: number; stop: boolean; threat: boolean }
+export interface Reach { cost: number; path: Hex[]; spent: number; terrain: number; pressure: number; stopped: boolean; steps: MovementStep[] }
+/** 每次查询建立局部动态索引，命令提交后不复用过期威胁 */
+export const movementContext = (s: TacticalState, a: Army) => {
+  const occupied = new Map(Object.values(s.armies).map(unit => [hexKey(unit), unit]));
+  const facilities = new Map(Object.values(s.facilities).filter(f => f.hp > 0).map(f => [hexKey(f), f]));
+  const zones = new Map<string, Zone>();
+  const towers = new Set<string>(), forbidden = new Set<string>();
+  /** 叠加控制来源，只有两支军队或枪阵才成为强控制 */
+  const addZone = (h: Hex, strong: boolean, army: boolean): void => {
+    const key = hexKey(h), previous = zones.get(key) ?? { count: 0, strong: false };
+    zones.set(key, { count: previous.count + 1, strong: previous.strong || strong || army && previous.count >= 1 });
+  };
+  /** 安全行军不进入敌军和据点警戒范围 */
+  const forbid = (h: Hex, radius: number): void => { for (const tile of hexesWithin(h, radius)) forbidden.add(hexKey(tile)); };
+  for (const e of occupied.values()) {
+    if (e.faction === a.faction) continue;
+    if (controlsEnemyZone(e, a)) for (const h of neighbors(e)) if (controlsTile(s, e, h)) addZone(h, e.weapon === 'spear' && !!e.fortified, true);
+    const rangeBonus = e.weapon === 'bow' ? Math.max(0, ...e.officers.map(id => s.game.generals[id] ? equippedTreasure(s.game, s.game.generals[id])?.range ?? 0 : 0)) : 0;
+    if (a.marchMode === 'march') forbid(e, Math.max(5, WEAPONS[e.weapon].max + rangeBonus + 1));
+  }
+  for (const c of Object.values(s.game.cities)) {
+    const h = s.cityHex[c.id];
+    if (!h || c.owner === a.faction) continue;
+    if (c.owner !== null && c.garrison + c.reserve > 0) for (const tile of neighbors(h)) {
+      if (s.tiles[hexKey(tile)] && (s.tiles[hexKey(tile)].ground !== 'water' || s.tiles[hexKey(tile)].bridge || c.kind === 'port')) addZone(tile, false, false);
+    }
+    if (a.marchMode === 'march') forbid(h, c.garrison + c.reserve > 0 ? 5 : 1);
+  }
+  for (const f of facilities.values()) if (f.faction !== a.faction && f.kind === 'tower' && isFacilityComplete(f)) {
+    for (const h of hexesWithin(f, 2)) if (lineOfSight(s, f, h)) towers.add(hexKey(h));
+    if (a.marchMode === 'march') forbid(f, 5);
+  }
+  const grades = marchGrades(s, a), free = hasFreeMarch(s, a);
+  const skills = s.game.generals[a.officers[0]]?.skills ?? [];
+  const woodland = ['spear', 'halberd', 'horse', 'bow'].includes(a.weapon) && a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('congzhan'));
+  /** 逐边评估：实际执行、寻路和路径提示共用 */
+  const step = (from: Hex, to: Hex): MovementStep | null => {
+    const key = hexKey(to), tile = s.tiles[key], f = facilities.get(key), occupant = occupied.get(key);
+    if (!tile || tile.cityId || facilityBlocks(f, a) || forbidden.has(key) || occupant && occupant.faction !== a.faction) return null;
+    if (occupant && occupant.id !== a.id && s.fires[key]) return null;
+    const raw = terrainCost(tile, a, grades, s.tiles[hexKey(from)]);
+    if (!Number.isFinite(raw)) return null;
+    const terrain = free || woodland && ['forest', 'hill'].includes(tile.ground) ? 1 : raw;
+    const zone = zones.get(key), leaving = zones.has(hexKey(from));
+    const control = free ? 0 : zone ? 2 : leaving && !skills.includes('feichi') && !skills.includes('duanhou') ? 1 : 0;
+    const pressure = Math.max(control, Number(towers.has(key)), f && !isFacilityComplete(f) && f.faction !== a.faction ? 1 : 0);
+    const stop = !!zone && (a.marchMode === 'rush' || zone.strong && !free);
+    // 迫停不能落在友军或施工格，禁止借穿越友军绕过封锁。
+    if (stop && (occupant && occupant.id !== a.id || facilityBlocks(f, a, true))) return null;
+    return { cost: terrain + pressure, terrain, pressure, stop, threat: towers.has(key) };
+  };
+  return { step, zones, forbidden, occupied, facilities };
+};
+/** Dijkstra 范围：路径实际花费与迫停清空的预算分别记录 */
 export const reachable = (s: TacticalState, a: Army, budget = a.mp): Map<string, Reach> => {
-  const freeMarch = hasFreeMarch(s, a);
-  // 索引只在本次查询内使用，移动、溃退和设施变化无需跨命令维护缓存
-  const occupied = new Map(Object.values(s.armies).map(army => [hexKey(army), army]));
-  const barriers = new Set(Object.values(s.facilities).filter(f => f.kind === 'barrier' && isFacilityComplete(f)).map(hexKey));
-  const enemyZones = new Set<string>();
-  for (const enemy of occupied.values()) {
-    if (freeMarch || !controlsEnemyZone(enemy, a)) continue;
-    for (const h of neighbors(enemy)) {
-      const key = hexKey(h);
-      if (enemy.weapon !== 'ship' || s.tiles[key]?.ground === 'water') enemyZones.add(key);
-    }
-  }
-  const grades = marchGrades(s, a);
-  const skills = s.game.generals[a.officers[0]]?.skills;
-  const woodland = ['spear', 'halberd', 'horse', 'bow'].includes(a.weapon)
-    && a.officers.slice(0, 2).some(id => s.game.generals[id]?.skills.includes('congzhan'));
-  const leaveCost = !enemyZones.has(hexKey(a)) || skills?.includes('feichi') ? 0 : skills?.includes('duanhou') ? 1 : 2;
-  const result = new Map<string, Reach>([[hexKey(a), { cost: 0, path: [] }]]);
-  const queue: { h: Hex; cost: number }[] = [{ h: a, cost: 0 }];
-  while (queue.length) {
-    queue.sort((x, y) => x.cost - y.cost || hexKey(x.h).localeCompare(hexKey(y.h)));
-    const current = queue.shift()!;
-    const entry = result.get(hexKey(current.h))!;
-    if (current.cost !== entry.cost) continue;
-    if (entry.path.length && enemyZones.has(hexKey(current.h))) continue;
-    const from = s.tiles[hexKey(current.h)];
+  const ctx = movementContext(s, a);
+  const start = hexKey(a);
+  const initial: Reach = { cost: 0, spent: 0, terrain: 0, pressure: 0, stopped: false, path: [], steps: [] };
+  const result = new Map<string, Reach>([[start, initial]]);
+  if (ctx.forbidden.has(start)) return result;
+  const queue = new MinHeap<{ h: Hex; entry: Reach }>((x, y) => x.entry.spent - y.entry.spent || x.entry.path.length - y.entry.path.length || hexKey(x.h).localeCompare(hexKey(y.h)));
+  queue.push({ h: a, entry: initial });
+  let current;
+  while ((current = queue.pop())) {
+    if (result.get(hexKey(current.h)) !== current.entry || current.entry.stopped) continue;
     for (const h of neighbors(current.h)) {
-      const key = hexKey(h);
-      const tile = s.tiles[key];
-      if (!tile || tile.cityId || barriers.has(key)) continue;
-      const occupant = occupied.get(key);
-      if (occupant && occupant.faction !== a.faction) continue;
-      const leave = entry.path.length ? 0 : leaveCost;
-      const terrainStep = terrainCost(tile, a, grades, from);
-      const baseStep = Number.isFinite(terrainStep) && (freeMarch || woodland && ['forest', 'hill'].includes(tile.ground)) ? 1 : terrainStep;
-      const step = [11, 12, 1, 2].includes(s.game.month) && Number.isFinite(baseStep)
-        ? Math.max(1, Math.ceil(baseStep * 1.2)) : baseStep;
-      let cost = current.cost + step + leave;
-      if (cost > budget) continue;
-      if (enemyZones.has(key)) cost = budget;
-      if ((result.get(hexKey(h))?.cost ?? Infinity) <= cost) continue;
-      result.set(hexKey(h), { cost, path: [...entry.path, h] });
-      queue.push({ h, cost });
+      const step = ctx.step(current.h, h);
+      if (!step) continue;
+      const spent = current.entry.spent + step.cost;
+      if (spent > budget) continue;
+      const key = hexKey(h), previous = result.get(key);
+      if (previous && (previous.spent < spent || previous.spent === spent && previous.path.length <= current.entry.path.length + 1)) continue;
+      const entry: Reach = { cost: step.stop ? budget : spent, spent, terrain: current.entry.terrain + step.terrain, pressure: current.entry.pressure + step.pressure,
+        stopped: step.stop, path: [...current.entry.path, h], steps: [...current.entry.steps, step] };
+      result.set(key, entry); queue.push({ h, entry });
     }
   }
+  // 保留穿越路径，但只返回可停终点。
+  for (const key of result.keys()) if (key !== start && (ctx.occupied.has(key) || facilityBlocks(ctx.facilities.get(key), a, true))) result.delete(key);
   return result;
+};
+/** A* 跨轮路线，只保存目的地；强控制仍可作为终点但不穿过 */
+export const routeTo = (s: TacticalState, a: Army, goal: Hex, limit = 120000): Hex[] | null => {
+  if (!s.tiles[hexKey(goal)] || !canStopAt(s, a, goal)) return null;
+  const ctx = movementContext(s, a), start = hexKey(a), target = hexKey(goal);
+  if (ctx.forbidden.has(start)) return null;
+  const costs = new Map<string, number>([[start, 0]]), parents = new Map<string, Hex>();
+  const queue = new MinHeap<{ h: Hex; cost: number; score: number }>((x, y) => x.score - y.score || y.cost - x.cost || hexKey(x.h).localeCompare(hexKey(y.h)));
+  queue.push({ h: a, cost: 0, score: distance(a, goal) });
+  let current, visited = 0;
+  while ((current = queue.pop()) && visited++ < limit) {
+    const key = hexKey(current.h);
+    if (costs.get(key) !== current.cost) continue;
+    if (key === target) {
+      const path: Hex[] = []; let h = current.h;
+      while (hexKey(h) !== start) { path.push(h); h = parents.get(hexKey(h))!; }
+      return path.reverse();
+    }
+    for (const h of neighbors(current.h)) {
+      const step = ctx.step(current.h, h);
+      if (!step || step.stop && hexKey(h) !== target) continue;
+      const cost = current.cost + step.cost, next = hexKey(h);
+      if (cost >= (costs.get(next) ?? Infinity)) continue;
+      costs.set(next, cost); parents.set(next, current.h);
+      queue.push({ h, cost, score: cost + distance(h, goal) });
+    }
+  }
+  return null;
 };
 
 /** 城池一格以内有存活敌军时，内政开发与征兵收益减半 */

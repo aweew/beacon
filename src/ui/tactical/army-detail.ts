@@ -1,3 +1,4 @@
+import { armyMp, marchMode, MARCH_NAMES } from '../../core/tactical/mobility';
 import { SKILLS } from '../../core/skills';
 import { weaponAptitude } from '../../core/tactical/aptitude';
 import { monthlyArmyFood } from '../../core/tactical/turn';
@@ -19,7 +20,7 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
   const weapon = WEAPONS[army.weapon];
   const ours = army.faction === game.playerFaction;
   const routed = army.morale <= 0;
-  const status = routed ? '溃退' : army.ap ? '可行动' : '已行动';
+  const status = routed ? '溃退' : army.fortified ? '固守' : marchMode(army) !== 'normal' ? `${MARCH_NAMES[marchMode(army)]} · 不可主动攻击` : army.ap ? '可行动' : '已行动';
   const meters = [['士气', army.morale, 'flag'], ['气力', army.energy, 'energy']] as const;
   const leader = game.generals[army.officers[0]];
   const monthlyFood = monthlyArmyFood(state, army);
@@ -44,7 +45,7 @@ export const renderArmyDetail = (state: TacticalState, army: Army): string => {
     <div class="art-general-name-row"><span class="tac-army-allegiance">${ours ? '己方' : '敌方'}</span><h1>${escapeHtml(armyName(state, army))}</h1></div>
     <div class="tac-army-readiness"><span class="tac-army-action${routed ? ' is-routed' : ''}">${icon(routed ? 'flag' : army.ap ? 'attack' : 'hourglass')}${status}</span></div>
   </header>
-  <div class="tac-army-weapon-line"><strong>${weapon.name}${aptitude ? `[${aptitude}]` : ''}</strong><span class="tac-army-tactic">${weapon.tactic}</span>${weapon.max > 1 ? `<span>射程 ${weapon.min}–${armyRange(state, army)} 格</span>` : ''}${army.ap && !routed ? `<span>移动 ${army.mp}</span>` : ''}</div>
+  <div class="tac-army-weapon-line"><strong>${weapon.name}${aptitude ? `[${aptitude}]` : ''}</strong><span class="tac-army-tactic">${weapon.tactic}</span>${weapon.max > 1 ? `<span>射程 ${weapon.min}–${armyRange(state, army)} 格</span>` : ''}${army.ap && !routed ? `<span>移动 ${army.mp} · 常规 ${armyMp(state, army.faction, army.weapon, army.officers)}</span>` : ''}</div>
   <dl class="tac-army-stats">
     <div><dt>${icon('troops')}兵力</dt><dd>${army.troops.toLocaleString()}<small>人</small></dd></div>
     <div class="tac-army-food${monthlyFood > 0 && army.food < monthlyFood ? ' is-routed' : ''}"><dt>${icon('grain')}粮草</dt><dd><strong>${days === null ? '无需耗粮' : `${days} 天`}</strong></dd></div>

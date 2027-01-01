@@ -11,6 +11,7 @@
     "sim": "tsx src/core/sim.ts",
     "test:ui": "tsx tools/ui-smoke.ts",
     "test:skills": "node --import tsx tools/skills-check.ts",
+    "test:field-warfare": "tsx tools/field-warfare-check.ts && tsx tools/field-warfare-ui-check.ts",
     "test:tactical": "tsx tools/tactical-check.ts",
     "test:tactical-ui": "tsx tools/tactical-ui-check.ts",
     "test:combat-fx": "node --import tsx tools/combat-fx-check.ts",

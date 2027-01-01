@@ -1,6 +1,7 @@
+import { armyMp, marchMode, marchError, marchBudget, marchReachable, MARCH_NAMES, monthlyArmyFood } from './mobility';
 import { hasWadeTreasure, marchGrades } from './aptitude';
 import { garrisonCap } from '../engine';
-import { armyAt, distance, facilityAt, hasFreeMarch, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
+import { movementContext, canStopAt, routeTo, armyAt, distance, facilityAt, hasFreeMarch, hexKey, inEnemyZone, lineOfSight, neighbors, reachable, terrainCost } from './grid';
 import { armyName, armyRange, attackPreview, canAttack, hasSkill, knowsStrategy, fireSpread, ignitionRate, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { commandError, transferAmount } from './commands';
 import { buildCost } from './tech';
@@ -13,7 +14,7 @@ import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type ArmyAction, ty
 export interface Hint { ok: boolean; text: string; note?: string }
 
 const STRATEGY_COST: Partial<Record<ArmyAction, number>> = { fire: 20, discord: 20, disrupt: 25, rally: 20, extinguish: 0 };
-export const STRATEGY_NAMES: Partial<Record<ArmyAction, string>> = { fire: '火计', discord: '离间', disrupt: '扰乱', rally: '鼓舞', extinguish: '灭火', build: '修筑', transfer: '运粮补给', tactic: '战法' };
+export const STRATEGY_NAMES: Partial<Record<ArmyAction, string>> = { march: '长途行军', rush: '急行军', plan: '路线计划', fire: '火计', discord: '离间', disrupt: '扰乱', rally: '鼓舞', extinguish: '灭火', build: '修筑', transfer: '运粮补给', tactic: '战法' };
 
 /** 移动预览/拒绝原因。绿格即 ok:true，text 与浮层、底栏同一句 */
 export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
@@ -21,6 +22,7 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
   const tile = s.tiles[key];
   const occupant = armyAt(s, h);
   if (occupant && occupant.id !== a.id) return { ok: false, text: occupant.faction === a.faction ? '这一格有部队，不能停，可以从旁边绕' : '这一格有敌军，点它能攻击或靠近它' };
+  if (!a.ap) return { ok: false, text: '本月已行动' };
   if (tile?.cityId) return { ok: false, text: '城池不能直接走进去，要相邻时点城入驻或占领' };
   const reach = reachable(s, a);
   const entry = reach.get(key);
@@ -28,8 +30,10 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
     const cost = entry.cost;
     const notes: string[] = [];
     const freeMarch = hasFreeMarch(s, a);
-    if (freeMarch) notes.push('遁走：地形按平地耗力，不受敌控制区阻滞');
-    else if (inEnemyZone(s, a, h)) notes.push('进入敌控制区后会停住');
+    if (freeMarch) notes.push('遁走：合法地形按平地耗力，免普通控制区加耗');
+    if (entry.stopped) notes.push('接敌迫停，剩余移动力清零');
+    if (entry.pressure) notes.push(`地形 ${entry.terrain} + 牵制/警戒 ${entry.pressure} = ${entry.spent}`);
+    if (entry.steps.some(step => step.threat)) notes.push('路径经过敌箭楼射界');
     if (entry.path.some(p => s.fires[hexKey(p)])) notes.push('途中经过火格，会受到火焰伤害');
     const path = entry.path.map(p => s.tiles[hexKey(p)]);
     const grades = marchGrades(s, a);
@@ -48,7 +52,7 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
       ? '涉水后须先上岸或上桥' : '步骑需水军适性 A 以上才能涉水，其他部队请走桥' };
     return { ok: false, text: `山地太陡，${WEAPONS[a.weapon].name}须走山路` };
   }
-  if (facilityAt(s, h)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, h))) return { ok: false, text: '有障碍挡路，绕开走' };
+  if (!canStopAt(s, a, h)) return { ok: false, text: '建筑或施工格不能停留，请绕行或先摧毁敌设施' };
   // 超出本月移动力：用更大的预算探一次真实距离，告诉玩家差多少
   const probe = reachable(s, a, a.mp + 14).get(key);
   if (probe && probe.path.length) return { ok: false, text: `这里要 ${probe.cost} 点移动力，这队还剩 ${a.mp}` };
@@ -57,6 +61,7 @@ export const moveHint = (s: TacticalState, a: Army, h: Hex): Hint => {
 
 /** 入驻/占领预览与拒绝原因；金圈即 ok:true */
 export const enterHint = (s: TacticalState, a: Army, h: Hex): Hint => {
+  if (marchMode(a) !== 'normal') return { ok: false, text: `${MARCH_NAMES[marchMode(a)]}中，本轮不能入城` };
   const cityId = s.tiles[hexKey(h)]?.cityId;
   const c = cityId ? s.game.cities[cityId] : undefined;
   if (!c) return { ok: false, text: '这里没有城' };
@@ -77,7 +82,7 @@ export const enterHint = (s: TacticalState, a: Army, h: Hex): Hint => {
 /** 从哪些格子可以打到这个敌军：先走到亮格，再打他。射程环内、走得到、停得下且射线通 */
 export const approachHexes = (s: TacticalState, a: Army, enemy: Hex): Hex[] => {
   const def = WEAPONS[a.weapon];
-  if (!def.attack || a.morale <= 0 || !a.ap) return [];
+  if (!def.attack || a.morale <= 0 || !a.ap || marchMode(a) !== 'normal') return [];
   const maxR = armyRange(s, a);
   const reach = reachable(s, a);
   const out: Hex[] = [];
@@ -99,6 +104,8 @@ export const approachHexes = (s: TacticalState, a: Army, enemy: Hex): Hex[] => {
 
 /** 点当前打不到的敌军的解释；approachHexes 非空时附「先走到亮格」 */
 export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
+  if (!a.ap) return '本月已行动，下一轮才能攻击';
+  if (marchMode(a) !== 'normal') return `${MARCH_NAMES[marchMode(a)]}中，本轮不能主动攻击`;
   const b = armyAt(s, enemy);
   if (!b) return '那里没有敌军';
   if (a.morale <= 0) return '部队已溃退，只能走、进城或待命';
@@ -108,7 +115,7 @@ export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
   const approach = approachHexes(s, a, enemy);
   const suffix = approach.length ? '先走到亮格，再打他。' : '这队走不到他身边。';
   const maxR = armyRange(s, a);
-  if (a.weapon === 'bow' && d === 1) return `弩兵要隔开才能射，邻格不能射。${approach.length ? '先走到亮格，再射他。' : '这队也走不到射位。'}`;
+  if (a.weapon === 'bow' && d === 1) return `弩兵要隔开才能射，邻格只能弱近战。${approach.length ? '先走到亮格，再射他。' : '这队也走不到射位。'}`;
   if (d >= def.min && d <= maxR && !lineOfSight(s, a, enemy) && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang'))) return `中间被山地挡住，射不过去。${suffix}`;
   if (d > maxR) return `${def.name}射程 ${def.min}–${maxR} 格，现在隔 ${d} 格。${suffix}`;
   if (d < def.min) return `${def.name}要隔开才能打，现在太近。${suffix}`;
@@ -117,6 +124,10 @@ export const attackHint = (s: TacticalState, a: Army, enemy: Hex): string => {
 
 /** 「更多」里一项计略/工事为何不可用；null 即当前可用 */
 export const moreBlock = (s: TacticalState, a: Army, action: ArmyAction): string | null => {
+  if (action === 'march' || action === 'rush') return marchError(s, a, action);
+  if (marchMode(a) !== 'normal') return `${MARCH_NAMES[marchMode(a)]}中，本轮不能执行其他军令`;
+  if (!a.ap) return '本月已行动';
+  if (action === 'plan') return null;
   if (a.morale <= 0) return '部队已溃退，只能移动、入驻或待命';
   const cost = STRATEGY_COST[action];
   if (cost !== undefined) {
@@ -151,6 +162,8 @@ export const waitGain = (s: TacticalState, a: Army): { energy: number; morale: n
 /** 「更多」选中一项后地图上只高亮这条命令的合法格；逐格以 commandError 为准 */
 export const strategyTargets = (s: TacticalState, a: Army, more: { action: ArmyAction; facility?: FacilityKind }): Set<string> => {
   const out = new Set<string>();
+  if (more.action === 'march' || more.action === 'rush') return new Set([...marchReachable(s, a, more.action)].filter(([, reach]) => reach.path.length).map(([key]) => key));
+  if (more.action === 'plan') return out;
   if (!a.ap || moreBlock(s, a, more.action)) return out;
   const near: Hex[] = more.action === 'extinguish' || more.action === 'build' || more.action === 'transfer'
     ? neighbors(a)
@@ -192,6 +205,7 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     const reason = tacticTargetError(a.weapon, !!armyAt(s, at)) ?? tacticBlock(s, a);
     if (reason) notes.push(reason);
   }
+  if (cmd.action === 'fortify' || cmd.action === 'stop' || cmd.action === 'cancel-plan') return { ...empty, title: cmd.action === 'fortify' ? '固守阵位' : cmd.action === 'stop' ? '结束本队行动' : '取消路线计划', notes: [cmd.action === 'fortify' ? (a.weapon === 'spear' ? '枪阵迫停邻接敌军，不恢复气力' : '野战承伤降低 15%，不恢复气力') : '不恢复气力'], confirmLabel: '确认' };
   if (!at) {
     if (cmd.action === 'wait') {
       const gain = waitGain(s, a);
@@ -200,6 +214,25 @@ export const pendingView = (s: TacticalState, cmd: Command): PendingView => {
     return { ...empty, error: '这条军令没有目标' };
   }
   switch (cmd.action) {
+    case 'plan': {
+      const path = routeTo(s, { ...a, marchMode: 'normal' }, at);
+      const ctx = movementContext(s, { ...a, marchMode: 'normal' });
+      const budget = armyMp(s, a.faction, a.weapon, a.officers);
+      let turns = 1, remaining = budget, exceedsBudget = false, from = { q: a.q, r: a.r };
+      for (const h of path ?? []) {
+        const step = ctx.step(from, h)!;
+        if (step.cost > budget) exceedsBudget = true;
+        if (step.cost > remaining) { turns++; remaining = budget; }
+        remaining -= step.cost; from = h;
+      }
+      return { ...empty, title: `路线计划 · ${at.q},${at.r}`, notes: [`当前路线 ${path?.length ?? 0} 格，${exceedsBudget ? '有路段超过当前常规预算' : `按当前路况普通移动约 ${turns} 轮`}；每轮继续时重算`, `携粮约 ${Math.floor(a.food / Math.max(1, monthlyArmyFood(s, a)))} 轮；不自动发动急行军`], confirmLabel: '保存路线' };
+    }
+    case 'march':
+    case 'rush': {
+      const route = marchReachable(s, a, cmd.action).get(hexKey(at))!;
+      return { ...empty, title: `${MARCH_NAMES[cmd.action]} · ${route.path.length} 格 · 耗 ${route.cost} · 余 ${marchBudget(s, a, cmd.action) - route.cost}`,
+        notes: [`地形 ${route.terrain} + 牵制/警戒 ${route.pressure} = ${route.spent}`, '本轮不能主动攻击、入驻或执行其他军令', ...(cmd.action === 'rush' && marchMode(a) !== 'rush' ? ['气力 −20 · 士气 −10'] : []), ...(route.stopped ? ['接敌迫停，剩余移动力清零'] : [])], confirmLabel: '出发' };
+    }
     case 'move': {
       const hint = moveHint(s, a, at);
       return { title: hint.text, notes: [hint.note ?? ''].filter(Boolean), confirmLabel: '出发', tactic: null, error: null };

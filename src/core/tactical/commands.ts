@@ -1,10 +1,11 @@
+import { marchMode, marchError, marchBudget, marchReachable, movementMode, isMovementAction, arrived, MARCH_NAMES } from './mobility';
 import { EQUIPMENT, equipmentNeeded, equippedTroopLimit, productionCost, productionError } from './armaments';
 import { activeEncounter, beginEncounter, chooseEncounter } from '../encounters';
 import { nextRankOf } from '../ranks';
 import { hasDebuted } from '../general-origins';
 import { creditBattle } from '../battle-record';
 import { removeGarrisonMix, actDrill, actEnlist, actAppointAdvisor, actConscript, actDismissAdvisor, actInternal, developmentError, actRecruit, actReserve, actSearch, actSearchTreasure, actSettle, addGarrisonMix, addMerit, promoteOfficer, promotionError, cityGenerals, garrisonCap } from '../engine';
-import { armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight, reachable } from './grid';
+import { DIRECTIONS, enemyZone, routeTo, canStopAt, armyAt, isCityBesieged, distance, facilityAt, hexKey, lineOfSight } from './grid';
 import { armyMp, armyName, canAttack, canIgnite, fireSpread, earnArmyExperience, hasSkill, knowsStrategy, hurt, ignitionRate, record, resolveAttack, strategyChance, surroundAttackers, tacticTargetError } from './combat';
 import { cloneState } from './state';
 import { settleAwards } from './awards';
@@ -80,13 +81,20 @@ export const commandError = (s: TacticalState, command: Command, actor = s.game.
   }
   const a = s.armies[command.armyId];
   if (!a || a.faction !== actor) return '无法指挥此部队';
+  if (command.action === 'cancel-plan') return null;
   if (!a.ap) return '本月已行动';
+  if (command.action === 'stop') return null;
+  if (marchMode(a) !== 'normal' && !isMovementAction(command.action)) return `${MARCH_NAMES[marchMode(a)]}中，本轮只能移动或结束行动`;
+  if (command.action === 'fortify') return !['spear', 'halberd'].includes(a.weapon) || a.morale <= 0 || a.disrupted ? '固守需要未溃退、未扰乱的枪兵或戟兵' : null;
   const at = command.at;
   if (command.action === 'wait') return null;
   if (!at || !Number.isInteger(at.q) || !Number.isInteger(at.r) || !s.tiles[hexKey(at)]) return '目标地格无效';
-  if (command.action === 'move') {
-    if (armyAt(s, at)) return '目标格已有部队';
-    const reach = reachable(s, a).get(hexKey(at));
+  if (command.action === 'plan') return routeTo(s, { ...a, marchMode: 'normal' }, at) ? null : '目的地不可停留或没有合法路线';
+  if (isMovementAction(command.action)) {
+    const mode = movementMode(a, command.action), error = marchError(s, a, mode);
+    if (error) return error;
+    if (!canStopAt(s, a, at)) return '目标格有部队、建筑或施工，不能停留';
+    const reach = marchReachable(s, a, mode).get(hexKey(at));
     return !reach || !reach.path.length ? '移动力不足或道路被阻挡' : null;
   }
   if (command.action === 'enter') {
@@ -207,20 +215,46 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
     if (command.weapon !== 'supply') next.arsenals[c.id].stock[command.weapon] -= equipmentNeeded(command.weapon, command.troops);
     c.food -= command.food;
     const id = `army-${next.nextId++}`;
-    const a: Army = { id, faction: actor, home: c.id, officers: [...command.officers], weapon: command.weapon, troops: command.troops, q: command.at.q, r: command.at.r, mp: armyMp(next, actor, command.weapon, command.officers), ap: true, counter: true, morale: c.morale, energy: 100, food: command.food, hungry: 0, disrupted: 0, immunity: 0, routed: 0 };
+    const a: Army = { id, faction: actor, home: c.id, officers: [...command.officers], weapon: command.weapon, troops: command.troops, q: command.at.q, r: command.at.r, mp: armyMp(next, actor, command.weapon, command.officers), marchMode: 'normal', moved: false, rushPaid: false, fortified: false, ap: true, counter: true, morale: c.morale, energy: 100, food: command.food, hungry: 0, disrupted: 0, immunity: 0, routed: 0 };
     next.armies[id] = a;
     for (const gid of a.officers) { next.game.generals[gid].cityId = null; next.game.generals[gid].acted = true; }
     if (actor === next.game.playerFaction) record(next, `${armyName(next, a)}自${c.name}出征，${w.name} ${a.troops} 人，携粮 ${a.food}`);
   } else {
     const a = next.armies[command.armyId], at = command.at!;
-    if (command.action === 'move') {
-      const route = reachable(next, a).get(hexKey(at))!;
-      a.mp -= route.cost;
-      for (const h of route.path) {
-        a.q = h.q; a.r = h.r;
-        if (next.fires[hexKey(h)] && !a.burned?.includes(hexKey(h))) { a.burned = [...(a.burned ?? []), hexKey(h)]; hurt(next, a, Math.ceil(a.troops * .03 * (hasSkill(next, a, 'huobei', 'advisor') ? .5 : 1))); if (!next.armies[a.id]) break; }
+    if (command.action === 'plan') {
+      a.destination = { q: at.q, r: at.r };
+      record(next, `${armyName(next, a)}设置路线目的地，每轮继续时重新检查敌情与补给`);
+    } else if (command.action === 'cancel-plan') {
+      delete a.destination;
+      record(next, `${armyName(next, a)}取消路线计划`);
+    } else if (isMovementAction(command.action)) {
+      const mode = movementMode(a, command.action);
+      const route = marchReachable(next, a, mode).get(hexKey(at))!;
+      const starting = mode !== marchMode(a);
+      if (starting) a.mp = marchBudget(next, a, mode);
+      if (starting && mode === 'rush') { a.energy -= 20; a.morale -= 10; a.rushPaid = true; }
+      a.marchMode = mode; a.moved = true; a.fortified = false;
+      let walked = 0;
+      for (const [i, h] of route.path.entries()) {
+        const step = route.steps[i];
+        const direction = DIRECTIONS.findIndex(d => h.q - a.q === d.q && h.r - a.r === d.r);
+        const from = next.tiles[hexKey(a)], tile = next.tiles[hexKey(h)];
+        if (mode === 'normal' && a.weapon === 'horse' && from.ground === 'plain' && tile.ground === 'plain' && !from.bridge && !tile.bridge && !next.fires[hexKey(h)] && !next.fires[hexKey(a)] && !enemyZone(next, a, h).strong) {
+          a.charge = { direction, steps: a.charge?.direction === direction ? Math.min(2, a.charge.steps + 1) : 1 };
+        } else delete a.charge;
+        a.mp = Math.max(0, a.mp - step.cost);
+        a.q = h.q; a.r = h.r; walked++;
+        if (step.stop) a.mp = 0;
+        if (next.fires[hexKey(h)] && !a.burned?.includes(hexKey(h))) {
+          a.burned = [...(a.burned ?? []), hexKey(h)];
+          hurt(next, a, Math.ceil(a.troops * .03 * (hasSkill(next, a, 'huobei', 'advisor') ? .5 : 1)));
+          if (!next.armies[a.id] || a.morale <= 0) { a.mp = 0; break; }
+        }
+        if (step.stop) break;
       }
-      if (actor === next.game.playerFaction) record(next, `${armyName(next, a)}移动 ${route.path.length} 格，余 ${a.mp} 移动力`);
+      if (arrived(a)) delete a.destination;
+      if (mode !== 'normal' && !a.mp) a.ap = false;
+      if (actor === next.game.playerFaction) record(next, `${armyName(next, a)}${MARCH_NAMES[mode]} ${walked} 格，余 ${a.mp} 移动力${starting && mode === 'rush' ? '，气力 −20、士气 −10' : ''}${route.stopped ? '，接敌迫停' : ''}`);
     } else if (command.action === 'attack' || command.action === 'tactic' || command.action === 'surround') {
       const attackers = command.action === 'surround' ? surroundAttackers(next, a, at) : [a];
       const target = armyAt(next, at) ?? facilityAt(next, at);
@@ -259,7 +293,12 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
       if (captured || actor === next.game.playerFaction) record(next, `${armyName(next, a)}${captured ? '占领' : '入驻'}${c.name}，兵员、兵装和粮草归入城中`);
     } else {
       a.ap = false; a.mp = 0;
-      if (command.action === 'wait') {
+      if (command.action === 'stop') {
+        record(next, `${armyName(next, a)}结束本轮行动，不恢复气力`);
+      } else if (command.action === 'fortify') {
+        a.fortified = true;
+        record(next, `${armyName(next, a)}固守阵位${a.weapon === 'spear' ? '，枪阵形成强控制区' : '，野战承伤降低 15%'}，不恢复气力`);
+      } else if (command.action === 'wait') {
         const camp = Object.values(next.facilities).some(f => f.faction === actor && f.kind === 'camp' && isFacilityComplete(f) && distance(a, f) <= 2);
         a.energy = Math.min(100, a.energy + 12 + (camp ? 5 : 0));
         if (hasSkill(next, a, 'guli', 'all')) a.morale = Math.min(100, a.morale + 5);
@@ -308,7 +347,7 @@ const executeCommand = (s: TacticalState, next: TacticalState, command: Command,
           // 玩家下次行动位于月末之后；已经行动的敌军也须跨月保留效果
           target.disrupted = target.faction === next.game.playerFaction || !target.ap ? 2 : 1;
           target.immunity = target.disrupted + 1;
-          target.mp = Math.floor(target.mp / 2);
+          target.mp = Math.floor(target.mp / 2); target.fortified = false; delete target.charge;
         }
         record(next, `${armyName(next, a)}扰乱${success ? '成功，敌军下次行动移动减半、禁用战法' : '失败'}`);
       } else if (command.action === 'rally') {

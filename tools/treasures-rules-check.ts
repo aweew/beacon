@@ -23,15 +23,18 @@ check('配表校验：新增名马与弓全部埋藏有地', () => {
   }
 });
 
-check('名马随军：行军移动 +N，且不受兵种 6 点上限约束', () => {
+check('名马随军：先加移动再按兵种封顶，冬季折减总额', () => {
   stash('redhare');
   const s = stateOf();
+  s.game.month = 3;
   const bowBase = armyMp(s, base.game.playerFaction, 'bow', [gid]);
   const horseBase = armyMp(s, base.game.playerFaction, 'horse', [gid]);
   hold('redhare', gid);
   assert.equal(armyMp(s, base.game.playerFaction, 'bow', [gid]), bowBase + 2, '赤兔移动+2');
-  assert.equal(armyMp(s, base.game.playerFaction, 'horse', [gid]), horseBase + 2, '骑兵满移动后名马仍可加成');
-  assert.ok(armyMp(s, base.game.playerFaction, 'horse', [gid]) > 6, '名马加成超出兵种移动上限');
+  assert.equal(armyMp(s, base.game.playerFaction, 'horse', [gid]), horseBase + 2, '骑兵基础移动之上仍可获得名马加成');
+  s.game.month = 1;
+  assert.equal(armyMp(s, base.game.playerFaction, 'horse', [gid]), Math.floor((horseBase + 2) * .85), '冬季对含名马的总预算折减');
+  s.game.month = 3;
   stash('redhare');
 });
 

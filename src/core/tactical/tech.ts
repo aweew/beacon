@@ -19,7 +19,7 @@ export const TECHS: Record<TechId, TechDef> = {
   qiangnu: { id: 'qiangnu', branch: 'military', tier: 1, name: '强弩', cost: 20, requires: null, desc: '弩兵伤害 +10%' },
   jinglian: { id: 'jinglian', branch: 'military', tier: 2, name: '精练', cost: 45, requires: 'qiangnu', desc: '我军部队所受伤害 -8%' },
   pili: { id: 'pili', branch: 'military', tier: 3, name: '霹雳车', cost: 80, requires: 'jinglian', desc: '冲车和投石车费用减半' },
-  chihou: { id: 'chihou', branch: 'strategy', tier: 1, name: '斥候', cost: 20, requires: null, desc: '月移动力 +1（上限 6）' },
+  chihou: { id: 'chihou', branch: 'strategy', tier: 1, name: '斥候', cost: 20, requires: null, desc: '月移动力 +1（总额上限为兵种基础的 1.5 倍）' },
   bingfa: { id: 'bingfa', branch: 'strategy', tier: 2, name: '兵法', cost: 45, requires: 'chihou', desc: '火计/离间/扰乱成功率+10%' },
   yingzhai: { id: 'yingzhai', branch: 'strategy', tier: 3, name: '营寨', cost: 80, requires: 'bingfa', desc: '修筑设施费用 -40%' },
   shisi: { id: 'shisi', branch: 'finance', tier: 1, name: '市肆', cost: 20, requires: null, desc: '每城每月金钱 +5' },

@@ -650,9 +650,9 @@ button.realm-chip:hover { background:#dfe8d7; border-color:#788b77; }
 }
 
 /* 选中部队的军令就近展开，紧凑排列并限制在地图视口内 */
-.tac-cmd-card.tac-army-menu { width:112px; padding:6px; min-width:0; max-width:calc(100% - 96px); overflow:auto; font-family:var(--font-ui); background:var(--art-paper-raised); border:1px solid var(--art-line); }
+.tac-cmd-card.tac-army-menu { width:192px; padding:6px; min-width:0; max-width:calc(100% - 96px); overflow:auto; font-family:var(--font-ui); background:var(--art-paper-raised); border:1px solid var(--art-line); }
 .tac-army-menu > b { color:var(--art-ink); font-size:11px; line-height:16px; font-weight:500; }
-.tac-army-menu-actions { display:grid; grid-template-columns:minmax(0, 1fr); gap:3px; margin-top:4px; }
+.tac-army-menu-actions { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:3px; margin-top:4px; }
 .tac-army-menu .tac-army-menu-actions button { width:100%; min-width:0; max-width:none; min-height:24px; height:24px; margin:0; padding:2px 4px; font-family:var(--font-ui); font-size:10px; line-height:16px; gap:4px; white-space:nowrap; }
 .tac-army-menu .tac-army-menu-actions button::before { content:none; }
 .tac-army-menu .tac-army-menu-actions button { color:var(--art-ink); background:var(--art-paper); border-color:var(--art-line-soft); font-weight:400; }

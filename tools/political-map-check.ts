@@ -15,7 +15,14 @@ assert.ok(overview.includes('许昌 8,000'), '最远景保留选城名称与驻�
 assert.ok(!overview.includes('tac-road-casing'), '天下层级隐藏道路');
 const district = renderTacticalMap(state, selection, { ...view, level: 5 });
 assert.ok(!district.includes('class="tac-province-label"'));
-assert.ok(district.includes('tac-road-casing'), '区域层级恢复道路');
+assert.ok(!district.includes('tac-road-casing'), '5 级隐藏道路');
+for (const w of [1250, 18000]) {
+  for (const level of [6, 6.49, 6.5, 7, 6]) {
+    const html = renderTacticalMap(state, selection, { ...view, w, level });
+    assert.equal(html.includes('tac-road-casing'), Math.round(level) >= 7, `${w} 视野 ${level} 级道路显隐与缓存切换`);
+    if (Math.round(level) <= 6) assert.ok(!/class="tac-(?:road|bridge|sea)/.test(html), '隐藏全部道路、桥梁与航线');
+  }
+}
 assert.equal(JSON.stringify(state), before, '渲染不修改战局与随机数');
 assert.equal(PROVINCES.length, 13);
 assert.equal(new Set(PROVINCES.flatMap(p => p.cities)).size, PROVINCES.flatMap(p => p.cities).length, '据点只能属于一个州');

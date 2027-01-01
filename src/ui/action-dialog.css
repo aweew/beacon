@@ -90,8 +90,6 @@
 .action-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
 .action-result-actions small { color: var(--art-muted); }
 .action-enlist:focus-visible, .action-later:focus-visible { outline: 2px solid var(--art-pine); outline-offset: 2px; }
-.discovery-list { display: grid; gap: 16px; }
-.discovery-list .action-reward { padding-bottom: 16px; border-bottom: 1px solid var(--art-line-soft); }
 /* 登用结果按身份、能力、操作分区，五维不再挤在头像旁 */
 .action-dialog.has-recruit-choice { width: min(520px, calc(100vw - 32px)); }
 .has-recruit-choice .action-content { padding: 24px; flex: none; }
@@ -151,20 +149,6 @@
   .has-recruit-choice .aptitude-chip { padding: 3px 6px; }
   .has-recruit-choice .action-reward p { grid-row: 4; margin: 0; padding: 4px 8px; line-height: 1.5; }
   .has-recruit-choice .action-result-actions { margin-top: 8px; }
-  .discovery-list .action-reward { padding: 0 0 8px; gap: 10px; }
-  .discovery-list .action-reward-info { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; }
-  .discovery-list .action-reward :is(h2, p) { margin: 0; }
-  .discovery-list .action-reward p { grid-column: 1 / -1; line-height: 1.5; }
-  .discovery-list .general-aptitudes { padding: 0; border: 0; }
-  .discovery-list .aptitude-chip { padding: 3px 4px; }
-  .discovery-list .action-enlist { margin: 0; }
-
-}
-@media (max-width: 480px) {
-  .discovery-list .action-reward { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
-  .discovery-list .action-reward-art { width: 60px; }
-  .discovery-list .general-aptitudes ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .discovery-list .aptitude-chip { padding: 4px; gap: 2px; }
 }
 
 /* 搜索名帖沿用武将档案的双栏结构，以纸面和在野题签区别正式档案 */
@@ -182,15 +166,25 @@
 .discovery-profile .general-bio small { font-size: 10px; color: var(--art-muted); font-weight: 400; }
 .discovery-profile .general-bio p { font: 400 12px/1.8 var(--font-ui); color: var(--art-muted); margin: 0; }
 .discovery-record { min-width: 0; padding: 22px 24px 14px; display: flex; flex-direction: column; gap: 12px; }
-.discovery-eyebrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--art-muted); font-size: 11px; }
+.discovery-eyebrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; color: var(--art-muted); font-size: 11px; }
 .discovery-status { padding: 2px 6px; color: var(--art-cinnabar); border: 1px solid var(--art-line-soft); border-radius: 2px; white-space: nowrap; }
 .discovery-heading h2 { margin: 7px 0 0; font: 600 26px/1.3 var(--font-ui); color: var(--art-ink); }
 .discovery-heading .general-courtesy { margin-left: 12px; font: 400 13px/1.5 var(--font-ui); color: var(--art-muted); }
 .has-discovery-profile .general-aptitudes { padding: 9px 0; border-block: 1px solid var(--art-line-soft); }
-.has-discovery-profile .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-.discovery-profile .aptitude-chip { display: grid; grid-template-columns: auto auto; gap: 3px; border: 0; border-radius: 0; background: none; padding: 0; font-size: 11px; }
-.discovery-profile .aptitude-chip svg { width: 16px; height: 16px; }
-.discovery-profile .general-aptitudes .aptitude-chip b { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; background: none; text-align: center; font-size: 16px; }
+.has-discovery-profile .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+/* 图标与兵种名保持同色，等级独立着色；清除通用题签的内描边 */
+:is(.discovery-profile, .discovery-candidate) .aptitude-chip {
+  display: grid; grid-template-columns: 16px auto; justify-content: center; align-content: center;
+  gap: 4px; min-width: 0; padding: 0 4px; border: 0; border-radius: 0;
+  background: none; color: var(--art-muted); font: 400 11px/1.4 var(--font-ui);
+}
+:is(.discovery-profile, .discovery-candidate) .aptitude-chip + .aptitude-chip { border-left: 1px solid var(--art-line-soft); }
+:is(.discovery-profile, .discovery-candidate) .aptitude-chip svg { width: 16px; height: 16px; }
+:is(.discovery-profile, .discovery-candidate) .general-aptitudes .aptitude-chip b {
+  grid-column: 1 / -1; justify-self: center; min-width: 0; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--tag-text, var(--art-muted)); font: 600 16px/1.2 var(--font-ui);
+}
 .discovery-ability { display: grid; grid-template-columns: 48% minmax(0, 1fr); gap: 16px; align-items: center; }
 .discovery-ability figure { margin: 0; min-width: 0; }
 .discovery-ability .radar-svg { display: block; width: 100%; }
@@ -205,9 +199,9 @@
 .discovery-skills .skill-badge { flex: none; font-size: 11px; }
 .discovery-profile .discovery-skills p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--art-ink); }
 .discovery-profile .discovery-invitation { margin: 0; font-size: 11px; line-height: 1.7; color: var(--art-muted); }
-.has-discovery-profile .action-result-actions { display: flex; flex: none; justify-content: flex-end; gap: 10px; margin: 0; padding: 12px 24px; border-top: 1px solid var(--art-line-soft); }
-.has-discovery-profile .action-result-actions button { width: auto; min-width: 100px; min-height: 36px; margin: 0; padding: 6px 16px; border-radius: 3px; font: 400 13px/1.4 var(--font-ui); }
-.has-discovery-profile .action-enlist { background: var(--art-cinnabar); border-color: var(--art-cinnabar); }
+.has-discovery-profile .action-result-actions { display: flex; flex: none; justify-content: flex-end; gap: 8px; margin: 0; padding: 10px 24px; border-top: 1px solid var(--art-line-soft); }
+.has-discovery-profile .action-result-actions button { position: relative; width: auto; min-width: 80px; min-height: 28px; margin: 0; padding: 4px 12px; border-radius: 3px; font: 400 13px/1.4 var(--font-ui); }
+.has-discovery-profile .action-result-actions :is(.action-enlist, .action-dismiss) { min-height: 32px; background: var(--art-cinnabar); border: 1px solid var(--art-cinnabar); color: var(--art-paper-raised); cursor: pointer; }
 @media (orientation: landscape) and (max-height: 500px) {
   .discovery-profile { grid-template-columns: 31% minmax(0, 1fr); }
   .discovery-portrait-art { width: min(100%, 48dvh); margin: auto; }
@@ -216,8 +210,8 @@
   .discovery-record { padding: 12px 18px 10px; gap: 7px; }
   .discovery-heading h2 { font-size: 23px; margin-top: 3px; }
   .has-discovery-profile .general-aptitudes { padding: 5px 0; }
-  .discovery-profile .aptitude-chip { display: flex; gap: 4px; font-size: 11px; }
-  .discovery-profile .aptitude-chip b { font-size: 14px; min-width: 0; }
+  :is(.discovery-profile, .discovery-candidate) .aptitude-chip { gap: 2px 3px; }
+  :is(.discovery-profile, .discovery-candidate) .general-aptitudes .aptitude-chip b { font-size: 14px; }
   .discovery-ability { grid-template-columns: 43% minmax(0, 1fr); }
   .discovery-ability .radar-svg { max-height: 138px; }
   .discovery-ability dl { gap: 4px; }
@@ -240,4 +234,36 @@
   .discovery-ability dl > div { line-height: 1.2; gap: 2px; font-size: 11px; }
   .discovery-profile .discovery-skills p { font-size: 11px; line-height: 1.4; }
   .discovery-profile .discovery-invitation { line-height: 1.4; }
+}
+
+/* 登用名册：原画与资料并排，操作沿用战术弹窗的紧凑主按钮 */
+.tac-dialog.discovery-dialog { width: 640px; font-family: var(--font-ui); }
+.discovery-list { display: grid; gap: 18px; }
+.discovery-candidate { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; }
+.discovery-candidate + .discovery-candidate { border-top: 1px solid var(--art-line-soft); padding-top: 18px; }
+.discovery-candidate-portrait { align-self: start; overflow: hidden; border-radius: 3px; background: var(--art-paper); }
+.discovery-candidate-portrait .portrait-svg { display: block; width: 100%; height: auto; }
+.discovery-candidate-portrait .portrait-frame { display: none; }
+.discovery-candidate-info { min-width: 0; }
+.discovery-candidate-info header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.discovery-candidate-info h2 { margin: 0; font: 600 20px/1.4 var(--font-ui); }
+.discovery-candidate-info h2 .entity-name { color: inherit; }
+.discovery-candidate-info .general-courtesy { margin-left: 10px; font: 400 12px/1.4 var(--font-ui); color: var(--art-muted); }
+.discovery-candidate-city { flex: none; font-size: 12px; }
+.discovery-candidate-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.discovery-candidate-stats dt { font-size: 11px; color: var(--art-muted); }
+.discovery-candidate-stats dd { margin: 2px 0 0; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.discovery-candidate .general-aptitudes { padding: 8px 0; border-block: 1px solid var(--art-line-soft); }
+.discovery-candidate .general-aptitudes ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+.discovery-candidate-info .discovery-candidate-detail { margin: 10px 0 0; font-size: 11px; line-height: 1.7; }
+.discovery-candidate-info .tac-dialog-actions { margin-top: 8px; }
+@media (max-height: 500px) {
+  .discovery-candidate { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+  .discovery-candidate-stats { margin-block: 8px; }
+}
+@media (max-width: 480px) {
+  .discovery-candidate { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .discovery-candidate .general-aptitudes ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 0; }
+  .discovery-candidate .aptitude-chip:nth-child(4) { border-left: 0; }
+  .discovery-candidate-info header { flex-wrap: wrap; }
 }

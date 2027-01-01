@@ -36,7 +36,7 @@ export const treasureHighlight = (def: TreasureDef): Highlight => ({
 /** 展示实际出面者与概率，预览不推进随机流 */
 const enlistDetail = (s: GameState, g: General): string => {
   const actor = enlistActor(s, g.discovery!.cityId);
-  return actor ? ` · ${actor.name}出面（魅${actor.charm}、智${effStats(s, actor).int}），登用成功率 ${(enlistChance(s, actor) * 100).toFixed(1)}% · 每人每月可尝试一次` : ' · 本城暂无武将可出面登用';
+  return actor ? ` · ${actor.name}出面（魅${actor.charm}、智${effStats(s, actor).int}），登用成功率 ${(enlistChance(s, actor) * 100).toFixed(1)}%` : ' · 本城暂无武将可出面登用';
 };
 
 /** 搜索结果使用真实人物数据，发现不等于入仕
@@ -59,7 +59,7 @@ export const collectHighlights = (before: ReturnType<typeof captureHighlights>, 
     if (before.generals.has(id)) continue;
     const g = s.generals[id];
     const peak = Math.max(g.lead, g.war, g.int, g.pol, g.charm);
-    items.push({ profile: `${courtesyNameHTML(g)}${aptitudeHTML(g)}`, kind: 'general', title: peak >= 90 ? '名将来投 · 如虎添翼' : '求贤得士 · 共赴大业', name: g.name,
+    items.push({ discoveryProfile: discoveryProfileHTML(g, '', s, true), profile: `${courtesyNameHTML(g)}${aptitudeHTML(g)}`, kind: 'general', title: peak >= 90 ? '名将来投 · 如虎添翼' : '求贤得士 · 共赴大业', name: g.name,
       detail: g.skills.map(id => SKILLS[id]?.name ?? id).join(' · '), art: portraitSVG(g),
       stats: [`统 ${g.lead}`, `武 ${g.war}`, `智 ${g.int}`, `政 ${g.pol}`, `魅 ${g.charm}`] });
   }

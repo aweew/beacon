@@ -1,8 +1,10 @@
+import { marchMode } from './mobility';
+export { armyMp } from './mobility';
 import { hasDebuted } from '../general-origins';
 import { earnExperience } from '../experience';
 import { creditBattle, veteranBonus } from '../battle-record';
 import { addMerit, cityGenerals, effStats, equippedTreasure } from '../engine';
-import { armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
+import { canStopAt, DIRECTIONS, armyAt, distance, facilityAt, hexKey, lineOfSight, neighbors, terrainCost } from './grid';
 import { FACILITIES, WEAPONS, isFacilityComplete, type Army, type Hex, type TacticalState, type Weapon } from './types';
 import { hasTech, type TechId } from './tech';
 
@@ -66,7 +68,7 @@ export const armyRange = (s: TacticalState, a: Army): number => WEAPONS[a.weapon
 /** 可攻击的地格范围，包含空格；复用实际射程、行动状态与地形遮挡规则 */
 export const inAttackRange = (s: TacticalState, a: Army, at: Hex, tactic = false): boolean => {
   const def = WEAPONS[a.weapon], d = distance(a, at);
-  if (!def.attack || !a.ap || a.morale <= 0) return false;
+  if (!def.attack || !a.ap || a.morale <= 0 || marchMode(a) !== 'normal') return false;
   if (d < def.min && !(a.weapon === 'bow' && d === 1 && !tactic)) return false;
   if (d > armyRange(s, a) || d < 1 || (!lineOfSight(s, a, at) && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang')))) return false;
   return true;
@@ -112,6 +114,13 @@ export const tacticCritical = (s: TacticalState, a: Army, b: Army, tactic: boole
   return '';
 };
 
+/** 骑兵助跑至少两格，目标须位于最后移动方向正前方 */
+export const hasCharge = (a: Army, b: Hex): boolean => {
+  const d = a.charge && DIRECTIONS[a.charge.direction];
+  return a.weapon === 'horse' && marchMode(a) === 'normal' && !!a.charge && a.charge.steps >= 2 && !!d && b.q - a.q === d.q && b.r - a.r === d.r;
+};
+/** 固守只在未溃退且未被扰乱时生效 */
+export const isFortified = (a: Army): boolean => !!a.fortified && a.morale > 0 && !a.disrupted;
 /** 确定性平均伤害，随机浮动仅由提交命令追加
  * @param s 当前战局
  * @param a 进攻部队
@@ -125,6 +134,8 @@ export const damage = (s: TacticalState, a: Army, b: Army, tactic = false, secon
   if (tacticCritical(s, a, b, tactic)) scale *= CRITICAL_MULTIPLIER;
   if (a.weapon === 'bow' && distance(a, b) === 1) scale *= .2;
   if (b.weapon === 'spear' && a.weapon === 'horse' && tactic && !secondary) scale *= .75;
+  if (isFortified(b) && b.weapon === 'halberd') scale *= .85;
+  if (tactic && !secondary && hasCharge(a, b)) scale *= 1.2;
   if (distance(a, b) > 1 && s.tiles[hexKey(b)]?.ground === 'forest' && !(a.weapon === 'bow' && hasSkill(s, a, 'chuanyang'))) scale *= .8;
   if (distance(a, b) > 1 && s.tiles[hexKey(a)]?.ground === 'hill') scale *= 1.1;
   if (distance(a, b) === 1 && isFlanked(s, a, b)) scale *= 1.15;
@@ -141,7 +152,7 @@ export const pushDestination = (s: TacticalState, a: Army, b: Army): Hex | null 
   if (distance(a, b) !== 1) return null;
   const h = { q: b.q + b.q - a.q, r: b.r + b.r - a.r };
   const tile = s.tiles[hexKey(h)];
-  return tile && !tile.cityId && !armyAt(s, h) && !(facilityAt(s, h)?.kind === 'barrier' && isFacilityComplete(facilityAt(s, h))) && Number.isFinite(terrainCost(tile, b)) ? h : null;
+  return tile && canStopAt(s, b, h) && Number.isFinite(terrainCost(tile, b)) ? h : null;
 };
 /** 免疫与识破优先，再判必成；特技不叠加成功率 */
 export const strategyChance = (s: TacticalState, a: Army, b: Army, action?: 'disrupt' | 'fire' | 'discord'): number => {
@@ -197,13 +208,11 @@ const attackEffects = (s: TacticalState, a: Army, b: Army, tactic: boolean) => {
   const extraTargets = sweep || volley || (tactic && a.weapon === 'halberd')
     ? neighbors(b).map(h => armyAt(s, h)).filter((x): x is Army => !!x && x.faction !== a.faction
       && (volley ? distance(a, x) >= 2 && canAttack(s, a, x) : distance(a, x) === 1)).slice(0, volley || sweep ? 1 : 2) : [];
-  const note = [critical && critical + '暴击', seal && seal + '封反击', evade && evade + '避反击', follow && '驰突追位',
+  const note = [isFlanked(s, a, b) && isMelee && '夹击', isFortified(b) && '固守', tactic && a.weapon === 'horse' && (hasCharge(a, b) ? '助跑冲锋' : '未形成冲锋'), b.weapon === 'spear' && tactic && a.weapon === 'horse' && '枪阵拦骑', critical && critical + '暴击', seal && seal + '封反击', evade && evade + '避反击', follow && '驰突追位',
     anchored && (isPushTactic || canShove) && (holdsGround ? '审势稳守' : '步阵稳守'),
     breaksFormation && !holdsGround && '破阵', (sweep || volley) && extraTargets.length && (sweep ? '无双横扫' : '连弩波及') + armyName(s, extraTargets[0])].filter(Boolean).join(' · ');
   return { push, follow, seal, evade, critical, isPushTactic, extraTargets, note };
 };
-/** 每月移动力：斥候与疾行各 +1，封顶 6；随军名马宝物再 +N，不受封顶限制 */
-export const armyMp = (s: TacticalState, faction: string, weapon: Weapon, officers: string[] = []): number => Math.min(6, WEAPONS[weapon].mp + (hasTech(s, faction, 'chihou') ? 1 : 0) + (hasOfficerSkill(s, officers, 'jixing') ? 1 : 0)) + treasureFieldMax(s, officers, 'move');
 /** 攻击预览描述使用实际规则与伤害上下限 */
 export const attackPreview = (s: TacticalState, a: Army, at: Hex, tactic = false): string => {
   if (!canAttack(s, a, at, tactic)) {
@@ -256,6 +265,7 @@ export const hurt = (s: TacticalState, a: Army, amount: number, captor?: string)
   const loss = Math.min(a.troops, Math.max(0, Math.round(amount)));
   a.morale = Math.max(0, a.morale - Math.round(loss / Math.max(1, a.troops) * 40));
   a.troops -= loss;
+  if (a.morale <= 0) { a.fortified = false; delete a.charge; }
   if (a.troops === 0) {
     const city = Object.values(s.game.cities).filter(c => c.owner === a.faction).sort((x, y) => distance(s.cityHex[x.id], a) - distance(s.cityHex[y.id], a))[0];
     const prison = Object.values(s.game.cities).find(c => c.owner === captor);
@@ -291,7 +301,7 @@ const creditEngagement = (s: TacticalState, army: Army, victories = 0): void => 
 
 /** 执行攻击、位移与反击；无需 UI 参与结算 */
 export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolean): void => {
-  if (tactic && !canAttack(s, a, at, true)) return;
+  if (!canAttack(s, a, at, tactic)) return;
   const isPlayerAttack = a.faction === s.game.playerFaction;
   const b = armyAt(s, at);
   // 连弩要按出手前的行动资格检查副目标射程。
@@ -309,8 +319,8 @@ export const resolveAttack = (s: TacticalState, a: Army, at: Hex, tactic: boolea
     if (s.armies[b.id]) {
       if (seal) b.counter = false;
       if (push) {
-        b.q = push.q; b.r = push.r;
-        if (follow) Object.assign(a, follow);
+        b.q = push.q; b.r = push.r; b.fortified = false; delete b.charge;
+        if (follow) { Object.assign(a, follow); delete a.charge; }
         if (isPlayerAttack) record(s, `${armyName(s, b)}被推离阵位`);
         if (s.fires[hexKey(push)]) hurt(s, b, Math.ceil(b.troops * ignitionRate(s, a, b)), a.faction);
       } else if (isPushTactic) hurt(s, b, Math.ceil(loss * .1), a.faction);

@@ -166,10 +166,23 @@ export const deserialize = (raw: string): TacticalState => {
     if (!integer(c.commerce) || !integer(c.agriculture) || !integer(c.population) || !integer(c.morale, 100)) throw new Error('城池经济或士气无效');
     if (!s.cityHex[id] || s.tiles[hexKey(s.cityHex[id])]?.cityId !== id || c.id !== id || !c.mix || !['inf', 'cav', 'arc', 'nav'].every(t => integer(c.mix[t as keyof typeof c.mix])) || Object.values(c.mix).reduce((a, b) => a + b, 0) !== c.garrison || !integer(c.garrison) || !integer(c.reserve) || !integer(c.food) || !integer(c.gold) || !integer(c.defense) || c.owner !== null && !s.game.factions[c.owner]) throw new Error('城池兵源或资源无效');
   }
+  if (s.mobilityVersion !== undefined && s.mobilityVersion !== 1) throw new Error('移动规则版本无效');
+  const legacyMobility = s.mobilityVersion === undefined;
   const positions = new Set<string>(), officers = new Set<string>();
   for (const [id, a] of Object.entries(s.armies)) {
     if (a.id !== id || !Object.hasOwn(WEAPONS, a.weapon) || !s.game.factions[a.faction] || !s.game.cities[a.home] || !Array.isArray(a.officers) || a.officers.length < 1 || a.officers.length > 3 || !s.tiles[hexKey(a)] || s.tiles[hexKey(a)].cityId || positions.has(hexKey(a))) throw new Error('部队位置或配置无效');
     positions.add(hexKey(a));
+    if (legacyMobility) {
+      a.marchMode = 'normal'; a.moved = true; a.rushPaid = false; a.fortified = false;
+      delete a.charge; delete a.destination;
+    }
+    if (a.marchMode !== undefined && !['normal', 'march', 'rush'].includes(a.marchMode)
+      || [a.moved, a.rushPaid, a.fortified].some(value => value !== undefined && typeof value !== 'boolean')) throw new Error('行军状态无效');
+    if (a.marchMode === 'rush' && (!a.rushPaid || !a.moved || ['ram', 'catapult', 'supply'].includes(a.weapon))
+      || a.marchMode === 'march' && !a.moved || a.rushPaid && a.marchMode !== 'rush'
+      || a.fortified && (!['spear', 'halberd'].includes(a.weapon) || (a.ap || a.mp !== 0) && !(a.faction !== s.game.playerFaction && s.phase === 'player') || a.marchMode && a.marchMode !== 'normal')) throw new Error('行动模式冲突');
+    if (a.charge && (a.weapon !== 'horse' || a.marchMode && a.marchMode !== 'normal' || !integer(a.charge.direction, 5) || !integer(a.charge.steps, 2) || a.charge.steps < 1)) throw new Error('助跑状态无效');
+    if (a.destination && (!Number.isSafeInteger(a.destination.q) || !Number.isSafeInteger(a.destination.r) || !s.tiles[hexKey(a.destination)] || s.tiles[hexKey(a.destination)].cityId)) throw new Error('路线目的地无效');
     if (a.burned && (!Array.isArray(a.burned) || a.burned.some(k => typeof k !== 'string')) || a.rallied !== undefined && !integer(a.rallied)) throw new Error('部队持续状态无效');
     for (const gid of a.officers) {
       const g = s.game.generals[gid];
@@ -178,8 +191,9 @@ export const deserialize = (raw: string): TacticalState => {
     }
     // 保留旧档的基础校验范围，超出部分必须匹配主将官职与全队适性。
     const cap = a.troops > BASE_ARMY_CAP ? deploymentCap(a.officers.map(gid => s.game.generals[gid]), a.weapon) : BASE_ARMY_CAP;
-    if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, 6) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
+    if (!integer(a.troops, cap) || a.troops === 0 || !integer(a.mp, Math.floor(Math.floor(WEAPONS[a.weapon].mp * 1.5) * (a.marchMode === 'rush' ? 2 : a.marchMode === 'march' ? 1.5 : 1))) || !integer(a.energy, 100) || !integer(a.morale, 100) || !integer(a.food) || !integer(a.hungry) || !integer(a.disrupted) || !integer(a.immunity) || !integer(a.routed) || typeof a.ap !== 'boolean' || typeof a.counter !== 'boolean') throw new Error('部队数值无效');
   }
+  s.mobilityVersion = 1;
   if (s.facilityVersion !== undefined && s.facilityVersion !== 1) throw new Error('设施版本无效');
   const legacyFacilities = s.facilityVersion === undefined;
   const facilityPositions = new Set<string>();

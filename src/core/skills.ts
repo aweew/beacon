@@ -55,7 +55,7 @@ export const SKILLS: Record<string, SkillDef> = Object.fromEntries([
   define('shanbian', '善辩', 5, 'action', .20, '劝降时，俘虏的忠诚下降幅度增加 20%。'),
   define('chabao', '察宝', 5, 'action', 1, '寻宝成功时，优先找到城中品级最高的宝物。'),
   define('nashi', '纳士', 5, 'action', 10, '搜索或劝降成功时，新归附武将的忠诚增加 10 点。'),
-  define('jixing', '疾行', 0, 'any', .05, '本队每月移动力 +1，最多 6 点。名马另计。'),
+  define('jixing', '疾行', 0, 'any', .05, '本队每月移动力 +1；含名马等加成，上限为兵种基础的 1.5 倍。'),
   define('congzhan', '丛战', 0, 'warrior', 1, '枪兵、戟兵、弩兵和骑兵穿越森林与丘陵如履平地。'),
   define('jiezhi', '节制', 1, 'warrior', .15, '担任主将时，带兵上限提高 15%。'),
   define('menglie', '猛烈', 1, 'warrior', 1, '推击战法受阻时，主目标本月无法反击。'),
