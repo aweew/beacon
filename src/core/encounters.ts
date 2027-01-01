@@ -94,19 +94,19 @@ export const encounterService = (s: GameState, visit: EncounterVisit, offer: Enc
     case 'trade': label = '商旅购粮'; gold = -100; food = 200; break;
     case 'gift': label = '接受资助'; gold = 150; food = 200; valid &&= !s.encounters?.gifts.includes(visit.id); break;
     case 'talent': {
-      label = '请教人才去处'; valid &&= !!offer.target && talentAvailable(s, offer.target);
+      label = '寻访人才'; valid &&= !!offer.target && talentAvailable(s, offer.target);
       const g = offer.target ? s.generals[offer.target] : undefined;
-      if (g) detail = `${g.name}尚在${s.cities[g.birthCityId]?.name}，${s.cities[g.birthCityId]?.owner === s.playerFaction ? '可在当地继续搜访' : '当前不在我方领地，需取得城池后搜访'}`;
+      if (g) detail = `${g.name} · ${s.cities[g.birthCityId]?.name}｜${s.cities[g.birthCityId]?.owner === s.playerFaction ? '可前往搜访' : '占领后搜访'}`;
       break;
     }
     case 'treasure': {
-      label = '询问宝物线索'; const t = offer.target ? s.treasures[offer.target] : undefined;
+      label = '打听宝物'; const t = offer.target ? s.treasures[offer.target] : undefined;
       valid &&= t?.holder.type === 'hidden';
-      if (t?.holder.type === 'hidden') detail = `${TREASURES[t.defId]?.name}仍埋藏于${s.cities[t.holder.cityId]?.name}，需自行寻宝`;
+      if (t?.holder.type === 'hidden') detail = `${TREASURES[t.defId]?.name} · ${s.cities[t.holder.cityId]?.name}｜需寻宝`;
       break;
     }
     case 'review': {
-      label = '请先生品评'; const g = offer.target ? s.generals[offer.target] : undefined;
+      label = '人物品评'; const g = offer.target ? s.generals[offer.target] : undefined;
       valid &&= !!g && !g.dead && !g.captive && g.faction === null && g.discovery?.factionId === s.playerFaction && hasDebuted(s, g);
       if (g) {
         const strengths = [['统率', g.lead], ['武力', g.war], ['智力', g.int], ['政治', g.pol], ['魅力', g.charm]] as const;

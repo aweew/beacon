@@ -21,7 +21,7 @@ const open = (): void => openEncounterDialog({ root, game: () => state.game,
   locate: id => { located = id; },
 });
 const click = (selector: string): void => { const b = root.querySelector<HTMLButtonElement>(selector); assert.ok(b, selector); b.click(); };
-open(); assert.equal(root.querySelector('.encounter-clues'), null); assert.equal(root.querySelector('h2')?.textContent, '奇遇'); const actor = root.querySelector<HTMLSelectElement>('select')!.value; assert.ok(actor);
+open(); assert.equal(root.querySelector('.encounter-clues'), null); assert.equal(root.querySelector('h1')?.textContent, '奇遇'); const actor = root.querySelector<HTMLSelectElement>('select')!.value; assert.ok(actor);
 const before = state; click('[data-begin]');
 assert.ok(state.game.generals[actor].acted); assert.equal(before.game.generals[actor].acted, false, '事务不污染原局'); assert.equal(state.realm.ap, 0, '无AP仍可拜访且不额外扣AP');
 assert.ok(root.querySelector('[data-service]')); click('[data-close]'); assert.equal(root.querySelector('dialog'), null);
